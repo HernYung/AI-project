@@ -154,14 +154,15 @@ def cmd_search(args: list[str]) -> int:
         for t, ws in expanded.items():
             for w in ws:
                 wl = w.lower()
-                s = 3 * (wl in tags) + 2 * (wl in title) + (wl in body)
+                # 한 글자 단어('적' 등)는 본문에서 다른 단어의 일부로 너무 자주 걸리므로 태그·제목에서만 센다.
+                s = 3 * (wl in tags) + 2 * (wl in title) + (len(wl) >= 2 and wl in body)
                 if s:
                     score += s
                     hit_terms.add(t)
         if not score:
             continue
         for ln in e.body.splitlines():
-            if any(w.lower() in ln.lower() for ws in expanded.values() for w in ws) and ln.strip():
+            if any(len(w) >= 2 and w.lower() in ln.lower() for ws in expanded.values() for w in ws) and ln.strip():
                 lines.append(ln.strip())
         # 여러 검색어에 동시에 걸린 항목을 위로
         results.append((len(hit_terms), score, e, lines[:4]))

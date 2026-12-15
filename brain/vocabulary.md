@@ -8,27 +8,36 @@
 - 몬스터: 적, 괴물, 크리처, 마물, 적대 생물, 보스, enemy, monster, creature
 - 비행: 공중, 날아다니는, 날다, 날개, 하늘, 비행형, 대공, 활공, flying, aerial, air
 - 수중: 물속, 바다, 해양, 수생, 잠수, underwater, aquatic
-- 종족: 인종, 민족, 외계인, 이종족, race, species
-- 세력: 진영, 국가, 조직, 길드, 제국, faction
+- 종족: 인종, 민족, 외계인, 이종족, 외계 종족, 군체, 저그, race, species
+- 세력: 진영, 국가, 조직, 길드, 제국, 집단, 그룹, 연합, 얼라이언스, 호드, faction
 
 ## 세계관
 - SF: 과학, 미래, 사이언스 픽션, 하이테크, 사이버, sci-fi, science fiction
 - 판타지: 중세, 신화, 마법 세계, fantasy
 - 마법: 마술, 주문, 마나, 마력, 영창, 룬, magic, spell, mana
 - 기술: 기계, 과학기술, 공학, 로봇, 사이보그, 총기, technology, tech
-- 우주: 행성, 성간, 항성, 은하, 우주선, 궤도, 외계, space, planet, galaxy, starship
+- 우주: 행성, 성간, 지구, 태양계, 개척, 식민지, 멀티, 항성, 은하, 우주선, 궤도, 외계, space, planet, galaxy, starship
 - 세계관: 설정, 세계, 배경, 로어, lore, setting
 
 ## 플레이
+- 사이오닉: 초능력, 염동력, 텔레파시, 정신력, 사이킥, psionic, psychic, psi
+- 메카닉: 기계 테크, 드론, 포탑, 엑소수트, 파워 아머, 메카, 공학 전투, mech, drone
+- 해킹: 해커, 사이버전, 전자전, 침투, 넷러닝, hacking, hacker
+- 사이버웨어: 임플란트, 이식, 의체, 기계 신체, 사이버네틱, cyberware, implant
+- 유전자 개조: 유전자, 유전 강화, 바이오 강화, 변이, 생체 강화, genetic, gene mod
+- 무력: 근접, 물리 전투, 총기, 사격, 순수 전투, melee, firearms
+- 조작감: 손맛, 타격감, 반응성, 게임 필, game feel
 - 장비: 무기, 방어구, 갑옷, 아이템, 도구, gear, weapon, armor, equipment
 - 전투: 공격, 데미지, 피해, 특효, 약점, 저항, combat, damage
-- 성장: 레벨, 경험치, 스킬, 스탯, 능력치, 특성, progression, skill
+- 성장: 레벨, 경험치, 스킬, 스탯, 능력치, 특성, 성장 루트, 빌드, 클래스, progression, skill
 - 탈것: 마운트, 차량, 비행선, 우주선 조종, mount, vehicle
 - 그래픽: 렌더링, 모델링, 텍스처, 조명, 화풍, 아트 스타일, 비주얼, 폴리곤, graphics, rendering
 - 시점: 1인칭, 3인칭, 카메라, 일인칭, first-person, FPS view
 
 ## 프로젝트
-- 장르: RPG, 롤플레잉, 액션, 오픈월드, 장르, role-playing
+- 오픈월드: 오픈 월드, 맵 크기, 넓은 맵, 광활, 심리스, open world
+- 원작 참고: 스타크래프트, 워크래프트, 레퍼런스, 오마주, 표절, 저작권, inspiration
+- 장르: RPG, 롤플레잉, 액션, 장르, role-playing
 - 출시: 스팀, Steam, 배포, 상용화, 판매, 플랫폼, release
 - 엔진: Godot, 고도, Unity, 유니티, Unreal, 언리얼, Three.js, engine
 - 범위: 스코프, DLC, 확장팩, 후속 업데이트, 차후, 나중에, scope
