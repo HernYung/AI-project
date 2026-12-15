@@ -25,6 +25,10 @@ namespace RPG.Player
         [SerializeField] private float airAcceleration = 8f;
         [SerializeField] private float jumpHeight = 1.2f;
         [SerializeField] private float gravity = -20f;
+        [Tooltip("땅에서 떨어진 직후에도 점프를 받아 주는 시간(초)")]
+        [SerializeField] private float coyoteTime = 0.1f;
+        [Tooltip("착지 직전에 누른 점프를 기억해 두는 시간(초)")]
+        [SerializeField] private float jumpBufferTime = 0.1f;
 
         [Header("시점")]
         [Tooltip("마우스 1픽셀당 회전 각도(도)")]
@@ -46,6 +50,8 @@ namespace RPG.Player
         private Vector3 horizontalVelocity;
         private float verticalVelocity;
         private float pitch;
+        private float lastGroundedTime = float.NegativeInfinity;
+        private float lastJumpPressedTime = float.NegativeInfinity;
 
         public bool IsGrounded => controller != null && controller.isGrounded;
         public Vector3 Velocity => horizontalVelocity + Vector3.up * verticalVelocity;
@@ -53,6 +59,8 @@ namespace RPG.Player
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
+            // 기본값(0.001)이면 초고프레임에서 바닥으로 누르는 이동이 무시돼 isGrounded가 끊긴다(2000fps에서 점프 실패, devlog/pc/2026-12-16).
+            controller.minMoveDistance = 0f;
             if (cameraPivot == null)
             {
                 Camera cam = GetComponentInChildren<Camera>();
@@ -183,9 +191,16 @@ namespace RPG.Player
                 // 경사와 계단에서 바닥에 붙어 있도록 약하게 누른다.
                 verticalVelocity = -2f;
             }
-            if (grounded && jumpAction.WasPressedThisFrame())
+            // 점프 판정에 짧은 여유를 둔다. 프레임 길이와 상관없이, 착지 직전·이탈 직후 입력도 받아 준다.
+            float now = Time.time;
+            if (grounded) lastGroundedTime = now;
+            if (jumpAction.WasPressedThisFrame()) lastJumpPressedTime = now;
+            bool canJump = now - lastGroundedTime <= coyoteTime && verticalVelocity <= 0f;
+            if (canJump && now - lastJumpPressedTime <= jumpBufferTime)
             {
                 verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
+                lastJumpPressedTime = float.NegativeInfinity;
+                lastGroundedTime = float.NegativeInfinity;
             }
             verticalVelocity += gravity * Time.deltaTime;
 
