@@ -24,6 +24,7 @@
 - 전투: 공격, 데미지, 피해, 특효, 약점, 저항, combat, damage
 - 성장: 레벨, 경험치, 스킬, 스탯, 능력치, 특성, progression, skill
 - 탈것: 마운트, 차량, 비행선, 우주선 조종, mount, vehicle
+- 그래픽: 렌더링, 모델링, 텍스처, 조명, 화풍, 아트 스타일, 비주얼, 폴리곤, graphics, rendering
 - 시점: 1인칭, 3인칭, 카메라, 일인칭, first-person, FPS view
 
 ## 프로젝트
