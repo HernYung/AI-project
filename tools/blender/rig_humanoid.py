@@ -39,6 +39,11 @@ for o in list(bpy.data.objects):
 bpy.context.view_layer.objects.active = body
 body.select_set(True)
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+# glTF는 UV 이음매마다 점을 갈라 놓는다. 같은 자리의 점을 합쳐야 한 장의 피부로 이어진다
+# (UV는 면 모서리마다 따로 저장되므로 합쳐도 텍스처는 그대로다).
+bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+bpy.ops.mesh.remove_doubles(threshold=1e-6, use_sharp_edge_from_normals=False)
+bpy.ops.object.mode_set(mode="OBJECT")
 
 V = np.array([v.co[:] for v in body.data.vertices])
 mn, mx = V.min(0), V.max(0)
@@ -180,6 +185,12 @@ dt.vert_mapping = "POLYINTERP_NEAREST"
 dt.layers_vgroup_select_src = "ALL"; dt.layers_vgroup_select_dst = "NAME"
 bpy.ops.object.datalayout_transfer(modifier="dt")
 bpy.ops.object.modifier_apply(modifier="dt")
+# 관절 경계를 부드럽게: 가중치가 칼같이 끊기면 접힐 때 주름이 꺾인다
+if cfg.get("smooth_w", 3):
+    body.vertex_groups.active_index = 0
+    bpy.ops.object.mode_set(mode="WEIGHT_PAINT")
+    bpy.ops.object.vertex_group_smooth(group_select_mode="ALL", factor=0.5, repeat=cfg.get("smooth_w", 3))
+    bpy.ops.object.mode_set(mode="OBJECT")
 bpy.ops.object.vertex_group_limit_total(group_select_mode="ALL", limit=4)
 bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
 bpy.data.objects.remove(proxy)
@@ -217,6 +228,13 @@ for comp in islands:
         Wt[comp] = 0; Wt[comp, gnames.index(hit["bone"])] = 1.0; nrig += 1
     elif len(comp) < limit:
         Wt[comp] = Wt[comp].mean(0); nrig += 1
+    else:
+        # 큰 한 장 메시(리토폴로지 뒤)는 조각이 없으므로 상자 안 정점을 직접 묶는다(무기 등)
+        P = Vc[comp] / H
+        for bx in boxes:
+            m = np.all((P >= np.array(bx["min"])) & (P <= np.array(bx["max"])), axis=1)
+            ids = np.array(comp)[m]
+            Wt[ids] = 0; Wt[ids, gnames.index(bx["bone"])] = 1.0
 # 정점당 4개로 자르고 정규화
 for i in range(len(Wt)):
     row = Wt[i]; idx = np.argsort(row)[::-1]; row[idx[4:]] = 0
@@ -227,6 +245,113 @@ for gi, gname in enumerate(gnames):
     nz = np.nonzero(Wt[:, gi] > 1e-4)[0]
     for i in nz: g.add([int(i)], float(Wt[i, gi]), "REPLACE")
 print("ISLANDS", len(islands), "rigidified", nrig)
+
+# --- 손가락 ---
+# 엄지와 네 손가락을 3마디씩 심는다(Unity Humanoid 손가락 이름). AI 메시 손가락은 서로 붙어 있는
+# 경우가 많아 자동 가중치 대신 손 모양을 재서 손 가중치를 손가락으로 나눠 준다.
+FING = ["Thumb", "Index", "Middle", "Ring", "Little"]
+SEG = ["Proximal", "Intermediate", "Distal"]
+FINGER_DIR = {}
+if cfg.get("fingers", True):
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm_d.edit_bones
+    plan = {}
+    for sd, sg in (("Left", 1), ("Right", -1)):
+        hw = Wt[:, gnames.index(sd + "Hand")]
+        W0 = J[sd + "Hand"]; T0 = J[sd + "HandTip"]
+        d = (T0 - W0); l = d.length; d = d.normalized()
+        ids = np.nonzero(hw > 0.3)[0]
+        if len(ids) < 30: print("FINGERS skip", sd); continue
+        P = Vc[ids]; rel = P - np.array(W0[:]); s = rel @ np.array(d[:])
+        # 손바닥이 몸쪽(-sg X)을 본다. 앞(-Y)이 엄지·검지 쪽이다.
+        knuck = 0.45 * l
+        far = ids[s > knuck]; Pf = Vc[far]
+        y0, y1 = np.percentile(Pf[:, 1], 4), np.percentile(Pf[:, 1], 96)
+        xc = float(np.median(Pf[:, 0]))
+        lines = {}
+        for k, nm in enumerate(FING[1:]):
+            yk = y0 + (k + 0.5) / 4 * (y1 - y0)
+            base = W0 + d * knuck; base = Vector((xc, yk, base.z))
+            lines[nm] = [base + d * (l * f) for f in (0.0, 0.22, 0.40, 0.55)]
+        tb = W0 + d * (0.18 * l); tb = Vector((xc - sg * 0.01 * H, y0 - 0.1 * (y1 - y0), tb.z))
+        tdir = (d * 0.6 + Vector((0, -1, 0)) * 0.8).normalized()
+        lines["Thumb"] = [tb + tdir * (l * f) for f in (0.0, 0.2, 0.36, 0.5)]
+        for nm, pts in lines.items():
+            par = sd + "Hand"
+            for si, sname in enumerate(SEG):
+                bn = sd + nm + sname
+                b = eb.new(bn); b.head = pts[si]; b.tail = pts[si + 1]; b.parent = eb[par]
+                b.use_connect = si > 0; b.align_roll(Vector((-sg, 0, 0)))
+                par = bn
+            FINGER_DIR[sd + nm] = (pts[3] - pts[0]).normalized()
+        plan[sd] = (ids, lines, d, l, W0)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    # 가중치: 손 가중치를 손가락 마디로 나눈다
+    for sd, (ids, lines, d, l, W0) in plan.items():
+        hi_ = gnames.index(sd + "Hand")
+        names = list(lines.keys())
+        P = Vc[ids]
+        # 각 정점에서 손가락 선분까지 거리
+        dist = []; segi = []; along = []
+        for nm in names:
+            pts = [np.array(p[:]) for p in lines[nm]]
+            best = np.full(len(P), 1e9); bs = np.zeros(len(P), int); ba = np.zeros(len(P))
+            for si in range(3):
+                a_, b_ = pts[si], pts[si + 1]; ab = b_ - a_
+                t = np.clip(((P - a_) @ ab) / (ab @ ab), 0, 1)
+                dd = np.linalg.norm(P - (a_ + t[:, None] * ab), axis=1)
+                m = dd < best; best[m] = dd[m]; bs[m] = si; ba[m] = t[m]
+            # 첫 마디 시작 전(손바닥 쪽)은 거리를 늘려 손에 남긴다
+            dist.append(best); segi.append(bs); along.append(ba)
+        dist = np.array(dist); segi = np.array(segi); along = np.array(along)
+        s = (P - np.array(W0[:])) @ np.array(d[:])
+        sigma = 0.035 * l + 0.004 * H
+        aff = np.exp(-(dist / sigma) ** 2)            # 손가락별 친화도
+        aff_sum = aff.sum(0) + 1e-9
+        # 손가락이 될 정도: 손가락 뿌리 근처에서 0→1
+        gate_f = np.clip((s - 0.38 * l) / (0.12 * l), 0, 1)
+        gate_t = np.clip((np.min(dist[names.index("Thumb")][None], axis=0) < 0.09 * l) * 1.0, 0, 1)
+        hw = Wt[ids, hi_].copy()
+        newcols = {}
+        for k, nm in enumerate(names):
+            share = aff[k] / aff_sum
+            g = gate_t if nm == "Thumb" else gate_f
+            wf = hw * share * g
+            for si, sname in enumerate(SEG):
+                # 마디 경계에서 앞뒤 마디가 겹치게
+                ws = wf * (segi[k] == si)
+                newcols[sd + nm + sname] = newcols.get(sd + nm + sname, 0) + ws
+        tot = sum(newcols.values())
+        Wt[ids, hi_] = hw - tot
+        for bn, col in newcols.items():
+            if bn not in gnames:
+                body.vertex_groups.new(name=bn); gnames.append(bn)
+                Wt = np.concatenate([Wt, np.zeros((len(Wt), 1))], 1)
+            Wt[ids, gnames.index(bn)] = col
+        print("FINGERS", sd, "verts", int((tot > 0.05).sum()))
+    # 다시 4개 제한·정규화하고 그룹에 쓴다
+    for i in range(len(Wt)):
+        row = Wt[i]; idx = np.argsort(row)[::-1]; row[idx[4:]] = 0
+        sm = row.sum(); Wt[i] = row / sm if sm > 0 else row
+    for gi, gname in enumerate(gnames):
+        g = body.vertex_groups[gname]
+        g.remove(list(range(len(Wt))))
+        nz = np.nonzero(Wt[:, gi] > 1e-4)[0]
+        for i in nz: g.add([int(i)], float(Wt[i, gi]), "REPLACE")
+# 가중치가 빠진 정점은 가장 가까운 정점의 가중치를 빌린다(안 그러면 제자리에 남아 늘어난다)
+from mathutils.kdtree import KDTree
+vs = body.data.vertices
+okv = [v.index for v in vs if any(g.weight > 1e-4 for g in v.groups)]
+okset = set(okv); bad = [v.index for v in vs if v.index not in okset]
+if bad:
+    kd = KDTree(len(okv))
+    for i in okv: kd.insert(vs[i].co, i)
+    kd.balance()
+    for i in bad:
+        _, j, _ = kd.find(vs[i].co)
+        for g in vs[j].groups: body.vertex_groups[g.group].add([i], g.weight, "REPLACE")
+    print("FILLED", len(bad))
 am = body.modifiers.new("Armature", "ARMATURE"); am.object = rig
 body.parent = rig
 # 무게가 하나도 없는 정점 수(0이면 좋다)
@@ -261,6 +386,24 @@ def arms_base(swing_l=0.0, swing_r=0.0, elbow_l=12.0, elbow_r=12.0):
     setrot("LeftLowerArm", wq(X, -elbow_l))
     setrot("RightLowerArm", wq(X, -elbow_r))
 
+def fingers(sd, curl, thumb=None):
+    """손가락 오므리기(도). 각 마디가 손바닥 쪽으로 같은 각만큼 더 굽는다."""
+    sg = 1 if sd == "Left" else -1
+    for nm in FING:
+        key = sd + nm
+        if key not in FINGER_DIR: continue
+        fd = FINGER_DIR[key]
+        ax = fd.cross(Vector((-sg, 0, 0)) if nm != "Thumb" else Vector((0, 1, 0)))
+        if ax.length < 1e-6: continue
+        ang = curl if nm != "Thumb" else (thumb if thumb is not None else curl * 0.6)
+        for i, sname in enumerate(SEG):
+            setrot(key + sname, Quaternion(ax.normalized(), math.radians(ang * (1.0, 1.1, 0.8)[i])))
+
+def hips_move(world):
+    """엉덩이를 세계 좌표 방향으로 옮긴다."""
+    R = REST["Hips"].to_matrix()
+    rig.pose.bones["Hips"].location = R.inverted() @ Vector(world)
+
 def make(name, frames, fn):
     act = bpy.data.actions.new(name)
     act.use_fake_user = True
@@ -277,6 +420,7 @@ def idle(t):
     setrot("Head", wq(Z, 3 * math.sin(t * 2 * math.pi + 1)) @ wq(X, 1.0 * b))
     arms_base(2 * b, 2 * b, 14 + 2 * b, 14 + 2 * b)
     hips_up(-0.004 * H * (b + 1) / 2)
+    fingers("Left", 18 + 4 * b); fingers("Right", 18 + 4 * b)
 
 def walk(t):
     p = t * 2 * math.pi
@@ -289,6 +433,7 @@ def walk(t):
     setrot("Chest", wq(Z, 5 * math.sin(p)) @ wq(X, -3))
     setrot("Hips", wq(Z, -4 * math.sin(p)))
     hips_up(0.015 * H * (math.cos(2 * p) - 1) / 2)
+    fingers("Left", 22); fingers("Right", 22)
 
 def attack(t):
     # 0~0.35 뒤로 젖힘, 0.35~0.55 내려치기/찌르기, 0.55~1 복귀
@@ -309,8 +454,54 @@ def attack(t):
     setrot("LeftUpperLeg", wq(X, -15 * (wind + hit))); setrot("LeftLowerLeg", wq(X, 15 * (wind + hit)))
     setrot("RightUpperLeg", wq(X, 10 * hit)); setrot("RightLowerLeg", wq(X, 10 * (wind + hit)))
     hips_up(-0.02 * H * (wind + hit))
+    # 주먹 쥐기(무기를 든 경우 쥔 채 유지)
+    fingers("Right", 85 if style == "punch" else 70, 40)
+    fingers("Left", 25 + 40 * wind)
 
-acts = [make("Idle", 60, idle), make("Walk", 32, walk), make("Attack", 30, attack)]
+def ease(a, b, x):
+    x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x)
+
+def run(t):
+    p = t * 2 * math.pi
+    sw = 42 * math.sin(p)
+    setrot("LeftUpperLeg", wq(X, -sw - 8)); setrot("RightUpperLeg", wq(X, sw - 8))
+    kl = 15 + 85 * max(0, math.sin(p - 1.6)); kr = 15 + 85 * max(0, math.sin(p + math.pi - 1.6))
+    setrot("LeftLowerLeg", wq(X, kl)); setrot("RightLowerLeg", wq(X, kr))
+    setrot("LeftFoot", wq(X, -0.4 * kl + 0.3 * sw)); setrot("RightFoot", wq(X, -0.4 * kr - 0.3 * sw))
+    arms_base(-38 * math.sin(p), 38 * math.sin(p), 75 + 15 * math.sin(p), 75 - 15 * math.sin(p))
+    setrot("Spine", wq(X, -10)); setrot("Chest", wq(Z, 9 * math.sin(p)) @ wq(X, -4))
+    setrot("Hips", wq(Z, -7 * math.sin(p)))
+    setrot("Head", wq(X, 8))
+    hips_up(0.035 * H * (abs(math.cos(p)) - 0.8))
+    fingers("Left", 55); fingers("Right", 55)
+
+def hit(t):
+    # 가슴에 맞고 뒤로 휘청였다가 돌아온다
+    k = ease(0.0, 0.12, t) * (1 - ease(0.25, 1.0, t))
+    setrot("Spine", wq(X, 12 * k)); setrot("Chest", wq(X, 14 * k) @ wq(Z, 10 * k))
+    setrot("Head", wq(X, 18 * k) @ wq(Z, -8 * k))
+    arms_base(-25 * k, -35 * k, 30 + 30 * k, 30 + 45 * k)
+    setrot("LeftUpperLeg", wq(X, -10 * k)); setrot("LeftLowerLeg", wq(X, 20 * k))
+    setrot("RightUpperLeg", wq(X, 12 * k)); setrot("RightLowerLeg", wq(X, 8 * k))
+    hips_move((0, 0.06 * H * k, -0.015 * H * k))
+    fingers("Left", 20 + 30 * k); fingers("Right", 20 + 30 * k)
+
+def death(t):
+    # 무릎이 꺾이며 뒤로 쓰러져 눕는다
+    a = ease(0.0, 0.35, t); b = ease(0.25, 0.75, t); c = ease(0.7, 0.85, t) * (1 - ease(0.85, 1.0, t))
+    setrot("Hips", wq(X, -84 * b))
+    hips_move((0, 0.22 * H * b, -(0.12 * a + 0.30 * b) * H + 0.01 * H * c))
+    setrot("LeftUpperLeg", wq(X, -30 * a + 22 * b)); setrot("RightUpperLeg", wq(X, -15 * a + 10 * b) @ wq(Y, -8 * b))
+    setrot("LeftLowerLeg", wq(X, 70 * a - 45 * b)); setrot("RightLowerLeg", wq(X, 50 * a - 30 * b))
+    setrot("Spine", wq(X, 8 * a - 6 * b)); setrot("Chest", wq(X, 10 * a - 8 * b) @ wq(Z, 10 * b))
+    setrot("Head", wq(X, 25 * a - 10 * b) @ wq(Z, 25 * b))
+    setrot("LeftUpperArm", wq(X, -(40 * a - 30 * b)) @ wq(Y, arm_down + 45 * b))
+    setrot("RightUpperArm", wq(X, -(30 * a - 20 * b)) @ wq(Y, -arm_down - 55 * b))
+    setrot("LeftLowerArm", wq(X, -(30 - 15 * b))); setrot("RightLowerArm", wq(X, -(25 - 10 * b)))
+    fingers("Left", 30 - 20 * b); fingers("Right", 30 - 20 * b)
+
+acts = [make("Idle", 60, idle), make("Walk", 32, walk), make("Run", 20, run), make("Attack", 30, attack),
+        make("Hit", 24, hit), make("Death", 50, death)]
 # 각 동작을 NLA 트랙으로 넣어 내보낼 때 모두 나가게 한다
 rig.animation_data.action = None
 for a in acts:

@@ -30,6 +30,9 @@ for o in list(bpy.data.objects):
     if o is not body: bpy.data.objects.remove(o)
 bpy.context.view_layer.objects.active = body; body.select_set(True)
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+if cfg.get("merge", False):  # glTF가 UV 이음매에서 갈라 놓은 점을 다시 합친다(텍스처는 그대로)
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.remove_doubles(threshold=1e-6); bpy.ops.object.mode_set(mode="OBJECT")
 V = np.array([v.co[:] for v in body.data.vertices]); mn, mx = V.min(0), V.max(0)
 s = cfg["L"] / (mx - mn).max()
 V = (V - np.array([(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, mn[2]])) * s
@@ -85,11 +88,12 @@ else:
     rm = proxy.modifiers.new("vox", "REMESH"); rm.mode = "VOXEL"; rm.voxel_size = cfg.get("voxel", 0.01) * cfg["L"]
     bpy.ops.object.select_all(action="DESELECT"); proxy.select_set(True); bpy.context.view_layer.objects.active = proxy
     bpy.ops.object.modifier_apply(modifier="vox")
-    dc = proxy.modifiers.new("dec", "DECIMATE"); dc.ratio = min(1.0, 60000 / max(1, len(proxy.data.polygons)))
+    dc = proxy.modifiers.new("dec", "DECIMATE"); dc.ratio = min(1.0, cfg.get("proxy_tris", 60000) / max(1, len(proxy.data.polygons)))
     bpy.ops.object.modifier_apply(modifier="dec")
     bpy.ops.object.select_all(action="DESELECT"); proxy.select_set(True); rig.select_set(True)
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+    print("PROXY", len(proxy.data.vertices), "groups", {g.name: sum(1 for v in proxy.data.vertices for x in v.groups if x.group == g.index and x.weight > 0.5) for g in proxy.vertex_groups})
     bpy.ops.object.select_all(action="DESELECT"); body.select_set(True); bpy.context.view_layer.objects.active = body
     for b in cfg["bones"]:
         if b.get("deform", True): body.vertex_groups.new(name=b["name"])
@@ -98,6 +102,11 @@ else:
     dt.layers_vgroup_select_src = "ALL"; dt.layers_vgroup_select_dst = "NAME"
     bpy.ops.object.datalayout_transfer(modifier="dt"); bpy.ops.object.modifier_apply(modifier="dt")
     bpy.data.objects.remove(proxy)
+    if cfg.get("smooth_w", 3):  # 관절 경계 다듬기
+        body.vertex_groups.active_index = 0
+        bpy.ops.object.mode_set(mode="WEIGHT_PAINT")
+        bpy.ops.object.vertex_group_smooth(group_select_mode="ALL", factor=0.5, repeat=cfg.get("smooth_w", 3))
+        bpy.ops.object.mode_set(mode="OBJECT")
     gn = [g.name for g in body.vertex_groups]
     Wt = np.zeros((len(V), len(gn)))
     for v in body.data.vertices:
@@ -183,6 +192,7 @@ bpy.ops.export_scene.fbx(filepath=out + ".fbx", use_selection=True, add_leaf_bon
 
 # 부품 색 확인 그림(정면·측면 직교)
 if not os.environ.get("NO_PREVIEW"):
+    arm_d.pose_position = "REST"  # 동작 자세가 아니라 기본 자세로 찍는다
     ca = body.data.color_attributes.new("parts", "FLOAT_COLOR", "POINT")
     ca.data.foreach_set("color", col.ravel())
     m = bpy.data.materials.new("dbg"); m.use_nodes = True; nt = m.node_tree

@@ -37,8 +37,10 @@ hsv = np.asarray(im.convert("HSV")).astype(np.float32) / 255
 H, S, Vv = hsv[..., 0] * 360, hsv[..., 1], hsv[..., 2]
 
 def hue_in(lo, hi): return (H >= lo) & (H <= hi) if lo <= hi else (H >= lo) | (H <= hi)
-rules = {"cyan": (170, 205, 0.35, 0.55), "teal": (150, 190, 0.25, 0.45), "magenta": (290, 335, 0.4, 0.5),
-         "violet": (255, 295, 0.3, 0.4), "amber": (28, 48, 0.6, 0.78)}
+# (색상 시작, 끝, 최소 채도, 최소 밝기). AI 텍스처의 발광부는 빛이 구워져 채도가 낮고 면적이 작다.
+rules = {"cyan": (165, 210, 0.2, 0.35), "teal": (145, 190, 0.2, 0.3), "magenta": (290, 340, 0.25, 0.35),
+         "violet": (250, 295, 0.2, 0.3), "amber": (28, 48, 0.6, 0.78),
+         "pale_cyan": (150, 225, 0.06, 0.55)}  # 생체 알주머니처럼 옅게 빛나는 청록
 mask = np.zeros(H.shape, np.float32)
 for c in a.colors.split(","):
     lo, hi, smin, vmin = rules[c]
@@ -52,7 +54,9 @@ if a.recolor == "crimson":
     keep = mask > 0.15
     hs = H.copy(); s2 = S.copy(); v2 = Vv.copy()
     sel = ~keep & ~hue_in(140, 300)
-    hs[sel] = (hs[sel] * 0.3 + 352 * 0.7) % 360
+    # 색상은 원(0°=360°)이라 가까운 쪽으로 돌려 섞는다
+    dh = (352 - hs[sel] + 180) % 360 - 180
+    hs[sel] = (hs[sel] + 0.75 * dh) % 360
     s2[sel] = np.clip(s2[sel] * 1.9 + 0.18, 0, 1)
     v2[sel] = v2[sel] * 0.62
     new = Image.fromarray(np.stack([hs / 360 * 255, s2 * 255, v2 * 255], -1).astype(np.uint8), "HSV").convert("RGB")
