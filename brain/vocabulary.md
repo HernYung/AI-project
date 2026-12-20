@@ -43,3 +43,6 @@
 - 출시: 스팀, Steam, 배포, 상용화, 판매, 플랫폼, release
 - 엔진: Godot, 고도, Unity, 유니티, Unreal, 언리얼, Three.js, engine
 - 범위: 스코프, DLC, 확장팩, 후속 업데이트, 차후, 나중에, scope
+- 개척지: 개척 기지, 정착지, 콜로니, colony, outpost, 거주 모듈
+- 위험 구역: 외부 위험 구역, 오염 지대, 둥지, 첨탑, danger zone
+- 경로: 길, 동선, 큰길, 갈림길, route
