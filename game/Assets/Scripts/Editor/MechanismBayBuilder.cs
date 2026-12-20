@@ -34,7 +34,7 @@ namespace RPG.EditorTools
         private static readonly (string name, Color color, float metallic, float smoothness, Color emission, float intensity)[] MaterialSpecs =
         {
             ("Hull", new Color(0.115f, 0.125f, 0.135f), 0.15f, 0.5f, Color.black, 0f),
-            ("HullLight", new Color(0.27f, 0.265f, 0.24f), 0.1f, 0.45f, Color.black, 0f),
+            ("HullLight", new Color(0.25f, 0.255f, 0.25f), 0.1f, 0.45f, Color.black, 0f),
             ("BareMetal", new Color(0.5f, 0.5f, 0.52f), 1f, 0.66f, Color.black, 0f),
             ("DarkMetal", new Color(0.07f, 0.072f, 0.078f), 0.85f, 0.55f, Color.black, 0f),
             ("Brass", new Color(0.62f, 0.44f, 0.19f), 1f, 0.64f, Color.black, 0f),
@@ -374,12 +374,12 @@ namespace RPG.EditorTools
         {
             var root = new GameObject("Bay Lights").transform;
             root.SetParent(bay, false);
-            // 위에서 비추는 작업등(그림자), 개구부 안 시안, 네온 기둥 마젠타, 지붕 경광등 주황
-            AddLight(root, "작업등", LightType.Spot, new Vector3(0.3f, 3.4f, -1.7f), new Color(1f, 0.9f, 0.78f), 4f, 9f, LightShadows.Soft,
+            // 위에서 비추는 차가운 작업등(그림자), 개구부 안 시안, 네온 기둥 마젠타, 지붕 경광등 주황
+            AddLight(root, "작업등", LightType.Spot, new Vector3(0.3f, 3.4f, -1.7f), new Color(0.86f, 0.93f, 1f), 4f, 9f, LightShadows.Soft,
                 70f, new Vector3(0f, 0.9f, 0.4f));
-            AddLight(root, "개구부 조명", LightType.Point, new Vector3(0f, 1.7f, 0.55f), new Color(0.3f, 0.85f, 1f), 1.6f, 2.2f, LightShadows.None);
+            AddLight(root, "개구부 조명", LightType.Point, new Vector3(0f, 1.55f, 0.3f), new Color(0.3f, 0.85f, 1f), 0.8f, 2.2f, LightShadows.None);
             AddLight(root, "네온 반사광", LightType.Point, new Vector3(1.35f, 1.3f, -0.3f), new Color(1f, 0.1f, 0.55f), 1.4f, 3f, LightShadows.None);
-            AddLight(root, "경광등 반사광", LightType.Point, new Vector3(0.35f, 2.55f, 0.25f), new Color(1f, 0.45f, 0.08f), 1.2f, 3f, LightShadows.None);
+            AddLight(root, "경광등 반사광", LightType.Point, new Vector3(0.35f, 2.55f, 0.25f), new Color(1f, 0.32f, 0.02f), 1.6f, 3f, LightShadows.None);
         }
 
         private static void AddLight(Transform parent, string name, LightType type, Vector3 localPos, Color color, float intensity, float range,

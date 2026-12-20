@@ -77,7 +77,11 @@ namespace RPG.Interaction
             };
             string text = $"[E] {Current.Prompt}";
             var rect = new Rect(cx - 300f, cy + 24f, 600f, 40f);
-            // 밝은 배경에서도 읽히도록 그림자를 먼저 그린다.
+            // 네온처럼 밝은 배경에서도 읽히도록 반투명 검은 띠와 그림자를 먼저 그린다.
+            Vector2 size = promptStyle.CalcSize(new GUIContent(text));
+            GUI.color = new Color(0f, 0f, 0f, 0.55f);
+            GUI.DrawTexture(new Rect(cx - size.x * 0.5f - 12f, rect.center.y - size.y * 0.5f - 4f, size.x + 24f, size.y + 8f), Texture2D.whiteTexture);
+            GUI.color = previous;
             promptStyle.normal.textColor = new Color(0f, 0f, 0f, 0.75f);
             GUI.Label(new Rect(rect.x + 1.5f, rect.y + 1.5f, rect.width, rect.height), text, promptStyle);
             promptStyle.normal.textColor = Current.CanInteract ? Color.white : new Color(1f, 1f, 1f, 0.4f);

@@ -80,8 +80,8 @@ namespace RPG.EditorTools
             RenderSettings.ambientGroundColor = new Color(0.03f, 0.03f, 0.03f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Exponential;
-            RenderSettings.fogDensity = 0.025f;
-            RenderSettings.fogColor = new Color(0.07f, 0.08f, 0.1f);
+            RenderSettings.fogDensity = 0.035f;
+            RenderSettings.fogColor = new Color(0.13f, 0.15f, 0.19f);
         }
 
         private static void CreatePostProcessing()
@@ -182,7 +182,7 @@ namespace RPG.EditorTools
             camera.nearClipPlane = 0.05f;
             camera.fieldOfView = 70f;
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.07f, 0.08f, 0.1f);
+            camera.backgroundColor = new Color(0.13f, 0.15f, 0.19f); // 안개색과 같게: 먼 곳이 하늘로 녹아든다
             if (!pivot.TryGetComponent(out UniversalAdditionalCameraData cameraData)) cameraData = pivot.AddComponent<UniversalAdditionalCameraData>();
             cameraData.renderPostProcessing = true;
             cameraData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
