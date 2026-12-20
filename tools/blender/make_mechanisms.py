@@ -55,8 +55,8 @@ EMISSION_SCALE = 8.0
 # 이름: 기본색, 금속성, 거칠기, 종류, 사용감(도장 벗겨짐·흠집 정도), 녹, 발광 (R, G, B, 세기)
 # 종류: paint(도장), metal(맨 금속), rubber, decal(도장 글씨), concrete, emit(발광 부품), screen(화면)
 MATERIALS = {
-    "Hull":            dict(color=(0.13, 0.135, 0.14), metal=0.35, rough=0.5, kind="paint", wear=1.0, rust=1.0),
-    "HullLight":       dict(color=(0.23, 0.215, 0.16), metal=0.1, rough=0.55, kind="paint", wear=1.15, rust=0.8),
+    "Hull":            dict(color=(0.085, 0.088, 0.092), metal=0.4, rough=0.5, kind="paint", wear=1.0, rust=1.0),
+    "HullLight":       dict(color=(0.29, 0.272, 0.205), metal=0.1, rough=0.55, kind="paint", wear=1.2, rust=0.8),
     "AccentOrange":    dict(color=(0.56, 0.3, 0.04), metal=0.05, rough=0.5, kind="paint", wear=1.15, rust=0.9),
     "HazardYellow":    dict(color=(0.75, 0.52, 0.03), metal=0.05, rough=0.55, kind="paint", wear=1.35, rust=0.9),
     "HazardBlack":     dict(color=(0.022, 0.022, 0.024), metal=0.05, rough=0.6, kind="paint", wear=1.35, rust=0.9),
@@ -223,8 +223,8 @@ def build_wear_material(name: str, spec: dict) -> bpy.types.Material:
 
     # 마스크 원천: 광선 추적 노드
     ao = g.new("ShaderNodeAmbientOcclusion", samples=16, only_local=True)
-    ao.inputs["Distance"].default_value = 0.3
-    grime_raw = g.mr(ao.outputs["AO"], 0.97, 0.4)
+    ao.inputs["Distance"].default_value = 0.4
+    grime_raw = g.mr(ao.outputs["AO"], 0.98, 0.5)
     bevel = g.new("ShaderNodeBevel", samples=8)
     bevel.inputs["Radius"].default_value = 0.012
     dot = g.new("ShaderNodeVectorMath", operation="DOT_PRODUCT")
@@ -271,11 +271,15 @@ def build_wear_material(name: str, spec: dict) -> bpy.types.Material:
     vor = g.new("ShaderNodeTexVoronoi", feature="DISTANCE_TO_EDGE")
     g.set(vor.inputs["Vector"], g.mapping(pos, scale=(1.0, 1.0, 1.0), rot=(0.3, 0.7, 0.2)))
     vor.inputs["Scale"].default_value = 9.0
-    scratch = g.mul(g.mr(vor.outputs["Distance"], 0.0035, 0.0), g.mul(g.mr(n_big, 0.55, 0.68), wear))
+    vor2 = g.new("ShaderNodeTexVoronoi", feature="DISTANCE_TO_EDGE")
+    g.set(vor2.inputs["Vector"], g.mapping(pos, scale=(1.0, 1.0, 1.0), rot=(1.1, 0.2, 0.9)))
+    vor2.inputs["Scale"].default_value = 23.0
+    scratch_lines = g.math("MAXIMUM", g.mr(vor.outputs["Distance"], 0.004, 0.0), g.mul(g.mr(vor2.outputs["Distance"], 0.003, 0.0), 0.8))
+    scratch = g.mul(scratch_lines, g.mul(g.mr(n_big, 0.5, 0.64), wear))
     rust_src = g.add(g.add(g.mul(grime, 0.55), g.mul(streak, 0.3)), g.add(g.mul(g.sub(n_chip, 0.5), 0.7), g.mul(g.sub(n_big, 0.5), 0.6)))
     rust = g.mul(g.mr(rust_src, 0.6, 0.78), rust_amt)
 
-    grime_col = (0.03, 0.026, 0.021)
+    grime_col = (0.014, 0.012, 0.01)
     dust_col = (0.3, 0.27, 0.23)
     rust_col = g.mixc(n_fine, (0.2, 0.075, 0.025), (0.09, 0.04, 0.018))
     emit_col = None
@@ -283,19 +287,21 @@ def build_wear_material(name: str, spec: dict) -> bpy.types.Material:
 
     if kind in ("paint", "decal"):
         if kind == "paint":
-            chip = g.mul(g.mr(g.add(g.add(g.mul(convex, 0.9), g.mul(g.sub(n_chip, 0.5), 1.1)), g.mul(g.sub(n_big, 0.5), 0.8)), 0.48, 0.52), wear)
-            under = g.mixc(n_fine, (0.36, 0.36, 0.37), (0.24, 0.24, 0.25))   # 벗겨진 밑바탕 금속
+            chip = g.mul(g.mr(g.add(g.add(g.mul(convex, 1.05), g.mul(g.sub(n_chip, 0.5), 1.1)), g.mul(g.sub(n_big, 0.5), 0.8)), 0.44, 0.48), wear)
+            under = g.mixc(n_fine, (0.46, 0.46, 0.47), (0.3, 0.3, 0.31))   # 벗겨진 밑바탕 금속
         else:  # 도장 글씨: 벗겨지면 밑의 선체색이 드러난다
             chip = g.mr(g.add(g.mul(g.sub(n_chip, 0.5), 1.2), g.mul(g.sub(n_big, 0.5), 0.8)), 0.12, 0.2)
             under = MATERIALS["Hull"]["color"]
-        c = g.mixc(n_big, scaled(base, 0.78), scaled(base, 1.12))
-        c = g.mixc(g.mul(streak, 0.75), c, (0.045, 0.035, 0.025))
-        patch = g.mr(g.noise(pos, 4.5, 6.0, 0.6), 0.52, 0.72)   # 손때와 그을음 얼룩
-        c = g.mixc(g.mul(g.mul(patch, wear), 0.6), c, (0.05, 0.042, 0.032))
-        c = g.mixc(g.mul(grime, 0.92), c, grime_col)
+        c = g.mixc(n_big, scaled(base, 0.68), scaled(base, 1.2))
+        # 모서리를 따라 닳아 밝아진 띠(손으로 칠한 듯한 테란풍 하이라이트). 벗겨진 금속보다 넓고 부드럽다.
+        c = g.mixc(g.mul(g.mr(convex, 0.1, 0.6), 0.75), c, g.mixc(0.45, scaled(base, 1.8), (0.5, 0.49, 0.46)))
+        c = g.mixc(g.mul(streak, 0.8), c, (0.035, 0.028, 0.02))
+        patch = g.mr(g.noise(pos, 4.5, 6.0, 0.6), 0.5, 0.7)   # 손때와 그을음 얼룩
+        c = g.mixc(g.mul(g.mul(patch, wear), 0.75), c, (0.035, 0.03, 0.024))
+        c = g.mixc(grime, c, grime_col)
         c = g.mixc(rust, c, rust_col)
         c = g.mixc(g.mul(dust, 0.5), c, dust_col)
-        c = g.mixc(g.mul(scratch, 0.7), c, (0.4, 0.4, 0.41))
+        c = g.mixc(g.mul(scratch, 0.85), c, (0.5, 0.5, 0.51))
         c = g.mixc(chip, c, under)
         c = g.mixc(g.mul(mud, 0.85), c, (0.07, 0.055, 0.04))
         bare = 1.0 if kind == "paint" else MATERIALS["Hull"]["metal"]
@@ -309,7 +315,7 @@ def build_wear_material(name: str, spec: dict) -> bpy.types.Material:
         rough = g.mixf(mud, rough, 0.9)
         # 도장 두께: 벗겨진 곳은 낮고(1mm 단차), 녹은 울퉁불퉁하고, 판은 군데군데 찌그러져 있다
         height = g.add(height, g.mul(g.inv(chip), 0.001))
-        height = g.add(height, g.mul(dents, 0.0025))
+        height = g.add(height, g.mul(dents, 0.004))
         height = g.add(height, g.mul(g.mul(rust, n_chip), 0.0004))
         height = g.sub(height, g.mul(scratch, 0.0002))
     elif kind == "metal":
@@ -937,6 +943,65 @@ def slat_vent(p: Part, origin, facing, w, h, depth=0.05, mat="DarkMetal"):
             p.box(c, (w - 0.08, 0.012, depth * 0.8), "Hull", rot=(R @ tilt).to_4x4())
 
 
+def plate(p: Part, origin, facing, center, w, h, t, c, mat, taper=0.0):
+    """앞 모서리를 비스듬히 깎은 두꺼운 장갑판(테란풍 덩어리의 기본 단위).
+    면 좌표계에서 center = (u, v, n0)가 뒷면 중심이다. 옆면은 n0에서 n0 + t - c까지 곧게(taper만큼 안으로 기울게) 서고,
+    맨 앞 c 두께에서 45도로 깎여 앞면은 (w - 2c) x (h - 2c)가 된다. c는 숫자 하나 또는 (u쪽, v쪽)."""
+    R = FRAME[facing]
+    o = Vector(origin)
+    cu, cv = (c, c) if not isinstance(c, (tuple, list)) else c
+    u0, v0, n0 = center
+    corners = ((-1, -1), (1, -1), (1, 1), (-1, 1))
+
+    def ring(hw, hh, n):
+        return [o + R @ Vector((u0 + su * hw, v0 + sv * hh, n)) for su, sv in corners]
+
+    def b(bm):
+        rings = [ring(w / 2, h / 2, n0),
+                 ring(w / 2 - taper, h / 2 - taper, n0 + t - max(cu, cv)),
+                 ring(w / 2 - taper - cu, h / 2 - taper - cv, n0 + t)]
+        vs = [[bm.verts.new(q) for q in r] for r in rings]
+        bm.faces.new(list(reversed(vs[0])))
+        bm.faces.new(vs[2])
+        for r0, r1 in zip(vs, vs[1:]):
+            for k in range(4):
+                j = (k + 1) % 4
+                bm.faces.new((r0[k], r0[j], r1[j], r1[k]))
+    p._add(mat, b)
+    return n0 + t
+
+
+def hose(p: Part, points, r, mat="Rubber", bend=0.12, pitch=0.03, segments=12):
+    """주름 호스: 경로를 따라 굵은 마디와 가는 골이 번갈아 나온다."""
+    path = fillet_path(points, bend, 8)
+    dense = [path[0]]
+    for a, b in zip(path, path[1:]):
+        n = max(1, int((b - a).length / (pitch / 4)))
+        dense += [a.lerp(b, k / n) for k in range(1, n + 1)]
+    radii = [r * (1.0 if (i // 2) % 2 == 0 else 0.8) for i in range(len(dense))]
+    with p.bevel(0.0):   # 마디마다 베벨이 붙으면 삼각형이 몇 배로 는다
+        p._add(mat, lambda bm: sweep_circle(bm, dense, radii, segments, True))
+
+
+def foot(p: Part, x, y):
+    """테란풍 착지 발: 둥근 발판 + 보강 귀 + 유압 다리."""
+    with p.bevel(0.022):
+        p.cyl((x, y, 0.035), 0.2, 0.07, "DarkMetal", segments=32)
+    with p.bevel(0.015):
+        p.cyl((x, y, 0.095), 0.14, 0.05, "Hull", segments=28)
+    with p.bevel(0.006):
+        p.cyl((x, y, 0.17), 0.07, 0.12, "BareMetal", segments=20)
+        p.cyl((x, y, 0.135), 0.085, 0.025, "DarkMetal", segments=20)
+    with p.bevel(0.01):
+        for k in range(4):
+            a = math.pi / 4 + k * math.pi / 2
+            p.box((x + 0.13 * math.cos(a), y + 0.13 * math.sin(a), 0.1), (0.12, 0.035, 0.06), "DarkMetal",
+                  rot=Matrix.Rotation(a, 4, "Z"))
+    for k in range(8):
+        a = k * math.pi / 4
+        big_bolt(p, (x + 0.175 * math.cos(a), y + 0.175 * math.sin(a), 0.07), "+Z", size=0.011)
+
+
 # ───────────────────────── 해치와 피스톤 ─────────────────────────
 
 def make_hatch_door() -> bpy.types.Object:
@@ -947,49 +1012,58 @@ def make_hatch_door() -> bpy.types.Object:
     fy = t / 2
     with p.bevel(0.04):
         p.box((0, 0, -h / 2 - 0.005), (w, t, h - 0.01), "Hull")
-    # 둘레 틀(칙칙한 카키 장갑)
-    with p.bevel(0.022):
+    # 맨 위 띠(경첩 쪽은 얇게)와 양옆 굵은 기둥(카키 외피)
+    with p.bevel(0.02):
         p.box((0, fy + 0.0175, -0.105), (w - 0.02, 0.035, 0.09), "HullLight")
-        p.box((0, fy + 0.0175, -h + 0.14), (w - 0.02, 0.035, 0.27), "HullLight")
-        for sx in (-1, 1):
-            p.box((sx * (w / 2 - 0.075), fy + 0.0175, -0.64), (0.14, 0.035, 0.96), "HullLight")
-    # 큰 장갑판 2장(SCV 황토색): 두꺼운 판 + 돋운 테두리 + 볼트
-    for zc, hh in ((-0.425, 0.43), (-0.905, 0.4)):
-        armor_panel(p, (0, fy, zc), "+Y", w - 0.33, hh, "AccentOrange", t=0.04, rim=0.05, rim_h=0.018, bolt_size=0.012, bv=0.03)
-    # 판 위 도장 글씨
-    p.text("07", 0.2, (-0.38, fy + 0.04, -0.43), "+Y", "Decal")
-    p.text("HYD-ASSIST", 0.034, (0.4, fy + 0.04, -0.3), "+Y", "Decal")
-    p.text("KEEP CLEAR", 0.05, (0.36, fy + 0.04, -0.92), "+Y", "DecalRed")
-    # 세로 등뼈 보강재 + 용접
     with p.bevel(0.03):
-        p.box((0, fy + 0.04, -0.66), (0.14, 0.08, 1.0), "DarkMetal")
-    for k in range(6):
-        big_bolt(p, (0, fy + 0.08, -0.24 - k * 0.165), "+Y", size=0.014)
+        for sx in (-1, 1):
+            plate(p, (sx * (w / 2 - 0.08), fy, 0), "+Y", (0, -0.72, 0), 0.15, 1.12, 0.06, 0.03, "HullLight")
+    # 큰 장갑판 4장(SCV 황토색): 가운데 등뼈를 사이에 두고 위아래로. 판 사이 틈으로 어두운 골조가 보인다.
+    with p.bevel(0.03):
+        for sx in (-1, 1):
+            plate(p, (sx * 0.385, fy, 0), "+Y", (0, -0.47, 0), 0.5, 0.5, 0.075, 0.05, "AccentOrange")
+            plate(p, (sx * 0.385, fy, 0), "+Y", (0, -0.94, 0), 0.5, 0.36, 0.075, 0.05, "AccentOrange")
+    pf = fy + 0.075   # 장갑판 앞면
+    p.text("07", 0.17, (0.385, pf, -0.47), "+Y", "Decal")
+    p.text("HYD-ASSIST", 0.03, (-0.385, pf, -0.33), "+Y", "Decal")
+    p.text("KEEP CLEAR", 0.042, (-0.385, pf, -0.94), "+Y", "DecalRed")
     for sx in (-1, 1):
-        weld(p, [(sx * 0.072, fy + 0.042, -0.2), (sx * 0.072, fy + 0.042, -1.12)], 0.007, seed=3 + sx)
-    # 아래 경고 띠와 손잡이
-    stripe_z = -h + 0.07
-    n = 11
-    seg = (w - 0.12) / n
+        for zc, hh in ((-0.47, 0.5), (-0.94, 0.36)):
+            for bx in (-0.17, 0.17):
+                for bz in (-hh / 2 + 0.08, hh / 2 - 0.08):
+                    big_bolt(p, (sx * 0.385 + bx, pf, zc + bz), "+Y", size=0.011)
+    # 가운데 등뼈: 굵은 어두운 들보 + 큰 볼트 + 용접
+    with p.bevel(0.03):
+        plate(p, (0, fy, 0), "+Y", (0, -0.7, 0), 0.15, 1.04, 0.1, 0.035, "DarkMetal")
+    for k in range(6):
+        big_bolt(p, (0, fy + 0.1, -0.27 - k * 0.17), "+Y", size=0.014)
+    for sx in (-1, 1):
+        weld(p, [(sx * 0.077, fy + 0.003, -0.19), (sx * 0.077, fy + 0.003, -1.2)], 0.008, seed=3 + sx)
+    # 아래 걷어차는 판(경고 띠)
+    with p.bevel(0.025):
+        plate(p, (0, fy, 0), "+Y", (0, -h + 0.11, 0), w - 0.04, 0.2, 0.05, 0.025, "HazardBlack")
+    stripe_z = -h + 0.11
+    n = 12
+    seg = (w - 0.2) / n
     with p.bevel(0.002):
-        for k in range(n):
-            x0 = -w / 2 + 0.06 + k * seg
-            pts = [(x0, stripe_z - 0.06), (x0 + seg, stripe_z - 0.06), (x0 + seg + 0.06, stripe_z + 0.06), (x0 + 0.06, stripe_z + 0.06)]
-            p.prism(pts, fy + 0.035, fy + 0.043, "HazardYellow" if k % 2 == 0 else "HazardBlack", plane="XZ")
+        for k in range(0, n, 2):
+            x0 = -w / 2 + 0.1 + k * seg
+            pts = [(x0, stripe_z - 0.07), (x0 + seg, stripe_z - 0.07), (x0 + seg + 0.07, stripe_z + 0.07), (x0 + 0.07, stripe_z + 0.07)]
+            p.prism(pts, fy + 0.05, fy + 0.056, "HazardYellow", plane="XZ")
+    # 손잡이와 잠금장치(발광 줄)
     for x in (-0.52, 0.52):
-        y0 = fy + 0.035
+        y0 = fy + 0.05
         with p.bevel(0.01):
             for sx in (-0.11, 0.11):
-                p.box((x + sx, y0 + 0.012, -h + 0.21), (0.06, 0.024, 0.07), "DarkMetal")
-        p.pipe([(x - 0.11, y0 + 0.02, -h + 0.21), (x - 0.11, y0 + 0.085, -h + 0.21), (x + 0.11, y0 + 0.085, -h + 0.21), (x + 0.11, y0 + 0.02, -h + 0.21)],
+                p.box((x + sx, y0 + 0.012, -h + 0.25), (0.06, 0.024, 0.07), "DarkMetal")
+        p.pipe([(x - 0.11, y0 + 0.02, -h + 0.25), (x - 0.11, y0 + 0.085, -h + 0.25), (x + 0.11, y0 + 0.085, -h + 0.25), (x + 0.11, y0 + 0.02, -h + 0.25)],
                0.017, "BareMetal", segments=12, bend=0.035)
-    # 잠금장치: 큰 덩어리 + 발광 줄
-    with p.bevel(0.025):
-        p.box((0, fy + 0.07, -h + 0.21), (0.42, 0.07, 0.15), "DarkMetal")
+    with p.bevel(0.03):
+        plate(p, (0, fy + 0.05, 0), "+Y", (0, -h + 0.11, 0), 0.42, 0.17, 0.06, 0.03, "DarkMetal")
     with p.bevel(0.002):
-        p.box((0, fy + 0.106, -h + 0.21), (0.28, 0.004, 0.022), "EmissiveCyan")
+        p.box((0, fy + 0.111, -h + 0.11), (0.26, 0.004, 0.024), "EmissiveCyan")
     for sx in (-1, 1):
-        big_bolt(p, (sx * 0.17, fy + 0.105, -h + 0.21), "+Y", size=0.012)
+        big_bolt(p, (sx * 0.17, fy + 0.11, -h + 0.11), "+Y", size=0.012)
     # 경첩 너클(문 쪽). 하우징 쪽 너클은 이 사이(x 0, ±0.4, ±0.8)에 있다.
     with p.bevel(0.01):
         for x in (-0.6, -0.2, 0.2, 0.6):
@@ -1007,10 +1081,10 @@ def make_hatch_door() -> bpy.types.Object:
         for z in (-0.35, -0.75, -1.15):
             p.box((0, -fy - 0.025, z), (w - 0.2, 0.05, 0.08), "DarkMetal")
         p.box((0, -fy - 0.02, -0.75), (0.1, 0.04, 1.1), "DarkMetal")
-    # 둘레 틀 볼트
+    # 양옆 기둥 볼트
     for sx in (-1, 1):
         for k in range(6):
-            big_bolt(p, (sx * (w / 2 - 0.075), fy + 0.035, -0.24 - k * 0.15), "+Y", size=0.011)
+            big_bolt(p, (sx * (w / 2 - 0.08), fy + 0.06, -0.26 - k * 0.17), "+Y", size=0.011)
     return p.build(bevel=0.004)
 
 
@@ -1025,7 +1099,7 @@ def make_strut_body() -> bpy.types.Object:
         p.cyl((0, 0, 0.6), 0.037, 0.045, "BareMetal", segments=24)              # 끝 캡(막대 실)
         p.cyl((0, 0, 0.22), 0.0315, 0.04, "HazardYellow", segments=24)          # 표식 띠
         p.cyl((0, 0, 0.45), 0.033, 0.02, "DarkMetal", segments=24)
-    p.pipe([(0.034, 0, 0.1), (0.05, 0, 0.13), (0.05, 0, 0.5), (0.034, 0, 0.56)], 0.007, "Rubber", segments=8, bend=0.02)  # 유압 호스
+    hose(p, [(0.034, 0, 0.1), (0.05, 0, 0.13), (0.05, 0, 0.5), (0.034, 0, 0.56)], 0.008, bend=0.02, pitch=0.014, segments=8)  # 유압 주름 호스
     return p.build(bevel=0.002)
 
 
@@ -1079,60 +1153,45 @@ def make_lever_handle() -> bpy.types.Object:
 # ───────────────────────── 함체 ─────────────────────────
 
 def make_machine_housing() -> bpy.types.Object:
-    """앞면 바닥 중앙이 원점. 몸통은 -Y(깊이 1.2), 폭 2.4, 높이 2.2. 개구부 x ±0.8, z 0.4~1.8."""
-    W, H, D = 2.4, 2.2, 1.2
+    """앞면 바닥 중앙이 원점. 몸통은 -Y. 개구부 x ±0.8, z 0.4~1.8, 경첩선 (y 0.04, z 1.8).
+    테란풍 구성(2026-12-20 3차): 어두운 골조 위에 앞 모서리를 크게 깎은 카키 외피 덩어리를 겹친다.
+    가운데 문틀 양옆에 두툼한 어깨 포드, 위에 앞으로 튀어나온 차양, 네 귀퉁이에 둥근 착지 발.
+    포드 외피는 위아래 두 덩어리로 갈라, 그 틈에 깊은 통풍 살과 발광 슬릿을 둔다.
+    해치가 열리며 지나가는 자리(|x| < 0.95, 경첩 앞 z 2.2 아래)와 조작대 자리(x < -1.34, y > 0.35)는 비워 둔다."""
     p = Part("machine_housing")
-    # 받침: 바닥 판, 두꺼운 받침대, 모서리 발판
-    with p.bevel(0.03):
-        p.box((0, -D / 2, 0.05), (W + 0.22, D + 0.22, 0.1), "DarkMetal")
-    with p.bevel(0.05):
-        p.box((0, -D / 2 - 0.01, 0.24), (W + 0.08, D + 0.06, 0.32), "Hull")
-    hazard_band(p, -0.78, 0.78, 0.24, 0.14, 0.02)
-    for sx in (-1, 1):
-        for y in (0.06, -D - 0.06):
-            with p.bevel(0.045):
-                p.box((sx * 1.28, y, 0.08), (0.34, 0.34, 0.16), "DarkMetal")
-            for bx, by in ((-0.1, -0.1), (0.1, -0.1), (-0.1, 0.1), (0.1, 0.1)):
-                big_bolt(p, (sx * 1.28 + bx, y + by, 0.16), "+Z", size=0.02)
-    # 벽과 지붕
+    # ── 받침: 모따기한 받침대, 밑 치마, 네 귀퉁이 착지 발
+    with p.bevel(0.035):
+        p.chamfer_box((0, -0.54, 0.24), (2.76, 1.52, 0.28), 0.09, "Hull", axis="X")
     with p.bevel(0.02):
-        p.box((-(W / 2 - 0.05), -D / 2, 1.2), (0.1, D, 1.6), "Hull")
-        p.box((W / 2 - 0.05, -D / 2, 1.2), (0.1, D, 1.6), "Hull")
-        p.box((0, -D + 0.05, 1.2), (W, 0.1, 1.6), "Hull")
-    with p.bevel(0.07):
-        p.box((0, -D / 2 - 0.035, 2.11), (W + 0.14, D + 0.07, 0.22), "Hull")
-    armor_panel(p, (0, -D / 2, 2.22), "+Z", W - 0.5, D - 0.4, "HullLight", t=0.04, rim=0.06, rim_h=0.02, bolt_size=0.016, bv=0.03)
-    # 모서리 기둥(굵은 장갑 기둥 4개)과 띠
+        p.box((0, -0.55, 0.055), (2.2, 1.3, 0.11), "DarkMetal")
+    hazard_band(p, -1.2, 1.2, 0.24, 0.09, 0.22, n_per_m=9)
     for sx in (-1, 1):
-        for y in (-0.02, -D + 0.02):
-            with p.bevel(0.07):
-                p.box((sx * 1.2, y, 1.21), (0.28, 0.28, 2.42), "Hull")
-            for z in (0.55, 1.35, 2.12):
-                with p.bevel(0.04):
-                    p.box((sx * 1.2, y, z), (0.32, 0.32, 0.11), "DarkMetal")
-                for bx in (-0.08, 0.08):
-                    big_bolt(p, (sx * 1.2 + bx, y + 0.16, z), "+Y", size=0.014)
-            with p.bevel(0.05):
-                p.box((sx * 1.2, y, 2.45), (0.22, 0.22, 0.08), "DarkMetal")
-    # 앞면 틀: 두꺼운 문설주와 상인방
-    with p.bevel(0.05):
-        p.box((-1.0, -0.1, 1.12), (0.4, 0.2, 1.44), "HullLight")
-        p.box((1.0, -0.1, 1.12), (0.4, 0.2, 1.44), "HullLight")
-    with p.bevel(0.06):
-        p.box((0, -0.09, 2.01), (2.2, 0.22, 0.42), "HullLight")
+        for y in (0.04, -1.18):
+            foot(p, sx * 1.36, y)
+    # ── 골조: 양옆 포드 몸통, 뒷벽, 문설주, 상인방
+    with p.bevel(0.04):
+        for sx in (-1, 1):
+            p.box((sx * 1.17, -0.62, 1.29), (0.38, 1.24, 1.82), "Hull")
+        p.box((0, -1.17, 1.29), (1.96, 0.1, 1.82), "Hull")
+    with p.bevel(0.03):
+        for sx in (-1, 1):
+            p.box((sx * 0.89, -0.115, 1.1), (0.18, 0.27, 1.44), "Hull")
+        p.box((0, -0.115, 2.015), (1.96, 0.27, 0.39), "Hull")
+    for x in (-0.86, 0.86):
+        hazard_band(p, 0.42, 1.76, x, 0.06, 0.02, vertical=True)
     for sx in (-1, 1):
-        for z in (0.95, 1.25, 1.55):
-            big_bolt(p, (sx * 1.0, 0.0, z), "+Y", size=0.016)
-        weld(p, [(sx * 0.8, 0.003, 1.8), (sx * 1.15, 0.003, 1.8)], 0.008, seed=10 + sx)
-        weld(p, [(sx * 0.8, 0.003, 0.42), (sx * 0.8, 0.003, 1.78)], 0.007, seed=20 + sx)
-    # 상인방 장갑판, 명판, 도장 글씨, 발광 줄(지붕 차양 아래)
-    armor_panel(p, (0.25, 0.02, 2.03), "+Y", 1.15, 0.2, "Hull", t=0.022, rim=0.035, rim_h=0.014, bolt_size=0.011, bv=0.02)
-    p.text("MECH BAY 07", 0.08, (0.25, 0.042, 2.03), "+Y", "Decal")
+        for z in (0.55, 1.05, 1.3, 1.6):
+            big_bolt(p, (sx * 0.95, 0.02, z), "+Y", size=0.013)
+        weld(p, [(sx * 0.8, 0.023, 1.82), (sx * 0.98, 0.023, 1.82)], 0.008, seed=10 + sx)
+    # 상인방 외피 판(경첩 너클이 지나갈 아래 13cm는 비운다) + 명판
+    with p.bevel(0.025):
+        plate(p, (0, 0.02, 0), "+Y", (0, 2.06, 0), 1.9, 0.26, 0.05, 0.03, "HullLight")
+    p.text("MECH BAY 07", 0.075, (0.3, 0.07, 2.06), "+Y", "Decal")
     with p.bevel(0.012):
-        p.box((-0.72, 0.035, 2.03), (0.38, 0.03, 0.14), "DarkMetal")
-    p.text("DANGER  MOVING PARTS", 0.022, (-0.72, 0.05, 2.03), "+Y", "HazardYellow")
-    with p.bevel(0.004):
-        p.box((0, 0.03, 2.175), (1.5, 0.02, 0.025), "EmissiveCyan")
+        plate(p, (-0.6, 0.07, 0), "+Y", (0, 2.06, 0), 0.42, 0.13, 0.02, 0.01, "DarkMetal")
+    p.text("DANGER  MOVING PARTS", 0.022, (-0.6, 0.09, 2.06), "+Y", "HazardYellow")
+    for x in (-0.9, 0.9):
+        big_bolt(p, (x, 0.07, 2.06), "+Y", size=0.013)
     # 하우징 쪽 경첩 너클과 핀
     with p.bevel(0.012):
         for x in (-0.8, -0.4, 0.0, 0.4, 0.8):
@@ -1141,97 +1200,138 @@ def make_machine_housing() -> bpy.types.Object:
             p.box((x, -0.03, 1.86), (ln, 0.08, 0.08), "DarkMetal")
     with p.bevel(0.004):
         p.cyl((0, 0.04, 1.8), 0.017, 1.74, "BareMetal", axis="X", segments=12)
-    # 틀 안쪽 테 (개구부 깊이감)
-    with p.bevel(0.015):
-        p.box((-0.83, -0.32, 1.1), (0.06, 0.5, 1.4), "DarkMetal")
-        p.box((0.83, -0.32, 1.1), (0.06, 0.5, 1.4), "DarkMetal")
-        p.box((0, -0.32, 1.83), (1.72, 0.5, 0.06), "DarkMetal")
-        p.box((0, -0.32, 0.37), (1.72, 0.5, 0.06), "DarkMetal")
-    for x in (-0.86, 0.86):
-        hazard_band(p, 0.42, 1.76, x, 0.07, 0.0, vertical=True)
-    # 네온 표지(사이버펑크): 오른쪽 앞 기둥(Blender -X = Unity 오른쪽, 조작대 쪽)
-    with p.bevel(0.004):
-        p.cyl((-1.2, 0.155, 1.0), 0.013, 0.62, "EmissiveMagenta", segments=12)
-        p.cyl((-1.2, 0.155, 1.75), 0.013, 0.62, "EmissiveMagenta", segments=12)
-    with p.bevel(0.008):
-        for z in (0.72, 1.0, 1.28, 1.47, 1.75, 2.03):
-            p.box((-1.2, 0.15, z), (0.07, 0.03, 0.035), "DarkMetal")
-    p.text("07", 0.15, (1.2, 0.14, 1.75), "+Y", "Decal")
-    # 앞면 양옆 통풍 그릴 (피스톤 아래쪽)
-    for x in (-1.0, 1.0):
-        slat_vent(p, (x, 0.0, 0.6), "+Y", 0.24, 0.3, depth=0.04)
-    # 옆면: 덧댄 장갑판, 엔진 블록 그릴, 보강 리브
+    # ── 어깨 포드 외피: 위 덩어리와 아래 덩어리, 그 사이 깊은 통풍 살과 발광 슬릿
     for sx in (-1, 1):
+        xc = sx * 1.19
+        with p.bevel(0.035):
+            plate(p, (xc, 0.0, 0), "+Y", (0, 1.58, 0), 0.42, 0.78, 0.26, 0.085, "HullLight", taper=0.01)
+            plate(p, (xc, 0.0, 0), "+Y", (0, 0.645, 0), 0.42, 0.5, 0.22, 0.07, "HullLight", taper=0.01)
+        slat_vent(p, (xc, 0.0, 1.05), "+Y", 0.34, 0.27, depth=0.07)
+        with p.bevel(0.003):
+            p.box((xc, 0.12, 1.176), (0.3, 0.1, 0.022), "EmissiveAmber" if sx > 0 else "EmissiveMagenta")
+        # 아래 덩어리 앞면: 경고 띠와 볼트
+        hazard_band(p, xc - 0.12, xc + 0.12, 0.6, 0.16, 0.22, n_per_m=17, depth=0.006)
+        for bx in (-0.09, 0.09):
+            big_bolt(p, (xc + bx, 0.22, 0.77), "+Y", size=0.012)
+            for bz in (1.32, 1.84):
+                big_bolt(p, (xc + bx, 0.26, bz), "+Y", size=0.012)
+        # 포드 바깥 옆면 장갑판(앞쪽 18cm는 비워 네온과 배관 자리를 둔다)
         facing = "+X" if sx > 0 else "-X"
-        xf = sx * W / 2
-        armor_panel(p, (xf, -0.43, 1.25), facing, 0.55, 1.1, "HullLight", t=0.04, rim=0.05, rim_h=0.018, bolt_size=0.014)
-        armor_panel(p, (xf, -0.94, 1.66), facing, 0.42, 0.52, "Hull", t=0.035, rim=0.04, rim_h=0.016, bolt_size=0.012)
-        with p.bevel(0.04):
-            p.box((xf + sx * 0.07, -0.94, 0.92), (0.14, 0.46, 0.52), "DarkMetal")
-        slat_vent(p, (xf + sx * 0.14, -0.94, 0.92), facing, 0.4, 0.44, depth=0.035)
         with p.bevel(0.025):
-            p.box((xf + sx * 0.035, -D / 2 - 0.05, 0.55), (0.07, D - 0.35, 0.08), "DarkMetal")
-        weld(p, [(xf + sx * 0.003, -0.72, 0.6), (xf + sx * 0.003, -0.72, 2.0)], 0.007, seed=30 + sx)
-    p.text("B-07", 0.17, (W / 2 + 0.058, -0.43, 1.3), "+X", "Decal")
-    p.text("NO STEP", 0.05, (-W / 2 - 0.058, -0.43, 1.72), "-X", "DecalRed")
-    # 오른쪽(Blender -X) 굵은 배관: 바닥에서 올라와 지붕 위로 꺾여 들어간다
-    for y, r in ((-0.42, 0.06), (-0.62, 0.045)):
-        x = -(W / 2 + 0.16)
-        p.pipe([(x, y, 0.1), (x, y, 2.38), (-0.85, y, 2.38), (-0.85, y, 2.24)], r, "BareMetal", segments=20, bend=0.16)
-        for z in (0.55, 1.05, 1.6):
-            with p.bevel(0.012):
-                p.box((x + 0.05, y, z), (0.14, r * 2.7, 0.06), "DarkMetal")
-        with p.bevel(0.01):
-            p.cyl((x, y, 0.14), r * 1.45, 0.07, "DarkMetal", segments=20)
-            p.cyl((x, y, 1.32), r * 1.35, 0.05, "DarkMetal", segments=20)
-        for k in range(6):
-            a = 2 * math.pi * k / 6
-            big_bolt(p, (x + r * 1.2 * math.cos(a), y + r * 1.2 * math.sin(a), 1.345), "+Z", size=0.007)
-    # 밸브 핸들
+            plate(p, (sx * 1.36, -0.68, 0), facing, (0, 1.25, 0), 1.0, 1.3, 0.06, 0.03, "HullLight")
+        for by in (-0.24, -1.12):
+            for bz in (0.66, 1.84):
+                big_bolt(p, (sx * 1.42, by, bz), facing, size=0.013)
+    # 오른쪽(Blender -X, 조작대 쪽) 포드: 큰 번호와 세로 네온관
+    p.text("07", 0.16, (-1.19, 0.26, 1.62), "+Y", "Decal")
+    with p.bevel(0.004):
+        p.cyl((-1.415, 0.09, 1.2), 0.013, 1.46, "EmissiveMagenta", segments=12)
+    with p.bevel(0.008):
+        for z in (0.55, 1.05, 1.35, 1.85):
+            p.box((-1.405, 0.09, z), (0.04, 0.07, 0.035), "DarkMetal")
+    # 왼쪽(Blender +X) 포드: 작은 표시판과 상태등
+    with p.bevel(0.01):
+        plate(p, (1.19, 0.26, 0), "+Y", (0, 1.6, 0), 0.2, 0.24, 0.02, 0.01, "DarkMetal")
+    p.text("PWR", 0.045, (1.19, 0.28, 1.65), "+Y", "Decal")
+    with p.bevel(0.002):
+        p.box((1.19, 0.281, 1.55), (0.12, 0.004, 0.018), "EmissiveCyan")
+    # ── 차양(지붕 덩어리): 앞으로 30cm 튀어나와 문틀 위를 덮는다. 밑면에 개구부 조명 줄.
+    with p.bevel(0.04):
+        p.chamfer_box((0, -0.48, 2.36), (2.92, 1.6, 0.3), 0.1, "HullLight", axis="X")
     with p.bevel(0.003):
-        p.cyl((-(W / 2 + 0.25), -0.42, 1.0), 0.013, 0.09, "BareMetal", axis="X", segments=10)
-    vx = -(W / 2 + 0.3)
+        p.box((0, 0.13, 2.202), (1.56, 0.05, 0.016), "EmissiveCyan")
+        p.box((0, 0.323, 2.335), (2.4, 0.006, 0.018), "AccentOrange")
+    for k in range(7):
+        big_bolt(p, (-1.2 + k * 0.4, 0.32, 2.385), "+Y", size=0.012)
+    # 차양 위 지휘 모듈: 깎은 덩어리 + 앞면 호박색 눈(차광 턱 아래)
+    with p.bevel(0.035):
+        plate(p, (0.15, -0.55, 2.51), "+Z", (0, 0, 0), 1.3, 0.85, 0.2, 0.07, "HullLight", taper=0.02)
+    with p.bevel(0.004):
+        p.box((0.15, -0.13, 2.585), (0.62, 0.05, 0.028), "EmissiveAmber")
+    with p.bevel(0.012):
+        p.box((0.15, -0.11, 2.62), (0.78, 0.08, 0.03), "DarkMetal")
+    # 모듈 위 배기 팬(철망 테)
+    with p.bevel(0.01):
+        p.cyl((0.35, -0.6, 2.72), 0.23, 0.03, "DarkMetal", segments=36)
+        for k in range(6):
+            p.box((0.35, -0.6, 2.74), (0.42, 0.02, 0.016), "BareMetal", rot=Matrix.Rotation(math.radians(30 * k), 4, "Z"))
+        p.cyl((0.35, -0.6, 2.75), 0.055, 0.03, "BareMetal", segments=20)
+    ring(p, (0.35, -0.6, 2.755), 0.235, 0.012, "DarkMetal")
+    # 뒤쪽 배기통 두 개, 경광등(철망), 안테나, 덕트
+    for x in (0.95, 1.18):
+        with p.bevel(0.012):
+            p.cyl((x, -1.0, 2.68), 0.08, 0.34, "DarkMetal", segments=20)
+            p.cyl((x, -1.0, 2.6), 0.095, 0.05, "Hull", segments=20)
+            p.cyl((x, -1.0, 2.86), 0.092, 0.04, "BareMetal", segments=20)
+    with p.bevel(0.015):
+        p.cyl((-0.75, -0.3, 2.55), 0.08, 0.08, "DarkMetal", segments=20)
+    with p.bevel(0.01):
+        p.cyl((-0.75, -0.3, 2.66), 0.055, 0.14, "EmissiveAmber", segments=20)
+    cage(p, (-0.75, -0.3, 2.66), 0.075, 0.15)
+    with p.bevel(0.01):
+        p.cyl((-0.75, -0.3, 2.745), 0.085, 0.02, "DarkMetal", segments=20)
+    with p.bevel(0.03):
+        p.box((-0.75, -0.95, 2.57), (0.5, 0.24, 0.12), "Hull")
+    with p.bevel(0.004):
+        p.cyl((-1.15, -1.0, 2.86), 0.013, 0.7, "BareMetal", segments=10)
+        p.cyl((-1.15, -1.0, 3.22), 0.024, 0.035, "EmissiveMagenta", segments=12)
+    # ── 왼쪽(Blender +X) 옆: 큰 원통 동력 드럼, 고리 띠, 주름 호스
+    dx, dy, dz = 1.74, -0.62, 1.05
+    with p.bevel(0.03):
+        p.cyl((dx, dy, dz), 0.3, 0.84, "HullLight", axis="Y", segments=40)
+    with p.bevel(0.012):
+        for oy in (-0.3, -0.1, 0.1, 0.3):
+            p.cyl((dx, dy + oy, dz), 0.325, 0.05, "DarkMetal", axis="Y", segments=40)
+        for oy in (-0.44, 0.44):
+            p.cyl((dx, dy + oy, dz), 0.25, 0.05, "DarkMetal", axis="Y", segments=36)
+            p.cyl((dx, dy + oy * 1.1, dz), 0.09, 0.05, "BareMetal", axis="Y", segments=24)
+        for oy in (-0.26, 0.26):
+            p.box((1.47, dy + oy, dz), (0.12, 0.1, 0.34), "DarkMetal")
+    for k in range(8):
+        a = k * math.pi / 4
+        big_bolt(p, (dx + 0.19 * math.cos(a), dy + 0.465, dz + 0.19 * math.sin(a)), "+Y", size=0.011)
+    hose(p, [(dx, -0.45, dz + 0.28), (dx, -0.45, 1.78), (1.42, -0.45, 1.86)], 0.04, bend=0.14)
+    hose(p, [(dx, -0.8, dz - 0.28), (dx, -0.8, 0.5), (1.38, -0.8, 0.28)], 0.035, bend=0.12)
+    p.text("B-07", 0.15, (1.42, -0.72, 1.58), "+X", "Decal")
+    # ── 오른쪽(Blender -X) 옆: 굵은 배관(바닥에서 차양 위로), 주름 호스, 밸브, 바닥 케이블 접속함
+    x = -1.53
+    p.pipe([(x, -0.42, 0.02), (x, -0.42, 2.64), (-1.1, -0.42, 2.64), (-1.1, -0.42, 2.5)], 0.06, "BareMetal", segments=20, bend=0.16)
+    for z in (0.55, 1.05, 1.6):
+        with p.bevel(0.012):
+            p.box((x + 0.06, -0.42, z), (0.12, 0.16, 0.06), "DarkMetal")
+    with p.bevel(0.01):
+        p.cyl((x, -0.42, 0.06), 0.087, 0.07, "DarkMetal", segments=20)
+        p.cyl((x, -0.42, 1.32), 0.081, 0.05, "DarkMetal", segments=20)
+    for k in range(6):
+        a = 2 * math.pi * k / 6
+        big_bolt(p, (x + 0.072 * math.cos(a), -0.42 + 0.072 * math.sin(a), 1.345), "+Z", size=0.007)
+    hose(p, [(x, -0.66, 0.02), (x, -0.66, 2.58), (-1.2, -0.66, 2.58), (-1.2, -0.66, 2.5)], 0.045, bend=0.16)
+    with p.bevel(0.003):
+        p.cyl((x - 0.09, -0.42, 1.0), 0.013, 0.09, "BareMetal", axis="X", segments=10)
+    vx = x - 0.14
     ring(p, (vx, -0.42, 1.0), 0.08, 0.013, "AccentOrange", facing="-X")
     with p.bevel(0.003):
         for k in range(3):
             a = 2 * math.pi * k / 3
             p.box((vx, -0.42 + 0.04 * math.cos(a), 1.0 + 0.04 * math.sin(a)), (0.014, 0.08, 0.014), "AccentOrange",
                   rot=Matrix.Rotation(a, 4, "X"))
-    # 바닥 케이블 접속함(bay_floor의 케이블이 여기로 들어온다)
     with p.bevel(0.02):
-        p.box((-(W / 2 + 0.08), -0.25, 0.32), (0.12, 0.14, 0.16), "DarkMetal")
-    # 왼쪽(Blender +X) 늘어진 케이블 묶음과 접속함
-    jb = Vector((W / 2 + 0.13, -0.78, 1.98))
-    with p.bevel(0.035):
-        p.box(tuple(jb), (0.16, 0.26, 0.22), "DarkMetal")
-        p.box((W / 2 + 0.12, -0.33, 0.3), (0.14, 0.2, 0.16), "DarkMetal")
-    for k in range(4):
-        dy = -0.06 + k * 0.04
-        p.cable((jb.x + 0.03, jb.y + dy, jb.z - 0.11), (W / 2 + 0.15, -0.33 + dy * 0.5, 0.38), 0.12 + 0.05 * k, 0.013, "Rubber")
-    p.cable((W / 2 + 0.18, -0.68, 2.05), (W / 2 + 0.18, -0.2, 2.05), 0.2, 0.011, "Rubber")
-    # 지붕 장비: 배기 유닛(팬 + 철망), 경광등(철망), 안테나, 덕트
-    with p.bevel(0.05):
-        p.box((0.5, -0.62, 2.36), (0.8, 0.66, 0.24), "DarkMetal")
-    with p.bevel(0.01):
-        p.cyl((0.5, -0.62, 2.48), 0.26, 0.03, "Hull", segments=36)
-        for k in range(6):
-            p.box((0.5, -0.62, 2.5), (0.5, 0.02, 0.016), "BareMetal", rot=Matrix.Rotation(math.radians(30 * k), 4, "Z"))
-        p.cyl((0.5, -0.62, 2.51), 0.06, 0.03, "BareMetal", segments=20)
-    ring(p, (0.5, -0.62, 2.52), 0.27, 0.01, "DarkMetal")
+        p.box((-1.44, -0.25, 0.3), (0.12, 0.16, 0.16), "DarkMetal")
+    p.text("NO STEP", 0.05, (-1.42, -0.95, 1.5), "-X", "DecalRed")
+    # ── 뒷면 보강 리브
+    with p.bevel(0.02):
+        for x in (-0.6, 0.0, 0.6):
+            p.box((x, -1.25, 1.3), (0.1, 0.06, 1.6), "DarkMetal")
+    # ── 내부: 터널 테, 옆벽, 천장, 뒷벽 장갑판, 배관, 조명
     with p.bevel(0.015):
-        p.cyl((-0.35, -0.25, 2.3), 0.08, 0.08, "DarkMetal", segments=20)
+        p.box((-0.83, -0.32, 1.1), (0.06, 0.5, 1.4), "DarkMetal")
+        p.box((0.83, -0.32, 1.1), (0.06, 0.5, 1.4), "DarkMetal")
+        p.box((0, -0.32, 1.83), (1.72, 0.5, 0.06), "DarkMetal")
+        p.box((0, -0.32, 0.37), (1.72, 0.5, 0.06), "DarkMetal")
     with p.bevel(0.01):
-        p.cyl((-0.35, -0.25, 2.41), 0.055, 0.14, "EmissiveAmber", segments=20)
-    cage(p, (-0.35, -0.25, 2.41), 0.075, 0.15)
-    with p.bevel(0.01):
-        p.cyl((-0.35, -0.25, 2.495), 0.085, 0.02, "DarkMetal", segments=20)
-    with p.bevel(0.03):
-        p.box((-0.55, -0.92, 2.3), (0.6, 0.22, 0.12), "Hull")
-    with p.bevel(0.004):
-        p.cyl((-0.95, -1.0, 2.6), 0.013, 0.7, "BareMetal", segments=10)
-        p.cyl((-0.95, -1.0, 2.96), 0.024, 0.035, "EmissiveMagenta", segments=12)
-    # 내부: 뒷벽 장갑판, 배관, 조명
-    with p.bevel(0.01):
+        for sx in (-1, 1):
+            p.box((sx * 0.92, -0.84, 1.1), (0.12, 0.56, 1.46), "DarkMetal")
+        p.box((0, -0.84, 1.86), (1.84, 0.56, 0.06), "DarkMetal")
         p.box((0, -1.09, 1.1), (1.6, 0.02, 1.4), "DarkMetal")
     for x in (-0.4, 0.4):
         armor_panel(p, (x, -1.08, 1.1), "+Y", 0.74, 1.3, "DarkMetal", t=0.015, rim=0.04, rim_h=0.01, bolt_size=0.01, bv=0.008)
@@ -1249,34 +1349,43 @@ def make_machine_housing() -> bpy.types.Object:
 
 
 def make_control_console() -> bpy.types.Object:
-    """앞면 바닥 중앙이 원점. 몸통은 -Y(깊이 0.5), 폭 0.7. 레버 데크 윗면 z = 1.0."""
+    """앞면 바닥 중앙이 원점. 몸통은 -Y(깊이 0.5), 폭 0.7. 레버 데크 윗면 z = 1.0.
+    함체와 같은 말투: 어두운 골조 + 앞 모서리를 깎은 카키 외피, 외피 사이 통풍 살과 호박색 슬릿, 주름 호스."""
     p = Part("control_console")
     W, D = 0.7, 0.5
     with p.bevel(0.03):
-        p.box((0, -D / 2, 0.05), (W + 0.12, D + 0.12, 0.1), "DarkMetal")    # 발판
+        p.chamfer_box((0, -D / 2, 0.06), (W + 0.16, D + 0.16, 0.12), 0.04, "DarkMetal", axis="X")   # 발판
     with p.bevel(0.03):
-        p.box((0, -D / 2 - 0.02, 0.52), (W - 0.1, D - 0.06, 0.84), "Hull")  # 몸통
-    # 앞면 비스듬한 장갑(아래가 앞으로 나온 쐐기) + 볼트 + 경고 띠
+        p.box((0, -D / 2 - 0.02, 0.54), (W - 0.1, D - 0.06, 0.84), "Hull")  # 골조
+    # 앞면 외피 두 덩어리와 그 사이 통풍 살, 슬릿
     with p.bevel(0.025):
-        p.prism([(-0.02, 0.12), (0.045, 0.12), (0.01, 0.88), (-0.05, 0.88)], -(W / 2 - 0.06), W / 2 - 0.06, "HullLight", plane="YZ")
-    slat_vent(p, (0, 0.03, 0.42), "+Y", W - 0.34, 0.22, depth=0.035)
-    hazard_band(p, -W / 2 + 0.06, W / 2 - 0.06, 0.18, 0.07, 0.04)
-    for x in (-0.26, 0.26):
-        for z in (0.3, 0.75):
-            big_bolt(p, (x, 0.045 - (z - 0.12) * 0.035 / 0.76, z), "+Y", size=0.012)
-    # 옆 장갑 볼
+        plate(p, (0, -0.02, 0), "+Y", (0, 0.32, 0), W - 0.1, 0.34, 0.1, 0.04, "HullLight")
+        plate(p, (0, -0.02, 0), "+Y", (0, 0.78, 0), W - 0.1, 0.32, 0.1, 0.04, "HullLight")
+    slat_vent(p, (0, -0.02, 0.555), "+Y", W - 0.2, 0.13, depth=0.05)
+    with p.bevel(0.003):
+        p.box((0, 0.045, 0.611), (W - 0.26, 0.07, 0.016), "EmissiveAmber")
+    hazard_band(p, -0.24, 0.24, 0.27, 0.1, 0.08, n_per_m=12, depth=0.006)
+    for x in (-0.23, 0.23):
+        big_bolt(p, (x, 0.08, 0.7), "+Y", size=0.012)
+        big_bolt(p, (x, 0.08, 0.4), "+Y", size=0.012)
+    p.text("BAY-07 CTRL", 0.032, (0, 0.08, 0.85), "+Y", "Decal")
+    # 옆 볼: 두툼한 외피 + 덧댄 어두운 판
     for sx in (-1, 1):
         facing = "+X" if sx > 0 else "-X"
-        with p.bevel(0.04):
-            p.box((sx * (W / 2 - 0.01), -D / 2, 0.53), (0.09, D + 0.06, 0.96), "HullLight")
-        armor_panel(p, (sx * (W / 2 + 0.035), -D / 2, 0.5), facing, D - 0.06, 0.6, "Hull", t=0.02, rim=0.035, rim_h=0.012, bolt_size=0.01, bv=0.015)
+        with p.bevel(0.035):
+            plate(p, (sx * 0.3, -D / 2, 0), facing, (0, 0.54, 0), D + 0.04, 0.88, 0.1, 0.05, "HullLight")
+        with p.bevel(0.01):
+            plate(p, (sx * 0.4, -D / 2, 0), facing, (0, 0.5, 0), 0.3, 0.42, 0.016, 0.008, "DarkMetal")
+        for by in (-0.13, 0.13):
+            for bz in (0.33, 0.67):
+                big_bolt(p, (sx * 0.416, -D / 2 + by, bz), facing, size=0.01)
     # 데크와 앞 범퍼
     with p.bevel(0.025):
-        p.box((0, -D / 2, 0.96), (W, D, 0.08), "Hull")
-    p.pipe([(-(W / 2 - 0.05), 0.035, 0.955), ((W / 2 - 0.05), 0.035, 0.955)], 0.03, "Rubber", segments=14)
+        p.box((0, -D / 2, 0.96), (W + 0.06, D + 0.04, 0.08), "Hull")
+    p.pipe([(-(W / 2 - 0.02), 0.05, 0.97), ((W / 2 - 0.02), 0.05, 0.97)], 0.028, "Rubber", segments=14)
     # 옆 보호 난간(관)
     for sx in (-1, 1):
-        x = sx * (W / 2 - 0.02)
+        x = sx * (W / 2 - 0.0)
         p.pipe([(x, 0.0, 1.0), (x, 0.0, 1.12), (x, -0.32, 1.12), (x, -0.32, 1.0)], 0.016, "BareMetal", segments=12, bend=0.05)
     # 뒤 계기판(윗부분이 뒤로 15도 기운 판): 판 좌표계에서 부품을 배치한다.
     tilt = Matrix.Rotation(math.radians(15), 4, "X")
@@ -1285,12 +1394,12 @@ def make_control_console() -> bpy.types.Object:
     def on_panel(local, size, mat):
         p.box(origin + tilt.to_3x3() @ Vector(local), size, mat, rot=tilt)
 
-    with p.bevel(0.03):
-        on_panel((0, 0, 0), (W, 0.08, 0.54), "Hull")
-    with p.bevel(0.018):
-        on_panel((0, 0.045, 0.07), (0.4, 0.03, 0.3), "DarkMetal")   # 두꺼운 화면 테
+    with p.bevel(0.035):
+        on_panel((0, 0, 0), (W, 0.08, 0.54), "HullLight")
+    with p.bevel(0.02):
+        on_panel((0, 0.045, 0.07), (0.42, 0.035, 0.32), "DarkMetal")   # 두꺼운 화면 테
     with p.bevel(0.002):
-        on_panel((0, 0.058, 0.07), (0.32, 0.006, 0.22), "Screen")
+        on_panel((0, 0.062, 0.07), (0.32, 0.006, 0.22), "Screen")
         on_panel((0, 0.042, 0.255), (W - 0.06, 0.008, 0.016), "EmissiveMagenta")   # 네온 줄
     with p.bevel(0.02):
         on_panel((0, -0.06, 0.0), (W - 0.12, 0.04, 0.42), "DarkMetal")   # 뒤판 보강
@@ -1308,10 +1417,9 @@ def make_control_console() -> bpy.types.Object:
             for j in range(4):
                 p.box((-0.02 + i * 0.04, -0.08 - j * 0.045, 1.006), (0.032, 0.036, 0.014), "HullLight" if (i + j) % 3 else "AccentOrange")
         p.box((0, -0.03, 1.002), (W - 0.1, 0.004, 0.003), "EmissiveCyan")
-    p.text("BAY-07 CTRL", 0.032, (0, 0.013, 0.83), "+Y", "Decal")
-    # 뒤로 빠지는 케이블(바닥 케이블과 이어진다)
+    # 뒤로 빠지는 주름 호스(바닥 케이블과 이어진다)
     for k, x in enumerate((-0.12, 0.0, 0.12)):
-        p.pipe([(x, -D + 0.03, 0.7), (x, -D - 0.04, 0.62), (x, -D - 0.05, 0.05)], 0.017 - k * 0.002, "Rubber", segments=10, bend=0.06)
+        hose(p, [(x, -D + 0.03, 0.7), (x, -D - 0.04, 0.62), (x, -D - 0.05, 0.05)], 0.019 - k * 0.002, bend=0.06, pitch=0.022, segments=10)
     return p.build(bevel=0.004)
 
 
@@ -1346,7 +1454,7 @@ def make_bay_floor() -> bpy.types.Object:
     for k, x in enumerate((-1.63, -1.75, -1.87)):
         r = 0.017 - k * 0.002
         z = top + r
-        xe = -1.27 - k * 0.03
+        xe = -1.41 - k * 0.03
         p.pipe([(x, 0.32, z), (x, -0.2 - k * 0.02, z), (xe, -0.25, z), (xe, -0.25, 0.3)], r, "Rubber", segments=10, bend=0.12)
     with p.bevel(0.015):
         p.prism([(-0.15, top), (-0.06, top + 0.045), (0.06, top + 0.045), (0.15, top)], -1.97, -1.5, "HazardBlack", plane="YZ",
