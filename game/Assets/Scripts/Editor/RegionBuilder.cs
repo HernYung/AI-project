@@ -23,15 +23,15 @@ namespace RPG.EditorTools
         private const string Root = "Assets/World/Region01";
         private const string Props = "Assets/World/Props";
         private const string ScenePath = "Assets/Scenes/Region01.unity";
-        private static readonly string[] Layers = { "Ground037", "Ground067", "Rock030", "Snow006", "Gravel022", "Ground048" };
-        private static readonly Vector4[] LayerTint = { new Vector4(0.70f, 0.68f, 0.52f, 1f), new Vector4(0.80f, 0.82f, 0.84f, 1f), Vector4.one, Vector4.one, new Vector4(0.80f, 0.80f, 0.78f, 1f), new Vector4(1f, 0.42f, 0.48f, 1f) };
-        private static readonly float[] LayerTile = { 3.5f, 4f, 9f, 6f, 3f, 5f };
-        private static readonly Color HazeColor = new Color(0.60f, 0.66f, 0.71f);
+        private static readonly string[] Layers = { "Ground109", "Ground080", "Rock061", "Snow006", "Gravel022", "Ground048", "Ground110", "Ground037" };
+        private static readonly Vector4[] LayerTint = { new Vector4(0.98f, 0.90f, 0.82f, 1f), new Vector4(0.80f, 0.74f, 0.67f, 1f), new Vector4(1f, 0.93f, 0.87f, 1f), Vector4.one, new Vector4(0.82f, 0.76f, 0.68f, 1f), new Vector4(1f, 0.42f, 0.48f, 1f), new Vector4(0.42f, 0.37f, 0.34f, 1f), new Vector4(0.70f, 0.68f, 0.52f, 1f) };
+        private static readonly float[] LayerTile = { 4f, 5f, 11f, 6f, 3f, 5f, 3f, 3.5f };
+        private static readonly Color HazeColor = new Color(0.74f, 0.68f, 0.60f);
 
         [Serializable]
         private class Region
         {
-            public float size, hmax, water; public int heightRes, splatRes; public float[] lake; public Site[] sites;
+            public float size, hmax, water; public int heightRes, splatRes; public float[] lake, crash; public Site[] sites;
             public Vector3 At(string n) { Site s = sites.First(q => q.name == n); return new Vector3(s.x, Ground(s.x, s.z), s.z); }
         }
 
@@ -119,7 +119,7 @@ namespace RPG.EditorTools
             mat.SetTexture("_BumpMap", Tex($"{dir}/{name}_normal.png")); mat.EnableKeyword("_NORMALMAP");
             mat.SetTexture("_MetallicGlossMap", Tex($"{dir}/{name}_metallic.png")); mat.EnableKeyword("_METALLICSPECGLOSSMAP");
             mat.SetFloat("_Smoothness", doubleSided ? 0.35f : 0.8f);
-            if (name == "boulder") mat.SetColor("_BaseColor", new Color(0.58f, 0.57f, 0.54f));
+            if (name == "boulder") mat.SetColor("_BaseColor", new Color(0.68f, 0.57f, 0.47f));
             if (doubleSided) { mat.SetFloat("_Cull", 0f); mat.doubleSidedGI = true; }
             Save(mat, $"{dir}/M_{name}.mat");
 
@@ -187,6 +187,21 @@ namespace RPG.EditorTools
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{dir}/fir_{key}.prefab"); UnityEngine.Object.DestroyImmediate(root); return prefab;
         }
 
+        /// <summary>Poly Haven 황무지 식물(CC0). 재질 한 장, LOD 셋.</summary>
+        private static GameObject PlantPrefab(string name)
+        {
+            string dir = $"{Props}/{name}", fbx = $"{dir}/{name}.fbx"; var mi = (ModelImporter)AssetImporter.GetAtPath(fbx); mi.importAnimation = false; mi.animationType = ModelImporterAnimationType.None; mi.materialImportMode = ModelImporterMaterialImportMode.None; mi.SaveAndReimport();
+            var mat = Lit($"{dir}/M_{name}.mat", Tex($"{dir}/{name}_color.png"), Tex($"{dir}/{name}_normal.png"), 0.2f, false, new Color(1.1f, 1f, 0.88f)); mat.SetFloat("_Cull", 0f); mat.doubleSidedGI = true;
+            var root = new GameObject(name); var meshes = AssetDatabase.LoadAllAssetsAtPath(fbx).OfType<Mesh>().ToArray(); var lods = new LOD[3]; float[] cut = { 0.22f, 0.06f, 0.006f };
+            for (int i = 0; i < 3; i++)
+            {
+                var part = new GameObject($"LOD{i}"); part.transform.SetParent(root.transform, false); Mesh mesh = meshes.First(m => m.name.EndsWith($"LOD{i}")); part.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var r = part.AddComponent<MeshRenderer>(); r.sharedMaterials = Enumerable.Repeat(mat, mesh.subMeshCount).ToArray(); lods[i] = new LOD(cut[i], new Renderer[] { r });
+            }
+            var g = root.AddComponent<LODGroup>(); g.SetLODs(lods); g.RecalculateBounds(); var c = root.AddComponent<CapsuleCollider>(); c.radius = 0.2f; c.height = 1.8f; c.center = Vector3.up * 0.9f;
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{dir}/{name}.prefab"); UnityEngine.Object.DestroyImmediate(root); return prefab;
+        }
+
         // ---------- 땅 ----------
         private static void CreateTerrain()
         {
@@ -205,7 +220,7 @@ namespace RPG.EditorTools
             {
                 diffuseTexture = Tex($"Assets/World/Ground/{name}_color.jpg"), normalMapTexture = Tex($"Assets/World/Ground/{name}_normal.jpg"),
                 tileSize = Vector2.one * LayerTile[i], smoothness = i == 3 ? 0.35f : 0.1f, metallic = 0f, normalScale = 1.1f,
-                diffuseRemapMax = LayerTint[i] // 마지막(5)은 외계 종족이 물들인 땅
+                diffuseRemapMax = LayerTint[i] // 5는 외계 종족이 물들인 땅
             }, $"Assets/World/Ground/{(i == 5 ? "Blight" : name)}.terrainlayer")).ToArray();
 
             int s = info.splatRes, L = Layers.Length;
@@ -223,8 +238,11 @@ namespace RPG.EditorTools
             var rock = PropPrefab("boulder", new[] { 0.25f, 0.08f, 0.008f }, false, (go, b) =>
             { var c = go.AddComponent<CapsuleCollider>(); c.radius = b.extents.x * 0.8f; c.height = b.size.y; c.center = b.center; });
             data.treePrototypes = new[] { new TreePrototype { prefab = firA }, new TreePrototype { prefab = rock }, new TreePrototype { prefab = firC } };
+            var protos = data.treePrototypes.ToList();
+            foreach (string plant in new[] { "quiver", "deadtrunk" }) protos.Add(new TreePrototype { prefab = PlantPrefab(plant) });
+            data.treePrototypes = protos.ToArray();
             var inst = new List<TreeInstance>();
-            foreach (var (file, proto) in new[] { ("trees", 0), ("rocks", 1) })
+            foreach (var (file, proto) in new[] { ("trees", 0), ("rocks", 1), ("quiver", 3), ("dead", 4) })
             {
                 float[] f = Floats(file);
                 for (int i = 0; i < f.Length; i += 4)
@@ -239,7 +257,7 @@ namespace RPG.EditorTools
             int d = data.detailResolution; var map = new int[d, d]; var rnd = new System.Random(3);
             for (int z = 0; z < d; z++) for (int x = 0; x < d; x++)
             {
-                float g = w[z * s / d, x * s / d, 0];
+                float g = w[z * s / d, x * s / d, 7];
                 if (g > 0.5f && rnd.NextDouble() < g) map[z, x] = 3 + rnd.Next(5);
             }
             data.SetDetailLayer(0, 0, 0, map);
@@ -355,8 +373,86 @@ namespace RPG.EditorTools
                 var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab); go.transform.SetPositionAndRotation(new Vector3(x, Ground(x, z), z), Quaternion.Euler(0, yaw, 0)); go.transform.localScale = Vector3.one * scale;
             }
             Vector3 b0 = info.At("base"), sp = info.At("spire");
-            PlaceHab(b0.x - 16, b0.z + 4, 340, true); PlaceHab(b0.x + 7, b0.z + 17, 10, false); PlaceHab(b0.x + 23, b0.z - 8, 70, false);
+            PlaceCrash(b0, info.At("relay"));
             Put(spire, sp.x, sp.z, 25, 1f);
+        }
+
+        private static readonly Dictionary<string, GameObject> crashParts = new Dictionary<string, GameObject>();
+
+        /// <summary>불시착 지점: 우주선은 고랑 끝에 코를 박고 멈췄고, 뒷동강은 고랑 밖으로 튕겨 나갔다. 캡슐 하나가 첫 거처다.</summary>
+        private static void PlaceCrash(Vector3 b0, Vector3 relay)
+        {
+            var ahead = new Vector3(info.crash[0], 0, info.crash[1]); var right = new Vector3(ahead.z, 0, -ahead.x); // 미끄러진 방향과 그 오른쪽
+            float tower = Mathf.Sign(Vector3.Dot(relay - b0, right)); float yaw = Quaternion.LookRotation(-ahead).eulerAngles.y; // FBX의 앞(+Y)은 Unity에서 -Z
+            Vector3 P(float along, float side) { Vector3 p = b0 + ahead * along + right * side; p.y = Ground(p.x, p.z); return p; }
+            Transform Put(string name, float along, float side, float turn, float pitch, float roll, float sink)
+            {
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(CrashPart(name)); go.transform.SetPositionAndRotation(P(along, side) + Vector3.down * sink, Quaternion.Euler(0, yaw + turn, 0) * Quaternion.Euler(pitch, 0, roll)); return go.transform;
+            }
+            Transform front = Put("ShipFront", 0, 0, 0, 0, 4, 0.2f), rear = Put("ShipRear", -17, -tower * 10, -tower * 32, 3, tower * 13, 0.7f);
+            Put("DebrisWing", -9, tower * 10, 50, 8, 12, 0.1f);
+            var rnd = new System.Random(11); float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
+            for (int i = 0; i < 22; i++) Put($"DebrisPanel{i % 4}", -R(6, 120), R(2f, 13f) * (i % 2 * 2 - 1), R(0, 360), R(-14, 14), R(-14, 14), 0.02f);
+            foreach (var (a, s, r) in new[] { (-6f, 5.4f, 20f), (-7.6f, 6.1f, 64f), (-13f, 8f, 130f), (-31f, -5f, 10f) }) Put("Crate", a, s * tower, r, R(-6, 6), R(-6, 6), 0.06f);
+            foreach (var (a, s, r) in new[] { (-10f, -4.6f, 88f), (-15f, 4.4f, 84f), (-44f, 7f, 0f) }) Put("Tank", a, s * tower, r * 2, r, 0, r > 1 ? -0.42f : 0.1f);
+
+            // 부서진 바닥에서 땅으로 내려가는 판
+            Vector3 hi = front.TransformPoint(new Vector3(0, 0.86f, 0.2f)), lo = hi + front.forward * 4.2f; lo.y = Ground(lo.x, lo.z) - 0.05f;
+            var plank = GameObject.CreatePrimitive(PrimitiveType.Cube); plank.name = "FloorPlank"; plank.transform.SetPositionAndRotation((hi + lo) / 2, Quaternion.LookRotation(lo - hi, front.up)); plank.transform.localScale = new Vector3(2.4f, 0.09f, (lo - hi).magnitude); plank.GetComponent<MeshRenderer>().sharedMaterial = CrashMaterial("DarkMetal");
+            var cabin = new GameObject("Cabin Light").AddComponent<Light>(); cabin.transform.position = front.TransformPoint(new Vector3(0, 4.3f, -3.6f)); cabin.type = LightType.Point; cabin.color = new Color(1f, 0.62f, 0.3f); cabin.intensity = 9f; cabin.range = 9f;
+            Smoke("Smoke Front", front.TransformPoint(new Vector3(1.6f, 5.1f, 1.0f)), 0.7f); Smoke("Smoke Rear", rear.TransformPoint(new Vector3(0, 4.6f, 5f)), 1.2f);
+
+            Vector3 h = P(-24, tower * 19); PlaceHab(h.x, h.z, Quaternion.LookRotation(h - P(-8, 0)).eulerAngles.y, false); // 문(-Z)이 우주선을 향한다
+            var mast = (GameObject)PrefabUtility.InstantiatePrefab(CrashPart("RelayTower")); mast.transform.SetPositionAndRotation(relay + Vector3.down * 0.1f, Quaternion.Euler(0, 30, 0));
+        }
+
+        private static Material CrashMaterial(string name)
+        {
+            string dir = $"{Props}/crash", path = $"{dir}/M_{name}.mat"; if (!name.StartsWith("Ship")) return AssetDatabase.LoadAssetAtPath<Material>($"Assets/Materials/Prototype/M_{name}.mat") ?? Plain(path, name);
+            var ready = AssetDatabase.LoadAssetAtPath<Material>(path); if (ready != null && crashParts.Count > 0) return ready;
+            var tint = name == "ShipPaint" ? new Color(0.64f, 0.59f, 0.49f) : name == "ShipBurnt" ? new Color(0.75f, 0.72f, 0.70f) : new Color(0.9f, 0.85f, 0.8f);
+            var m = Lit(path, Tex($"{dir}/{name}_color.jpg"), Tex($"{dir}/{name}_normal.jpg"), 0.8f, false, tint); m.SetTexture("_MetallicGlossMap", Tex($"{dir}/{name}_metallic.png")); m.EnableKeyword("_METALLICSPECGLOSSMAP"); return m;
+        }
+
+        private static Material Plain(string path, string name)
+        {
+            var ready = AssetDatabase.LoadAssetAtPath<Material>(path); if (ready != null) return ready;
+            if (name == "Glass") { var g = Lit(path, null, null, 0.95f, false, new Color(0.03f, 0.045f, 0.05f)); g.SetFloat("_Metallic", 0.4f); return g; }
+            if (name == "EmissiveRed") { var e = Lit(path, null, null, 0.4f, false, new Color(0.6f, 0.04f, 0.03f)); e.EnableKeyword("_EMISSION"); e.SetColor("_EmissionColor", new Color(9f, 0.5f, 0.3f)); e.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; return e; }
+            throw new FileNotFoundException($"재질 없음: {name}");
+        }
+
+        private static GameObject CrashPart(string name)
+        {
+            if (crashParts.TryGetValue(name, out var done)) return done;
+            string fbx = $"{Props}/crash/crash.fbx";
+            if (crashParts.Count == 0) { var mi = (ModelImporter)AssetImporter.GetAtPath(fbx); mi.importAnimation = false; mi.animationType = ModelImporterAnimationType.None; mi.SaveAndReimport(); }
+            MeshRenderer from = AssetDatabase.LoadAssetAtPath<GameObject>(fbx).GetComponentsInChildren<MeshRenderer>(true).First(r => r.name == name); Mesh mesh = from.GetComponent<MeshFilter>().sharedMesh;
+            var go = new GameObject(name); go.AddComponent<MeshFilter>().sharedMesh = mesh; go.AddComponent<MeshRenderer>().sharedMaterials = from.sharedMaterials.Select(m => CrashMaterial(m.name)).ToArray(); go.AddComponent<MeshCollider>().sharedMesh = mesh;
+            var prefab = PrefabUtility.SaveAsPrefabAsset(go, $"{Props}/crash/{name}.prefab"); UnityEngine.Object.DestroyImmediate(go); return crashParts[name] = prefab;
+        }
+
+        private static void Smoke(string name, Vector3 at, float size)
+        {
+            string texPath = $"{Props}/crash/Smoke.asset", matPath = $"{Props}/crash/M_Smoke.mat"; var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null)
+            {
+                const int n = 128; var t = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
+                for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
+                {
+                    float r = new Vector2(x - 63.5f, y - 63.5f).magnitude / 63.5f, q = Mathf.PerlinNoise(x * 0.045f, y * 0.045f) * 0.65f + Mathf.PerlinNoise(x * 0.11f + 9, y * 0.11f) * 0.35f;
+                    t.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01((1 - r) * 1.5f) * Mathf.Clamp01(q * 1.7f - 0.25f)));
+                }
+                t.Apply(); Save(t, texPath); mat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit")); mat.SetTexture("_BaseMap", t); mat.SetFloat("_Surface", 1f); mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha); mat.SetFloat("_ZWrite", 0f);
+                mat.SetOverrideTag("RenderType", "Transparent"); mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); mat.renderQueue = (int)RenderQueue.Transparent; Save(mat, matPath);
+            }
+            var ps = new GameObject(name).AddComponent<ParticleSystem>(); ps.transform.SetPositionAndRotation(at, Quaternion.Euler(-90, 0, 0));
+            var m = ps.main; m.startLifetime = new ParticleSystem.MinMaxCurve(9f, 14f); m.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 2.2f); m.startSize = new ParticleSystem.MinMaxCurve(size, size * 2f); m.startRotation = new ParticleSystem.MinMaxCurve(0, 6.28f); m.startColor = new ParticleSystem.MinMaxGradient(new Color(0.07f, 0.06f, 0.055f, 0.55f), new Color(0.17f, 0.15f, 0.135f, 0.45f)); m.simulationSpace = ParticleSystemSimulationSpace.World; m.maxParticles = 160; m.prewarm = true;
+            var e = ps.emission; e.rateOverTime = 8f; var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 9f; sh.radius = size * 0.4f;
+            var f = ps.forceOverLifetime; f.enabled = true; f.space = ParticleSystemSimulationSpace.World; f.x = 0.16f; f.y = 0.04f; f.z = 0.07f; // 바람
+            var g = ps.sizeOverLifetime; g.enabled = true; g.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 0.5f, 1, 4.5f)); var ro = ps.rotationOverLifetime; ro.enabled = true; ro.z = new ParticleSystem.MinMaxCurve(-0.15f, 0.15f);
+            var col = ps.colorOverLifetime; col.enabled = true; var gr = new Gradient(); gr.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.08f), new GradientAlphaKey(0.5f, 0.5f), new GradientAlphaKey(0, 1) }); col.color = gr;
+            var rr = ps.GetComponent<ParticleSystemRenderer>(); rr.sharedMaterial = mat; rr.shadowCastingMode = ShadowCastingMode.Off; rr.maxParticleSize = 2f;
         }
 
         private static GameObject habPrefab;
@@ -416,8 +512,9 @@ namespace RPG.EditorTools
 
         private static void CreatePlayer()
         {
-            float x = info.At("base").x - 2, z = info.At("base").z - 22;
-            var player = new GameObject("Player"); player.transform.SetPositionAndRotation(new Vector3(x, Ground(x, z) + 0.1f, z), Quaternion.Euler(0, -20, 0));
+            Transform ship = GameObject.Find("ShipFront").transform; Vector3 at = ship.TransformPoint(new Vector3(0, 1.0f, -3.5f)); // 우주선 안에서 깨어난다. 부서진 구멍을 본다
+            Vector3 look = Vector3.Slerp(ship.forward, (info.At("relay") - at).normalized, 0.4f);
+            var player = new GameObject("Player"); player.transform.SetPositionAndRotation(at, Quaternion.Euler(0, Quaternion.LookRotation(look).eulerAngles.y, 0));
             player.AddComponent<Interactor>();
             var c = player.AddComponent<CharacterController>(); c.height = 1.8f; c.radius = 0.35f; c.center = new Vector3(0, 0.9f, 0); c.stepOffset = 0.35f; c.slopeLimit = 48f;
             var pivot = new GameObject("CameraPivot") { tag = "MainCamera" }; pivot.transform.SetParent(player.transform, false); pivot.transform.localPosition = new Vector3(0, 1.65f, 0);
@@ -433,12 +530,12 @@ namespace RPG.EditorTools
 
         private static void CreateSky()
         {
-            // Poly Haven 하늘(CC0). 사진 속 해 위치(u 0.5997, 고도 37.9도)에 맞춰 방향광을 둔다.
+            // Poly Haven 하늘(CC0)을 tools/world/make_sky.py로 외계 하늘로 바꾼 것. 사진 속 해 위치(u 0.5997, 고도 37.9도)에 맞춰 방향광을 둔다.
             float lon = (0.5f - 0.5997f) * 2f * Mathf.PI, el = 37.9f * Mathf.Deg2Rad;
             var toSun = new Vector3(Mathf.Cos(lon) * Mathf.Cos(el), Mathf.Sin(el), Mathf.Sin(lon) * Mathf.Cos(el));
-            var sun = new GameObject("Sun").AddComponent<Light>(); sun.type = LightType.Directional; sun.color = new Color(1f, 0.93f, 0.82f); sun.intensity = 2.1f; sun.shadows = LightShadows.Soft; sun.shadowStrength = 0.95f;
+            var sun = new GameObject("Sun").AddComponent<Light>(); sun.type = LightType.Directional; sun.color = new Color(1f, 0.88f, 0.73f); sun.intensity = 2.1f; sun.shadows = LightShadows.Soft; sun.shadowStrength = 0.95f;
             sun.transform.rotation = Quaternion.LookRotation(-toSun);
-            Texture2D hdr = Tex("Assets/World/Sky/kloofendal_38d_partly_cloudy_puresky_4k.hdr");
+            Texture2D hdr = Tex("Assets/World/Sky/region01_sky.hdr");
             var sky = new Material(Shader.Find("Skybox/Panoramic")); sky.SetTexture("_MainTex", hdr); sky.SetFloat("_Mapping", 1f); sky.SetFloat("_Exposure", 1.15f); sky.SetColor("_Tint", new Color(0.5f, 0.5f, 0.5f, 0.5f));
             RenderSettings.skybox = Save(sky, $"{Root}/M_Sky.mat"); RenderSettings.sun = sun;
             const int n = 64; var cube = new Cubemap(n, TextureFormat.RGBAHalf, true); // 물과 금속에 비칠 하늘
@@ -452,7 +549,7 @@ namespace RPG.EditorTools
                 cube.SetPixel((CubemapFace)k, x, y, new Color(Mathf.Min(c.r, 12f), Mathf.Min(c.g, 12f), Mathf.Min(c.b, 12f), 1f));
             }
             cube.Apply(true); RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom; RenderSettings.customReflectionTexture = Save(cube, $"{Root}/SkyReflection.asset"); RenderSettings.reflectionIntensity = 0.8f;
-            RenderSettings.ambientMode = AmbientMode.Trilight; RenderSettings.ambientSkyColor = new Color(0.52f, 0.60f, 0.70f); RenderSettings.ambientEquatorColor = new Color(0.42f, 0.44f, 0.45f); RenderSettings.ambientGroundColor = new Color(0.20f, 0.19f, 0.16f);
+            RenderSettings.ambientMode = AmbientMode.Trilight; RenderSettings.ambientSkyColor = new Color(0.52f, 0.52f, 0.54f); RenderSettings.ambientEquatorColor = new Color(0.48f, 0.42f, 0.35f); RenderSettings.ambientGroundColor = new Color(0.28f, 0.22f, 0.16f);
             RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogDensity = 0.00055f; RenderSettings.fogColor = HazeColor;
         }
 
@@ -486,30 +583,32 @@ namespace RPG.EditorTools
                 var old = RenderTexture.active; RenderTexture.active = rt; var t = new Texture2D(1600, 900, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0); RenderTexture.active = old;
                 File.WriteAllBytes($"{dir}/{name}.jpg", t.EncodeToJPG(90)); Debug.Log($"[Region] 스크린샷 {name}");
             }
-            HabModule[] habs = UnityEngine.Object.FindObjectsByType<HabModule>(FindObjectsSortMode.None).OrderBy(m => m.transform.position.x).ToArray(); HabModule h0 = habs[0];
-            void Hab(string name, float l, float r, float d, Vector3 from, Vector3 look) { h0.SetPose(l, r, d); Vector3 p = h0.transform.TransformPoint(from); Shot(name, p.x, p.z, from.y, h0.transform.TransformPoint(look)); }
-            var eye = new Vector3(-9, 1.7f, -12);
-            Hab("h1_folded", 0, 0, 0, eye, new Vector3(0, 2.6f, -2)); Hab("h2_half", 0.5f, 0, 0, eye, new Vector3(0, 2.8f, -2)); Hab("h3_ramp", 1, 0.8f, 0.2f, eye, new Vector3(0, 3, -2)); Hab("h4_open", 1, 1, 1, eye, new Vector3(0, 3, -2));
-            Hab("h5_leg", 1, 1, 1, new Vector3(-7, 1.2f, -5.5f), new Vector3(-2.4f, 1.1f, -3.4f)); Hab("h6_door", 1, 1, 1, new Vector3(-0.8f, 1.65f, -11f), new Vector3(0.1f, 3f, -5));
-            Shot("1_base", b0.x + 2, b0.z - 34, 1.65f, b0 + Vector3.up * 5); Follow("2_road", 0, 0.3f); Follow("3_pass", 0, 0.62f); Follow("4_gate", 0, 0.9f); Follow("5_danger", 1, 0.3f); Follow("6_spire_road", 1, 0.82f);
-            Shot("7_overlook", relay.x - 6, relay.z, 1.65f, gate + Vector3.up * 30); Shot("8_lake", wreck.x, wreck.z, 1.65f, new Vector3((info.lake[0] + info.lake[2]) / 2, info.water + 10, info.lake[3]));
-            Shot("9_aerial", 900, 60, 420f, new Vector3(1080, 120, 1000)); Follow("a_forest", 6, 0.5f); Follow("b_start", 0, 0.04f);
-            // 영상용 연속 장면: 거주 모듈 동작(12초)과 큰길 따라가기(20초), 25fps
+            foreach (var ps in UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None)) ps.Simulate(14f, true, true); // 연기가 피어오른 상태로 찍는다
+            Transform ship = GameObject.Find("ShipFront").transform; Vector3 S(float x, float y, float z) => ship.TransformPoint(new Vector3(x, y, z)); Vector3 top = relay + Vector3.up * 30;
+            void Free(string name, Vector3 from, Vector3 look) => Shot(name, from.x, from.z, from.y - Ground(from.x, from.z), look);
+            Free("1_wake", S(0, 2.6f, -3.5f), Vector3.Lerp(S(0, 2.6f, 10), top, 0.06f)); Free("2_inside", S(0.6f, 2.6f, 0.5f), S(-0.2f, 2.2f, -8));
+            Vector3 o = S(3, 0, 17); Shot("3_out", o.x, o.z, 1.65f, S(0, 2.5f, 0)); o = S(-13, 0, 9); Shot("4_side", o.x, o.z, 1.65f, S(0, 2.2f, 2)); o = S(16, 0, -14); Shot("5_nose", o.x, o.z, 1.65f, S(0, 2, 2));
+            o = S(0, 0, 45); Shot("6_groove", o.x, o.z, 2.2f, S(0, 2, 0)); Free("7_tower_far", S(0.5f, 4.2f, 8f), Vector3.Lerp(S(0.5f, 4.2f, 8f), top, 1f));
+            Follow("8_valley", 1, 0.25f); Follow("9_valley2", 1, 0.6f); Shot("a_tower", relay.x + 13, relay.z - 17, 1.65f, relay + Vector3.up * 16); Shot("b_overlook", relay.x + 12, relay.z - 12, 1.65f, b0); Shot("c_lake", wreck.x, wreck.z, 1.65f, new Vector3((info.lake[0] + info.lake[2]) / 2, info.water + 10, info.lake[3]));
+            Shot("d_aerial", b0.x + 60, b0.z - 190, 90f, Vector3.Lerp(b0, relay, 0.35f)); Follow("e_road", 0, 0.7f); Follow("f_danger", 2, 0.3f);
+            // 영상용 연속 장면(25fps): 깨어나서 밖으로 나가 둘러보기 14초, 중계탑으로 가는 골짜기 14초
             var small = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); cam.targetTexture = small; var frame = new Texture2D(1280, 720, TextureFormat.RGB24, false);
             void Frame(string sub, int i)
             {
                 Directory.CreateDirectory($"{dir}/{sub}"); cam.Render(); var old = RenderTexture.active; RenderTexture.active = small; frame.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); RenderTexture.active = old;
                 File.WriteAllBytes($"{dir}/{sub}/{i:D4}.jpg", frame.EncodeToJPG(88));
             }
-            for (int i = 0; i < 300; i++)
+            var smokes = UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None); Vector3 Walk(float u) { Vector3 q = S(0.3f, 0, Mathf.Lerp(-3.5f, 22f, u)); q.y = Mathf.Lerp(S(0, 2.6f, 0).y, Ground(q.x, q.z) + 1.65f, Mathf.InverseLerp(0.15f, 0.3f, u)); return q; }
+            for (int i = 0; i < 350; i++)
             {
-                float s = i / 25f; h0.SetPose(Mathf.Clamp01((s - 0.5f) / 4f), Mathf.Clamp01((s - 4.7f) / 2.6f), Mathf.Clamp01((s - 7.4f) / 3.6f));
-                cam.transform.position = h0.transform.TransformPoint(Vector3.Lerp(new Vector3(-8.5f, 1.7f, -11f), new Vector3(-4.5f, 1.7f, -13f), s / 12f)); cam.transform.LookAt(h0.transform.TransformPoint(new Vector3(0, 2.7f, -3))); Frame("v_hab", i);
+                float u = Mathf.SmoothStep(0, 1, Mathf.Clamp01((i - 40) / 190f)), turn = Mathf.SmoothStep(0, 1, Mathf.Clamp01((i - 215) / 110f)); foreach (var ps in smokes) ps.Simulate(0.04f, true, false);
+                Vector3 q = Walk(u), ahead = (S(0, 0, 10) - S(0, 0, 0)).normalized, toTower = (top - q).normalized, toShip = (S(0, 3, 0) - q).normalized; cam.transform.position = q;
+                cam.transform.rotation = Quaternion.Slerp(Quaternion.Slerp(Quaternion.LookRotation(ahead), Quaternion.LookRotation(toTower), Mathf.SmoothStep(0, 1, u * 1.6f)), Quaternion.LookRotation(toShip), turn); Frame("v_start", i);
             }
-            Vector3 Smooth(float t) { Vector3 sum = Vector3.zero; for (int k = -4; k <= 4; k++) sum += Road(0, Mathf.Clamp01(t + k * 0.006f)); return sum / 9f; }
-            for (int i = 0; i < 500; i++)
+            Vector3 Smooth(float t) { Vector3 sum = Vector3.zero; for (int k = -4; k <= 4; k++) sum += Road(1, Mathf.Clamp01(t + k * 0.006f)); return sum / 9f; }
+            for (int i = 0; i < 350; i++)
             {
-                float t = Mathf.Lerp(0.03f, 0.9f, i / 499f); Vector3 p = Smooth(t); p.y = Mathf.Max(p.y, Ground(p.x, p.z)) + 2.2f; cam.transform.position = p; cam.transform.LookAt(Smooth(Mathf.Min(1f, t + 0.06f)) + Vector3.up * 3.5f); Frame("v_road", i);
+                float t = Mathf.Lerp(0.05f, 0.95f, i / 349f); Vector3 p = Smooth(t); p.y = Mathf.Max(p.y, Ground(p.x, p.z)) + 2.2f; cam.transform.position = p; cam.transform.LookAt(Vector3.Lerp(Smooth(Mathf.Min(1f, t + 0.06f)) + Vector3.up * 3.5f, relay + Vector3.up * 22, Mathf.InverseLerp(0.7f, 0.92f, t))); Frame("v_valley", i);
             }
             UnityEngine.Object.DestroyImmediate(cam.gameObject);
         }
