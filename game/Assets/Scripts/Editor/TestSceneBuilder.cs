@@ -45,7 +45,9 @@ namespace RPG.EditorTools
             CreateGround();
             CreateObstacles();
             CreatePlayer();
-            MechanismBayBuilder.Build(new Vector3(0f, 0f, 5f));
+            // 옛 기계 부품은 지웠다(IDEA-0017). 부품이 다시 생기면 자동으로 세운다.
+            if (AssetDatabase.LoadAssetAtPath<GameObject>($"{MechanismModelPostprocessor.Folder}/control_console.fbx") != null)
+                MechanismBayBuilder.Build(new Vector3(0f, 0f, 5f));
             RiggedV2Setup.AddLineup(); // 리깅 2차 모델 시험 줄(z=42)
 
             System.IO.Directory.CreateDirectory("Assets/Scenes");

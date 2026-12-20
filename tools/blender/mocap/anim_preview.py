@@ -8,7 +8,7 @@ a = sys.argv[sys.argv.index("--") + 1:]
 src, out = a[0], a[1]
 num = float(a[2]) if len(a) > 2 else (4 if out.endswith("mp4") else 8)
 ang = float(a[3]) if len(a) > 3 else -40
-only = a[4].split(",") if len(a) > 4 else None
+only = a[4].split(",") if len(a) > 4 and a[4] else None
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene; sc.render.fps = 30
 bpy.ops.import_scene.gltf(filepath=os.path.abspath(src))
@@ -16,6 +16,7 @@ for o in [o for o in bpy.data.objects if o.name.startswith("Icosphere")]: bpy.da
 objs = [o for o in bpy.data.objects if o.type == "MESH"]
 rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
 acts = sorted((x for x in bpy.data.actions if not only or x.name in only), key=lambda x: x.name)
+def is_loop(n): return any(k in n.lower() for k in ("idle", "walk", "run"))
 def use(act):
     rig.animation_data_create()
     for t in list(rig.animation_data.nla_tracks): rig.animation_data.nla_tracks.remove(t)
@@ -24,9 +25,9 @@ def use(act):
 rig.data.pose_position = "REST"; bpy.context.view_layer.update()
 pts = [o.matrix_world @ Vector(c) for o in objs for c in o.bound_box]
 rig.data.pose_position = "POSE"
-hz = max(p.z for p in pts); size = max(max(p[i] for p in pts) - min(p[i] for p in pts) for i in range(3))
-ctr = Vector((0, 0, hz * 0.47))
-bpy.ops.mesh.primitive_grid_add(size=40 * size, location=(0, 0, 0))
+z0 = min(p.z for p in pts); hz = max(p.z for p in pts) - z0; size = max(max(p[i] for p in pts) - min(p[i] for p in pts) for i in range(3))
+ctr = Vector((0, 0, z0 + hz * 0.47))
+bpy.ops.mesh.primitive_grid_add(size=40 * size, location=(0, 0, z0))
 fm = bpy.data.materials.new("f"); fm.use_nodes = True; nt = fm.node_tree
 ck = nt.nodes.new("ShaderNodeTexChecker"); ck.inputs["Scale"].default_value = 40 * size / (hz * 0.28)
 ck.inputs["Color1"].default_value = (.10, .10, .11, 1); ck.inputs["Color2"].default_value = (.16, .16, .17, 1)
@@ -45,6 +46,11 @@ def look(off):
     c = ctr + off; cam.location = c + Vector((d * math.cos(r), d * math.sin(r), size * .25))
     cam.rotation_euler = (c - cam.location).to_track_quat("-Z", "Y").to_euler()
 look(Vector())
+HIPS = next((b for b in rig.pose.bones if b.name.lower().endswith('hips')), None)
+def follow():
+    # 앞으로 나아가는 동작은 엉덩이를 따라간다
+    if HIPS:
+        q = rig.matrix_world @ HIPS.head; look(Vector((q.x, q.y, 0)))
 sc.render.engine = "BLENDER_EEVEE"; sc.eevee.taa_render_samples = 16
 vid = out.endswith("mp4"); R = 512 if vid else 260
 sc.render.resolution_x = sc.render.resolution_y = R; sc.view_settings.view_transform = "AgX"
@@ -55,16 +61,17 @@ k = 0
 for act in acts:
     use(act); f0, f1 = act.frame_range; n = int(round(f1 - f0))
     if vid:
-        loop = act.name in ("Idle", "Walk", "Run"); N = int(num * 30) if loop else n + 12
+        for x in os.listdir(tmp): os.remove(f"{tmp}/{x}")
+        loop = is_loop(act.name); N = int(num * 30) if loop else n + 12
         for i in range(N):
-            sc.frame_set(int(f0 + (i % n if loop else min(i, n)))); sc.render.filepath = f"{tmp}/{act.name}_{i:04d}.png"; bpy.ops.render.render(write_still=True)
-        o = out[:-4] + f"_{act.name}.mp4"
-        subprocess.run(ff + ["-framerate", "30", "-i", f"{tmp}/{act.name}_%04d.png", "-pix_fmt", "yuv420p", "-crf", "20", o], check=True)
+            sc.frame_set(int(f0 + (i % n if loop else min(i, n)))); follow(); sc.render.filepath = f"{tmp}/f_{i:04d}.png"; bpy.ops.render.render(write_still=True)
+        o = out[:-4] + "_" + act.name.replace(":", "-") + ".mp4"
+        subprocess.run(ff + ["-framerate", "30", "-i", f"{tmp}/f_%04d.png", "-pix_fmt", "yuv420p", "-crf", "20", o], check=True)
     else:
         m = int(num)
         for i in range(m):
-            f = f0 + n * i / (m if act.name in ("Idle", "Walk", "Run") else m - 1)
-            sc.frame_set(int(round(f))); sc.render.filepath = f"{tmp}/{k:04d}.png"; k += 1; bpy.ops.render.render(write_still=True)
+            f = f0 + n * i / (m if is_loop(act.name) else m - 1)
+            sc.frame_set(int(round(f))); follow(); sc.render.filepath = f"{tmp}/{k:04d}.png"; k += 1; bpy.ops.render.render(write_still=True)
     print("ACT", act.name, f0, f1)
 if not vid:
     subprocess.run(ff + ["-i", f"{tmp}/%04d.png", "-vf", f"tile={int(num)}x{len(acts)}", "-frames:v", "1", "-q:v", "3", out], check=True)

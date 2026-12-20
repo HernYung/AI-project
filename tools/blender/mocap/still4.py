@@ -1,49 +1,34 @@
-"""GLB 정지 자세를 4방향으로 렌더. 사용: run.py still4.py in.glb out.jpg [해상도] [액션 프레임(액션이름:프레임)]"""
-import sys, math
-argv = sys.argv[sys.argv.index("--") + 1:]
-import bpy
+"""GLB 정지 검수: 앞·비스듬히·옆·뒤 4장 + 상체·손 확대 2장을 한 줄로 렌더하고 메시 정보를 출력한다(ffmpeg 필요).
+사용: blender -b --python still4.py -- in.glb out.jpg [한 칸 크기=640]"""
+import bpy, sys, math, os, tempfile, subprocess, shutil
 from mathutils import Vector
-src, out = argv[0], argv[1]; R = int(argv[2]) if len(argv) > 2 else 420
-pose = argv[3] if len(argv) > 3 else None
+a = sys.argv[sys.argv.index("--") + 1:]; src, out = a[0], a[1]; R = int(a[2]) if len(a) > 2 else 640
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
-bpy.ops.import_scene.gltf(filepath=src)
+bpy.ops.import_scene.gltf(filepath=os.path.abspath(src))
 for o in [o for o in bpy.data.objects if o.name.startswith("Icosphere")]: bpy.data.objects.remove(o)
-rigs = [o for o in bpy.data.objects if o.type == "ARMATURE"]
-if pose:
-    an, fr = pose.split(":"); act = bpy.data.actions[an]
-    for r in rigs:
-        r.animation_data_create(); r.animation_data.action = act
-        if hasattr(r.animation_data, "action_slot") and act.slots: r.animation_data.action_slot = act.slots[0]
-    sc.frame_set(int(float(fr)))
-else:
-    for r in rigs:
-        if r.animation_data: r.animation_data.action = None
-        for pb in r.pose.bones: pb.matrix_basis.identity()
-objs = [o for o in bpy.data.objects if o.type == "MESH"]
-dg = bpy.context.evaluated_depsgraph_get(); mn = Vector((1e9,) * 3); mx = -mn
-for o in objs:
-    e = o.evaluated_get(dg); me = e.to_mesh()
-    for v in me.vertices: w = e.matrix_world @ v.co; mn = Vector(map(min, mn, w)); mx = Vector(map(max, mx, w))
-    e.to_mesh_clear()
-size = max(mx - mn); ctr = (mn + mx) / 2
-bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 0, mn.z))
-fm = bpy.data.materials.new("f"); fm.use_nodes = True; fm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.05, 0.05, 0.05, 1)
-bpy.context.object.data.materials.append(fm)
-def light(loc, e, col, s=1.5):
-    L = bpy.data.objects.new("L", bpy.data.lights.new("L", "AREA")); L.data.energy = e * size * size; L.data.size = size * s; L.data.color = col
-    L.location = ctr + Vector(loc) * size; L.rotation_euler = (ctr - L.location).to_track_quat("-Z", "Y").to_euler(); sc.collection.objects.link(L)
-light((-1.4, -1.8, 1.6), 140, (1, .93, .85)); light((1.8, 1.0, 1.0), 120, (.6, .78, 1)); light((1.2, -1.6, -0.1), 30, (1, 1, 1)); light((0, 2, 2.5), 80, (1, 1, 1))
-w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (0.03, 0.03, 0.035, 1)
-cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam; cam.data.lens = 70
-sc.render.engine = "CYCLES"; sc.cycles.samples = 24; sc.cycles.device = "CPU"; sc.cycles.use_denoising = True
-sc.render.resolution_x = R; sc.render.resolution_y = int(R * 1.3); sc.view_settings.view_transform = "AgX"
-from PIL import Image
-ims = []
-for ang in (0, -40, -90, 180):
-    a = math.radians(ang - 90); d = size * float(__import__("os").environ.get("CAMD", "3.0"))
-    cam.location = ctr + Vector((d * math.cos(a), d * math.sin(a), size * 0.25))
-    cam.rotation_euler = (ctr - cam.location).to_track_quat("-Z", "Y").to_euler()
-    p = f"/tmp/_s4_{ang}.png"; sc.render.filepath = p; bpy.ops.render.render(write_still=True); ims.append(Image.open(p).convert("RGB"))
-S = Image.new("RGB", (R * 4, ims[0].height))
-for i, im in enumerate(ims): S.paste(im, (i * R, 0))
-S.save(out, quality=90)
+ms = [o for o in bpy.data.objects if o.type == "MESH"]
+for r in [o for o in bpy.data.objects if o.type == "ARMATURE"]:
+    r.data.pose_position = "REST"; print("뼈", len(r.data.bones), [b.name for b in r.data.bones])
+bpy.context.view_layer.update()
+P = [o.matrix_world @ v.co for o in ms for v in list(o.data.vertices)[::7]]
+mn = Vector([min(p[i] for p in P) for i in range(3)]); mx = Vector([max(p[i] for p in P) for i in range(3)])
+h = mx.z - mn.z; c = (mn + mx) / 2
+print("메시", len(ms), "삼각형", sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in ms), "크기", [round(x, 2) for x in mx - mn])
+for im in bpy.data.images: print("텍스처", im.name, tuple(im.size))
+bpy.ops.mesh.primitive_plane_add(size=h * 30, location=(c.x, c.y, mn.z))
+m = bpy.data.materials.new("f"); m.use_nodes = True; m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (.12, .12, .13, 1); bpy.context.object.data.materials.append(m)
+def light(loc, e, col):
+    L = bpy.data.objects.new("L", bpy.data.lights.new("L", "AREA")); L.data.energy = e * h * h; L.data.size = h; L.data.color = col
+    L.location = c + Vector(loc) * h; L.rotation_euler = (c - L.location).to_track_quat("-Z", "Y").to_euler(); sc.collection.objects.link(L)
+light((-1.3, -1.8, 1.4), 90, (1, .95, .88)); light((1.8, 1.3, 1.2), 90, (.65, .8, 1)); light((1.6, -1.5, .4), 35, (1, 1, 1)); light((-1.5, 1.6, .8), 40, (1, 1, 1))
+w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.12, .13, .15, 1)
+cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); cam.data.lens = 70; sc.collection.objects.link(cam); sc.camera = cam
+sc.render.engine = "BLENDER_EEVEE"; sc.eevee.taa_render_samples = 32; sc.render.resolution_x = sc.render.resolution_y = R; sc.view_settings.view_transform = "AgX"
+hand = max(P, key=lambda p: p.x)  # 모델 왼손 쪽 끝
+t = tempfile.mkdtemp()
+shots = [(c, d, h * 2.35) for d in (0, 40, 90, 180)] + [(Vector((c.x, c.y, mn.z + h * .82)), 25, h * .95), (Vector((hand.x - h * .03, hand.y, hand.z)), 20, h * .6)]
+for i, (q, ang, d) in enumerate(shots):
+    r = math.radians(ang - 90); cam.location = q + Vector((d * math.cos(r), d * math.sin(r), d * .1))
+    cam.rotation_euler = (q - cam.location).to_track_quat("-Z", "Y").to_euler()
+    sc.render.filepath = f"{t}/{i}.png"; bpy.ops.render.render(write_still=True)
+subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", f"{t}/%d.png", "-vf", "tile=3x2", "-frames:v", "1", "-q:v", "3", out], check=True); shutil.rmtree(t)
