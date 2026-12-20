@@ -47,7 +47,7 @@ bpy.ops.object.mode_set(mode="OBJECT")
 
 V = np.array([v.co[:] for v in body.data.vertices])
 mn, mx = V.min(0), V.max(0)
-s = height / (mx[2] - mn[2])
+s = height / (mx[2] - mn[2]); SCALE = s; CENTER = np.array([(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, mn[2]])
 V = (V - np.array([(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, mn[2]])) * s
 body.data.vertices.foreach_set("co", V.ravel())
 body.data.update()
@@ -227,7 +227,12 @@ for comp in islands:
     if hit:
         Wt[comp] = 0; Wt[comp, gnames.index(hit["bone"])] = 1.0; nrig += 1
     elif len(comp) < limit:
-        Wt[comp] = Wt[comp].mean(0); nrig += 1
+        if cfg.get("rigid_mode") == "argmax":
+            # 강화복: 조각을 가장 센 뼈 하나에만 붙인다. 이웃 조각끼리 같이 움직여 판 안에 금이 가지 않는다.
+            bi = int(Wt[comp].sum(0).argmax()); Wt[comp] = 0; Wt[comp, bi] = 1.0
+        else:
+            Wt[comp] = Wt[comp].mean(0)
+        nrig += 1
     else:
         # 큰 한 장 메시(리토폴로지 뒤)는 조각이 없으므로 상자 안 정점을 직접 묶는다(무기 등)
         P = Vc[comp] / H
@@ -245,6 +250,67 @@ for gi, gname in enumerate(gnames):
     nz = np.nonzero(Wt[:, gi] > 1e-4)[0]
     for i in nz: g.add([int(i)], float(Wt[i, gi]), "REPLACE")
 print("ISLANDS", len(islands), "rigidified", nrig)
+
+# --- 장갑판 방식(설정 "plates") ---
+# 강화복은 고무처럼 휘면 안 된다. 텍스처 색으로 도장된 장갑판과 검은·회색 관절 기계부를 가른 뒤,
+# 장갑판은 판 하나를 뼈 하나에 단단히 붙이고(겹치며 미끄러진다), 휘는 것은 관절 기계부만 맡긴다.
+# 관절부 가중치는 둘레 장갑판 값을 경계로 고르게 이어 준다(조화 보간).
+PL = cfg.get("plates") if "plates" in cfg else None
+if PL is not None:
+    me = body.data; nV = len(me.vertices)
+    img = None
+    for n in me.materials[0].node_tree.nodes:
+        if n.type == "TEX_IMAGE" and n.image and any(l.to_socket.name == "Base Color" for l in n.outputs["Color"].links):
+            img = n.image
+    iw, ih = img.size
+    pix = np.array(img.pixels[:], dtype=np.float32).reshape(ih, iw, 4)[..., :3]
+    uv = np.zeros(len(me.loops) * 2); me.uv_layers.active.data.foreach_get("uv", uv); uv = uv.reshape(-1, 2)
+    lv = np.zeros(len(me.loops), int); me.loops.foreach_get("vertex_index", lv)
+    px_ = np.clip((uv[:, 0] % 1) * iw, 0, iw - 1).astype(int); py_ = np.clip((uv[:, 1] % 1) * ih, 0, ih - 1).astype(int)
+    col = np.zeros((nV, 3)); cnt = np.zeros(nV)
+    np.add.at(col, lv, pix[py_, px_]); np.add.at(cnt, lv, 1); col /= np.maximum(cnt, 1)[:, None]
+    mxc = col.max(1); mnc = col.min(1); sat = (mxc - mnc) / np.maximum(mxc, 1e-6)
+    plate = (mxc > PL.get("v_min", 0.22)) & (sat > PL.get("s_min", 0.22))
+    # 이웃 목록
+    ev = np.zeros(len(me.edges) * 2, int); me.edges.foreach_get("vertices", ev); ev = ev.reshape(-1, 2)
+    # 작은 얼룩 정리: 이웃 다수결 두 번(도장 벗겨짐 점 때문에 판이 쪼개지지 않게)
+    deg = np.bincount(ev.ravel(), minlength=nV).astype(float)
+    for _ in range(2):
+        votes = np.zeros(nV); np.add.at(votes, ev[:, 0], plate[ev[:, 1]]); np.add.at(votes, ev[:, 1], plate[ev[:, 0]])
+        plate = votes / np.maximum(deg, 1) > 0.5
+    # 판 덩어리(장갑판끼리 이어진 묶음)
+    parent = np.arange(nV)
+    def find(a):
+        while parent[a] != a: parent[a] = parent[parent[a]]; a = parent[a]
+        return a
+    for a, b in ev[plate[ev[:, 0]] & plate[ev[:, 1]]]:
+        ra, rb = find(a), find(b)
+        if ra != rb: parent[ra] = rb
+    roots = np.array([find(i) for i in range(nV)])
+    fixed = np.zeros(nV, bool); nreg = 0
+    for r in np.unique(roots[plate]):
+        ids = np.nonzero((roots == r) & plate)[0]
+        if len(ids) < PL.get("min_verts", 25): continue
+        tot = Wt[ids].sum(0); bi = int(tot.argmax())
+        if tot.max() / tot.sum() > PL.get("one_bone", 0.7):
+            Wt[ids] = 0; Wt[ids, bi] = 1.0
+        else:
+            # 관절을 가로지르는 큰 판: 정점마다 가장 센 뼈로 나눈다(판 안에 이음매가 생긴다)
+            am_ = Wt[ids].argmax(1); Wt[ids] = 0; Wt[ids, am_] = 1.0
+        fixed[ids] = True; nreg += 1
+    # 관절 기계부: 고정된 판 값을 경계로 이웃 평균을 반복(조화 보간)
+    free = ~fixed
+    for _ in range(PL.get("iters", 60)):
+        acc = np.zeros_like(Wt); np.add.at(acc, ev[:, 0], Wt[ev[:, 1]]); np.add.at(acc, ev[:, 1], Wt[ev[:, 0]])
+        Wt[free] = acc[free] / np.maximum(deg[free], 1)[:, None]
+    print("PLATES regions", nreg, "plate verts %.0f%%" % (100 * fixed.mean()))
+    for i in range(len(Wt)):
+        row = Wt[i]; idx = np.argsort(row)[::-1]; row[idx[4:]] = 0
+        sm = row.sum(); Wt[i] = row / sm if sm > 0 else row
+    for gi, gname in enumerate(gnames):
+        g = body.vertex_groups[gname]; g.remove(list(range(len(Wt))))
+        nz = np.nonzero(Wt[:, gi] > 1e-4)[0]
+        for i in nz: g.add([int(i)], float(Wt[i, gi]), "REPLACE")
 
 # --- 손가락 ---
 # 엄지와 네 손가락을 3마디씩 심는다(Unity Humanoid 손가락 이름). AI 메시 손가락은 서로 붙어 있는
@@ -358,6 +424,140 @@ body.parent = rig
 unw = sum(1 for v in body.data.vertices if not any(g.weight > 1e-4 for g in v.groups))
 print("UNWEIGHTED", unw, "of", len(body.data.vertices))
 
+# --- 강화복 방식(설정 "under"): 단단한 장갑판 + 검은 기계식 속 슈트 ---
+# 겉 메시(원래 AI 조각)는 조각마다 단단하게 움직여 판끼리 겹치고 미끄러진다.
+# 판 사이가 벌어지면 빈 구멍 대신 안쪽으로 줄인 한 장짜리 속 슈트가 보인다.
+under = None
+if cfg.get("under"):
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=cfg["under"])
+    new = [o for o in bpy.data.objects if o not in before]
+    under = [o for o in new if o.type == "MESH"][0]
+    umw = under.matrix_world.copy(); under.parent = None; under.matrix_world = umw
+    for o in new:
+        if o is not under: bpy.data.objects.remove(o)
+    bpy.ops.object.select_all(action="DESELECT"); under.select_set(True); bpy.context.view_layer.objects.active = under
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.remove_doubles(threshold=1e-6); bpy.ops.object.mode_set(mode="OBJECT")
+    under.name = "UnderSuit"
+    U0 = np.array([v.co[:] for v in under.data.vertices])
+    U0 = (U0 - CENTER) * SCALE   # 겉 메시와 같은 변환
+    Nrm = np.array([v.normal[:] for v in under.data.vertices])
+    U0 = U0 - Nrm * cfg.get("shrink", 0.004) * H
+    under.data.vertices.foreach_set("co", U0.ravel()); under.data.update()
+    # 가중치: 겉 메시의 최종 가중치를 가까운 면에서 받아 여러 번 부드럽게(손가락 포함)
+    for g in body.vertex_groups: under.vertex_groups.new(name=g.name)
+    dt = under.modifiers.new("dt", "DATA_TRANSFER"); dt.object = body; dt.use_vert_data = True
+    dt.data_types_verts = {"VGROUP_WEIGHTS"}; dt.vert_mapping = "POLYINTERP_NEAREST"
+    dt.layers_vgroup_select_src = "ALL"; dt.layers_vgroup_select_dst = "NAME"
+    bpy.ops.object.modifier_apply(modifier="dt")
+    under.vertex_groups.active_index = 0
+    bpy.ops.object.mode_set(mode="WEIGHT_PAINT")
+    bpy.ops.object.vertex_group_smooth(group_select_mode="ALL", factor=0.5, repeat=cfg.get("under_smooth", 8))
+    bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.ops.object.vertex_group_limit_total(group_select_mode="ALL", limit=4)
+    bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
+    # 색: 어둡고 채도 낮은 건메탈로(장갑 도장이 아니라 관절 기계처럼 보이게)
+    mat = under.data.materials[0]; mat.name = "UnderSuit"
+    for n in mat.node_tree.nodes:
+        if n.type == "TEX_IMAGE" and n.image and n.outputs["Color"].links and \
+           any(l.to_socket.name == "Base Color" for l in n.outputs["Color"].links):
+            im = n.image; px = np.array(im.pixels[:]).reshape(-1, 4)
+            gray = px[:, :3].mean(1, keepdims=True)
+            px[:, :3] = (gray * 0.7 + px[:, :3] * 0.3) * cfg.get("under_dark", 0.32)
+            dark = bpy.data.images.new("under_base", im.size[0], im.size[1]); dark.pixels = px.ravel().tolist()
+            dark.file_format = "JPEG"; dark.pack(); n.image = dark
+    bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    for k, val in (("Metallic", cfg.get("under_metal", 0.6)), ("Roughness", cfg.get("under_rough", 0.55))):
+        s_ = bsdf.inputs[k]
+        for l in list(s_.links): mat.node_tree.links.remove(l)
+        s_.default_value = val
+    am2 = under.modifiers.new("Armature", "ARMATURE"); am2.object = rig; under.parent = rig
+    print("UNDER", len(under.data.vertices), "verts")
+
+# --- 유압 피스톤(설정 "pistons") ---
+# 겉모습용 장치. 무릎·팔꿈치 바깥에 실린더(윗마디에 붙음)와 막대(아랫마디에 붙음)를 달고,
+# 매 프레임 서로를 겨누게 해서 관절이 접히면 막대가 실린더 안으로 미끄러져 들어간다.
+PISTONS = []
+if cfg.get("pistons"):
+    import bmesh as _bm
+    def surf(bone_a, bone_b, frac, side_vec, push):
+        """뼈 선분 위 frac 지점에서 side_vec 방향으로 가장 바깥 표면점(+push)."""
+        a = J[bone_a]; b = J[bone_b]; p = a + (b - a) * frac
+        d = (b - a).normalized(); sv = Vector(side_vec).normalized()
+        rel = Vc - np.array(p[:]); along = rel @ np.array(d[:])
+        perp = rel - along[:, None] * np.array(d[:])
+        near = (np.abs(along) < 0.03 * H) & (np.linalg.norm(perp, axis=1) < 0.12 * H)
+        near &= Wt[:, gnames.index(bone_a)] > 0.4   # 그 마디에 붙은 표면만(옆에 늘어진 손 등 제외)
+        if not near.any(): return p + sv * 0.06 * H
+        out = (perp[near] @ np.array(sv[:])).max()
+        return p + sv * (out + push * H)
+    specs = []
+    for sd, sg in (("Left", 1), ("Right", -1)):
+        # 무릎: 허벅지 바깥 → 정강이 바깥
+        A = surf(sd + "UpperLeg", sd + "LowerLeg", 0.45, (sg, 0, 0), 0.008)
+        B = surf(sd + "LowerLeg", sd + "Foot", 0.35, (sg, 0, 0), 0.008)
+        specs.append((sd + "KneePiston", sd + "UpperLeg", sd + "LowerLeg", A, B))
+        # 팔꿈치: 위팔 뒤 → 아래팔 뒤
+        A = surf(sd + "UpperArm", sd + "LowerArm", 0.45, (0, 1, 0), 0.006)
+        B = surf(sd + "LowerArm", sd + "Hand", 0.35, (0, 1, 0), 0.006)
+        specs.append((sd + "ElbowPiston", sd + "UpperArm", sd + "LowerArm", A, B))
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm_d.edit_bones
+    for nm, pa, pb_, A, B in specs:
+        L0 = (B - A).length; d = (B - A).normalized()
+        c = eb.new(nm + "Cyl"); c.head = A; c.tail = A + d * 0.62 * L0; c.parent = eb[pa]
+        r = eb.new(nm + "Rod"); r.head = B; r.tail = B - d * 0.62 * L0; r.parent = eb[pb_]
+        for x in (c, r): x.align_roll(Vector((0, 0, 1)) if abs(d.z) < 0.9 else Vector((0, -1, 0)))
+    bpy.ops.object.mode_set(mode="OBJECT")
+    # 모양: 굵은 실린더 + 가는 크롬 막대, 끝에 고리
+    pm = bpy.data.meshes.new("Pistons"); pist = bpy.data.objects.new("Pistons", pm); sc.collection.objects.link(pist)
+    bmx = _bm.new()
+    m_cyl = bpy.data.materials.new("PistonBody"); m_cyl.use_nodes = True
+    bs = m_cyl.node_tree.nodes["Principled BSDF"]; bs.inputs["Base Color"].default_value = (0.05, 0.05, 0.048, 1)
+    bs.inputs["Metallic"].default_value = 0.8; bs.inputs["Roughness"].default_value = 0.5
+    m_rod = bpy.data.materials.new("PistonRod"); m_rod.use_nodes = True
+    br = m_rod.node_tree.nodes["Principled BSDF"]; br.inputs["Base Color"].default_value = (0.75, 0.74, 0.7, 1)
+    br.inputs["Metallic"].default_value = 1.0; br.inputs["Roughness"].default_value = 0.18
+    pm.materials.append(m_cyl); pm.materials.append(m_rod)
+    vgroups = []
+    def tube(p0, p1, rad, mat_i, group):
+        d = (p1 - p0); ln = d.length; q = Vector((0, 0, 1)).rotation_difference(d.normalized())
+        res = _bm.ops.create_cone(bmx, cap_ends=True, segments=12, radius1=rad, radius2=rad, depth=ln,
+                                  matrix=Matrix.Translation((p0 + p1) / 2) @ q.to_matrix().to_4x4())
+        for v in res["verts"]: vgroups.append((v, group))
+        for f in {f for v in res["verts"] for f in v.link_faces}: f.material_index = mat_i
+    for nm, pa, pb_, A, B in specs:
+        L0 = (B - A).length; d = (B - A).normalized(); rc = 0.011 * H
+        tube(A - d * 0.02 * H, A + d * 0.62 * L0, rc, 0, nm + "Cyl")              # 실린더
+        tube(A - d * 0.035 * H, A + d * 0.005 * H, rc * 1.35, 0, nm + "Cyl")       # 뒤쪽 고리
+        tube(B - d * 0.62 * L0, B + d * 0.02 * H, rc * 0.55, 1, nm + "Rod")         # 막대
+        tube(B - d * 0.004 * H, B + d * 0.03 * H, rc * 1.2, 0, nm + "Rod")         # 막대 끝 고리
+    bmx.verts.index_update(); bmx.to_mesh(pm)
+    for f in pm.polygons: f.use_smooth = True
+    gidx = {}
+    for v, gname in vgroups:
+        if gname not in gidx: gidx[gname] = pist.vertex_groups.new(name=gname)
+        gidx[gname].add([v.index], 1.0, "REPLACE")
+    bmx.free()
+    pa_ = pist.modifiers.new("Armature", "ARMATURE"); pa_.object = rig; pist.parent = rig
+    PISTONS = [(nm + "Cyl", nm + "Rod") for nm, *_ in specs]
+    print("PISTONS", len(PISTONS))
+
+def aim_pistons():
+    if not PISTONS: return
+    bpy.context.view_layer.update()
+    for cyl, rod in PISTONS:
+        for me_, other in ((cyl, rod), (rod, cyl)):
+            pb = rig.pose.bones[me_]; bpy.context.view_layer.update()
+            h = pb.head.copy(); t = rig.pose.bones[other].head.copy()
+            y = (t - h).normalized(); x0 = pb.matrix.to_3x3().col[0]
+            x = (x0 - y * x0.dot(y)).normalized(); z = x.cross(y)
+            M = Matrix((x, y, z)).transposed().to_4x4(); M.translation = h
+            pb.matrix = M
+
 # --- 애니메이션 ---
 rig.animation_data_create()
 for pb in rig.pose.bones: pb.rotation_mode = "QUATERNION"
@@ -409,7 +609,7 @@ def make(name, frames, fn):
     act.use_fake_user = True
     rig.animation_data.action = act
     for f in range(0, frames + 1, cfg.get("key_step", 2)):
-        reset(); fn(f / frames); key_all(f + 1)
+        reset(); fn(f / frames); aim_pistons(); key_all(f + 1)
     for fc in getattr(act, "fcurves", []):
         for kp in fc.keyframe_points: kp.interpolation = "BEZIER"
     return act
@@ -530,6 +730,8 @@ if not os.environ.get("NO_PREVIEW"):
 # --- 내보내기 ---
 bpy.ops.object.select_all(action="DESELECT")
 body.select_set(True); rig.select_set(True)
+if under: under.select_set(True)
+if PISTONS: bpy.data.objects["Pistons"].select_set(True)
 bpy.ops.export_scene.gltf(filepath=out + ".glb", export_format="GLB", use_selection=True,
                           export_animations=True, export_animation_mode="NLA_TRACKS",
                           export_image_format="JPEG", export_jpeg_quality=88)

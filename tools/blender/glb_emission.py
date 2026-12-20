@@ -79,6 +79,8 @@ BIN += data
 J["images"].append({"bufferView": len(J["bufferViews"]) - 1, "mimeType": "image/png", "name": "emission"})
 J["textures"].append({"source": len(J["images"]) - 1, "sampler": J["textures"][bc_tex].get("sampler", 0)})
 for m in J["materials"]:
+    # 같은 기본색 텍스처를 쓰는 재질에만 건다(속 슈트·피스톤 같은 덧붙인 재질은 빼고)
+    if m.get("pbrMetallicRoughness", {}).get("baseColorTexture", {}).get("index") != bc_tex: continue
     m["emissiveTexture"] = {"index": len(J["textures"]) - 1}
     m["emissiveFactor"] = [1.0, 1.0, 1.0]
     m.setdefault("extensions", {})["KHR_materials_emissive_strength"] = {"emissiveStrength": a.strength}
