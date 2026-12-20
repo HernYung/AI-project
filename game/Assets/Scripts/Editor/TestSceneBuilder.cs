@@ -46,6 +46,7 @@ namespace RPG.EditorTools
             CreateObstacles();
             CreatePlayer();
             MechanismBayBuilder.Build(new Vector3(0f, 0f, 5f));
+            RiggedV2Setup.AddLineup(); // 리깅 2차 모델 시험 줄(z=42)
 
             System.IO.Directory.CreateDirectory("Assets/Scenes");
             EditorSceneManager.SaveScene(scene, ScenePath);
