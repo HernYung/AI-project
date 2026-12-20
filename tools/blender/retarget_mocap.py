@@ -143,12 +143,18 @@ def sample(D, x):
     Q = np.array([slerp_np(D["Q"][i, k], D["Q"][j, k], f) for k in range(D["Q"].shape[1])]) if f > 1e-6 else D["Q"][i].copy()
     return P, Q
 
+# 몸통·쇄골·발은 방향을 맞추지 않고 "쉬는 자세 대비 회전"만 옮긴다.
+# (CMU 쇄골은 위로 비스듬하고 발·척추 기울기도 모델마다 달라서, 방향을 맞추면 어깨가 움츠러들고 허리가 굽는다)
+RELATIVE = {"Hips", "Spine", "Chest", "Neck", "Head", "LeftShoulder", "RightShoulder",
+            "LeftFoot", "RightFoot", "LeftToes", "RightToes"}
+
 def p0_swings(D):
     """원본 T자 → 우리 쉬는 자세 방향 맞춤. 뼈별 누적 회전(세계)."""
     I = D["I"]; rp = D["restP"]; tot = {}
     for bi in ORDER:
         tb = BONES[bi]
         if tb not in MAP: continue
+        if tb in RELATIVE: tot[tb] = Quaternion(); continue
         sb, sc_, _ = MAP[tb]
         p = PAR[bi]
         while p >= 0 and BONES[p] not in MAP: p = PAR[p]
@@ -198,6 +204,9 @@ def build(spec):
     src_leg = float(np.linalg.norm(D["restP"][I["lfemur"]] - D["restP"][I["ltibia"]]) +
                     np.linalg.norm(D["restP"][I["ltibia"]] - D["restP"][I["lfoot"]]))
     k = (legL["Left"] + shinL["Left"]) / src_leg
+    if spec.get("loop") and spec.get("travel", True):  # Unity에서 이동 속도와 맞출 값
+        dv = Ps[-1, I["root"], :2] - Ps[0, I["root"], :2]
+        print("SPEED", spec["name"], "%.2f m/s" % (k * float(np.hypot(*dv)) / ((n - 1) / 30)))
     print("SCALE", spec["name"], "k", round(k, 3), "src_leg", round(src_leg, 3), "tgt_leg", round(legL["Left"] + shinL["Left"], 3))
     ank = np.minimum(Ps[:, I["lfoot"], 2], Ps[:, I["rfoot"], 2])
     a_s = float(np.percentile(ank, 5)) - floor
@@ -215,6 +224,17 @@ def build(spec):
     swing = p0_swings(D)
     S_P0 = {tb: swing[tb] @ q_of(D["restR"][I[MAP[tb][0]]]) for tb in MAP}
     yawq = yaw
+    # 고개: 클립 내내 옆을 보는 평균 치우침을 덜어 앞을 보게 한다(look_fwd 0~1)
+    lf = spec.get("look_fwd", 0.8 if spec.get("loop") else 0.0); LOOK = {}
+    if lf:
+        for tb in ("Neck", "Head"):
+            j = I[MAP[tb][0]]; ds = []
+            for t in range(n):
+                q = yawq @ Quaternion(Qs[t, j]) @ S_P0[tb].inverted()
+                if ds and q.dot(ds[0]) < 0: q.negate()
+                ds.append(q)
+            m = Quaternion([sum(q[c_] for q in ds) / n for c_ in range(4)]).normalized()
+            LOOK[tb] = Quaternion().slerp(m.inverted() if m.w >= 0 else (-m).inverted(), lf)
     # 발 목표(세계, 제자리 보정 전) + 접지 고정
     goals = {}
     for sd, s in (("Left", "l"), ("Right", "r")):
@@ -258,7 +278,7 @@ def build(spec):
             tb = BONES[bi]
             if tb in MAP:
                 sq = Quaternion(Q[I[MAP[tb][0]]])
-                W[tb] = yawq @ sq @ S_P0[tb].inverted() @ RESTR[bi]
+                W[tb] = LOOK.get(tb, Quaternion()) @ yawq @ sq @ S_P0[tb].inverted() @ RESTR[bi]
             else:
                 p = PAR[bi]
                 W[tb] = (W[BONES[p]] @ RESTR[p].inverted() @ RESTR[bi]) if p >= 0 else RESTR[bi]

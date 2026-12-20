@@ -129,4 +129,5 @@
 - [IDEA-0013](ideas/IDEA-0013.md) 2026-12-20 · 공유됨 · → ART-0003
 - [IDEA-0014](ideas/IDEA-0014.md) 2026-12-20 · 공유됨 · → ART-0003
 - [IDEA-0015](ideas/IDEA-0015.md) 2026-12-20 · 공유됨 · → ART-0003
-- [IDEA-0016](ideas/IDEA-0016.md) 2026-12-20 · 미공유 · → ART-0003
+- [IDEA-0016](ideas/IDEA-0016.md) 2026-12-20 · 공유됨 · → ART-0003
+- [IDEA-0017](ideas/IDEA-0017.md) 2026-12-20 · 미공유 · → ART-0003
