@@ -75,7 +75,7 @@ namespace RPG.EditorTools
             var motion = hinge.gameObject.AddComponent<MechanicalMotion>();
             SetField(motion, "openRotation", new Vector3(100f, 0f, 0f));
             SetField(motion, "duration", 1.4f);
-            SetField(motion, "startDelay", 0.2f);
+            SetField(motion, "startDelay", 0.1f);
             var body = hinge.gameObject.AddComponent<Rigidbody>();
             body.isKinematic = true;
             return motion;
@@ -185,7 +185,12 @@ namespace RPG.EditorTools
             Vector3 up = LocalBounds(handle).center.normalized;
             handle.transform.localRotation = Quaternion.FromToRotation(up, Vector3.up);
             SetMaterial(handle, darkMetal);
-            AddMeshColliders(handle);
+
+            // 조준 영역: 손잡이가 움직여도 조준이 풀리지 않도록, 손잡이가 쓸고 지나가는 범위를 덮는 고정 상자.
+            // 손잡이 자체에는 콜라이더를 두지 않는다.
+            var sweep = root.gameObject.AddComponent<BoxCollider>();
+            sweep.center = new Vector3(0f, 0.3f, 0f);
+            sweep.size = new Vector3(0.16f, 0.62f, 0.72f);
 
             var lever = root.gameObject.AddComponent<Lever>();
             SetField(lever, "handle", handlePivot);
@@ -208,8 +213,8 @@ namespace RPG.EditorTools
             glowObject.transform.localPosition = new Vector3(0f, 0f, -1.5f);
             Light glow = glowObject.AddComponent<Light>();
             glow.type = LightType.Point;
-            glow.range = 0.8f;
-            glow.intensity = 0.6f;
+            glow.range = 0.35f;
+            glow.intensity = 0.12f;
             glow.shadows = LightShadows.None;
             return lamp.AddComponent<IndicatorLight>();
         }

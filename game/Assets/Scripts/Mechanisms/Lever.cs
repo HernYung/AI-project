@@ -7,7 +7,7 @@ namespace RPG.Mechanisms
 {
     /// <summary>
     /// 켜짐/꺼짐 두 위치를 오가는 레버. 손잡이 피벗을 로컬 X축으로 돌린다.
-    /// 손잡이가 끝까지 넘어간 순간 onToggled(켜짐 여부)를 보낸다.
+    /// 손잡이가 notifyAt 비율만큼 넘어간 순간 onToggled(켜짐 여부)를 보낸다.
     /// </summary>
     public class Lever : MonoBehaviour, IInteractable
     {
@@ -20,6 +20,8 @@ namespace RPG.Mechanisms
         [SerializeField] private float onAngle = -35f;
         [Tooltip("손잡이가 끝까지 넘어가는 시간(초)")]
         [SerializeField] private float throwTime = 0.35f;
+        [Tooltip("손잡이가 이 비율만큼 넘어가면 신호를 보낸다. 1이면 끝까지 넘어간 뒤")]
+        [SerializeField, Range(0f, 1f)] private float notifyAt = 0.6f;
         [SerializeField] private bool isOn;
         [Tooltip("시작할 때 현재 상태를 한 번 보내 연결된 장치를 맞춘다.")]
         [SerializeField] private bool notifyOnStart = true;
@@ -58,18 +60,29 @@ namespace RPG.Mechanisms
         private IEnumerator Throw(bool turnOn)
         {
             moving = true;
+            bool notified = false;
             float from = turnOn ? offAngle : onAngle;
             float to = turnOn ? onAngle : offAngle;
             for (float t = 0f; t < 1f; t += Time.deltaTime / Mathf.Max(0.01f, throwTime))
             {
                 // 처음엔 뻑뻑하다가 끝에서 탁 걸리는 느낌: 가속 곡선
-                SetHandleAngle(Mathf.Lerp(from, to, t * t));
+                float k = t * t;
+                SetHandleAngle(Mathf.Lerp(from, to, k));
+                if (!notified && k >= notifyAt)
+                {
+                    notified = true;
+                    isOn = turnOn;
+                    onToggled.Invoke(isOn);
+                }
                 yield return null;
             }
             SetHandleAngle(to);
-            isOn = turnOn;
             moving = false;
-            onToggled.Invoke(isOn);
+            if (!notified)
+            {
+                isOn = turnOn;
+                onToggled.Invoke(isOn);
+            }
         }
 
         private void SetHandleAngle(float degrees)
