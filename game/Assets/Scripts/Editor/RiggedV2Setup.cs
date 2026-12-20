@@ -30,13 +30,41 @@ namespace RPG.EditorTools
         };
         public const float EmissionStrength = 3f; // 선형 배수(흰색 × 3)
 
+        // 정지물 크기 기본값(art/rigged_v2/README.md): 헬멧은 긴 변, 나머지는 높이
+        private static readonly Dictionary<string, (float size, bool longest)> StaticSize = new Dictionary<string, (float, bool)>
+        {
+            { "respirator_helmet", (0.5f, true) },
+            { "refinery_module", (12f, false) },
+            { "hive_spire", (18f, false) },
+        };
+
+        // 시험 줄 보조 조명. 주광(Directional Light, 회전 28,-35)은 −z·+x 쪽에서 비춘다.
+        public const float RimIntensity = 1100f, FillIntensity = 800f;
+
         [MenuItem("RPG/리깅 2차 설정")]
         public static void Run()
         {
             foreach (string model in Order) SetupModel(model);
             AssetDatabase.SaveAssets();
             BuildLineup();
+            // 정지물 크기 보정: 줄에 세운 모습(실제 쓰는 방향)으로 잰 값에 맞춰 가져오기 배율을 고친다.
+            // 따로 꺼내 잰 값은 FBX 축 변환 때문에 축이 바뀌어 나올 때가 있다.
+            bool again = false;
+            foreach (var kv in StaticSize)
+            {
+                if (!LastSizes.TryGetValue(kv.Key, out var sz)) continue;
+                float cur = kv.Value.longest ? Mathf.Max(sz.x, sz.y, sz.z) : sz.y;
+                if (Mathf.Abs(cur / kv.Value.size - 1f) < 0.003f) continue;
+                var imp = (ModelImporter)AssetImporter.GetAtPath($"{Folder}/{kv.Key}.fbx");
+                imp.globalScale *= kv.Value.size / cur;
+                imp.SaveAndReimport();
+                Debug.Log($"[RiggedV2] {kv.Key} 크기 보정: {cur:F2}m → {kv.Value.size}m (가져오기 배율 {imp.globalScale:F3})");
+                again = true;
+            }
+            if (again) BuildLineup();
         }
+
+        private static readonly Dictionary<string, Vector3> LastSizes = new Dictionary<string, Vector3>();
 
         private static string ClipShort(string n) => n.Contains("|") ? n.Substring(n.LastIndexOf('|') + 1) : n;
 
@@ -55,6 +83,7 @@ namespace RPG.EditorTools
             imp.importLights = false;
             imp.SaveAndReimport();
             if (human) FillHumanMapping(model, path, imp);
+            if (StaticSize.TryGetValue(model, out var want)) FitStaticSize(model, path, imp, want.size, want.longest);
 
             // 클립: 이름 정리, 반복 설정
             var clips = imp.defaultClipAnimations;
@@ -87,6 +116,16 @@ namespace RPG.EditorTools
             Texture2D baseTex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{texDir}/baseColor.jpg") ?? AssetDatabase.LoadAssetAtPath<Texture2D>($"{texDir}/Image_0.jpg");
             Texture2D normalTex = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
             Texture2D underTex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{texDir}/under_base.jpg");
+            // 금속도 맵(R=금속도, A=매끈함): 색이 아니므로 선형으로
+            string metalPath = $"{Folder}/{model}_metallic.png";
+            if (AssetImporter.GetAtPath(metalPath) is TextureImporter mi && (mi.sRGBTexture || mi.alphaSource != TextureImporterAlphaSource.FromInput))
+            {
+                mi.sRGBTexture = false;
+                mi.alphaSource = TextureImporterAlphaSource.FromInput;
+                mi.alphaIsTransparency = false;
+                mi.SaveAndReimport();
+            }
+            Texture2D metalTex = AssetDatabase.LoadAssetAtPath<Texture2D>(metalPath);
             foreach (var m in AssetDatabase.LoadAllAssetsAtPath(path).OfType<Material>().ToArray())
             {
                 string mp = $"{matDir}/{m.name}.mat";
@@ -106,6 +145,15 @@ namespace RPG.EditorTools
                 Texture2D bt = isUnder ? underTex : isPiston ? null : baseTex;
                 if (bt != null) { mat.SetTexture("_BaseMap", bt); mat.SetColor("_BaseColor", Color.white); }
                 if (!isUnder && !isPiston && normalTex != null) { mat.SetTexture("_BumpMap", normalTex); mat.SetFloat("_BumpScale", 1f); mat.EnableKeyword("_NORMALMAP"); }
+                if (!isUnder && !isPiston && metalTex != null)
+                {
+                    mat.SetTexture("_MetallicGlossMap", metalTex);
+                    mat.EnableKeyword("_METALLICSPECGLOSSMAP");
+                    mat.SetFloat("_SmoothnessTextureChannel", 0f); // Smoothness Source = Metallic Alpha
+                    mat.DisableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");
+                    mat.SetFloat("_Smoothness", 1f);
+                    mat.SetFloat("_Metallic", 1f);
+                }
                 EditorUtility.SetDirty(mat);
                 string tex = mat.HasProperty("_BaseMap") && mat.GetTexture("_BaseMap") ? mat.GetTexture("_BaseMap").name : "(없음)";
                 bool extra = model == "soldier" && SoldierExtra.Any(x => mat.name.Contains(x));
@@ -117,7 +165,7 @@ namespace RPG.EditorTools
                     mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
                     EditorUtility.SetDirty(mat);
                 }
-                Debug.Log($"[RiggedV2] {model} 재질 {mat.name}: 셰이더 {mat.shader.name}, 기본색 텍스처 {tex}, 금속 {mat.GetFloat("_Metallic"):F2}, 매끈 {mat.GetFloat("_Smoothness"):F2}, 노멀 {(mat.HasProperty("_BumpMap") && mat.GetTexture("_BumpMap") ? "있음" : "없음")}, 발광 {(extra ? "안 함" : emis ? "연결" : "맵 없음")}");
+                Debug.Log($"[RiggedV2] {model} 재질 {mat.name}: 셰이더 {mat.shader.name}, 기본색 텍스처 {tex}, 금속 맵 {(mat.GetTexture("_MetallicGlossMap") ? mat.GetTexture("_MetallicGlossMap").name : "없음")}, 금속 {mat.GetFloat("_Metallic"):F2}, 매끈 {mat.GetFloat("_Smoothness"):F2}, 노멀 {(mat.HasProperty("_BumpMap") && mat.GetTexture("_BumpMap") ? "있음" : "없음")}, 발광 {(extra ? "안 함" : emis ? "연결" : "맵 없음")}");
             }
 
             // 아바타 확인
@@ -147,6 +195,41 @@ namespace RPG.EditorTools
             }
             Object.DestroyImmediate(m);
             return b;
+        }
+
+        // 보조 조명: 주광 반대편(뒤·왼쪽 위)에서 윤곽을 그리는 림 라이트, 플레이어 쪽 위에서 약한 채움광.
+        // 방향광을 더하면 정비 구역까지 밝아지므로 줄만 비추는 스포트 조명으로 둔다.
+        private static void AddLights(Transform root, float width)
+        {
+            Vector3 c = root.position + Vector3.up * 1.5f;
+            Light Spot(string n, Vector3 pos, float intensity, float angle, float range, Color col, LightShadows sh)
+            {
+                var go = new GameObject(n);
+                go.transform.SetParent(root, true);
+                go.transform.position = pos;
+                go.transform.rotation = Quaternion.LookRotation(c - pos);
+                var l = go.AddComponent<Light>();
+                l.type = LightType.Spot; l.intensity = intensity; l.spotAngle = angle; l.innerSpotAngle = angle * 0.6f;
+                l.range = range; l.color = col; l.shadows = sh;
+                go.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalLightData>();
+                return l;
+            }
+            Spot("줄 림 라이트", root.position + new Vector3(-10f, 16f, 22f), RimIntensity, 120f, 60f, new Color(0.75f, 0.85f, 1f), LightShadows.None);
+            Spot("줄 채움광", root.position + new Vector3(-6f, 9f, -16f), FillIntensity, 130f, 50f, new Color(1f, 0.95f, 0.88f), LightShadows.None);
+        }
+
+        // 정지물을 정한 크기로: 배율 1로 잰 뒤 가져오기 배율(globalScale)을 맞춘다
+        private static void FitStaticSize(string model, string path, ModelImporter imp, float size, bool longest)
+        {
+            if (!Mathf.Approximately(imp.globalScale, 1f)) { imp.globalScale = 1f; imp.SaveAndReimport(); }
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(path));
+            Bounds b = MeshBounds(go);
+            Object.DestroyImmediate(go);
+            float cur = longest ? Mathf.Max(b.size.x, b.size.y, b.size.z) : b.size.y;
+            float k = size / Mathf.Max(cur, 1e-4f);
+            imp.globalScale = k;
+            imp.SaveAndReimport();
+            Debug.Log($"[RiggedV2] {model} 크기 맞춤: {(longest ? "긴 변" : "높이")} {cur:F2}m → {size}m (가져오기 배율 {k:F3})");
         }
 
         // 자동 매핑이 빠뜨린 사람 뼈(Chest, 엄지 등)를 같은 이름의 뼈로 채운다. 뼈 이름이 Unity 규격(공백 없음)이다.
@@ -191,9 +274,23 @@ namespace RPG.EditorTools
             }
         }
 
+        /// <summary>테스트 씬 파일을 열어 줄을 다시 세우고 저장한다.</summary>
         public static void BuildLineup()
         {
             var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            AddLineup();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+        }
+
+        /// <summary>지금 열린 씬에 줄과 보조 조명을 세운다. TestSceneBuilder가 저장 전에 부른다.</summary>
+        public static void AddLineup()
+        {
+            if (AssetDatabase.LoadAssetAtPath<GameObject>($"{Folder}/soldier.fbx") == null)
+            {
+                Debug.LogWarning($"[RiggedV2] {Folder}에 모델이 없어 시험 줄을 건너뛴다.");
+                return;
+            }
             var old = GameObject.Find("Rigged Lineup");
             if (old) Object.DestroyImmediate(old);
             var root = new GameObject("Rigged Lineup");
@@ -207,6 +304,7 @@ namespace RPG.EditorTools
                 go.name = model;
                 go.transform.localRotation = Quaternion.Euler(0f, 180f, 0f); // 모델 앞(+z)을 출발점 쪽(−z)으로 돌린다
                 Bounds b = MeshBounds(go);
+                LastSizes[model] = b.size;
                 items.Add((go, b));
 
                 var clips = AssetDatabase.LoadAllAssetsAtPath($"{Folder}/{model}.fbx").OfType<AnimationClip>()
@@ -214,7 +312,6 @@ namespace RPG.EditorTools
                 if (clips.Length > 0)
                 {
                     if (!go.GetComponent<Animator>()) go.AddComponent<Animator>();
-                    go.GetComponent<Animator>().applyRootMotion = false; // 걷기·달리기 동작이 모델을 줄 밖으로 끌고 가지 않게
                     var show = go.AddComponent<AnimationShowcase>();
                     show.clips = clips;
                 }
@@ -232,8 +329,7 @@ namespace RPG.EditorTools
                 go.transform.position = new Vector3(x + b.size.x / 2f - cx, go.transform.position.y - b.min.y, root.transform.position.z - cz);
                 x += b.size.x + gap;
             }
-            EditorSceneManager.MarkSceneDirty(scene);
-            EditorSceneManager.SaveScene(scene);
+            AddLights(root.transform, total);
             Debug.Log($"[RiggedV2] 줄 세우기 완료: 폭 {total:F1}m, z=42");
         }
     }
