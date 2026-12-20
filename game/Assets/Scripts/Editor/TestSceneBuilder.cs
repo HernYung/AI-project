@@ -1,3 +1,4 @@
+using RPG.Interaction;
 using RPG.Player;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -11,6 +12,7 @@ namespace RPG.EditorTools
     /// - 에디터 메뉴: RPG > 테스트 씬 만들기
     /// - 명령줄: Unity.exe -batchmode -quit -projectPath game -executeMethod RPG.EditorTools.TestSceneBuilder.BuildFromCommandLine
     /// 만든 씬은 Assets/Scenes/TestPlayground.unity에 저장하고 빌드 목록 맨 앞에 넣는다.
+    /// 정면 5m에 기계 시험 구역(MechanismBayBuilder)이 있다. 레버는 E 키로 작동한다.
     /// </summary>
     public static class TestSceneBuilder
     {
@@ -37,6 +39,7 @@ namespace RPG.EditorTools
             CreateGround();
             CreateObstacles();
             CreatePlayer();
+            MechanismBayBuilder.Build(new Vector3(0f, 0f, 5f));
 
             System.IO.Directory.CreateDirectory("Assets/Scenes");
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -123,6 +126,8 @@ namespace RPG.EditorTools
             var serialized = new SerializedObject(fpc);
             serialized.FindProperty("cameraPivot").objectReferenceValue = pivot.transform;
             serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            player.AddComponent<Interactor>();
         }
 
         private static void AddToBuildSettings(string path)
