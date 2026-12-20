@@ -58,7 +58,7 @@ namespace RPG.EditorTools
             var lightObject = new GameObject("Directional Light");
             Light light = lightObject.AddComponent<Light>();
             light.type = LightType.Directional;
-            light.color = new Color(1f, 0.78f, 0.6f);
+            light.color = new Color(0.92f, 0.93f, 0.97f); // 거의 중성. 따뜻한 해는 ACES에서 회색 장갑을 갈색으로 바꾼다
             light.intensity = 0.9f;
             light.shadows = LightShadows.Soft;
             // 낮은 해가 비스듬히: 긴 그림자로 형태를 살린다.
@@ -81,7 +81,7 @@ namespace RPG.EditorTools
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Exponential;
             RenderSettings.fogDensity = 0.035f;
-            RenderSettings.fogColor = new Color(0.13f, 0.15f, 0.19f);
+            RenderSettings.fogColor = new Color(0.2f, 0.23f, 0.28f);
         }
 
         private static void CreatePostProcessing()
@@ -98,9 +98,9 @@ namespace RPG.EditorTools
             bloom.intensity.Override(0.8f);
             bloom.scatter.Override(0.65f);
             var color = profile.Add<ColorAdjustments>(true);
-            color.postExposure.Override(0.3f);
-            color.contrast.Override(12f);
-            color.saturation.Override(-5f);
+            color.postExposure.Override(0.6f);
+            color.contrast.Override(4f);
+            color.saturation.Override(-12f);
             var vignette = profile.Add<Vignette>(true);
             vignette.intensity.Override(0.28f);
             vignette.smoothness.Override(0.45f);
@@ -182,7 +182,7 @@ namespace RPG.EditorTools
             camera.nearClipPlane = 0.05f;
             camera.fieldOfView = 70f;
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.13f, 0.15f, 0.19f); // 안개색과 같게: 먼 곳이 하늘로 녹아든다
+            camera.backgroundColor = new Color(0.2f, 0.23f, 0.28f); // 안개색과 같게: 먼 곳이 하늘로 녹아든다
             if (!pivot.TryGetComponent(out UniversalAdditionalCameraData cameraData)) cameraData = pivot.AddComponent<UniversalAdditionalCameraData>();
             cameraData.renderPostProcessing = true;
             cameraData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;

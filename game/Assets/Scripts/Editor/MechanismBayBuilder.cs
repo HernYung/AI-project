@@ -377,7 +377,7 @@ namespace RPG.EditorTools
             // 위에서 비추는 차가운 작업등(그림자), 개구부 안 시안, 네온 기둥 마젠타, 지붕 경광등 주황
             AddLight(root, "작업등", LightType.Spot, new Vector3(0.3f, 3.4f, -1.7f), new Color(0.86f, 0.93f, 1f), 4f, 9f, LightShadows.Soft,
                 70f, new Vector3(0f, 0.9f, 0.4f));
-            AddLight(root, "개구부 조명", LightType.Point, new Vector3(0f, 1.55f, 0.3f), new Color(0.3f, 0.85f, 1f), 0.8f, 2.2f, LightShadows.None);
+            AddLight(root, "개구부 조명", LightType.Point, new Vector3(0f, 1.72f, 0.45f), new Color(0.3f, 0.85f, 1f), 0.4f, 1.6f, LightShadows.None);
             AddLight(root, "네온 반사광", LightType.Point, new Vector3(1.35f, 1.3f, -0.3f), new Color(1f, 0.1f, 0.55f), 1.4f, 3f, LightShadows.None);
             AddLight(root, "경광등 반사광", LightType.Point, new Vector3(0.35f, 2.55f, 0.25f), new Color(1f, 0.32f, 0.02f), 1.6f, 3f, LightShadows.None);
         }
