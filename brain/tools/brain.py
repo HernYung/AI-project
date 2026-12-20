@@ -120,14 +120,16 @@ def expand(terms: list[str], vocab: list[list[str]]) -> dict[str, list[str]]:
 
     검색어가 그룹의 단어와 같거나 그 단어를 포함하면(예: '비행몬스터' ⊃ '비행') 그룹 전체를 더한다.
     반대 방향(검색어가 더 긴 단어의 일부)은 넓히지 않는다. '비행'이 '비행선'의 탈것 그룹까지 끌고 오지 않게 하려는 것이다.
+    검색어와 똑같은 단어가 있는 그룹이 있으면 그 그룹만 쓴다. '스팀펑크'가 '스팀'(출시) 그룹을 끌고 오지 않게 하려는 것이다.
     """
     out = {}
     for t in terms:
         tl = t.lower()
         words = {t}
-        for g in vocab:
-            if any(tl == w.lower() or (len(w) >= 2 and w.lower() in tl) for w in g):
-                words.update(g)
+        exact = [g for g in vocab if any(tl == w.lower() for w in g)]
+        groups = exact or [g for g in vocab if any(len(w) >= 2 and w.lower() in tl for w in g)]
+        for g in groups:
+            words.update(g)
         out[t] = sorted(words, key=len, reverse=True)
     return out
 
