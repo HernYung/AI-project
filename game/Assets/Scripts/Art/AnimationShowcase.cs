@@ -31,6 +31,9 @@ namespace RPG.Art
         [Tooltip("화면에 동작 이름 표시")]
         public bool showLabel = true;
 
+        [Tooltip("켜면 걷기·달리기에서 모델이 실제로 앞으로 나간다. 시험 줄에서는 제자리가 보기 좋다.")]
+        public bool applyRootMotion = false;
+
         private PlayableGraph _graph;
         private AnimationMixerPlayable _mixer;
         private int _index;
@@ -49,7 +52,9 @@ namespace RPG.Art
 
             _graph = PlayableGraph.Create($"{name}_Showcase");
             _graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
-            var output = AnimationPlayableOutput.Create(_graph, "Animation", GetComponent<Animator>());
+            var animator = GetComponent<Animator>();
+            animator.applyRootMotion = applyRootMotion;
+            var output = AnimationPlayableOutput.Create(_graph, "Animation", animator);
             _mixer = AnimationMixerPlayable.Create(_graph, clips.Length);
             output.SetSourcePlayable(_mixer);
             for (int i = 0; i < clips.Length; i++)
