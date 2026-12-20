@@ -1,0 +1,25 @@
+{
+ "L": 3.2,
+ "bones": [
+  {"name": "Root", "head": [0, 0, 0], "tail": [0, 0, 0.5]},
+  {"name": "Leaf", "head": [0.05, 0, 0.9], "tail": [0.05, 0, 1.4], "parent": "Root"},
+  {"name": "Gear1", "head": [0.905, 0, 1.42], "tail": [0.905, -0.3, 1.42], "parent": "Root"},
+  {"name": "Gear2", "head": [0.905, 0, 0.62], "tail": [0.905, -0.3, 0.62], "parent": "Root"},
+  {"name": "Gear3", "head": [0.60, 0, 0.97], "tail": [0.60, -0.3, 0.97], "parent": "Root"}
+ ],
+ "assign": [
+  {"bone": "Gear3", "min": [0.50, -0.35, 0.84], "max": [0.72, 0.35, 1.10]},
+  {"bone": "Gear1", "min": [0.62, -0.35, 1.12], "max": [1.20, 0.35, 1.72]},
+  {"bone": "Gear2", "min": [0.62, -0.35, 0.30], "max": [1.20, 0.35, 0.92]},
+  {"bone": "Leaf", "min": [-0.48, -0.35, 0.04], "max": [0.58, 0.35, 1.76]}
+ ],
+ "default": "Root",
+ "actions": [
+  {"name": "Open", "frames": 60, "rest_ends": false,
+   "keys": [{"bone": "Leaf", "f": 0, "loc": [0, 0, 0]}, {"bone": "Leaf", "f": 15, "loc": [0, 0.12, 0]}, {"bone": "Leaf", "f": 55, "loc": [1.05, 0.12, 0]}, {"bone": "Leaf", "f": 60, "loc": [1.05, 0.12, 0]}],
+   "spins": [{"bone": "Gear1", "axis": [0, 1, 0], "f0": 15, "f1": 55, "turns": -0.75}, {"bone": "Gear2", "axis": [0, 1, 0], "f0": 15, "f1": 55, "turns": 0.75}, {"bone": "Gear3", "axis": [0, 1, 0], "f0": 15, "f1": 55, "turns": -1.2}]},
+  {"name": "Close", "frames": 60, "rest_ends": false,
+   "keys": [{"bone": "Leaf", "f": 0, "loc": [1.05, 0.12, 0]}, {"bone": "Leaf", "f": 40, "loc": [0, 0.12, 0]}, {"bone": "Leaf", "f": 55, "loc": [0, 0, 0]}, {"bone": "Leaf", "f": 60, "loc": [0, 0, 0]}],
+   "spins": [{"bone": "Gear1", "axis": [0, 1, 0], "f0": 0, "f1": 40, "turns": 0.75}, {"bone": "Gear2", "axis": [0, 1, 0], "f0": 0, "f1": 40, "turns": -0.75}, {"bone": "Gear3", "axis": [0, 1, 0], "f0": 0, "f1": 40, "turns": 1.2}]}
+ ]
+}
