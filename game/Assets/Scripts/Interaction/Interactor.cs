@@ -75,8 +75,13 @@ namespace RPG.Interaction
                 alignment = TextAnchor.MiddleCenter,
                 fontSize = Mathf.RoundToInt(Screen.height * 0.025f),
             };
+            string text = $"[E] {Current.Prompt}";
+            var rect = new Rect(cx - 300f, cy + 24f, 600f, 40f);
+            // 밝은 배경에서도 읽히도록 그림자를 먼저 그린다.
+            promptStyle.normal.textColor = new Color(0f, 0f, 0f, 0.75f);
+            GUI.Label(new Rect(rect.x + 1.5f, rect.y + 1.5f, rect.width, rect.height), text, promptStyle);
             promptStyle.normal.textColor = Current.CanInteract ? Color.white : new Color(1f, 1f, 1f, 0.4f);
-            GUI.Label(new Rect(cx - 300f, cy + 24f, 600f, 40f), $"[E] {Current.Prompt}", promptStyle);
+            GUI.Label(rect, text, promptStyle);
         }
     }
 }

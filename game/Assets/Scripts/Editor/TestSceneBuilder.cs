@@ -3,6 +3,8 @@ using RPG.Player;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
 namespace RPG.EditorTools
@@ -13,10 +15,12 @@ namespace RPG.EditorTools
     /// - 명령줄: Unity.exe -batchmode -quit -projectPath game -executeMethod RPG.EditorTools.TestSceneBuilder.BuildFromCommandLine
     /// 만든 씬은 Assets/Scenes/TestPlayground.unity에 저장하고 빌드 목록 맨 앞에 넣는다.
     /// 정면 5m에 기계 시험 구역(MechanismBayBuilder)이 있다. 레버는 E 키로 작동한다.
+    /// 분위기(brain ART-0003): 해 질 녘의 어두운 개척지. 낮은 해, 옅은 안개, 블룸과 ACES 톤매핑.
     /// </summary>
     public static class TestSceneBuilder
     {
         private const string ScenePath = "Assets/Scenes/TestPlayground.unity";
+        private const string VolumeProfilePath = "Assets/Settings/TestPlayground_Volume.asset";
 
         [MenuItem("RPG/테스트 씬 만들기")]
         public static void BuildFromMenu()
@@ -36,6 +40,8 @@ namespace RPG.EditorTools
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             CreateLight();
+            CreateEnvironment();
+            CreatePostProcessing();
             CreateGround();
             CreateObstacles();
             CreatePlayer();
@@ -52,9 +58,63 @@ namespace RPG.EditorTools
             var lightObject = new GameObject("Directional Light");
             Light light = lightObject.AddComponent<Light>();
             light.type = LightType.Directional;
-            light.intensity = 1.2f;
+            light.color = new Color(1f, 0.78f, 0.6f);
+            light.intensity = 0.9f;
             light.shadows = LightShadows.Soft;
-            lightObject.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+            // 낮은 해가 비스듬히: 긴 그림자로 형태를 살린다.
+            lightObject.transform.rotation = Quaternion.Euler(28f, -35f, 0f);
+            // 그림자 톱니(그림자 여드름)를 줄이려고 파이프라인 기본값 대신 바이어스를 직접 준다.
+            if (!lightObject.TryGetComponent(out UniversalAdditionalLightData data)) data = lightObject.AddComponent<UniversalAdditionalLightData>();
+            data.usePipelineSettings = false;
+            light.shadowBias = 0.12f;
+            light.shadowNormalBias = 0.6f;
+        }
+
+        private static void CreateEnvironment()
+        {
+            // 하늘 대신 어두운 단색 배경과 3색 주변광. 안개로 먼 곳을 흐린다.
+            RenderSettings.skybox = null;
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.1f, 0.12f, 0.17f);
+            RenderSettings.ambientEquatorColor = new Color(0.07f, 0.07f, 0.08f);
+            RenderSettings.ambientGroundColor = new Color(0.03f, 0.03f, 0.03f);
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Exponential;
+            RenderSettings.fogDensity = 0.025f;
+            RenderSettings.fogColor = new Color(0.07f, 0.08f, 0.1f);
+        }
+
+        private static void CreatePostProcessing()
+        {
+            // 볼륨 프로필을 새로 만든다(구성 요소는 프로필 에셋의 하위 에셋으로 저장).
+            if (AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfilePath) != null) AssetDatabase.DeleteAsset(VolumeProfilePath);
+            var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            AssetDatabase.CreateAsset(profile, VolumeProfilePath);
+
+            var tonemapping = profile.Add<Tonemapping>(true);
+            tonemapping.mode.Override(TonemappingMode.ACES);
+            var bloom = profile.Add<Bloom>(true);
+            bloom.threshold.Override(0.9f);
+            bloom.intensity.Override(0.8f);
+            bloom.scatter.Override(0.65f);
+            var color = profile.Add<ColorAdjustments>(true);
+            color.postExposure.Override(0.3f);
+            color.contrast.Override(12f);
+            color.saturation.Override(-5f);
+            var vignette = profile.Add<Vignette>(true);
+            vignette.intensity.Override(0.28f);
+            vignette.smoothness.Override(0.45f);
+            var grain = profile.Add<FilmGrain>(true);
+            grain.type.Override(FilmGrainLookup.Thin1);
+            grain.intensity.Override(0.12f);
+            foreach (VolumeComponent component in profile.components) AssetDatabase.AddObjectToAsset(component, profile);
+            EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssets();
+
+            var volumeObject = new GameObject("Global Volume");
+            Volume volume = volumeObject.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.sharedProfile = profile;
         }
 
         private static void CreateGround()
@@ -62,6 +122,8 @@ namespace RPG.EditorTools
             GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = "Ground";
             ground.transform.localScale = new Vector3(10f, 1f, 10f); // 100m x 100m
+            Material groundMaterial = MechanismBayBuilder.GetMaterial("Ground");
+            if (groundMaterial != null) ground.GetComponent<Renderer>().sharedMaterial = groundMaterial;
         }
 
         private static void CreateObstacles()
@@ -119,6 +181,12 @@ namespace RPG.EditorTools
             Camera camera = pivot.AddComponent<Camera>();
             camera.nearClipPlane = 0.05f;
             camera.fieldOfView = 70f;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.07f, 0.08f, 0.1f);
+            if (!pivot.TryGetComponent(out UniversalAdditionalCameraData cameraData)) cameraData = pivot.AddComponent<UniversalAdditionalCameraData>();
+            cameraData.renderPostProcessing = true;
+            cameraData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            cameraData.antialiasingQuality = AntialiasingQuality.High;
             pivot.tag = "MainCamera";
             pivot.AddComponent<AudioListener>();
 

@@ -32,11 +32,12 @@
 - 성장: 레벨, 경험치, 스킬, 스탯, 능력치, 특성, 성장 루트, 빌드, 클래스, progression, skill
 - 탈것: 마운트, 차량, 비행선, 우주선 조종, mount, vehicle
 - 그래픽: 렌더링, 모델링, 텍스처, 조명, 화풍, 아트 스타일, 비주얼, 폴리곤, graphics, rendering
+- 아트 방향: 분위기, 감성, 톤, 질감, 묵직, 중후, 깔끔, 낡은 미래, 사용감, 웨더링, 녹, 때, 공업풍, 인더스트리얼, 사이버펑크, 네온, used future, gritty, cyberpunk, neon
 - 시점: 1인칭, 3인칭, 카메라, 일인칭, first-person, FPS view
 
 ## 프로젝트
 - 오픈월드: 오픈 월드, 맵 크기, 넓은 맵, 광활, 심리스, open world
-- 원작 참고: 스타크래프트, 워크래프트, 레퍼런스, 오마주, 표절, 저작권, inspiration
+- 원작 참고: 스타크래프트, 워크래프트, 레퍼런스, 오마주, 표절, 저작권, 외계인 영화, 에일리언, 블레이드 러너, inspiration
 - 장르: RPG, 롤플레잉, 액션, 장르, role-playing
 - 출시: 스팀, Steam, 배포, 상용화, 판매, 플랫폼, release
 - 엔진: Godot, 고도, Unity, 유니티, Unreal, 언리얼, Three.js, engine
