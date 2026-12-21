@@ -36,18 +36,20 @@ namespace RPG.EditorTools
             if (step == 0)
             {
                 var player = Object.FindFirstObjectByType<FirstPersonController>();
-                Transform ship = GameObject.Find("ShipFront").transform; Vector3 home = ship.InverseTransformPoint(player.transform.position);
-                Report("우주선 바닥에 서 있다", player.IsGrounded && home.y > 0.8f && home.y < 1.2f, $"우주선 기준 {home}");
+                Transform ship = GameObject.Find("Ship").transform; Vector3 home = ship.InverseTransformPoint(player.transform.position); float floor = RegionBuilder.ShipLocal(0.4f, 12f, RegionBuilder.ShipFloor).y;
+                Report("우주선 바닥에 서 있다", player.IsGrounded && Mathf.Abs(home.y - floor) < 0.3f, $"우주선 기준 {home}, 바닥 {floor:F2}");
                 var body = player.GetComponent<CharacterController>(); player.enabled = false;
+                Vector3 P(float x, float y, float z) => ship.TransformPoint(RegionBuilder.ShipLocal(x, y, z));
                 bool Walk(Vector3 goal) // 실제 충돌로 한 걸음씩 걸어 본다
                 {
                     for (int i = 0; i < 900; i++) { Vector3 d = goal - body.transform.position; d.y = 0; if (d.magnitude < 0.3f) return true; body.Move(d.normalized * 0.06f + Vector3.down * 0.08f); }
                     return false;
                 }
-                bool went = Walk(ship.TransformPoint(new Vector3(0, 0, 11))); float gap = body.transform.position.y - Terrain.activeTerrain.SampleHeight(body.transform.position);
-                Report("걸어서 밖으로 나가기", went && Mathf.Abs(gap) < 0.4f, $"땅과의 차이 {gap:F2}m, 자리 {ship.InverseTransformPoint(body.transform.position)}");
-                bool back = Walk(ship.TransformPoint(new Vector3(0, 0, -5))); Vector3 end = ship.InverseTransformPoint(body.transform.position);
-                Report("걸어서 다시 들어오기", back && end.y > 0.8f, $"자리 {end}"); player.enabled = true;
+                const float F = RegionBuilder.ShipFloor;
+                bool went = Walk(P(0, 9.6f, F)) && Walk(P(-1.4f, 7.9f, F)) && Walk(P(-4.6f, 7.9f, F)) && Walk(P(-12f, 7.9f, 0)); float gap = body.transform.position.y - Terrain.activeTerrain.SampleHeight(body.transform.position);
+                Report("문으로 걸어 나가기", went && Mathf.Abs(gap) < 0.4f, $"땅과의 차이 {gap:F2}m, 자리 {ship.InverseTransformPoint(body.transform.position)}");
+                bool back = Walk(P(-4.6f, 7.9f, F)) && Walk(P(0, 7.9f, F)); Vector3 end = ship.InverseTransformPoint(body.transform.position); float inside = RegionBuilder.ShipLocal(0, 7.9f, F).y;
+                Report("경사판으로 다시 들어오기", back && Mathf.Abs(end.y - inside) < 0.3f, $"자리 {end}, 바닥 {inside:F2}"); player.enabled = true;
                 foreach (HabModule m in Object.FindObjectsByType<HabModule>(FindObjectsSortMode.None)) if (!m.WantOpen) module = m;
                 Report("처음 자세: 다리 폄, 문 닫힘", module.LegPhase == 1f && module.DoorPhase == 0f, "");
                 module.ToggleLegs(); Next();

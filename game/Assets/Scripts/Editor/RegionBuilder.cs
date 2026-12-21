@@ -31,7 +31,7 @@ namespace RPG.EditorTools
         [Serializable]
         private class Region
         {
-            public float size, hmax, water; public int heightRes, splatRes; public float[] lake, crash; public Site[] sites;
+            public float size, hmax, water; public int heightRes, splatRes; public float[] lake, crash, door; public Site[] sites;
             public Vector3 At(string n) { Site s = sites.First(q => q.name == n); return new Vector3(s.x, Ground(s.x, s.z), s.z); }
         }
 
@@ -188,10 +188,10 @@ namespace RPG.EditorTools
         }
 
         /// <summary>Poly Haven 황무지 식물(CC0). 재질 한 장, LOD 셋.</summary>
-        private static GameObject PlantPrefab(string name)
+        private static GameObject PlantPrefab(string name, string saveAs = null, Color? tint = null)
         {
-            string dir = $"{Props}/{name}", fbx = $"{dir}/{name}.fbx"; var mi = (ModelImporter)AssetImporter.GetAtPath(fbx); mi.importAnimation = false; mi.animationType = ModelImporterAnimationType.None; mi.materialImportMode = ModelImporterMaterialImportMode.None; mi.SaveAndReimport();
-            var mat = Lit($"{dir}/M_{name}.mat", Tex($"{dir}/{name}_color.png"), Tex($"{dir}/{name}_normal.png"), 0.2f, false, new Color(1.1f, 1f, 0.88f)); mat.SetFloat("_Cull", 0f); mat.doubleSidedGI = true;
+            string dir = $"{Props}/{name}", fbx = $"{dir}/{name}.fbx"; saveAs = saveAs ?? name; var mi = (ModelImporter)AssetImporter.GetAtPath(fbx); mi.importAnimation = false; mi.animationType = ModelImporterAnimationType.None; mi.materialImportMode = ModelImporterMaterialImportMode.None; mi.SaveAndReimport();
+            var mat = Lit($"{dir}/M_{saveAs}.mat", Tex($"{dir}/{name}_color.png"), Tex($"{dir}/{name}_normal.png"), 0.2f, false, tint ?? new Color(1.1f, 1f, 0.88f)); mat.SetFloat("_Cull", 0f); mat.doubleSidedGI = true;
             var root = new GameObject(name); var meshes = AssetDatabase.LoadAllAssetsAtPath(fbx).OfType<Mesh>().ToArray(); var lods = new LOD[3]; float[] cut = { 0.22f, 0.06f, 0.006f };
             for (int i = 0; i < 3; i++)
             {
@@ -199,7 +199,7 @@ namespace RPG.EditorTools
                 var r = part.AddComponent<MeshRenderer>(); r.sharedMaterials = Enumerable.Repeat(mat, mesh.subMeshCount).ToArray(); lods[i] = new LOD(cut[i], new Renderer[] { r });
             }
             var g = root.AddComponent<LODGroup>(); g.SetLODs(lods); g.RecalculateBounds(); var c = root.AddComponent<CapsuleCollider>(); c.radius = 0.2f; c.height = 1.8f; c.center = Vector3.up * 0.9f;
-            var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{dir}/{name}.prefab"); UnityEngine.Object.DestroyImmediate(root); return prefab;
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{dir}/{saveAs}.prefab"); UnityEngine.Object.DestroyImmediate(root); return prefab;
         }
 
         // ---------- 땅 ----------
@@ -240,9 +240,10 @@ namespace RPG.EditorTools
             data.treePrototypes = new[] { new TreePrototype { prefab = firA }, new TreePrototype { prefab = rock }, new TreePrototype { prefab = firC } };
             var protos = data.treePrototypes.ToList();
             foreach (string plant in new[] { "quiver", "deadtrunk" }) protos.Add(new TreePrototype { prefab = PlantPrefab(plant) });
+            protos.Add(new TreePrototype { prefab = PlantPrefab("quiver", "alien", new Color(0.62f, 0.5f, 1.25f)) }); // 문 쪽 지평선의 외계 정글: 크게 키우고 보랏빛으로 물들인 나무
             data.treePrototypes = protos.ToArray();
             var inst = new List<TreeInstance>();
-            foreach (var (file, proto) in new[] { ("trees", 0), ("rocks", 1), ("quiver", 3), ("dead", 4) })
+            foreach (var (file, proto) in new[] { ("trees", 0), ("rocks", 1), ("quiver", 3), ("dead", 4), ("alien", 5) })
             {
                 float[] f = Floats(file);
                 for (int i = 0; i < f.Length; i += 4)
@@ -379,30 +380,36 @@ namespace RPG.EditorTools
 
         private static readonly Dictionary<string, GameObject> crashParts = new Dictionary<string, GameObject>();
 
-        /// <summary>불시착 지점: 우주선은 고랑 끝에 코를 박고 멈췄고, 뒷동강은 고랑 밖으로 튕겨 나갔다. 캡슐 하나가 첫 거처다.</summary>
+        /// <summary>우주선 모델 좌표(Blender: x 오른쪽, y 앞, z 위)를 Unity 로컬로. crash_to_unity.py의 기울기(TILT, DZ)와 같은 식이다.</summary>
+        public const float ShipTilt = -2.106f, ShipDZ = 0.685f, ShipFloor = 1.1f;
+        public static Vector3 ShipLocal(float x, float y, float z)
+        {
+            float t = ShipTilt * Mathf.Deg2Rad, s = Mathf.Sin(t), c = Mathf.Cos(t); return new Vector3(-x, y * s + z * c + ShipDZ, -(y * c - z * s));
+        }
+
+        /// <summary>불시착 지점: 우주선은 코로 짧게 미끄러져 멈췄고 한 덩어리로 남았다. 왼쪽 문 앞에 떼어 낸 거주 모듈을 세웠다.</summary>
         private static void PlaceCrash(Vector3 b0, Vector3 relay)
         {
-            var ahead = new Vector3(info.crash[0], 0, info.crash[1]); var right = new Vector3(ahead.z, 0, -ahead.x); // 미끄러진 방향과 그 오른쪽
-            float tower = Mathf.Sign(Vector3.Dot(relay - b0, right)); float yaw = Quaternion.LookRotation(-ahead).eulerAngles.y; // FBX의 앞(+Y)은 Unity에서 -Z
-            Vector3 P(float along, float side) { Vector3 p = b0 + ahead * along + right * side; p.y = Ground(p.x, p.z); return p; }
-            Transform Put(string name, float along, float side, float turn, float pitch, float roll, float sink)
-            {
-                var go = (GameObject)PrefabUtility.InstantiatePrefab(CrashPart(name)); go.transform.SetPositionAndRotation(P(along, side) + Vector3.down * sink, Quaternion.Euler(0, yaw + turn, 0) * Quaternion.Euler(pitch, 0, roll)); return go.transform;
-            }
-            Transform front = Put("ShipFront", 0, 0, 0, 0, 4, 0.2f), rear = Put("ShipRear", -17, -tower * 10, -tower * 32, 3, tower * 13, 0.7f);
-            Put("DebrisWing", -9, tower * 10, 50, 8, 12, 0.1f);
+            var ahead = new Vector3(info.crash[0], 0, info.crash[1]); var door = new Vector3(-ahead.z, 0, ahead.x); float yaw = Quaternion.LookRotation(-ahead).eulerAngles.y; // FBX의 앞(+Y)은 Unity에서 -Z, 왼쪽 문은 +X
+            var ship = (GameObject)PrefabUtility.InstantiatePrefab(CrashPart("Ship")); ship.transform.SetPositionAndRotation(new Vector3(b0.x, Ground(b0.x, b0.z) - 0.25f, b0.z), Quaternion.Euler(0, yaw, 0));
+            Vector3 W(float x, float y, float z) => ship.transform.TransformPoint(ShipLocal(x, y, z));
             var rnd = new System.Random(11); float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
-            for (int i = 0; i < 22; i++) Put($"DebrisPanel{i % 4}", -R(6, 120), R(2f, 13f) * (i % 2 * 2 - 1), R(0, 360), R(-14, 14), R(-14, 14), 0.02f);
-            foreach (var (a, s, r) in new[] { (-6f, 5.4f, 20f), (-7.6f, 6.1f, 64f), (-13f, 8f, 130f), (-31f, -5f, 10f) }) Put("Crate", a, s * tower, r, R(-6, 6), R(-6, 6), 0.06f);
-            foreach (var (a, s, r) in new[] { (-10f, -4.6f, 88f), (-15f, 4.4f, 84f), (-44f, 7f, 0f) }) Put("Tank", a, s * tower, r * 2, r, 0, r > 1 ? -0.42f : 0.1f);
-
-            // 부서진 바닥에서 땅으로 내려가는 판
-            Vector3 hi = front.TransformPoint(new Vector3(0, 0.86f, 0.2f)), lo = hi + front.forward * 4.2f; lo.y = Ground(lo.x, lo.z) - 0.05f;
-            var plank = GameObject.CreatePrimitive(PrimitiveType.Cube); plank.name = "FloorPlank"; plank.transform.SetPositionAndRotation((hi + lo) / 2, Quaternion.LookRotation(lo - hi, front.up)); plank.transform.localScale = new Vector3(2.4f, 0.09f, (lo - hi).magnitude); plank.GetComponent<MeshRenderer>().sharedMaterial = CrashMaterial("DarkMetal");
-            var cabin = new GameObject("Cabin Light").AddComponent<Light>(); cabin.transform.position = front.TransformPoint(new Vector3(0, 4.3f, -3.6f)); cabin.type = LightType.Point; cabin.color = new Color(1f, 0.62f, 0.3f); cabin.intensity = 9f; cabin.range = 9f;
-            Smoke("Smoke Front", front.TransformPoint(new Vector3(1.6f, 5.1f, 1.0f)), 0.7f); Smoke("Smoke Rear", rear.TransformPoint(new Vector3(0, 4.6f, 5f)), 1.2f);
-
-            Vector3 h = P(-24, tower * 19); PlaceHab(h.x, h.z, Quaternion.LookRotation(h - P(-8, 0)).eulerAngles.y, false); // 문(-Z)이 우주선을 향한다
+            void Put(string name, Vector3 at, float turn, float pitch, float roll, float sink)
+            {
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(CrashPart(name)); at.y = Ground(at.x, at.z) - sink; go.transform.SetPositionAndRotation(at, Quaternion.Euler(0, yaw + turn, 0) * Quaternion.Euler(pitch, 0, roll));
+            }
+            // 문에서 땅으로 내린 경사판
+            Vector3 hi = W(-4.75f, 7.9f, ShipFloor + 0.07f), lo = hi + door * 4.6f; lo.y = Ground(lo.x, lo.z) - 0.05f;
+            var ramp = GameObject.CreatePrimitive(PrimitiveType.Cube); ramp.name = "DoorRamp"; ramp.transform.SetPositionAndRotation((hi + lo) / 2, Quaternion.LookRotation(lo - hi, Vector3.up)); ramp.transform.localScale = new Vector3(2.5f, 0.1f, (lo - hi).magnitude); ramp.GetComponent<MeshRenderer>().sharedMaterial = CrashMaterial("DarkMetal");
+            // 비상등: 붉은 실내, 문 앞 호박색
+            foreach (float y in new[] { 13f, 3f, -8f }) { var l = new GameObject("Emergency Light").AddComponent<Light>(); l.transform.position = W(0, y, 5.6f); l.type = LightType.Point; l.color = new Color(1f, 0.13f, 0.08f); l.intensity = 7f; l.range = 11f; }
+            var amber = new GameObject("Door Light").AddComponent<Light>(); amber.transform.position = W(-3.2f, 7.9f, 3.4f); amber.type = LightType.Point; amber.color = new Color(1f, 0.6f, 0.25f); amber.intensity = 5f; amber.range = 7f;
+            Smoke("Smoke Engine", W(-2.1f, -24.5f, 3.4f), 1.3f); Smoke("Smoke Antenna", W(0.6f, 8.2f, 10.4f), 0.35f);
+            for (int i = 0; i < 6; i++) Put($"DebrisPanel{i % 3}", b0 - ahead * R(5, 40) + door * R(-14f, -6f) * (i % 2 * 2 - 1), R(0, 360), R(-14, 14), R(-14, 14), 0.03f);
+            // 거주 모듈: 문(-Z)이 우주선 문을 본다. 옆에 내려 둔 짐
+            Vector3 h = info.At("hab"), sd = W(-4.6f, 7.9f, 0); sd.y = h.y; PlaceHab(h.x, h.z, Quaternion.LookRotation(h - sd).eulerAngles.y, false, 1.3f);
+            foreach (var (a, s2, r) in new[] { (6f, 8f, 20f), (7.4f, 9.6f, 64f), (-7f, 6f, 130f) }) Put("Crate", h + ahead * a + door * (s2 - 14f), r, R(-4, 4), R(-4, 4), 0.06f);
+            foreach (var (a, s2) in new[] { (-9f, -4f), (-10.5f, -5.2f) }) Put("Tank", h + ahead * a + door * s2, 0, 0, 0, 0.05f);
             var mast = (GameObject)PrefabUtility.InstantiatePrefab(CrashPart("RelayTower")); mast.transform.SetPositionAndRotation(relay + Vector3.down * 0.1f, Quaternion.Euler(0, 30, 0));
         }
 
@@ -498,12 +505,12 @@ namespace RPG.EditorTools
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{dir}/HabModule.prefab"); UnityEngine.Object.DestroyImmediate(root); return prefab;
         }
 
-        private static void PlaceHab(float x, float z, float yaw, bool open)
+        private static void PlaceHab(float x, float z, float yaw, bool open, float scale = 1f)
         {
             habPrefab = habPrefab != null ? habPrefab : HabPrefab();
-            var go = (GameObject)PrefabUtility.InstantiatePrefab(habPrefab); go.transform.SetPositionAndRotation(new Vector3(x, Ground(x, z), z), Quaternion.Euler(0, yaw, 0));
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(habPrefab); go.transform.SetPositionAndRotation(new Vector3(x, Ground(x, z), z), Quaternion.Euler(0, yaw, 0)); go.transform.localScale = Vector3.one * scale;
             var m = go.GetComponent<HabModule>();
-            float H(Vector3 local) { Vector3 w = go.transform.TransformPoint(local); return Ground(w.x, w.z) - go.transform.position.y; }
+            float H(Vector3 local) { Vector3 w = go.transform.TransformPoint(local); return (Ground(w.x, w.z) - go.transform.position.y) / scale; } // 모듈 기준 높이
             for (int i = 0; i < m.legs.Length; i++) m.legs[i].ground = H(new Vector3(m.legs[i].hip.x, 0, m.legs[i].hip.z));
             m.rampGround = H(new Vector3(0.09f, 0, -9.7f)); m.startOpen = open;
             Transform con = go.transform.Find("Console"); con.localPosition = new Vector3(con.localPosition.x, H(con.localPosition), con.localPosition.z);
@@ -512,8 +519,8 @@ namespace RPG.EditorTools
 
         private static void CreatePlayer()
         {
-            Transform ship = GameObject.Find("ShipFront").transform; Vector3 at = ship.TransformPoint(new Vector3(0, 1.0f, -3.5f)); // 우주선 안에서 깨어난다. 부서진 구멍을 본다
-            Vector3 look = Vector3.Slerp(ship.forward, (info.At("relay") - at).normalized, 0.4f);
+            Transform ship = GameObject.Find("Ship").transform; Vector3 at = ship.TransformPoint(ShipLocal(0.4f, 12f, ShipFloor + 0.08f)); // 조종실 의자 옆에서 깨어난다. 경고가 뜬 화면을 본다
+            Vector3 look = -ship.forward;
             var player = new GameObject("Player"); player.transform.SetPositionAndRotation(at, Quaternion.Euler(0, Quaternion.LookRotation(look).eulerAngles.y, 0));
             player.AddComponent<Interactor>();
             var c = player.AddComponent<CharacterController>(); c.height = 1.8f; c.radius = 0.35f; c.center = new Vector3(0, 0.9f, 0); c.stepOffset = 0.35f; c.slopeLimit = 48f;
@@ -584,26 +591,33 @@ namespace RPG.EditorTools
                 File.WriteAllBytes($"{dir}/{name}.jpg", t.EncodeToJPG(90)); Debug.Log($"[Region] 스크린샷 {name}");
             }
             foreach (var ps in UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None)) ps.Simulate(14f, true, true); // 연기가 피어오른 상태로 찍는다
-            Transform ship = GameObject.Find("ShipFront").transform; Vector3 S(float x, float y, float z) => ship.TransformPoint(new Vector3(x, y, z)); Vector3 top = relay + Vector3.up * 30;
+            Transform ship = GameObject.Find("Ship").transform; Vector3 S(float x, float y, float z) => ship.TransformPoint(ShipLocal(x, y, z)); Vector3 top = relay + Vector3.up * 30;
+            Vector3 jungle = info.At("jungle") + Vector3.up * 25, hab = info.At("hab") + Vector3.up * 4; const float F = ShipFloor + 0.07f;
+            Vector3 OnGround(Vector3 p) { p.y = Ground(p.x, p.z) + 1.65f; return p; }
             void Free(string name, Vector3 from, Vector3 look) => Shot(name, from.x, from.z, from.y - Ground(from.x, from.z), look);
-            Free("1_wake", S(0, 2.6f, -3.5f), Vector3.Lerp(S(0, 2.6f, 10), top, 0.06f)); Free("2_inside", S(0.6f, 2.6f, 0.5f), S(-0.2f, 2.2f, -8));
-            Vector3 o = S(3, 0, 17); Shot("3_out", o.x, o.z, 1.65f, S(0, 2.5f, 0)); o = S(-13, 0, 9); Shot("4_side", o.x, o.z, 1.65f, S(0, 2.2f, 2)); o = S(16, 0, -14); Shot("5_nose", o.x, o.z, 1.65f, S(0, 2, 2));
-            o = S(0, 0, 45); Shot("6_groove", o.x, o.z, 2.2f, S(0, 2, 0)); Free("7_tower_far", S(0.5f, 4.2f, 8f), Vector3.Lerp(S(0.5f, 4.2f, 8f), top, 1f));
-            Follow("8_valley", 1, 0.25f); Follow("9_valley2", 1, 0.6f); Shot("a_tower", relay.x + 13, relay.z - 17, 1.65f, relay + Vector3.up * 16); Shot("b_overlook", relay.x + 12, relay.z - 12, 1.65f, b0); Shot("c_lake", wreck.x, wreck.z, 1.65f, new Vector3((info.lake[0] + info.lake[2]) / 2, info.water + 10, info.lake[3]));
-            Shot("d_aerial", b0.x + 60, b0.z - 190, 90f, Vector3.Lerp(b0, relay, 0.35f)); Follow("e_road", 0, 0.7f); Follow("f_danger", 2, 0.3f);
-            // 영상용 연속 장면(25fps): 깨어나서 밖으로 나가 둘러보기 14초, 중계탑으로 가는 골짜기 14초
+            Free("1_wake", S(0.4f, 12f, F + 1.65f), S(0, 16f, F + 1.2f)); Free("2_inside", S(0, -1f, F + 1.65f), S(0, -14f, F + 1.3f)); Free("3_door", S(-1.6f, 7.9f, F + 1.65f), jungle);
+            Vector3 o = OnGround(S(-16f, 7.9f, 0)); Free("4_out", o, jungle); o = OnGround(S(-26f, -34f, 0)); Free("5_ship", o, S(0, -2f, 4f)); o = OnGround(S(-14f, 22f, 0)); Free("6_hab", o, hab);
+            o = OnGround(S(16f, -40f, 0)); Free("7_rear", o, S(0, -12f, 5f)); Shot("8_jungle", info.At("jungle").x - info.door[0] * 160, info.At("jungle").z - info.door[1] * 160, 1.65f, jungle);
+            Follow("9_valley", 1, 0.5f); Shot("a_tower", relay.x + 13, relay.z - 17, 1.65f, relay + Vector3.up * 16); Shot("b_overlook", relay.x + 12, relay.z - 12, 1.65f, b0); Shot("c_lake", wreck.x, wreck.z, 1.65f, new Vector3((info.lake[0] + info.lake[2]) / 2, info.water + 10, info.lake[3]));
+            Shot("d_aerial", b0.x - info.door[0] * 120 + info.crash[0] * 60, b0.z - info.door[1] * 120 + info.crash[1] * 60, 70f, b0); Follow("e_road", 0, 0.7f); Follow("f_danger", 2, 0.3f);
+            // 영상용 연속 장면(25fps): 조종실에서 깨어나 화면을 보고, 통로를 지나 문으로 나가 지평선을 본 뒤 우주선과 모듈을 돌아본다
             var small = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); cam.targetTexture = small; var frame = new Texture2D(1280, 720, TextureFormat.RGB24, false);
             void Frame(string sub, int i)
             {
                 Directory.CreateDirectory($"{dir}/{sub}"); cam.Render(); var old = RenderTexture.active; RenderTexture.active = small; frame.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); RenderTexture.active = old;
                 File.WriteAllBytes($"{dir}/{sub}/{i:D4}.jpg", frame.EncodeToJPG(88));
             }
-            var smokes = UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None); Vector3 Walk(float u) { Vector3 q = S(0.3f, 0, Mathf.Lerp(-3.5f, 22f, u)); q.y = Mathf.Lerp(S(0, 2.6f, 0).y, Ground(q.x, q.z) + 1.65f, Mathf.InverseLerp(0.15f, 0.3f, u)); return q; }
+            var smokes = UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None);
+            Vector3[] path = { S(0.4f, 12f, F + 1.65f), S(0, 9.6f, F + 1.65f), S(-1.4f, 7.9f, F + 1.65f), S(-4.6f, 7.9f, F + 1.65f), OnGround(S(-10f, 7.9f, 0)), OnGround(S(-17f, 7.9f, 0)) };
+            float total = 0; var len = new float[path.Length]; for (int k = 1; k < path.Length; k++) len[k] = total += Vector3.Distance(path[k - 1], path[k]);
+            Vector3 Along(float d) { for (int k = 1; k < path.Length; k++) if (d <= len[k]) return Vector3.Lerp(path[k - 1], path[k], Mathf.InverseLerp(len[k - 1], len[k], d)); return path[path.Length - 1]; }
             for (int i = 0; i < 350; i++)
             {
-                float u = Mathf.SmoothStep(0, 1, Mathf.Clamp01((i - 40) / 190f)), turn = Mathf.SmoothStep(0, 1, Mathf.Clamp01((i - 215) / 110f)); foreach (var ps in smokes) ps.Simulate(0.04f, true, false);
-                Vector3 q = Walk(u), ahead = (S(0, 0, 10) - S(0, 0, 0)).normalized, toTower = (top - q).normalized, toShip = (S(0, 3, 0) - q).normalized; cam.transform.position = q;
-                cam.transform.rotation = Quaternion.Slerp(Quaternion.Slerp(Quaternion.LookRotation(ahead), Quaternion.LookRotation(toTower), Mathf.SmoothStep(0, 1, u * 1.6f)), Quaternion.LookRotation(toShip), turn); Frame("v_start", i);
+                foreach (var ps in smokes) ps.Simulate(0.04f, true, false);
+                float u = Mathf.SmoothStep(0, 1, Mathf.Clamp01((i - 55) / 170f)), d = u * total, see = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.55f, 0.85f, u)), back = Mathf.SmoothStep(0, 1, Mathf.Clamp01((i - 255) / 80f));
+                Vector3 q = Along(d), step = Along(Mathf.Min(total, d + 2f)) - q; step.y = 0; if (step.sqrMagnitude < 1e-4f) step = -ship.right;
+                Quaternion screens = Quaternion.LookRotation(S(0, 16f, F + 1.2f) - q), walk = Quaternion.LookRotation(step.normalized + Vector3.down * 0.05f), horizon = Quaternion.LookRotation(jungle - q), turn = Quaternion.LookRotation(Vector3.Lerp(S(0, 0, 4f), hab, 0.5f) - q);
+                cam.transform.position = q; cam.transform.rotation = Quaternion.Slerp(Quaternion.Slerp(Quaternion.Slerp(screens, walk, Mathf.SmoothStep(0, 1, Mathf.Clamp01((i - 45) / 30f))), horizon, see), turn, back); Frame("v_start", i);
             }
             Vector3 Smooth(float t) { Vector3 sum = Vector3.zero; for (int k = -4; k <= 4; k++) sum += Road(1, Mathf.Clamp01(t + k * 0.006f)); return sum / 9f; }
             for (int i = 0; i < 350; i++)

@@ -3,7 +3,7 @@
  2) 분지에 물이 고여 호수가 생기고, 넘친 물이 물목을 깎아 강이 된다. 물가 모양은 골짜기를 따라 정해진다
  3) 물이 모이는 양에 따라 강과 지류의 폭을 정한다
  4) 남쪽은 메마른 황무지다. 작은 물길은 마른 골짜기로 남고, 물과 숲은 북쪽 호수 둘레에만 있다
- 5) 불시착 지점: 우주선이 미끄러진 고랑, 거기서 보이는 언덕 위 중계탑
+ 5) 불시착 지점: 코로 짧게 미끄러진 자국과 엔진에 그을린 땅. 문 쪽 멀리 외계 정글이 보인다. 언덕 위에 중계탑
  6) 길은 경사·강 건너기 비용이 가장 적은 경로다. 이미 있는 길을 쓰면 싸서 자연히 합쳐지고 갈라진다
 사용: python make_region.py <출력 폴더> [미리보기.jpg]   좌표: x=동, y=북(Unity z), m
 """
@@ -146,7 +146,7 @@ def site(x, y, r, flat=12, extra=None):
     j = int(np.argmin(s)); return (j % N * DX, j // N * DX)
 hi = -ni.gaussian_filter(h, 2)
 ly, lx = ni.center_of_mass(lake)
-S = dict(base=site(700, 480, 220, 26), farm=site(440, 620, 160, 18), mine=site(330, 860, 110, 10), wreck=site(lx * DX + 130, ly * DX + 40, 170, 10),
+S = dict(base=site(330, 520, 200, 26), farm=site(480, 700, 140, 18), mine=site(330, 860, 110, 10), wreck=site(lx * DX + 130, ly * DX + 40, 170, 10),
          relay=site(1600, 800, 170, 8, hi * .16), gate=site(1290, 1130, 130, 8), nest=site(1010, 1420, 190, 12), spire=site(1520, 1530, 200, 30))
 def pad(h, p, r):
     d = np.hypot(XN - p[0], YN - p[1]) + 9 * fbm(18, 2, 51, N); z = float(np.median(h[d < r])); t = smooth(r * .7, r * 2.3, d); return h * t + (z + (h - z) * .12) * (1 - t)
@@ -161,14 +161,18 @@ def lookout(eye):
     return best
 lo_ = lookout(S["base"]); log("중계탑 자리", lo_[1], "거리 %.0fm, 탑 %.0fm가 보인다" % (lo_[3], min(lo_[2], 45))); S["relay"] = lo_[1]
 for k, r in (("base", 48), ("spire", 52), ("farm", 34), ("mine", 18), ("nest", 24), ("relay", 16)): h = pad(h, S[k], r)
-def crash_dir():
-    """가장 평평하게 미끄러질 수 있고, 부러진 쪽 구멍으로 중계탑이 보이는 방향"""
-    b = np.array(S["base"]); t = np.array(S["relay"]) - b; best = None
-    for ang in range(0, 360, 6):
-        d = np.array([np.sin(np.radians(ang)), np.cos(np.radians(ang))]); g = at(h, b - np.linspace(0, 150, 60)[:, None] * d); off = np.degrees(np.arccos(np.clip(-d @ t / np.linalg.norm(t), -1, 1))); c = np.abs(np.diff(g)).max() * 6 + np.ptp(g) + 60 * (dw.flat[int(np.clip((b[1] - 150 * d[1]) / DX, 0, N - 1)) * N + int(np.clip((b[0] - 150 * d[0]) / DX, 0, N - 1))] < 12) + .35 * max(off - 25, 0)
-        if best is None or c < best[0]: best = (c, d, off)
-    return best[1], best[2]
-CD, off_ = crash_dir(); log("추락 방향", CD.round(2), "구멍에서 탑까지 %.0f도" % off_)
+def jungle_spot(eye):
+    """문을 나서면 지평선에 보이는 비탈을 고른다. 호수 쪽은 피한다"""
+    hs = ni.gaussian_filter(h, 2); e = float(at(hs, np.array(eye))[0]) + 3.0; dl = ni.distance_transform_edt(~lake) * DX; best = None
+    dd = np.hypot(XN - eye[0], YN - eye[1]); cand = np.flatnonzero((dd > 420) & (dd < 1000) & (np.minimum.reduce([XN, YN, SIZE - XN, SIZE - YN]) > 70) & (dl > 250) & (sl < 40))[::5]
+    for j in cand:
+        p = np.array([j % N * DX, j // N * DX]); d = float(np.hypot(*(p - eye))); t = np.linspace(.03, .97, 60); g = at(hs, np.array(eye) + t[:, None] * (p - eye)); seen = hs.flat[j] + 25 - (e + ((g - e) / (t * d)).max() * d)
+        if seen < 15: continue
+        q = min(seen, 80) * .4 + (hs.flat[j] - e) * .05 - abs(d - 650) * .02
+        if best is None or q > best[0]: best = (q, p, seen, d)
+    return best
+_, JP, seen_, jd_ = jungle_spot(S["base"]); DOOR = (JP - np.array(S["base"])) / jd_; CD = np.array([DOOR[1], -DOOR[0]]); log("외계 정글", JP.round(), "거리 %.0fm, 보이는 높이 %.0fm" % (jd_, seen_), "착륙 방향", CD.round(2))
+S["hab"] = tuple((np.array(S["base"]) - CD * 16 + DOOR * 27).tolist()); S["jungle"] = tuple(JP.tolist())
 
 # ---------- 5) 길: 비용이 가장 적은 경로 ----------
 NB = [(a, b, np.hypot(a, b)) for a in range(-2, 3) for b in range(-2, 3) if (a or b) and np.gcd(a, b) == 1]
@@ -225,10 +229,11 @@ zp = []
 for p in RDp: z = at(ni.gaussian_filter(H, 5), p); zp.append(ni.gaussian_filter1d(z, 9, mode="nearest"))
 zp = np.concatenate(zp); pw = PW[PI]; kk = 1 - smooth(pw * .8, pw * .8 + 7, DP); dry = smooth(ww * 1.15, ww * 1.15 + 7, RV); H = H * (1 - kk * dry) + (zp[PI] + .12 * fbm(150, 2, 89, M)) * kk * dry
 ford = (RV < ww * 1.15) & (DP < pw + 2.5) & ~inl; H = np.where(ford, np.maximum(H, zr - .32), H)
-# 추락 고랑: 처음엔 튀며 긁고, 갈수록 깊게 파고들다 멈춘다
-bx, by = S["base"]; cu, cv = (X - bx) * CD[0] + (Y - by) * CD[1], (X - bx) * CD[1] - (Y - by) * CD[0]; cv = cv + 1.6 * np.sin(cu / 23) * smooth(-10, -60, cu); hw = 3.4 + 1.3 * smooth(-120, -20, cu) + .6 * fbm(90, 2, 131, M)
-cdep = 2.3 * smooth(-150, -50, cu) * (1 - smooth(9.5, 16, cu)) * (smooth(-.35, .2, np.sin(cu / 8.5)) * (1 - smooth(-112, -92, cu)) + smooth(-112, -92, cu)); H = H - cdep * np.exp(-(np.abs(cv) / hw) ** 3.2) + cdep * .42 * np.exp(-((np.abs(cv) - hw * 1.55) / 1.9) ** 2) * (1 + .5 * fbm(120, 2, 133, M)) + 1.5 * np.exp(-((cu - 17.5) / 3) ** 2 - (cv / 5) ** 2)
-scorch = np.maximum(np.exp(-(np.abs(cv) / (hw * 1.25)) ** 4) * smooth(-130, -70, cu) * (1 - smooth(16, 24, cu)), .9 * smooth(1.25, .4, np.hypot((cu + 4) / 17, cv / 11) + .5 * fbm(60, 3, 135, M)))
+# 불시착 자국: 코 밑이 25m쯤 땅을 밀고 나가 흙이 앞에 쌓였다. 뒷다리는 얕은 두 줄을 남겼다. 엔진 뒤 땅은 그을렸다
+bx, by = S["base"]; cu, cv = (X - bx) * CD[0] + (Y - by) * CD[1], (X - bx) * CD[1] - (Y - by) * CD[0]; hw = 2.6 + .4 * fbm(90, 2, 131, M)
+cdep = .45 * smooth(-6, 6, cu) * (1 - smooth(19, 22, cu)); H = H - cdep * np.exp(-(np.abs(cv) / hw) ** 3) + .55 * np.exp(-((cu - 23.5) / 2.6) ** 2 - (cv / 4.5) ** 2) * (1 + .4 * fbm(120, 2, 133, M))
+H = H - .14 * smooth(-12, -18, cu) * (1 - smooth(-50, -70, cu)) * np.exp(-((np.abs(cv) - 3.6) / .7) ** 2)
+scorch = np.maximum(.95 * smooth(1.0, .35, np.hypot((cu + 34) / 15, cv / 8) + .4 * fbm(60, 3, 135, M)), .55 * np.exp(-(np.abs(cv) / (hw * 1.4)) ** 4) * smooth(-6, 2, cu) * (1 - smooth(20, 24, cu)))
 # 깨어난 자리에서 중계탑이 보이도록 시야를 가리는 절벽에 골을 낸다
 px = lambda x, y: H[int(round(y / SIZE * (M - 1))), int(round(x / SIZE * (M - 1)))]
 tv = np.array(S["relay"]) - [bx, by]; td = float(np.hypot(*tv)); tv /= td; tu, tl = (X - bx) * tv[0] + (Y - by) * tv[1], (X - bx) * tv[1] - (Y - by) * tv[0]; eye_, aim = px(bx, by) + 2.4, px(*S["relay"]) + 12
@@ -238,10 +243,11 @@ H = np.clip(H, 1, HMAX - 1); sd = slope_deg(H); log("세부 완료")
 
 # ---------- 7) 바닥 재질: 0 마른 흙, 1 모래, 2 바위, 3 눈, 4 자갈, 5 오염된 땅, 6 그을린 땅, 7 풀 ----------
 n1 = fbm(44, 4, 91, M); n2 = fbm(11, 4, 101, M); curv = ni.gaussian_filter(H, 10) - H
+jungle = smooth(1.0, .7, np.hypot(X - S["jungle"][0], Y - S["jungle"][1]) / 380 + .35 * fbm(5, 3, 151, M)) * smooth(44, 36, sd) * (lk < .05)          # 문 쪽 지평선의 외계 정글
 rock = np.maximum(smooth(31, 41, sd + n1 * 9), .8 * smooth(1.2, 3, -curv + n1) * smooth(18, 28, sd)); snow = smooth(375, 430, H + n2 * 60 + n1 * 25 + curv * 6) * smooth(50, 36, sd)
 gravel = np.maximum.reduce([smooth(ww * 1.9 + 2, ww * 1.1, RV + n1 * 4) * WP[RI], smooth(WATER + 1.9, WATER + .4, H + n1 * .8) * (ni.gaussian_filter(lk, 14) > .02), .85 * smooth(26, 33, sd + n2 * 4) * smooth(38, 33, sd)])
 wetf, vis = WP[RI] & (RV < 90), VIS[PI]; dlk = resize(ni.distance_transform_edt(~lake) * DX, M)
-life = np.clip(smooth(230, 50, dlk + n2 * 90) + .9 * wetf * smooth(34, 9, RV + n1 * 8), 0, 1) * smooth(35, 25, sd)                  # 물 곁에만 풀이 산다
+life = np.clip(smooth(230, 50, dlk + n2 * 90) + .9 * wetf * smooth(34, 9, RV + n1 * 8) + jungle, 0, 1) * smooth(35, 25, sd)                  # 물 곁에만 풀이 산다
 sand = np.maximum.reduce([smooth(pw * 1.25, pw * .6, DP + n1 * 1.3) * .9 * vis, smooth(.02, .42, n2 + n1 * .5) * smooth(17, 8, sd) * .95, smooth(ww * 2.2, ww, RV + n1 * 3) * ~wetf * .9])
 dz = np.minimum(np.hypot(X - S["spire"][0], Y - S["spire"][1]) / 330, np.hypot(X - S["nest"][0], Y - S["nest"][1]) / 120); taint = smooth(1.05, .35, dz + n2 * .45 + n1 * .25) * smooth(46, 34, sd)
 W = np.zeros((8, M, M)); left = np.ones((M, M))
@@ -256,18 +262,19 @@ def scatter(cell, dens, seed):
 open_ = smooth(pw + 2, pw + 7, DP) * smooth(ww * 1.2 + 1, ww * 1.2 + 6, RV) * smooth(1, 1.5, sites) * (H > WATER + .8 * (lk > .01)) * (lk < .05)
 moist = .22 * smooth(120, 20, RV) + .12 * smooth(-1.5, 2, curv); forest = open_ * smooth(36, 27, sd) * smooth(330, 250, H + n2 * 40) * (.025 + .92 * smooth(-.2, .06, n2 * .9 + .3 * n1 + moist - .05)) * (1 - .93 * taint) * smooth(330, 60, dlk + n2 * 120)
 tp, r = scatter(5.0, forest, 5); trees = np.c_[tp, r.uniform(.62, 1.3, len(tp)) * (1 - .3 * smooth(170, 260, pick(H, tp))), r.uniform(0, 360, len(tp))]
-away = smooth(9, 16, np.abs(cv) + 40 * (cu < -160) + 40 * (cu > 22)); bare = open_ * away * smooth(24, 15, sd) * smooth(60, 200, dlk) * (1 - taint)
+away = smooth(26, 40, np.hypot(cu / 1.5, cv)) * smooth(14, 24, np.hypot(X - S["hab"][0], Y - S["hab"][1])); bare = open_ * away * smooth(24, 15, sd) * smooth(60, 200, dlk) * (1 - taint) * (1 - jungle)
 fp, r = scatter(6.5, bare * (.05 + .34 * smooth(-.05, .3, fbm(16, 3, 141, M))), 8); quiver = np.c_[fp, r.uniform(.7, 1.35, len(fp)), r.uniform(0, 360, len(fp))]; fp, r = scatter(12, bare * .09, 9); dead = np.c_[fp, r.uniform(.8, 1.3, len(fp)), r.uniform(0, 360, len(fp))]
 open_ = open_ * away
+ap, r = scatter(6.0, smooth(pw + 2, pw + 7, DP) * jungle * (.35 + .5 * smooth(-.1, .3, n2)), 12); alien = np.c_[ap, r.uniform(3.4, 6.0, len(ap)), r.uniform(0, 360, len(ap))]; log("외계 정글 나무", len(ap))
 rp, r = scatter(7.5, open_ * (.05 + .30 * smooth(24, 36, sd) + .22 * smooth(ww * 4, ww * 1.5, RV)) * smooth(50, 40, sd), 6); rocks = np.c_[rp, r.lognormal(-.1, .6, len(rp)).clip(.3, 4.5), r.uniform(0, 360, len(rp))]
 
 (H / HMAX * 65535).round().astype("<u2").tofile(f"{out}/height.r16")
 Z = ni.zoom(W, (1, 1024 / M, 1024 / M), order=1); Z = np.clip(Z, 0, 1); Z /= Z.sum(0, keepdims=True) + 1e-9; (Z.transpose(1, 2, 0) * 255).round().astype("u1").tofile(f"{out}/splat.bin")
-trees.astype("<f4").tofile(f"{out}/trees.bin"); rocks.astype("<f4").tofile(f"{out}/rocks.bin"); quiver.astype("<f4").tofile(f"{out}/quiver.bin"); dead.astype("<f4").tofile(f"{out}/dead.bin")
+trees.astype("<f4").tofile(f"{out}/trees.bin"); rocks.astype("<f4").tofile(f"{out}/rocks.bin"); quiver.astype("<f4").tofile(f"{out}/quiver.bin"); dead.astype("<f4").tofile(f"{out}/dead.bin"); alien.astype("<f4").tofile(f"{out}/alien.bin")
 def pack(L, f): np.concatenate([[len(L)]] + [np.r_[len(a), a.ravel()] for a in L]).astype("<f4").tofile(f)
 pack([np.c_[r[:, :3], r[:, 3] * 1.45] for r in rivers if r[:, 3].max() >= WET], f"{out}/rivers.bin"); pack([np.c_[p, np.full(len(p), w), p[:, 0] * 0] for _, p, w in roads], f"{out}/roads.bin")
 ys, xs = np.nonzero(lake); lb = [float(xs.min() * DX - 12), float(ys.min() * DX - 12), float(xs.max() * DX + 12), float(ys.max() * DX + 12)]
-json.dump({"size": SIZE, "hmax": HMAX, "heightRes": M, "splatRes": 1024, "layers": 8, "crash": [float(CD[0]), float(CD[1])], "water": WATER, "lake": lb, "sites": [{"name": k, "x": float(v[0]), "z": float(v[1])} for k, v in S.items()]}, open(f"{out}/region.json", "w"), indent=1)
+json.dump({"size": SIZE, "hmax": HMAX, "heightRes": M, "splatRes": 1024, "layers": 8, "crash": [float(CD[0]), float(CD[1])], "door": [float(DOOR[0]), float(DOOR[1])], "water": WATER, "lake": lb, "sites": [{"name": k, "x": float(v[0]), "z": float(v[1])} for k, v in S.items()]}, open(f"{out}/region.json", "w"), indent=1)
 pr = np.percentile(sd[(DP < 1) & (RV > 12)], [50, 95]); log("높이 %.0f~%.0f, 나무 %d, 바위 %d, 35도 이하 %.0f%%, 길 경사 중간 %.0f도 상위5%% %.0f도, 여울 %d곳" % (H.min(), H.max(), len(trees), len(rocks), (sd < 35).mean() * 100, *pr, ni.label(ford)[1]))
 print({k: (round(v[0]), round(v[1]), round(float(at(H, np.array(v))[0]))) for k, v in S.items()})
 if len(sys.argv) > 2:
