@@ -48,3 +48,9 @@
 - 경로: 길, 동선, 큰길, 갈림길, route
 - 시작: 스타팅, 시작점, 시작 지역, 불시착, 추락, 착륙, 조난, crash landing
 - 황무지: 불모지, 사막, 황야, wasteland
+- 낮밤: 시간, 시간대, 아침, 낮, 저녁, 밤, 새벽, 하루, 주야, day night cycle, time of day
+- 안개: 시야, 시야 제한, 짙은 대기, 먼지층, 미탐색, fog of war, fog
+- 전송: 보급, 송신, 수신, 물자 전송, 원격 전송, 텔레포트, transfer, supply drop
+- 해금: 잠금 해제, 개방, 활성화, unlock
+- 거점: 캠프, 거주지, 베이스, 캡슐, 셔틀, 우주선 잔해, base, camp
+- 신체 강화: 신체 업그레이드, 신체 개조, 강화 시술, body upgrade
