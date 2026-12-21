@@ -27,7 +27,7 @@
 - 유전자 개조: 유전자, 유전 강화, 바이오 강화, 변이, 생체 강화, genetic, gene mod
 - 무력: 근접, 물리 전투, 총기, 사격, 순수 전투, melee, firearms
 - 조작감: 손맛, 타격감, 반응성, 게임 필, game feel
-- 장비: 무기, 방어구, 갑옷, 아이템, 도구, gear, weapon, armor, equipment
+- 장비: 무기, 방어구, 갑옷, 아이템, 도구, 시설, 파츠, 부품, 총, 권총, 소총, gear, weapon, armor, equipment, parts
 - 전투: 공격, 데미지, 피해, 특효, 약점, 저항, combat, damage
 - 성장: 레벨, 경험치, 스킬, 스탯, 능력치, 특성, 성장 루트, 빌드, 클래스, progression, skill
 - 탈것: 마운트, 차량, 비행선, 우주선 조종, mount, vehicle
@@ -55,4 +55,6 @@
 - 거점: 캠프, 거주지, 베이스, 캡슐, 셔틀, 우주선 잔해, base, camp
 - 신체 강화: 신체 업그레이드, 신체 개조, 강화 시술, body upgrade
 - 등급: 희귀도, 레어리티, 커먼, 언커먼, 레어, 에픽, 전설, 색 등급, 티어, rarity, tier
-- 장비: 무기, 방어구, 도구, 아이템, 시설, gear, equipment
+- 제작: 질량 변환, 에너지 질량 변환, 물질화, 3D 프린팅, 프린터, 제작기, fabricator, crafting
+- 연출: 컷신, 시네마틱, 오프닝, 도입부, 경고음, 함선 AI, cutscene, cinematic
+- 정글: 외계 정글, 밀림, 숲, jungle
