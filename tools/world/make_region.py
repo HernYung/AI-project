@@ -160,7 +160,7 @@ def lookout(eye):
         if best is None or q > best[0]: best = (q, tuple(p.tolist()), seen, d)
     return best
 lo_ = lookout(S["base"]); log("중계탑 자리", lo_[1], "거리 %.0fm, 탑 %.0fm가 보인다" % (lo_[3], min(lo_[2], 45))); S["relay"] = lo_[1]
-for k, r in (("base", 48), ("spire", 52), ("farm", 34), ("mine", 18), ("nest", 24), ("relay", 16)): h = pad(h, S[k], r)
+for k, r in (("base", 66), ("spire", 52), ("farm", 34), ("mine", 18), ("nest", 24), ("relay", 16)): h = pad(h, S[k], r)
 def jungle_spot(eye):
     """문을 나서면 지평선에 보이는 비탈을 고른다. 호수 쪽은 피한다"""
     hs = ni.gaussian_filter(h, 2); e = float(at(hs, np.array(eye))[0]) + 3.0; dl = ni.distance_transform_edt(~lake) * DX; best = None
@@ -172,7 +172,7 @@ def jungle_spot(eye):
         if best is None or q > best[0]: best = (q, p, seen, d)
     return best
 _, JP, seen_, jd_ = jungle_spot(S["base"]); DOOR = (JP - np.array(S["base"])) / jd_; CD = np.array([DOOR[1], -DOOR[0]]); log("외계 정글", JP.round(), "거리 %.0fm, 보이는 높이 %.0fm" % (jd_, seen_), "착륙 방향", CD.round(2))
-S["hab"] = tuple((np.array(S["base"]) - CD * 16 + DOOR * 27).tolist()); S["jungle"] = tuple(JP.tolist())
+S["hab"] = tuple((np.array(S["base"]) - CD * 4 + DOOR * 40).tolist()); S["jungle"] = tuple(JP.tolist())   # 거주 모듈이 내려앉을 자리: 문(정글) 쪽 평지
 
 # ---------- 5) 길: 비용이 가장 적은 경로 ----------
 NB = [(a, b, np.hypot(a, b)) for a in range(-2, 3) for b in range(-2, 3) if (a or b) and np.gcd(a, b) == 1]
@@ -229,11 +229,10 @@ zp = []
 for p in RDp: z = at(ni.gaussian_filter(H, 5), p); zp.append(ni.gaussian_filter1d(z, 9, mode="nearest"))
 zp = np.concatenate(zp); pw = PW[PI]; kk = 1 - smooth(pw * .8, pw * .8 + 7, DP); dry = smooth(ww * 1.15, ww * 1.15 + 7, RV); H = H * (1 - kk * dry) + (zp[PI] + .12 * fbm(150, 2, 89, M)) * kk * dry
 ford = (RV < ww * 1.15) & (DP < pw + 2.5) & ~inl; H = np.where(ford, np.maximum(H, zr - .32), H)
-# 불시착 자국: 코 밑이 25m쯤 땅을 밀고 나가 흙이 앞에 쌓였다. 뒷다리는 얕은 두 줄을 남겼다. 엔진 뒤 땅은 그을렸다
-bx, by = S["base"]; cu, cv = (X - bx) * CD[0] + (Y - by) * CD[1], (X - bx) * CD[1] - (Y - by) * CD[0]; hw = 2.6 + .4 * fbm(90, 2, 131, M)
-cdep = .45 * smooth(-6, 6, cu) * (1 - smooth(19, 22, cu)); H = H - cdep * np.exp(-(np.abs(cv) / hw) ** 3) + .55 * np.exp(-((cu - 23.5) / 2.6) ** 2 - (cv / 4.5) ** 2) * (1 + .4 * fbm(120, 2, 133, M))
-H = H - .14 * smooth(-12, -18, cu) * (1 - smooth(-50, -70, cu)) * np.exp(-((np.abs(cv) - 3.6) / .7) ** 2)
-scorch = np.maximum(.95 * smooth(1.0, .35, np.hypot((cu + 34) / 15, cv / 8) + .4 * fbm(60, 3, 135, M)), .55 * np.exp(-(np.abs(cv) / (hw * 1.4)) ** 4) * smooth(-6, 2, cu) * (1 - smooth(20, 24, cu)))
+# 비상 착륙 자국: 네 다리 발판이 1~2m 밀리며 얕게 팠다. 수직 추진기와 주 추진기 아래 땅은 그을렸다(우주선 기준 앞 cu, 옆 cv. 문 쪽이 +cv)
+bx, by = S["base"]; cu, cv = (X - bx) * CD[0] + (Y - by) * CD[1], (X - bx) * CD[1] - (Y - by) * CD[0]
+for fu, fv in ((19.2, 6), (19.2, -6), (-20.0, 6), (-20.0, -6)): H = H - .18 * np.exp(-((cu - fu) / 2.2) ** 4 - ((cv - fv) / 1.8) ** 4)
+scorch = np.maximum.reduce([.9 * smooth(1.0, .3, np.hypot((np.abs(cu) - 8.8) / 6, (np.abs(cv) - 12.7) / 6) + .4 * fbm(60, 3, 135, M)), .8 * smooth(1.0, .3, np.hypot((cu + 36) / 11, cv / 8) + .4 * fbm(60, 3, 136, M)), .5 * smooth(1.0, .2, np.hypot(cu / 22, cv / 10) + .5 * fbm(40, 3, 138, M))])
 # 깨어난 자리에서 중계탑이 보이도록 시야를 가리는 절벽에 골을 낸다
 px = lambda x, y: H[int(round(y / SIZE * (M - 1))), int(round(x / SIZE * (M - 1)))]
 tv = np.array(S["relay"]) - [bx, by]; td = float(np.hypot(*tv)); tv /= td; tu, tl = (X - bx) * tv[0] + (Y - by) * tv[1], (X - bx) * tv[1] - (Y - by) * tv[0]; eye_, aim = px(bx, by) + 2.4, px(*S["relay"]) + 12
@@ -262,7 +261,7 @@ def scatter(cell, dens, seed):
 open_ = smooth(pw + 2, pw + 7, DP) * smooth(ww * 1.2 + 1, ww * 1.2 + 6, RV) * smooth(1, 1.5, sites) * (H > WATER + .8 * (lk > .01)) * (lk < .05)
 moist = .22 * smooth(120, 20, RV) + .12 * smooth(-1.5, 2, curv); forest = open_ * smooth(36, 27, sd) * smooth(330, 250, H + n2 * 40) * (.025 + .92 * smooth(-.2, .06, n2 * .9 + .3 * n1 + moist - .05)) * (1 - .93 * taint) * smooth(330, 60, dlk + n2 * 120)
 tp, r = scatter(5.0, forest, 5); trees = np.c_[tp, r.uniform(.62, 1.3, len(tp)) * (1 - .3 * smooth(170, 260, pick(H, tp))), r.uniform(0, 360, len(tp))]
-away = smooth(26, 40, np.hypot(cu / 1.5, cv)) * smooth(14, 24, np.hypot(X - S["hab"][0], Y - S["hab"][1])); bare = open_ * away * smooth(24, 15, sd) * smooth(60, 200, dlk) * (1 - taint) * (1 - jungle)
+away = smooth(40, 58, np.hypot(cu / 1.3, cv * 1.15)) * smooth(14, 24, np.hypot(X - S["hab"][0], Y - S["hab"][1])); bare = open_ * away * smooth(24, 15, sd) * smooth(60, 200, dlk) * (1 - taint) * (1 - jungle)
 fp, r = scatter(6.5, bare * (.05 + .34 * smooth(-.05, .3, fbm(16, 3, 141, M))), 8); quiver = np.c_[fp, r.uniform(.7, 1.35, len(fp)), r.uniform(0, 360, len(fp))]; fp, r = scatter(12, bare * .09, 9); dead = np.c_[fp, r.uniform(.8, 1.3, len(fp)), r.uniform(0, 360, len(fp))]
 open_ = open_ * away
 ap, r = scatter(6.0, smooth(pw + 2, pw + 7, DP) * jungle * (.35 + .5 * smooth(-.1, .3, n2)), 12); alien = np.c_[ap, r.uniform(3.4, 6.0, len(ap)), r.uniform(0, 360, len(ap))]; log("외계 정글 나무", len(ap))

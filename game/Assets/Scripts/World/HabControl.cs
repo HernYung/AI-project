@@ -3,23 +3,17 @@ using UnityEngine;
 
 namespace RPG.World
 {
-    /// <summary>거주 모듈 조작 단추. 바라보고 E를 누르면 문이나 다리를 움직인다.</summary>
+    /// <summary>거주 모듈 문 옆 조작반. 바라보고 E를 누르면 경사로와 문이 움직인다. 앵커로 고정된 뒤에만 쓸 수 있다.</summary>
     public class HabControl : MonoBehaviour, IInteractable
     {
-        public enum Kind { Door, Legs }
         public HabModule module;
-        public Kind kind;
 
-        public string Prompt => module.Moving ? "거주 모듈: 움직이는 중"
-            : kind == Kind.Door ? (module.WantOpen ? "출입문: 닫기" : "출입문: 열기")
-            : module.WantLegs ? "착륙 다리: 접기" : "착륙 다리: 펴기";
+        public string Prompt => module.State != HabModule.Stage.Landed ? "거주 모듈: 고정 전"
+            : module.Moving ? "거주 모듈: 움직이는 중"
+            : module.WantOpen ? "출입문: 닫기" : "출입문: 열기";
 
-        public bool CanInteract => !module.Moving;
+        public bool CanInteract => module.State == HabModule.Stage.Landed && !module.Moving;
 
-        public void Interact(Interactor interactor)
-        {
-            if (kind == Kind.Door) module.ToggleDoor();
-            else module.ToggleLegs();
-        }
+        public void Interact(Interactor interactor) => module.ToggleDoor();
     }
 }
