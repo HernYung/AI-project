@@ -1,0 +1,116 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 875b03dc4c5f06740bd0e347d4fac1c5, type: 3}
+  m_Name: C_hive_siege
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Creatures.CreatureData
+  id: hive_siege
+  displayName: "\uACF5\uC131\uCCB4"
+  faction: 1
+  prefab: {fileID: 3294863841669665576, guid: 9e2f3979ab6b5354c839a77b761bb5dc, type: 3}
+  health: 3600
+  pierce: 0.6
+  blast: 0.9
+  fire: 0.8
+  poison: 0.6
+  shock: 0.3
+  headMultiplier: 1.2
+  frontArmor: 0.85
+  frontAngle: 55
+  blood:
+    serializedVersion: 2
+    rgba: 3022524536
+  walkSpeed: 1.5
+  runSpeed: 6
+  acceleration: 5
+  turnSpeed: 50
+  maxSlope: 32
+  tilt: 1
+  flies: 0
+  altitude: 8
+  sight: 60
+  sightAngle: 130
+  hearing: 110
+  smell: 6
+  temper: 2
+  stealth: 0
+  territory: 12
+  warnSeconds: 3
+  leash: 140
+  memory: 11
+  fleeBelow: 0
+  ring: 0
+  attackers: 2
+  callRadius: 40
+  pack: {x: 1, y: 1}
+  attacks:
+  - kind: 1
+    clip: 4
+    type: 1
+    damage: 60
+    minRange: 7
+    range: 40
+    cooldown: 7
+    hitAt: 1.1
+    speed: 12
+    radius: 0
+    shots: 1
+    interval: 0.12
+    spread: 1.5
+    push: 14
+    weight: 1.5
+    status: 0
+    statusSeconds: 0
+    statusPerSecond: 0
+    zone: {fileID: 0}
+  - kind: 0
+    clip: 3
+    type: 1
+    damage: 40
+    minRange: 0
+    range: 2.5
+    cooldown: 3
+    hitAt: -1
+    speed: 10
+    radius: 5
+    shots: 1
+    interval: 0.12
+    spread: 1.5
+    push: 10
+    weight: 1
+    status: 0
+    statusSeconds: 0
+    statusPerSecond: 0
+    zone: {fileID: 0}
+  prey: []
+  fears: []
+  foes:
+  - wild_stalker
+  - wild_brachiator
+  - wild_apex
+  - wild_crystalback
+  huntsWounded: 0
+  scent: 0
+  hungerSeconds: 420
+  nightSight: 1
+  hours: 0
+  covers: 0
+  commands: 0
+  breaks: 1
+  ecology: 1
+  height: 4.5
+  length: 7
+  radius: 1.9
+  clipWalk: 1.5
+  clipRun: 6
+  hit1: 0.71999997
+  hit2: 0.9
+  centered: 0

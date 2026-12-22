@@ -1,0 +1,96 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da9ba89582cbf664f91b52a926514fa8, type: 3}
+  m_Name: Fp_O2_motion
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Machines.MotionData
+  parts:
+  - name: Fp_O2Lever
+    pos: {x: 0, y: 0.14, z: 0}
+    scale: {x: 100, y: 100, z: 100}
+    rot: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
+    move: {x: -0.70710677, y: 0, z: 0, w: 0.70710677}
+    unit: 1
+  - name: Fp_O2
+    pos: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 100, z: 100}
+    rot: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
+    move: {x: -0.70710677, y: 0, z: 0, w: 0.70710677}
+    unit: 1
+  clips:
+  - name: Use
+    length: 3
+    loop: 0
+    tracks:
+    - part: 0
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 0.1
+      - 0.38
+      - 0.5
+      - 2.35
+      - 2.62
+      - 2.74
+      - 3
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 78, z: 0}
+      - {x: 0, y: 70, z: 0}
+      - {x: 0, y: 70, z: 0}
+      - {x: 0, y: -3, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    - part: 1
+      linear: 0
+      posAt:
+      - 0
+      - 0.8
+      - 1.2
+      - 1.5
+      - 1.95
+      - 2.02
+      - 3
+      rotAt:
+      - 0
+      - 0.5
+      - 0.78
+      - 2
+      - 2.25
+      - 3
+      scaleAt: []
+      pos:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: -0.17}
+      - {x: 0, y: 0, z: -0.17}
+      - {x: 0, y: 0, z: 0.001}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 45}
+      - {x: 0, y: 0, z: 45}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    cueAt:
+    - 0.38
+    - 0.8
+    - 2.02
+    cues: 030000000100000003000000
+    cuePoint: 000000000000000000000000

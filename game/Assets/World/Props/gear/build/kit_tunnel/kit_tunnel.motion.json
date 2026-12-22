@@ -1,0 +1,326 @@
+{
+ "name": "kit_tunnel",
+ "clips": {
+  "Deploy": {
+   "length": 3.2,
+   "loop": false,
+   "tracks": {
+    "Tunnel_Joint_Ring": {
+     "pos": [
+      [
+       0,
+       [
+        -0.85,
+        0,
+        0
+       ]
+      ],
+      [
+       0.3,
+       [
+        -0.85,
+        0,
+        0
+       ]
+      ],
+      [
+       1.9,
+       [
+        -0.0,
+        0,
+        0
+       ]
+      ],
+      [
+       2.1,
+       [
+        -0.012750000000000011,
+        0,
+        0
+       ]
+      ],
+      [
+       2.3,
+       [
+        -0.0,
+        0,
+        0
+       ]
+      ]
+     ]
+    },
+    "Tunnel_Joint_Bellows": {
+     "scale": [
+      [
+       0,
+       [
+        0.4137931034482759,
+        1,
+        1
+       ]
+      ],
+      [
+       0.3,
+       [
+        0.4137931034482759,
+        1,
+        1
+       ]
+      ],
+      [
+       1.9,
+       [
+        1.0,
+        1,
+        1
+       ]
+      ],
+      [
+       2.1,
+       [
+        0.9912068965517241,
+        1,
+        1
+       ]
+      ],
+      [
+       2.3,
+       [
+        1.0,
+        1,
+        1
+       ]
+      ]
+     ]
+    },
+    "Tunnel_Joint_Clamp0": {
+     "rot": [
+      [
+       0,
+       [
+        0,
+        0,
+        -75
+       ]
+      ],
+      [
+       2.3,
+       [
+        0,
+        0,
+        -75
+       ]
+      ],
+      [
+       2.5999999999999996,
+       [
+        0,
+        0,
+        3
+       ]
+      ],
+      [
+       2.75,
+       [
+        0,
+        0,
+        0
+       ]
+      ]
+     ]
+    },
+    "Tunnel_Joint_Clamp1": {
+     "rot": [
+      [
+       0,
+       [
+        0,
+        0,
+        75
+       ]
+      ],
+      [
+       2.42,
+       [
+        0,
+        0,
+        75
+       ]
+      ],
+      [
+       2.7199999999999998,
+       [
+        0,
+        0,
+        -3
+       ]
+      ],
+      [
+       2.87,
+       [
+        0,
+        0,
+        0
+       ]
+      ]
+     ]
+    },
+    "Tunnel_Joint_Clamp2": {
+     "rot": [
+      [
+       0,
+       [
+        0,
+        0,
+        -75
+       ]
+      ],
+      [
+       2.54,
+       [
+        0,
+        0,
+        -75
+       ]
+      ],
+      [
+       2.84,
+       [
+        0,
+        0,
+        3
+       ]
+      ],
+      [
+       2.99,
+       [
+        0,
+        0,
+        0
+       ]
+      ]
+     ]
+    },
+    "Tunnel_Joint_Clamp3": {
+     "rot": [
+      [
+       0,
+       [
+        0,
+        0,
+        75
+       ]
+      ],
+      [
+       2.6599999999999997,
+       [
+        0,
+        0,
+        75
+       ]
+      ],
+      [
+       2.9599999999999995,
+       [
+        0,
+        0,
+        -3
+       ]
+      ],
+      [
+       3.11,
+       [
+        0,
+        0,
+        0
+       ]
+      ]
+     ]
+    }
+   },
+   "events": [
+    [
+     0.1,
+     "beep"
+    ],
+    [
+     1.9,
+     "thud"
+    ],
+    [
+     2.6,
+     "thud"
+    ],
+    [
+     2.95,
+     "thud"
+    ],
+    [
+     3.1,
+     "steam"
+    ]
+   ]
+  }
+ },
+ "items": {
+  "Tunnel_4m": {
+   "parts": [
+    "Tunnel_4m"
+   ],
+   "clips": {}
+  },
+  "Tunnel_Elbow": {
+   "parts": [
+    "Tunnel_Elbow"
+   ],
+   "clips": {}
+  },
+  "Tunnel_Joint": {
+   "parts": [
+    "Tunnel_Joint",
+    "Tunnel_Joint_Bellows",
+    "Tunnel_Joint_Ring",
+    "Tunnel_Joint_Clamp0",
+    "Tunnel_Joint_Clamp1",
+    "Tunnel_Joint_Clamp2",
+    "Tunnel_Joint_Clamp3"
+   ],
+   "clips": {
+    "Deploy": {
+     "length": 3.2,
+     "loop": false,
+     "events": [
+      [
+       0.1,
+       "beep"
+      ],
+      [
+       1.9,
+       "thud"
+      ],
+      [
+       2.6,
+       "thud"
+      ],
+      [
+       2.95,
+       "thud"
+      ],
+      [
+       3.1,
+       "steam"
+      ]
+     ],
+     "parts": [
+      "Tunnel_Joint_Ring",
+      "Tunnel_Joint_Bellows",
+      "Tunnel_Joint_Clamp0",
+      "Tunnel_Joint_Clamp1",
+      "Tunnel_Joint_Clamp2",
+      "Tunnel_Joint_Clamp3"
+     ]
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,87 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da9ba89582cbf664f91b52a926514fa8, type: 3}
+  m_Name: Part_DoorDrive_motion
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Machines.MotionData
+  parts:
+  - name: Part_DoorDrive_Rack
+    pos: {x: -0, y: 0, z: 0.00091999996}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Part_DoorDrive_Pinion
+    pos: {x: -0, y: 0, z: 0.00142}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  clips:
+  - name: Work
+    length: 4
+    loop: 1
+    tracks:
+    - part: 0
+      linear: 0
+      posAt:
+      - 0
+      - 0.25
+      - 1.5
+      - 1.7
+      - 1.9
+      - 2.3
+      - 3.6
+      - 3.8
+      - 4
+      rotAt: []
+      scaleAt: []
+      pos:
+      - {x: 0, y: 0, z: 0}
+      - {x: -0.006, y: 0, z: 0}
+      - {x: 0.118, y: 0, z: 0}
+      - {x: 0.114, y: 0, z: 0}
+      - {x: 0.115, y: 0, z: 0}
+      - {x: 0.115, y: 0, z: 0}
+      - {x: -0.003, y: 0, z: 0}
+      - {x: 0.001, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      rot: []
+      scale: []
+    - part: 1
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 0.25
+      - 1.5
+      - 1.7
+      - 1.9
+      - 2.3
+      - 3.6
+      - 3.8
+      - 4
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 6.8754935, z: 0}
+      - {x: 0, y: -135.21803, z: 0}
+      - {x: 0, y: -130.63438, z: 0}
+      - {x: 0, y: -131.78029, z: 0}
+      - {x: 0, y: -131.78029, z: 0}
+      - {x: 0, y: 3.4377468, z: 0}
+      - {x: 0, y: -1.1459156, z: 0}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    cueAt: []
+    cues: 
+    cuePoint: 

@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da9ba89582cbf664f91b52a926514fa8, type: 3}
+  m_Name: Fp_Water_motion
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Machines.MotionData
+  parts:
+  - name: Fp_WaterCap
+    pos: {x: -0.028999997, y: 0.11000001, z: 0}
+    scale: {x: 100, y: 100, z: 100}
+    rot: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
+    move: {x: -0.70710677, y: 0, z: 0, w: 0.70710677}
+    unit: 1
+  clips:
+  - name: Use
+    length: 3
+    loop: 0
+    tracks:
+    - part: 0
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 0.2
+      - 0.42
+      - 0.55
+      - 0.7
+      - 2.5
+      - 2.78
+      - 2.9
+      - 3
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 138, z: 0}
+      - {x: 0, y: 126, z: 0}
+      - {x: 0, y: 130, z: 0}
+      - {x: 0, y: 130, z: 0}
+      - {x: 0, y: -3, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    cueAt: []
+    cues: 
+    cuePoint: 

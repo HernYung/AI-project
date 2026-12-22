@@ -1,0 +1,180 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da9ba89582cbf664f91b52a926514fa8, type: 3}
+  m_Name: Part_GearSet_motion
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Machines.MotionData
+  parts:
+  - name: Part_GearSet_Planet0
+    pos: {x: -0.000999999, y: 0, z: 0.000019999965}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Part_GearSet_Planet1
+    pos: {x: 0.0004999995, y: 0.00086602446, z: 0.000019999965}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Part_GearSet_Planet2
+    pos: {x: 0.0004999995, y: -0.00086602446, z: 0.000019999965}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Part_GearSet_Sun
+    pos: {x: -0, y: 0, z: 0.0003}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Part_GearSet_Carrier
+    pos: {x: -0, y: 0, z: 0.0003}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  clips:
+  - name: Idle
+    length: 4
+    loop: 1
+    tracks:
+    - part: 0
+      linear: 1
+      posAt: []
+      rotAt:
+      - 0
+      - 4
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: -1080}
+      scale: []
+    - part: 1
+      linear: 1
+      posAt: []
+      rotAt:
+      - 0
+      - 4
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: -1080}
+      scale: []
+    - part: 2
+      linear: 1
+      posAt: []
+      rotAt:
+      - 0
+      - 4
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: -1080}
+      scale: []
+    - part: 3
+      linear: 1
+      posAt: []
+      rotAt:
+      - 0
+      - 4
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 1440}
+      scale: []
+    - part: 4
+      linear: 1
+      posAt: []
+      rotAt:
+      - 0
+      - 4
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 360}
+      scale: []
+    cueAt: []
+    cues: 
+    cuePoint: 
+  - name: Work
+    length: 4
+    loop: 1
+    tracks:
+    - part: 0
+      linear: 1
+      posAt: []
+      rotAt:
+      - 0
+      - 4
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: -2160}
+      scale: []
+    - part: 1
+      linear: 1
+      posAt: []
+      rotAt:
+      - 0
+      - 4
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: -2160}
+      scale: []
+    - part: 2
+      linear: 1
+      posAt: []
+      rotAt:
+      - 0
+      - 4
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: -2160}
+      scale: []
+    - part: 3
+      linear: 1
+      posAt: []
+      rotAt:
+      - 0
+      - 4
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 2880}
+      scale: []
+    - part: 4
+      linear: 1
+      posAt: []
+      rotAt:
+      - 0
+      - 4
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 720}
+      scale: []
+    cueAt: []
+    cues: 
+    cuePoint: 

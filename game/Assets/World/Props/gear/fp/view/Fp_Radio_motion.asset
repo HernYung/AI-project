@@ -1,0 +1,100 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da9ba89582cbf664f91b52a926514fa8, type: 3}
+  m_Name: Fp_Radio_motion
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Machines.MotionData
+  parts:
+  - name: Fp_RadioKnob
+    pos: {x: 0, y: 0.075, z: 0.008000374}
+    scale: {x: 100, y: 100, z: 100}
+    rot: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
+    move: {x: -0.70710677, y: 0, z: 0, w: 0.70710677}
+    unit: 1
+  - name: Fp_RadioKey
+    pos: {x: 0.002, y: 0.012, z: -0.038000107}
+    scale: {x: 100, y: 100, z: 100}
+    rot: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
+    move: {x: -0.70710677, y: 0, z: 0, w: 0.70710677}
+    unit: 1
+  - name: Fp_RadioAnt
+    pos: {x: 0, y: 0.080000006, z: -0.024000168}
+    scale: {x: 100, y: 100, z: 100}
+    rot: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
+    move: {x: -0.70710677, y: 0, z: 0, w: 0.70710677}
+    unit: 1
+  clips:
+  - name: Use
+    length: 3
+    loop: 0
+    tracks:
+    - part: 0
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 0.15
+      - 0.45
+      - 3
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: -60}
+      - {x: 0, y: 0, z: -60}
+      scale: []
+    - part: 1
+      linear: 0
+      posAt:
+      - 0
+      - 0.7
+      - 0.82
+      - 2.3
+      - 2.42
+      - 3
+      rotAt: []
+      scaleAt: []
+      pos:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: -0.0025, z: 0}
+      - {x: 0, y: -0.0025, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      rot: []
+      scale: []
+    - part: 2
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 0.75
+      - 0.9
+      - 1.1
+      - 1.35
+      - 1.6
+      - 3
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 3, y: 2, z: 0}
+      - {x: -2, y: -1, z: 0}
+      - {x: 1, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    cueAt:
+    - 0.3
+    cues: 04000000
+    cuePoint: 00000000

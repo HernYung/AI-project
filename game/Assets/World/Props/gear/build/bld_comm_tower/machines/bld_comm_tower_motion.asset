@@ -1,0 +1,329 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da9ba89582cbf664f91b52a926514fa8, type: 3}
+  m_Name: bld_comm_tower_motion
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Machines.MotionData
+  parts:
+  - name: Beacon
+    pos: {x: -0, y: 0, z: 0.10400001}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Dish
+    pos: {x: -0.020599999, y: 0, z: -0.00049999234}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Yaw
+    pos: {x: -0, y: 0, z: 0.07679999}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Stage_2
+    pos: {x: -0, y: 0, z: 0.111999996}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Stage_3
+    pos: {x: -0, y: 0, z: 0.08099999}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  clips:
+  - name: Idle
+    length: 8
+    loop: 1
+    tracks:
+    - part: 0
+      linear: 1
+      posAt: []
+      rotAt: []
+      scaleAt:
+      - 0
+      - 0.9
+      - 1
+      - 1.9
+      - 2
+      - 2.9
+      - 3
+      - 3.9
+      - 4
+      - 4.9
+      - 5
+      - 5.9
+      - 6
+      - 6.9
+      - 7
+      - 7.9
+      - 8
+      pos: []
+      rot: []
+      scale:
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 1}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 1}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 1}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 1}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 1, y: 1, z: 1}
+    - part: 1
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 4
+      - 8
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 2, z: 0}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    cueAt: []
+    cues: 
+    cuePoint: 
+  - name: Work
+    length: 16
+    loop: 1
+    tracks:
+    - part: 2
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 5
+      - 6.5
+      - 12
+      - 13
+      - 16
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 150}
+      - {x: 0, y: 0, z: 150}
+      - {x: 0, y: 0, z: 300}
+      - {x: 0, y: 0, z: 300}
+      - {x: 0, y: 0, z: 360}
+      scale: []
+    - part: 1
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 5
+      - 6.5
+      - 12
+      - 13
+      - 16
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: -8, z: 0}
+      - {x: 0, y: 6, z: 0}
+      - {x: 0, y: -5, z: 0}
+      - {x: 0, y: 3, z: 0}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    - part: 0
+      linear: 1
+      posAt: []
+      rotAt: []
+      scaleAt:
+      - 0
+      - 0.9
+      - 1
+      - 1.9
+      - 2
+      - 2.9
+      - 3
+      - 3.9
+      - 4
+      - 4.9
+      - 5
+      - 5.9
+      - 6
+      - 6.9
+      - 7
+      - 7.9
+      - 8
+      - 8.9
+      - 9
+      - 9.9
+      - 10
+      - 10.9
+      - 11
+      - 11.9
+      - 12
+      - 12.9
+      - 13
+      - 13.9
+      - 14
+      - 14.9
+      - 15
+      - 15.9
+      - 16
+      pos: []
+      rot: []
+      scale:
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 1}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 1}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 1}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 1}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 1}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 1}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 1}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 1}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 1, y: 1, z: 1}
+    cueAt:
+    - 5
+    - 12
+    cues: 0400000004000000
+    cuePoint: 0000000000000000
+  - name: Deploy
+    length: 9
+    loop: 0
+    tracks:
+    - part: 3
+      linear: 0
+      posAt:
+      - 0
+      - 0.6
+      - 4
+      - 4.3
+      rotAt: []
+      scaleAt: []
+      pos:
+      - {x: 0, y: 0, z: -3.7}
+      - {x: 0, y: 0, z: -3.7}
+      - {x: 0, y: 0, z: 0.1}
+      - {x: 0, y: 0, z: 0}
+      rot: []
+      scale: []
+    - part: 4
+      linear: 0
+      posAt:
+      - 0
+      - 4
+      - 7.4
+      - 7.7
+      rotAt: []
+      scaleAt: []
+      pos:
+      - {x: 0, y: 0, z: -3.6}
+      - {x: 0, y: 0, z: -3.6}
+      - {x: 0, y: 0, z: 0.1}
+      - {x: 0, y: 0, z: 0}
+      rot: []
+      scale: []
+    - part: 2
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 4.4
+      - 7.6
+      - 8
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: -120}
+      - {x: 0, y: 0, z: -120}
+      - {x: 0, y: 0, z: 3}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    - part: 1
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 4.6
+      - 7
+      - 7.4
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 40, z: 0}
+      - {x: 0, y: 40, z: 0}
+      - {x: 0, y: -3, z: 0}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    - part: 0
+      linear: 1
+      posAt: []
+      rotAt: []
+      scaleAt:
+      - 0
+      - 8
+      - 8.1
+      - 8.4
+      - 8.5
+      - 8.8
+      - 8.9
+      pos: []
+      rot: []
+      scale:
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 1}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 1, y: 1, z: 1}
+    cueAt:
+    - 0.1
+    - 4
+    - 7.4
+    - 8.1
+    cues: 01000000030000000300000002000000
+    cuePoint: 00000000000000000000000000000000

@@ -1,0 +1,149 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da9ba89582cbf664f91b52a926514fa8, type: 3}
+  m_Name: bld_silo_motion
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Machines.MotionData
+  parts:
+  - name: Spout
+    pos: {x: -0, y: 0, z: 0.0975}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Chute
+    pos: {x: -0.045999996, y: 0, z: 0.008}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Gate
+    pos: {x: -0.0476, y: 0, z: 0.0112}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  clips:
+  - name: Idle
+    length: 6
+    loop: 1
+    tracks:
+    - part: 0
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 2
+      - 4
+      - 6
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 1.5}
+      - {x: 0, y: 0, z: -1.5}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    cueAt: []
+    cues: 
+    cuePoint: 
+  - name: Work
+    length: 12
+    loop: 1
+    tracks:
+    - part: 0
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 1.2
+      - 2.6
+      - 2.8
+      - 3
+      - 5.4
+      - 6.8
+      - 7
+      - 7.2
+      - 9.6
+      - 11
+      - 11.2
+      - 11.4
+      - 12
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 122}
+      - {x: 0, y: 0, z: 119}
+      - {x: 0, y: 0, z: 120}
+      - {x: 0, y: 0, z: 120}
+      - {x: 0, y: 0, z: 242}
+      - {x: 0, y: 0, z: 239}
+      - {x: 0, y: 0, z: 240}
+      - {x: 0, y: 0, z: 240}
+      - {x: 0, y: 0, z: 362}
+      - {x: 0, y: 0, z: 359}
+      - {x: 0, y: 0, z: 360}
+      - {x: 0, y: 0, z: 360}
+      scale: []
+    - part: 1
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 0.8
+      - 1
+      - 10
+      - 11
+      - 12
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 14, z: 0}
+      - {x: 0, y: 12, z: 0}
+      - {x: 0, y: 12, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    - part: 2
+      linear: 0
+      posAt:
+      - 0
+      - 1.1
+      - 1.7
+      - 1.9
+      - 9.2
+      - 9.7
+      - 9.9
+      - 12
+      rotAt: []
+      scaleAt: []
+      pos:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0.42}
+      - {x: 0, y: 0, z: 0.4}
+      - {x: 0, y: 0, z: 0.4}
+      - {x: 0, y: 0, z: -0.02}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      rot: []
+      scale: []
+    cueAt:
+    - 2.8
+    - 3.2
+    - 7
+    - 7.4
+    - 11.2
+    cues: 0300000001000000030000000100000003000000
+    cuePoint: 0000000000000000000000000000000000000000

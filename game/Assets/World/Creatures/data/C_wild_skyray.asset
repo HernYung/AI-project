@@ -1,0 +1,94 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 875b03dc4c5f06740bd0e347d4fac1c5, type: 3}
+  m_Name: C_wild_skyray
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Creatures.CreatureData
+  id: wild_skyray
+  displayName: "\uBC14\uB78C\uAC00\uC624\uB9AC"
+  faction: 0
+  prefab: {fileID: 3439704100240710146, guid: 16a24a437ab4c734fae6700206aab58a, type: 3}
+  health: 130
+  pierce: 1
+  blast: 1
+  fire: 1
+  poison: 1
+  shock: 1
+  headMultiplier: 2
+  frontArmor: 0
+  frontAngle: 50
+  blood:
+    serializedVersion: 2
+    rgba: 2853442144
+  walkSpeed: 6
+  runSpeed: 13
+  acceleration: 14
+  turnSpeed: 110
+  maxSlope: 42
+  tilt: 1
+  flies: 1
+  altitude: 13
+  sight: 90
+  sightAngle: 200
+  hearing: 60
+  smell: 0
+  temper: 2
+  stealth: 0
+  territory: 12
+  warnSeconds: 3
+  leash: 160
+  memory: 10
+  fleeBelow: 0
+  ring: 17
+  attackers: 2
+  callRadius: 25
+  pack: {x: 1, y: 3}
+  attacks:
+  - kind: 1
+    clip: 3
+    type: 0
+    damage: 18
+    minRange: 0
+    range: 45
+    cooldown: 6
+    hitAt: 0.25
+    speed: 17
+    radius: 0
+    shots: 1
+    interval: 0.12
+    spread: 1.5
+    push: 5
+    weight: 1
+    status: 0
+    statusSeconds: 0
+    statusPerSecond: 0
+    zone: {fileID: 0}
+  prey:
+  - wild_scuttler
+  fears: []
+  foes: []
+  huntsWounded: 0
+  scent: 110
+  hungerSeconds: 420
+  nightSight: 0.4
+  hours: 1
+  covers: 0
+  commands: 0
+  breaks: 0
+  ecology: 1
+  height: 0.7
+  length: 3.2
+  radius: 1.2
+  clipWalk: 6
+  clipRun: 13
+  hit1: 0.33466402
+  hit2: 0.41833
+  centered: 1

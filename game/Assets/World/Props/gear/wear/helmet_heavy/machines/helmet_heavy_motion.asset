@@ -1,0 +1,147 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da9ba89582cbf664f91b52a926514fa8, type: 3}
+  m_Name: helmet_heavy_motion
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Machines.MotionData
+  parts:
+  - name: LatchL
+    pos: {x: -0.0011799999, y: 0.0012999999, z: 0.00045999998}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: LatchR
+    pos: {x: -0.0011799999, y: -0.0012999999, z: 0.00045999998}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Plate
+    pos: {x: -0.000100000005, y: 0, z: 0.0022}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  clips:
+  - name: Open
+    length: 1.9
+    loop: 0
+    tracks:
+    - part: 0
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 0.05
+      - 0.25
+      - 0.39
+      - 0.53
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 50.88, z: 0}
+      - {x: 0, y: 46.56, z: 0}
+      - {x: 0, y: 48, z: 0}
+      scale: []
+    - part: 1
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 0.13
+      - 0.33
+      - 0.47
+      - 0.61
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 50.88, z: 0}
+      - {x: 0, y: 46.56, z: 0}
+      - {x: 0, y: 48, z: 0}
+      scale: []
+    - part: 2
+      linear: 0
+      posAt:
+      - 0
+      - 0.38
+      - 0.55
+      - 1.9
+      rotAt:
+      - 0
+      - 0.55
+      - 1.35
+      - 1.52
+      - 1.72
+      scaleAt: []
+      pos:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0.012, y: 0, z: 0}
+      - {x: 0.012, y: 0, z: 0.004}
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: -84, z: 0}
+      - {x: 0, y: -77, z: 0}
+      - {x: 0, y: -80, z: 0}
+      scale: []
+    cueAt:
+    - 0.2
+    - 0.5
+    - 1.35
+    cues: 030000000100000003000000
+    cuePoint: 000000000000000000000000
+  - name: Idle
+    length: 3
+    loop: 1
+    tracks:
+    - part: 2
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 0.25
+      - 0.5
+      - 0.75
+      - 1
+      - 1.25
+      - 1.5
+      - 1.75
+      - 2
+      - 2.25
+      - 2.5
+      - 2.75
+      - 3
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0.175, z: 0}
+      - {x: 0, y: 0.30311, z: 0}
+      - {x: 0, y: 0.35, z: 0}
+      - {x: 0, y: 0.30311, z: 0}
+      - {x: 0, y: 0.175, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: -0.175, z: 0}
+      - {x: 0, y: -0.30311, z: 0}
+      - {x: 0, y: -0.35, z: 0}
+      - {x: 0, y: -0.30311, z: 0}
+      - {x: 0, y: -0.175, z: 0}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    cueAt: []
+    cues: 
+    cuePoint: 

@@ -1,0 +1,198 @@
+{
+ "name": "kit_lights",
+ "clips": {
+  "Deploy": {
+   "length": 1.6,
+   "loop": false,
+   "tracks": {
+    "Light_Work_L": {
+     "rot": [
+      [
+       0,
+       [
+        100,
+        0,
+        0
+       ]
+      ],
+      [
+       0.15,
+       [
+        100,
+        0,
+        0
+       ]
+      ],
+      [
+       1.0,
+       [
+        -4,
+        0,
+        0
+       ]
+      ],
+      [
+       1.6,
+       [
+        0,
+        0,
+        0
+       ]
+      ]
+     ]
+    },
+    "Light_Work_R": {
+     "rot": [
+      [
+       0,
+       [
+        100,
+        0,
+        0
+       ]
+      ],
+      [
+       0.4,
+       [
+        100,
+        0,
+        0
+       ]
+      ],
+      [
+       1.3,
+       [
+        -4,
+        0,
+        0
+       ]
+      ],
+      [
+       1.6,
+       [
+        0,
+        0,
+        0
+       ]
+      ]
+     ]
+    }
+   },
+   "events": [
+    [
+     0.2,
+     "beep"
+    ],
+    [
+     1.0,
+     "flash"
+    ],
+    [
+     1.3,
+     "flash"
+    ]
+   ]
+  },
+  "Work": {
+   "length": 1.0,
+   "loop": true,
+   "tracks": {
+    "Light_Warn_Rotor": {
+     "rot": [
+      [
+       0,
+       [
+        0,
+        0,
+        0
+       ]
+      ],
+      [
+       1.0,
+       [
+        0,
+        0,
+        360
+       ]
+      ]
+     ],
+     "ease": "linear"
+    }
+   },
+   "events": []
+  }
+ },
+ "items": {
+  "Light_Wall": {
+   "parts": [
+    "Light_Wall"
+   ],
+   "clips": {}
+  },
+  "Light_Ceiling": {
+   "parts": [
+    "Light_Ceiling"
+   ],
+   "clips": {}
+  },
+  "Light_Path": {
+   "parts": [
+    "Light_Path"
+   ],
+   "clips": {}
+  },
+  "Light_Floor": {
+   "parts": [
+    "Light_Floor"
+   ],
+   "clips": {}
+  },
+  "Light_Work": {
+   "parts": [
+    "Light_Work",
+    "Light_Work_L",
+    "Light_Work_R"
+   ],
+   "clips": {
+    "Deploy": {
+     "length": 1.6,
+     "loop": false,
+     "events": [
+      [
+       0.2,
+       "beep"
+      ],
+      [
+       1.0,
+       "flash"
+      ],
+      [
+       1.3,
+       "flash"
+      ]
+     ],
+     "parts": [
+      "Light_Work_L",
+      "Light_Work_R"
+     ]
+    }
+   }
+  },
+  "Light_Warn": {
+   "parts": [
+    "Light_Warn",
+    "Light_Warn_Rotor"
+   ],
+   "clips": {
+    "Work": {
+     "length": 1.0,
+     "loop": true,
+     "events": [],
+     "parts": [
+      "Light_Warn_Rotor"
+     ]
+    }
+   }
+  }
+ }
+}

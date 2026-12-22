@@ -1,0 +1,162 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da9ba89582cbf664f91b52a926514fa8, type: 3}
+  m_Name: Part_Shock_motion
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Machines.MotionData
+  parts:
+  - name: Part_Shock_Top
+    pos: {x: -0, y: 0, z: 0.0037999998}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Part_Shock_Spring
+    pos: {x: -0, y: 0, z: 0.00136}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  clips:
+  - name: Idle
+    length: 4
+    loop: 1
+    tracks:
+    - part: 0
+      linear: 0
+      posAt:
+      - 0
+      - 0.35
+      - 0.8
+      - 1.15
+      - 1.5
+      - 1.8
+      - 2.2
+      - 2.5
+      - 2.9
+      - 3.3
+      - 4
+      rotAt: []
+      scaleAt: []
+      pos:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: -0.00372}
+      - {x: 0, y: 0, z: 0.0006}
+      - {x: 0, y: 0, z: -0.00072}
+      - {x: 0, y: 0, z: 0.00018}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: -0.0021}
+      - {x: 0, y: 0, z: 0.00036}
+      - {x: 0, y: 0, z: -0.00024}
+      - {x: 0, y: 0, z: 0}
+      rot: []
+      scale: []
+    - part: 1
+      linear: 0
+      posAt: []
+      rotAt: []
+      scaleAt:
+      - 0
+      - 0.35
+      - 0.8
+      - 1.15
+      - 1.5
+      - 1.8
+      - 2.2
+      - 2.5
+      - 2.9
+      - 3.3
+      - 4
+      pos: []
+      rot: []
+      scale:
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 0.98487806}
+      - {x: 1, y: 1, z: 1.002439}
+      - {x: 1, y: 1, z: 0.9970732}
+      - {x: 1, y: 1, z: 1.0007317}
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 0.9914634}
+      - {x: 1, y: 1, z: 1.0014634}
+      - {x: 1, y: 1, z: 0.9990244}
+      - {x: 1, y: 1, z: 1}
+    cueAt: []
+    cues: 
+    cuePoint: 
+  - name: Work
+    length: 4
+    loop: 1
+    tracks:
+    - part: 0
+      linear: 0
+      posAt:
+      - 0
+      - 0.35
+      - 0.8
+      - 1.15
+      - 1.5
+      - 1.8
+      - 2.2
+      - 2.5
+      - 2.9
+      - 3.3
+      - 4
+      rotAt: []
+      scaleAt: []
+      pos:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: -0.062}
+      - {x: 0, y: 0, z: 0.01}
+      - {x: 0, y: 0, z: -0.012}
+      - {x: 0, y: 0, z: 0.003}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: -0.035}
+      - {x: 0, y: 0, z: 0.006}
+      - {x: 0, y: 0, z: -0.004}
+      - {x: 0, y: 0, z: 0}
+      rot: []
+      scale: []
+    - part: 1
+      linear: 0
+      posAt: []
+      rotAt: []
+      scaleAt:
+      - 0
+      - 0.35
+      - 0.8
+      - 1.15
+      - 1.5
+      - 1.8
+      - 2.2
+      - 2.5
+      - 2.9
+      - 3.3
+      - 4
+      pos: []
+      rot: []
+      scale:
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 0.7479675}
+      - {x: 1, y: 1, z: 1.0406504}
+      - {x: 1, y: 1, z: 0.9512195}
+      - {x: 1, y: 1, z: 1.0121951}
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 0.8577236}
+      - {x: 1, y: 1, z: 1.0243902}
+      - {x: 1, y: 1, z: 0.98373985}
+      - {x: 1, y: 1, z: 1}
+    cueAt: []
+    cues: 
+    cuePoint: 

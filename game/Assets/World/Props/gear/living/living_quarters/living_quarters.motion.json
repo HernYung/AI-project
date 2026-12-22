@@ -1,0 +1,423 @@
+{
+ "name": "living_quarters",
+ "clips": {
+  "Open": {
+   "length": 1.8,
+   "loop": false,
+   "tracks": {
+    "Locker_Latch": {
+     "rot": [
+      [
+       0,
+       [
+        0,
+        0,
+        0
+       ]
+      ],
+      [
+       0.3,
+       [
+        0,
+        -85,
+        0
+       ]
+      ],
+      [
+       0.9,
+       [
+        0,
+        -85,
+        0
+       ]
+      ],
+      [
+       1.2,
+       [
+        0,
+        0,
+        0
+       ]
+      ]
+     ]
+    },
+    "Locker_Door": {
+     "rot": [
+      [
+       0,
+       [
+        0,
+        0,
+        0
+       ]
+      ],
+      [
+       0.35,
+       [
+        0,
+        0,
+        0
+       ]
+      ],
+      [
+       1.35,
+       [
+        0,
+        0,
+        -112
+       ]
+      ],
+      [
+       1.55,
+       [
+        0,
+        0,
+        -106
+       ]
+      ],
+      [
+       1.8,
+       [
+        0,
+        0,
+        -108
+       ]
+      ]
+     ]
+    },
+    "Desk_Drawer": {
+     "pos": [
+      [
+       0,
+       [
+        0,
+        0,
+        0
+       ]
+      ],
+      [
+       0.7,
+       [
+        0,
+        -0.37,
+        0
+       ]
+      ],
+      [
+       0.85,
+       [
+        0,
+        -0.355,
+        0
+       ]
+      ],
+      [
+       1.0,
+       [
+        0,
+        -0.36,
+        0
+       ]
+      ]
+     ]
+    },
+    "Footlocker_LatchL": {
+     "rot": [
+      [
+       0,
+       [
+        0,
+        0,
+        0
+       ]
+      ],
+      [
+       0.05,
+       [
+        0,
+        0,
+        0
+       ]
+      ],
+      [
+       0.25,
+       [
+        145,
+        0,
+        0
+       ]
+      ],
+      [
+       0.35,
+       [
+        135,
+        0,
+        0
+       ]
+      ]
+     ]
+    },
+    "Footlocker_LatchR": {
+     "rot": [
+      [
+       0,
+       [
+        0,
+        0,
+        0
+       ]
+      ],
+      [
+       0.21000000000000002,
+       [
+        0,
+        0,
+        0
+       ]
+      ],
+      [
+       0.41000000000000003,
+       [
+        145,
+        0,
+        0
+       ]
+      ],
+      [
+       0.51,
+       [
+        135,
+        0,
+        0
+       ]
+      ]
+     ]
+    },
+    "Footlocker_Lid": {
+     "rot": [
+      [
+       0,
+       [
+        0,
+        0,
+        0
+       ]
+      ],
+      [
+       0.5,
+       [
+        0,
+        0,
+        0
+       ]
+      ],
+      [
+       1.35,
+       [
+        -108,
+        0,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        -103,
+        0,
+        0
+       ]
+      ],
+      [
+       1.7,
+       [
+        -105,
+        0,
+        0
+       ]
+      ]
+     ]
+    }
+   },
+   "events": [
+    [
+     0.25,
+     "thud"
+    ],
+    [
+     1.35,
+     "thud"
+    ],
+    [
+     0.7,
+     "thud"
+    ],
+    [
+     0.2,
+     "thud"
+    ],
+    [
+     0.36,
+     "thud"
+    ],
+    [
+     1.35,
+     "thud"
+    ]
+   ]
+  },
+  "Use": {
+   "length": 1.6,
+   "loop": false,
+   "tracks": {
+    "Chair_Seat": {
+     "rot": [
+      [
+       0,
+       [
+        0,
+        0,
+        0
+       ]
+      ],
+      [
+       0.9,
+       [
+        0,
+        0,
+        62
+       ]
+      ],
+      [
+       1.25,
+       [
+        0,
+        0,
+        56
+       ]
+      ],
+      [
+       1.6,
+       [
+        0,
+        0,
+        58
+       ]
+      ]
+     ]
+    }
+   },
+   "events": []
+  }
+ },
+ "items": {
+  "Bunk": {
+   "parts": [
+    "Bunk"
+   ],
+   "clips": {}
+  },
+  "Locker": {
+   "parts": [
+    "Locker",
+    "Locker_Door",
+    "Locker_Latch"
+   ],
+   "clips": {
+    "Open": {
+     "length": 1.8,
+     "loop": false,
+     "events": [
+      [
+       0.25,
+       "thud"
+      ],
+      [
+       1.35,
+       "thud"
+      ]
+     ],
+     "parts": [
+      "Locker_Latch",
+      "Locker_Door"
+     ]
+    }
+   }
+  },
+  "Desk": {
+   "parts": [
+    "Desk",
+    "Desk_Drawer"
+   ],
+   "clips": {
+    "Open": {
+     "length": 1.0,
+     "loop": false,
+     "events": [
+      [
+       0.7,
+       "thud"
+      ]
+     ],
+     "parts": [
+      "Desk_Drawer"
+     ]
+    }
+   }
+  },
+  "Chair": {
+   "parts": [
+    "Chair",
+    "Chair_Seat"
+   ],
+   "clips": {
+    "Use": {
+     "length": 1.6,
+     "loop": false,
+     "events": [],
+     "parts": [
+      "Chair_Seat"
+     ]
+    }
+   }
+  },
+  "SleepingBag": {
+   "parts": [
+    "SleepingBag"
+   ],
+   "clips": {}
+  },
+  "Footlocker": {
+   "parts": [
+    "Footlocker",
+    "Footlocker_Lid",
+    "Footlocker_LatchL",
+    "Footlocker_LatchR"
+   ],
+   "clips": {
+    "Open": {
+     "length": 1.7,
+     "loop": false,
+     "events": [
+      [
+       0.2,
+       "thud"
+      ],
+      [
+       0.36,
+       "thud"
+      ],
+      [
+       1.35,
+       "thud"
+      ]
+     ],
+     "parts": [
+      "Footlocker_LatchL",
+      "Footlocker_LatchR",
+      "Footlocker_Lid"
+     ]
+    }
+   }
+  }
+ }
+}

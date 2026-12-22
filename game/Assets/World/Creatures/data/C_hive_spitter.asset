@@ -1,0 +1,116 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 875b03dc4c5f06740bd0e347d4fac1c5, type: 3}
+  m_Name: C_hive_spitter
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Creatures.CreatureData
+  id: hive_spitter
+  displayName: "\uC0B0\uD3EC\uCCB4"
+  faction: 1
+  prefab: {fileID: 5403583384229501616, guid: a1cf3fd6b8006b1428e5b1e029b01849, type: 3}
+  health: 420
+  pierce: 0.9
+  blast: 1.2
+  fire: 1.1
+  poison: 0.3
+  shock: 0.7
+  headMultiplier: 2
+  frontArmor: 0
+  frontAngle: 50
+  blood:
+    serializedVersion: 2
+    rgba: 2854786680
+  walkSpeed: 1
+  runSpeed: 3
+  acceleration: 8
+  turnSpeed: 90
+  maxSlope: 36
+  tilt: 1
+  flies: 0
+  altitude: 8
+  sight: 70
+  sightAngle: 150
+  hearing: 120
+  smell: 5
+  temper: 2
+  stealth: 0
+  territory: 12
+  warnSeconds: 3
+  leash: 130
+  memory: 11
+  fleeBelow: 0
+  ring: 28
+  attackers: 2
+  callRadius: 40
+  pack: {x: 1, y: 1}
+  attacks:
+  - kind: 3
+    clip: 3
+    type: 3
+    damage: 28
+    minRange: 7
+    range: 55
+    cooldown: 4.5
+    hitAt: -1
+    speed: 17
+    radius: 3
+    shots: 1
+    interval: 0.12
+    spread: 2
+    push: 0
+    weight: 1
+    status: 2
+    statusSeconds: 3
+    statusPerSecond: 4
+    zone: {fileID: 11400000, guid: d79ec70148377344c961b1060c2627d0, type: 2}
+  - kind: 3
+    clip: 4
+    type: 3
+    damage: 12
+    minRange: 0
+    range: 9
+    cooldown: 3
+    hitAt: -1
+    speed: 13
+    radius: 1.4
+    shots: 3
+    interval: 0.15
+    spread: 9
+    push: 0
+    weight: 1
+    status: 0
+    statusSeconds: 0
+    statusPerSecond: 0
+    zone: {fileID: 0}
+  prey: []
+  fears: []
+  foes:
+  - wild_stalker
+  - wild_brachiator
+  - wild_apex
+  - wild_crystalback
+  huntsWounded: 0
+  scent: 0
+  hungerSeconds: 420
+  nightSight: 1
+  hours: 0
+  covers: 0
+  commands: 0
+  breaks: 0
+  ecology: 1
+  height: 2.6
+  length: 3.2
+  radius: 1
+  clipWalk: 1
+  clipRun: 3
+  hit1: 0.6449806
+  hit2: 0.8062258
+  centered: 0

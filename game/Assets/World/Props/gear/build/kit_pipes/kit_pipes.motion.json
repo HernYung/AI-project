@@ -1,0 +1,297 @@
+{
+ "name": "kit_pipes",
+ "clips": {
+  "Open": {
+   "length": 2.6,
+   "loop": false,
+   "tracks": {
+    "Pipe_Valve_Wheel": {
+     "rot": [
+      [
+       0,
+       [
+        0,
+        0,
+        0
+       ]
+      ],
+      [
+       0.25,
+       [
+        0,
+        0,
+        -12
+       ]
+      ],
+      [
+       0.9,
+       [
+        0,
+        0,
+        250
+       ]
+      ],
+      [
+       1.1,
+       [
+        0,
+        0,
+        262
+       ]
+      ],
+      [
+       1.9,
+       [
+        0,
+        0,
+        560
+       ]
+      ],
+      [
+       2.6,
+       [
+        0,
+        0,
+        720
+       ]
+      ]
+     ],
+     "pos": [
+      [
+       0,
+       [
+        0,
+        0,
+        0
+       ]
+      ],
+      [
+       2.6,
+       [
+        0,
+        0,
+        0.12
+       ]
+      ]
+     ]
+    },
+    "Pipe_Valve_Needle": {
+     "rot": [
+      [
+       0,
+       [
+        0,
+        0,
+        0
+       ]
+      ],
+      [
+       0.8,
+       [
+        0,
+        0,
+        0
+       ]
+      ],
+      [
+       2.0,
+       [
+        0,
+        78,
+        0
+       ]
+      ],
+      [
+       2.25,
+       [
+        0,
+        66,
+        0
+       ]
+      ],
+      [
+       2.6,
+       [
+        0,
+        70,
+        0
+       ]
+      ]
+     ]
+    }
+   },
+   "events": [
+    [
+     0.9,
+     "steam"
+    ],
+    [
+     2.5,
+     "thud"
+    ]
+   ]
+  },
+  "Idle": {
+   "length": 3.0,
+   "loop": true,
+   "tracks": {
+    "Pipe_Valve_Needle": {
+     "rot": [
+      [
+       0,
+       [
+        0,
+        0,
+        0
+       ]
+      ],
+      [
+       0.4,
+       [
+        0,
+        3,
+        0
+       ]
+      ],
+      [
+       0.7,
+       [
+        0,
+        -1,
+        0
+       ]
+      ],
+      [
+       1.6,
+       [
+        0,
+        2,
+        0
+       ]
+      ],
+      [
+       2.0,
+       [
+        0,
+        -3,
+        0
+       ]
+      ],
+      [
+       3.0,
+       [
+        0,
+        0,
+        0
+       ]
+      ]
+     ]
+    }
+   },
+   "events": []
+  }
+ },
+ "items": {
+  "Pipe_Big_4m": {
+   "parts": [
+    "Pipe_Big_4m"
+   ],
+   "clips": {}
+  },
+  "Pipe_Big_2m": {
+   "parts": [
+    "Pipe_Big_2m"
+   ],
+   "clips": {}
+  },
+  "Pipe_Big_Elbow": {
+   "parts": [
+    "Pipe_Big_Elbow"
+   ],
+   "clips": {}
+  },
+  "Pipe_Big_Riser": {
+   "parts": [
+    "Pipe_Big_Riser"
+   ],
+   "clips": {}
+  },
+  "Pipe_Big_Tee": {
+   "parts": [
+    "Pipe_Big_Tee"
+   ],
+   "clips": {}
+  },
+  "Pipe_Valve": {
+   "parts": [
+    "Pipe_Valve",
+    "Pipe_Valve_Wheel",
+    "Pipe_Valve_Needle"
+   ],
+   "clips": {
+    "Open": {
+     "length": 2.6,
+     "loop": false,
+     "events": [
+      [
+       0.9,
+       "steam"
+      ],
+      [
+       2.5,
+       "thud"
+      ]
+     ],
+     "parts": [
+      "Pipe_Valve_Wheel",
+      "Pipe_Valve_Needle"
+     ]
+    },
+    "Idle": {
+     "length": 3.0,
+     "loop": true,
+     "events": [],
+     "parts": [
+      "Pipe_Valve_Needle"
+     ]
+    }
+   }
+  },
+  "Pipe_Ground": {
+   "parts": [
+    "Pipe_Ground"
+   ],
+   "clips": {}
+  },
+  "Pipe_Support": {
+   "parts": [
+    "Pipe_Support"
+   ],
+   "clips": {}
+  },
+  "Pipe_Thin_4m": {
+   "parts": [
+    "Pipe_Thin_4m"
+   ],
+   "clips": {}
+  },
+  "Pipe_Thin_Elbow": {
+   "parts": [
+    "Pipe_Thin_Elbow"
+   ],
+   "clips": {}
+  },
+  "Pipe_Thin_Box": {
+   "parts": [
+    "Pipe_Thin_Box"
+   ],
+   "clips": {}
+  },
+  "Pipe_Thin_Ground": {
+   "parts": [
+    "Pipe_Thin_Ground"
+   ],
+   "clips": {}
+  }
+ }
+}

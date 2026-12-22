@@ -1,0 +1,146 @@
+{
+ "name": "kit_catwalk",
+ "clips": {
+  "Open": {
+   "length": 1.2,
+   "loop": false,
+   "tracks": {
+    "Catwalk_End_Gate": {
+     "rot": [
+      [
+       0,
+       [
+        0,
+        0,
+        0
+       ]
+      ],
+      [
+       0.15,
+       [
+        0,
+        0,
+        3
+       ]
+      ],
+      [
+       0.95,
+       [
+        0,
+        0,
+        -97
+       ]
+      ],
+      [
+       1.07,
+       [
+        0,
+        0,
+        -92
+       ]
+      ],
+      [
+       1.2,
+       [
+        0,
+        0,
+        -94
+       ]
+      ]
+     ]
+    }
+   },
+   "events": [
+    [
+     0.1,
+     "beep"
+    ],
+    [
+     0.95,
+     "thud"
+    ]
+   ]
+  }
+ },
+ "items": {
+  "Catwalk_4m": {
+   "parts": [
+    "Catwalk_4m"
+   ],
+   "clips": {}
+  },
+  "Catwalk_2m": {
+   "parts": [
+    "Catwalk_2m"
+   ],
+   "clips": {}
+  },
+  "Catwalk_Corner": {
+   "parts": [
+    "Catwalk_Corner"
+   ],
+   "clips": {}
+  },
+  "Catwalk_Tee": {
+   "parts": [
+    "Catwalk_Tee"
+   ],
+   "clips": {}
+  },
+  "Catwalk_End": {
+   "parts": [
+    "Catwalk_End",
+    "Catwalk_End_Gate"
+   ],
+   "clips": {
+    "Open": {
+     "length": 1.2,
+     "loop": false,
+     "events": [
+      [
+       0.1,
+       "beep"
+      ],
+      [
+       0.95,
+       "thud"
+      ]
+     ],
+     "parts": [
+      "Catwalk_End_Gate"
+     ]
+    }
+   }
+  },
+  "Catwalk_Rail_4m": {
+   "parts": [
+    "Catwalk_Rail_4m"
+   ],
+   "clips": {}
+  },
+  "Catwalk_Rail_2m": {
+   "parts": [
+    "Catwalk_Rail_2m"
+   ],
+   "clips": {}
+  },
+  "Catwalk_Leg": {
+   "parts": [
+    "Catwalk_Leg"
+   ],
+   "clips": {}
+  },
+  "Catwalk_Stairs": {
+   "parts": [
+    "Catwalk_Stairs"
+   ],
+   "clips": {}
+  },
+  "Catwalk_Ladder": {
+   "parts": [
+    "Catwalk_Ladder"
+   ],
+   "clips": {}
+  }
+ }
+}

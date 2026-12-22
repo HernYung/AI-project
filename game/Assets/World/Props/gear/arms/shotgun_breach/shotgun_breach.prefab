@@ -419,6 +419,7 @@ GameObject:
   - component: {fileID: 2316786094496395479}
   - component: {fileID: 7465612363947500618}
   - component: {fileID: 6984609769719318102}
+  - component: {fileID: 7978839179508404812}
   m_Layer: 0
   m_Name: shotgun_breach
   m_TagString: Untagged
@@ -461,7 +462,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RPG.Weapons.WeaponModel
   trigger: {fileID: 3629910405767551639}
-  magazine: {fileID: 8315434832987725630}
+  magazine: {fileID: 0}
   bolt: {fileID: 4435465130527451942}
   pump: {fileID: 5828858004685047297}
   cylinder: {fileID: 0}
@@ -492,6 +493,7 @@ MonoBehaviour:
   boltTravel: 0.042
   pumpTravel: 0.0408
   chambers: 7
+  cylinderOut: {x: -0.135, y: -0.012, z: 0}
 --- !u!114 &6984609769719318102
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -506,6 +508,46 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RPG.Weapons.Gun
   data: {fileID: 11400000, guid: 6421bbd7d22b1cf4488cae554ac172f2, type: 2}
   model: {fileID: 7465612363947500618}
+--- !u!114 &7978839179508404812
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3349502428804247517}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d4c43890a2b9f4499d520f8fec65812, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Weapons.Handholds
+  style: Shotgun
+  restAt: {x: 0, y: 0, z: 0}
+  restTurn: {x: 0, y: 0, z: 0}
+  feed: {x: -0.012, y: -0.046, z: 0.16}
+  pin: {fileID: 0}
+  holds:
+  - name: Fore
+    left: 1
+    part: Pump
+    wrist: {x: -0.06848796, y: -0.021637853, z: 0.26627147}
+    hand: {x: 0.4525887, y: 0.5432917, z: 0.65435976, w: -0.26797545}
+    toward: {x: 0.30113137, y: 0.95358264, z: 0}
+    fingers:
+    - {x: 0.3834295, y: -0.003360165, z: -0.008093089, w: 0.9235286}
+    - {x: 0.4792802, y: 0.0000000029123124, z: 0.000000015234688, w: 0.877662}
+    - {x: 0.2774354, y: -0.000000001464514, z: -0.000000091715116, w: 0.9607443}
+    - {x: 0.4189975, y: 0.00015254297, z: -0.0030192034, w: 0.9079824}
+    - {x: 0.50779694, y: 0.000000032201573, z: 0.00000015330825, w: 0.86147684}
+    - {x: 0.29832453, y: 0.0000000037042855, z: -0.00000013131651, w: 0.9544645}
+    - {x: 0.4400764, y: 0.002728948, z: 0.0055681993, w: 0.89793897}
+    - {x: 0.51558554, y: -0.000000072022736, z: -0.000000020156627, w: 0.85683817}
+    - {x: 0.30232167, y: 0.000000012921849, z: 0.000000002909521, w: 0.95320594}
+    - {x: 0.44343257, y: 0.0011245047, z: 0.0022731542, w: 0.8963042}
+    - {x: 0.5200558, y: -0.00000006366516, z: -0.00000014155948, w: 0.8541323}
+    - {x: 0.3017709, y: 0.00000007794583, z: 0.00000032096608, w: 0.95338047}
+    - {x: 0.100452915, y: -0.58559924, z: -0.46694982, w: 0.65493554}
+    - {x: 0.20654364, y: -0.08897376, z: 0.022082785, w: 0.9741333}
+    - {x: 0.2234499, y: -0.104914114, z: -0.0005238176, w: 0.9690526}
 --- !u!1 &3495895644566670424
 GameObject:
   m_ObjectHideFlags: 0

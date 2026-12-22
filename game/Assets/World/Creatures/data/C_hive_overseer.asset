@@ -1,0 +1,137 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 875b03dc4c5f06740bd0e347d4fac1c5, type: 3}
+  m_Name: C_hive_overseer
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Creatures.CreatureData
+  id: hive_overseer
+  displayName: "\uC9C0\uD718\uCCB4"
+  faction: 1
+  prefab: {fileID: 2294478056750222888, guid: d37a15464b2ece549976d0fe157650e3, type: 3}
+  health: 1200
+  pierce: 0.8
+  blast: 0.9
+  fire: 0.9
+  poison: 0.5
+  shock: 0.3
+  headMultiplier: 2
+  frontArmor: 0
+  frontAngle: 50
+  blood:
+    serializedVersion: 2
+    rgba: 3022524536
+  walkSpeed: 1.6
+  runSpeed: 4
+  acceleration: 8
+  turnSpeed: 140
+  maxSlope: 42
+  tilt: 0.1
+  flies: 0
+  altitude: 8
+  sight: 90
+  sightAngle: 200
+  hearing: 140
+  smell: 8
+  temper: 2
+  stealth: 0
+  territory: 12
+  warnSeconds: 3
+  leash: 130
+  memory: 14
+  fleeBelow: 0
+  ring: 18
+  attackers: 0
+  callRadius: 60
+  pack: {x: 1, y: 1}
+  attacks:
+  - kind: 4
+    clip: 3
+    type: 4
+    damage: 13
+    minRange: 2
+    range: 50
+    cooldown: 3
+    hitAt: -1
+    speed: 38
+    radius: 1.2
+    shots: 3
+    interval: 0.28
+    spread: 1.5
+    push: 0
+    weight: 1
+    status: 0
+    statusSeconds: 0
+    statusPerSecond: 0
+    zone: {fileID: 0}
+  - kind: 0
+    clip: 3
+    type: 4
+    damage: 30
+    minRange: 0
+    range: 2.4
+    cooldown: 5
+    hitAt: -1
+    speed: 10
+    radius: 4
+    shots: 1
+    interval: 0.12
+    spread: 1.5
+    push: 12
+    weight: 1
+    status: 0
+    statusSeconds: 0
+    statusPerSecond: 0
+    zone: {fileID: 0}
+  - kind: 6
+    clip: 4
+    type: 0
+    damage: 0
+    minRange: 0
+    range: 80
+    cooldown: 22
+    hitAt: -1
+    speed: 10
+    radius: 90
+    shots: 1
+    interval: 0.12
+    spread: 1.5
+    push: 0
+    weight: 2
+    status: 0
+    statusSeconds: 0
+    statusPerSecond: 0
+    zone: {fileID: 0}
+  prey: []
+  fears: []
+  foes:
+  - wild_stalker
+  - wild_brachiator
+  - wild_apex
+  - wild_crystalback
+  huntsWounded: 0
+  scent: 0
+  hungerSeconds: 420
+  nightSight: 1
+  hours: 0
+  covers: 0
+  commands: 1
+  breaks: 0
+  ecology: 1
+  height: 3.4
+  length: 1.591
+  radius: 0.62
+  clipWalk: 1.6
+  clipRun: 4
+  hit1: 0.6
+  hit2: 1
+  centered: 0
+  deathLie: 0
+  deathFall: 0

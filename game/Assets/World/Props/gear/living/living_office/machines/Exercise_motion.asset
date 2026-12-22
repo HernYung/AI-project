@@ -1,0 +1,144 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da9ba89582cbf664f91b52a926514fa8, type: 3}
+  m_Name: Exercise_motion
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Machines.MotionData
+  parts:
+  - name: Exercise_Bar
+    pos: {x: -0, y: -0.005500002, z: 0.0172}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Exercise_Stack
+    pos: {x: -0, y: 0.001999998, z: 0.0038499997}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Exercise_RopeF
+    pos: {x: -0, y: -0.005500002, z: 0.02}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Exercise_RopeB
+    pos: {x: -0, y: 0.0013000012, z: 0.02}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  clips:
+  - name: Work
+    length: 3.6
+    loop: 1
+    tracks:
+    - part: 0
+      linear: 0
+      posAt:
+      - 0
+      - 0.25
+      - 1.3
+      - 1.6
+      - 3
+      - 3.2
+      - 3.4
+      - 3.6
+      rotAt: []
+      scaleAt: []
+      pos:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: -0.62}
+      - {x: 0, y: 0, z: -0.6}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: -0.015}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      rot: []
+      scale: []
+    - part: 1
+      linear: 0
+      posAt:
+      - 0
+      - 0.25
+      - 1.3
+      - 1.6
+      - 3
+      - 3.2
+      - 3.4
+      - 3.6
+      rotAt: []
+      scaleAt: []
+      pos:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0.62}
+      - {x: 0, y: 0, z: 0.6}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0.015}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      rot: []
+      scale: []
+    - part: 2
+      linear: 0
+      posAt: []
+      rotAt: []
+      scaleAt:
+      - 0
+      - 0.25
+      - 1.3
+      - 1.6
+      - 3
+      - 3.2
+      - 3.4
+      - 3.6
+      pos: []
+      rot: []
+      scale:
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 3.6956522}
+      - {x: 1, y: 1, z: 3.6086957}
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 1.0652174}
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 1}
+    - part: 3
+      linear: 0
+      posAt: []
+      rotAt: []
+      scaleAt:
+      - 0
+      - 0.25
+      - 1.3
+      - 1.6
+      - 3
+      - 3.2
+      - 3.4
+      - 3.6
+      pos: []
+      rot: []
+      scale:
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 0.4918033}
+      - {x: 1, y: 1, z: 0.5081967}
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 0.98770493}
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 1}
+    cueAt:
+    - 3
+    cues: 03000000
+    cuePoint: 00000000

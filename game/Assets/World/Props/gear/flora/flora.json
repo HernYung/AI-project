@@ -1,0 +1,1145 @@
+{
+ "note": "biome: jungle 정글, waste 황무지, water 물가, cliff 절벽. attach: ground 땅, hang 원점이 위(가지나 바위 턱에 매단다), wall 벽에 붙는다(앞 = Unity +Z, 벽은 -Z 쪽), wall_hang 원점이 절벽 위 턱이고 벽을 따라 내려온다(앞은 wall과 같다), water 원점이 물 표면, roll 바람에 구른다. spacing 같은 종 사이 최소 거리 m, slopeMax 도, weight 같은 곳에서 고르는 비율, detail 지형 디테일(풀)로도 심을 수 있는 것, lodScreen LODGroup 전환 높이, tris LOD 0·1·2",
+ "materials": {
+  "flora_bark": "opaque",
+  "flora_earth": "opaque",
+  "flora_leaf": "cutout",
+  "flora_far": "cutout"
+ },
+ "plants": [
+  {
+   "name": "tree_buttress",
+   "ko": "판근 거목",
+   "biome": "jungle",
+   "attach": "ground",
+   "spacing": 15,
+   "slopeMax": 22,
+   "scaleMin": 0.8,
+   "scaleMax": 1.25,
+   "weight": 0.35,
+   "detail": false,
+   "height": 31.04,
+   "width": 26.66,
+   "tris": [
+    8494,
+    2560,
+    4
+   ],
+   "lodScreen": [
+    0.3,
+    0.08,
+    0.006
+   ],
+   "collider": "capsule",
+   "colliderRadius": 1.3,
+   "colliderHeight": 14
+  },
+  {
+   "name": "tree_canopy",
+   "ko": "넓은갓나무",
+   "biome": "jungle",
+   "attach": "ground",
+   "spacing": 12,
+   "slopeMax": 25,
+   "scaleMin": 0.75,
+   "scaleMax": 1.2,
+   "weight": 0.45,
+   "detail": false,
+   "height": 20.03,
+   "width": 25.72,
+   "tris": [
+    5780,
+    1492,
+    4
+   ],
+   "lodScreen": [
+    0.3,
+    0.08,
+    0.006
+   ],
+   "collider": "capsule",
+   "colliderRadius": 0.7,
+   "colliderHeight": 10
+  },
+  {
+   "name": "tree_hangroot",
+   "ko": "뿌리드리운나무",
+   "biome": "jungle",
+   "attach": "ground",
+   "spacing": 13,
+   "slopeMax": 20,
+   "scaleMin": 0.75,
+   "scaleMax": 1.2,
+   "weight": 0.3,
+   "detail": false,
+   "height": 17.76,
+   "width": 21.76,
+   "tris": [
+    10384,
+    2856,
+    4
+   ],
+   "lodScreen": [
+    0.3,
+    0.08,
+    0.006
+   ],
+   "collider": "capsule",
+   "colliderRadius": 1.2,
+   "colliderHeight": 8
+  },
+  {
+   "name": "tree_fern",
+   "ko": "나무양치",
+   "biome": "jungle",
+   "attach": "ground",
+   "spacing": 5,
+   "slopeMax": 32,
+   "scaleMin": 0.7,
+   "scaleMax": 1.3,
+   "weight": 0.8,
+   "detail": false,
+   "height": 5.67,
+   "width": 5.72,
+   "tris": [
+    1276,
+    388,
+    4
+   ],
+   "lodScreen": [
+    0.3,
+    0.08,
+    0.006
+   ],
+   "collider": "capsule",
+   "colliderRadius": 0.2,
+   "colliderHeight": 4
+  },
+  {
+   "name": "tree_paddle",
+   "ko": "노잎나무",
+   "biome": "jungle",
+   "attach": "ground",
+   "spacing": 6,
+   "slopeMax": 28,
+   "scaleMin": 0.7,
+   "scaleMax": 1.2,
+   "weight": 0.6,
+   "detail": false,
+   "height": 7.06,
+   "width": 7.77,
+   "tris": [
+    1836,
+    502,
+    4
+   ],
+   "lodScreen": [
+    0.3,
+    0.08,
+    0.006
+   ],
+   "collider": "capsule",
+   "colliderRadius": 0.25,
+   "colliderHeight": 4
+  },
+  {
+   "name": "tree_twist",
+   "ko": "비틀나무",
+   "biome": "jungle",
+   "attach": "ground",
+   "spacing": 7,
+   "slopeMax": 35,
+   "scaleMin": 0.7,
+   "scaleMax": 1.25,
+   "weight": 0.7,
+   "detail": false,
+   "height": 7.94,
+   "width": 8.3,
+   "tris": [
+    3364,
+    944,
+    4
+   ],
+   "lodScreen": [
+    0.3,
+    0.08,
+    0.006
+   ],
+   "collider": "capsule",
+   "colliderRadius": 0.35,
+   "colliderHeight": 3
+  },
+  {
+   "name": "shrub_elephant",
+   "ko": "큰귀덤불",
+   "biome": "jungle",
+   "attach": "ground",
+   "spacing": 2.6,
+   "slopeMax": 35,
+   "scaleMin": 0.65,
+   "scaleMax": 1.3,
+   "weight": 1.5,
+   "detail": false,
+   "height": 1.68,
+   "width": 3.45,
+   "tris": [
+    1568,
+    480,
+    4
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "shrub_lobed",
+   "ko": "찢잎덤불",
+   "biome": "jungle",
+   "attach": "ground",
+   "spacing": 3,
+   "slopeMax": 35,
+   "scaleMin": 0.6,
+   "scaleMax": 1.2,
+   "weight": 1.1,
+   "detail": false,
+   "height": 2.04,
+   "width": 4.05,
+   "tris": [
+    1608,
+    408,
+    4
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "shrub_strap",
+   "ko": "칼잎덤불",
+   "biome": "jungle",
+   "attach": "ground",
+   "spacing": 2.4,
+   "slopeMax": 40,
+   "scaleMin": 0.6,
+   "scaleMax": 1.4,
+   "weight": 1.2,
+   "detail": false,
+   "height": 1.08,
+   "width": 2.92,
+   "tris": [
+    912,
+    120,
+    4
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "shrub_round",
+   "ko": "붉은맥덤불",
+   "biome": "jungle",
+   "attach": "ground",
+   "spacing": 2.2,
+   "slopeMax": 38,
+   "scaleMin": 0.6,
+   "scaleMax": 1.35,
+   "weight": 1.6,
+   "detail": false,
+   "height": 1.42,
+   "width": 2.05,
+   "tris": [
+    1428,
+    188,
+    4
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "ground_fern",
+   "ko": "낮은양치",
+   "biome": "jungle",
+   "attach": "ground",
+   "spacing": 0.9,
+   "slopeMax": 45,
+   "scaleMin": 0.6,
+   "scaleMax": 1.5,
+   "weight": 6,
+   "detail": true,
+   "height": 0.52,
+   "width": 1.47,
+   "tris": [
+    260,
+    48,
+    4
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "ground_curl",
+   "ko": "말린순",
+   "biome": "jungle",
+   "attach": "ground",
+   "spacing": 1.6,
+   "slopeMax": 40,
+   "scaleMin": 0.7,
+   "scaleMax": 1.5,
+   "weight": 2,
+   "detail": true,
+   "height": 0.66,
+   "width": 0.98,
+   "tris": [
+    414,
+    116,
+    4
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "ground_pads",
+   "ko": "땅방패잎",
+   "biome": "jungle",
+   "attach": "ground",
+   "spacing": 1.1,
+   "slopeMax": 40,
+   "scaleMin": 0.6,
+   "scaleMax": 1.6,
+   "weight": 4,
+   "detail": true,
+   "height": 0.37,
+   "width": 1.44,
+   "tris": [
+    364,
+    52,
+    4
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "ground_blades",
+   "ko": "검은칼풀",
+   "biome": "jungle",
+   "attach": "ground",
+   "spacing": 0.6,
+   "slopeMax": 45,
+   "scaleMin": 0.6,
+   "scaleMax": 1.5,
+   "weight": 9,
+   "detail": true,
+   "height": 0.67,
+   "width": 1.42,
+   "tris": [
+    272,
+    52,
+    4
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "vine_hang",
+   "ko": "늘어진덩굴",
+   "biome": "jungle",
+   "attach": "hang",
+   "spacing": 6,
+   "slopeMax": 90,
+   "scaleMin": 0.6,
+   "scaleMax": 1.3,
+   "weight": 0.8,
+   "detail": false,
+   "height": 7.15,
+   "width": 3.65,
+   "tris": [
+    1168,
+    308,
+    4
+   ],
+   "lodScreen": [
+    0.3,
+    0.08,
+    0.006
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "moss_hang",
+   "ko": "늘어진이끼",
+   "biome": "jungle",
+   "attach": "hang",
+   "spacing": 4,
+   "slopeMax": 90,
+   "scaleMin": 0.6,
+   "scaleMax": 1.6,
+   "weight": 1.2,
+   "detail": false,
+   "height": 2.68,
+   "width": 2.03,
+   "tris": [
+    144,
+    16,
+    4
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "fungus_shelf",
+   "ko": "선반균",
+   "biome": "jungle",
+   "attach": "wall",
+   "spacing": 5,
+   "slopeMax": 90,
+   "scaleMin": 0.6,
+   "scaleMax": 1.5,
+   "weight": 0.8,
+   "detail": false,
+   "height": 1.42,
+   "width": 1.48,
+   "tris": [
+    1120,
+    336,
+    2
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "fungus_tall",
+   "ko": "먹갓균",
+   "biome": "jungle",
+   "attach": "ground",
+   "spacing": 8,
+   "slopeMax": 25,
+   "scaleMin": 0.5,
+   "scaleMax": 1.25,
+   "weight": 0.35,
+   "detail": false,
+   "height": 2.32,
+   "width": 2.38,
+   "tris": [
+    1800,
+    540,
+    4
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "capsule",
+   "colliderRadius": 0.15,
+   "colliderHeight": 1.6
+  },
+  {
+   "name": "fungus_cup",
+   "ko": "잔균",
+   "biome": "jungle",
+   "attach": "ground",
+   "spacing": 5,
+   "slopeMax": 35,
+   "scaleMin": 0.6,
+   "scaleMax": 1.5,
+   "weight": 0.6,
+   "detail": false,
+   "height": 0.69,
+   "width": 1.57,
+   "tris": [
+    1920,
+    576,
+    4
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "fungus_finger",
+   "ko": "손가락균",
+   "biome": "jungle",
+   "attach": "ground",
+   "spacing": 4,
+   "slopeMax": 40,
+   "scaleMin": 0.6,
+   "scaleMax": 1.6,
+   "weight": 0.7,
+   "detail": false,
+   "height": 0.6,
+   "width": 1.03,
+   "tris": [
+    1470,
+    480,
+    4
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "flower_hood",
+   "ko": "두건꽃",
+   "biome": "jungle",
+   "attach": "ground",
+   "spacing": 5,
+   "slopeMax": 35,
+   "scaleMin": 0.6,
+   "scaleMax": 1.3,
+   "weight": 0.6,
+   "detail": false,
+   "height": 1.2,
+   "width": 1.69,
+   "tris": [
+    840,
+    204,
+    4
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "flower_spire",
+   "ko": "탑꽃",
+   "biome": "jungle",
+   "attach": "ground",
+   "spacing": 4,
+   "slopeMax": 40,
+   "scaleMin": 0.6,
+   "scaleMax": 1.3,
+   "weight": 0.6,
+   "detail": false,
+   "height": 1.97,
+   "width": 1.31,
+   "tris": [
+    1008,
+    176,
+    4
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "flower_star",
+   "ko": "시체별꽃",
+   "biome": "jungle",
+   "attach": "ground",
+   "spacing": 9,
+   "slopeMax": 25,
+   "scaleMin": 0.7,
+   "scaleMax": 1.6,
+   "weight": 0.25,
+   "detail": false,
+   "height": 0.24,
+   "width": 1.47,
+   "tris": [
+    840,
+    196,
+    2
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "log_fallen",
+   "ko": "쓰러진거목",
+   "biome": "jungle",
+   "attach": "ground",
+   "spacing": 28,
+   "slopeMax": 14,
+   "scaleMin": 0.75,
+   "scaleMax": 1.2,
+   "weight": 0.12,
+   "detail": false,
+   "height": 2.01,
+   "width": 12.83,
+   "tris": [
+    3556,
+    1060,
+    4
+   ],
+   "lodScreen": [
+    0.3,
+    0.08,
+    0.006
+   ],
+   "collider": "mesh",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "stump",
+   "ko": "그루터기",
+   "biome": "jungle",
+   "attach": "ground",
+   "spacing": 16,
+   "slopeMax": 24,
+   "scaleMin": 0.6,
+   "scaleMax": 1.3,
+   "weight": 0.25,
+   "detail": false,
+   "height": 1.61,
+   "width": 3.4,
+   "tris": [
+    1096,
+    310,
+    4
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "mesh",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "reed_joint",
+   "ko": "마디갈대",
+   "biome": "water",
+   "attach": "ground",
+   "spacing": 1.6,
+   "slopeMax": 20,
+   "scaleMin": 0.6,
+   "scaleMax": 1.3,
+   "weight": 4,
+   "detail": false,
+   "height": 2.43,
+   "width": 2.03,
+   "tris": [
+    2222,
+    670,
+    4
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "water_pads",
+   "ko": "물방석",
+   "biome": "water",
+   "attach": "water",
+   "spacing": 2.2,
+   "slopeMax": 8,
+   "scaleMin": 0.6,
+   "scaleMax": 1.5,
+   "weight": 2,
+   "detail": false,
+   "height": 0.63,
+   "width": 2.65,
+   "tris": [
+    1316,
+    444,
+    4
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "scrub_thorn",
+   "ko": "가시덤불",
+   "biome": "waste",
+   "attach": "ground",
+   "spacing": 5,
+   "slopeMax": 35,
+   "scaleMin": 0.6,
+   "scaleMax": 1.5,
+   "weight": 1.5,
+   "detail": false,
+   "height": 1.11,
+   "width": 2.67,
+   "tris": [
+    1862,
+    278,
+    4
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "scrub_broom",
+   "ko": "빗자루덤불",
+   "biome": "waste",
+   "attach": "ground",
+   "spacing": 3.5,
+   "slopeMax": 38,
+   "scaleMin": 0.6,
+   "scaleMax": 1.5,
+   "weight": 2.2,
+   "detail": false,
+   "height": 0.89,
+   "width": 1.68,
+   "tris": [
+    294,
+    102,
+    4
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "scrub_leather",
+   "ko": "가죽잎덤불",
+   "biome": "waste",
+   "attach": "ground",
+   "spacing": 5,
+   "slopeMax": 35,
+   "scaleMin": 0.6,
+   "scaleMax": 1.5,
+   "weight": 1.6,
+   "detail": false,
+   "height": 1.3,
+   "width": 2.01,
+   "tris": [
+    864,
+    144,
+    4
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "succ_column",
+   "ko": "꼬인곤봉다육",
+   "biome": "waste",
+   "attach": "ground",
+   "spacing": 14,
+   "slopeMax": 28,
+   "scaleMin": 0.55,
+   "scaleMax": 1.25,
+   "weight": 0.5,
+   "detail": false,
+   "height": 4.25,
+   "width": 1.74,
+   "tris": [
+    3952,
+    1072,
+    4
+   ],
+   "lodScreen": [
+    0.3,
+    0.08,
+    0.006
+   ],
+   "collider": "capsule",
+   "colliderRadius": 0.35,
+   "colliderHeight": 3.6
+  },
+  {
+   "name": "succ_organ",
+   "ko": "오르간다육",
+   "biome": "waste",
+   "attach": "ground",
+   "spacing": 9,
+   "slopeMax": 32,
+   "scaleMin": 0.5,
+   "scaleMax": 1.3,
+   "weight": 0.8,
+   "detail": false,
+   "height": 1.89,
+   "width": 1.89,
+   "tris": [
+    3216,
+    1136,
+    4
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "capsule",
+   "colliderRadius": 0.6,
+   "colliderHeight": 1.6
+  },
+  {
+   "name": "tumbleweed",
+   "ko": "구름덩이풀",
+   "biome": "waste",
+   "attach": "roll",
+   "spacing": 18,
+   "slopeMax": 15,
+   "scaleMin": 0.6,
+   "scaleMax": 1.3,
+   "weight": 0.5,
+   "detail": false,
+   "height": 0.98,
+   "width": 1.18,
+   "tris": [
+    856,
+    64,
+    4
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "lichen_mat",
+   "ko": "지의류판",
+   "biome": "waste",
+   "attach": "ground",
+   "spacing": 3,
+   "slopeMax": 50,
+   "scaleMin": 0.5,
+   "scaleMax": 1.8,
+   "weight": 3,
+   "detail": true,
+   "height": 0.08,
+   "width": 1.85,
+   "tris": [
+    132,
+    44,
+    2
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "dead_crook",
+   "ko": "마른나무",
+   "biome": "waste",
+   "attach": "ground",
+   "spacing": 16,
+   "slopeMax": 30,
+   "scaleMin": 0.6,
+   "scaleMax": 1.25,
+   "weight": 0.5,
+   "detail": false,
+   "height": 5.16,
+   "width": 4.97,
+   "tris": [
+    3920,
+    670,
+    4
+   ],
+   "lodScreen": [
+    0.3,
+    0.08,
+    0.006
+   ],
+   "collider": "capsule",
+   "colliderRadius": 0.22,
+   "colliderHeight": 3
+  },
+  {
+   "name": "dead_spear",
+   "ko": "벼락나무",
+   "biome": "waste",
+   "attach": "ground",
+   "spacing": 26,
+   "slopeMax": 26,
+   "scaleMin": 0.6,
+   "scaleMax": 1.15,
+   "weight": 0.25,
+   "detail": false,
+   "height": 8.0,
+   "width": 4.58,
+   "tris": [
+    2286,
+    374,
+    4
+   ],
+   "lodScreen": [
+    0.3,
+    0.08,
+    0.006
+   ],
+   "collider": "capsule",
+   "colliderRadius": 0.35,
+   "colliderHeight": 5
+  },
+  {
+   "name": "bone_ribs",
+   "ko": "갈비뼈아치",
+   "biome": "waste",
+   "attach": "ground",
+   "spacing": 120,
+   "slopeMax": 12,
+   "scaleMin": 0.7,
+   "scaleMax": 1.3,
+   "weight": 0.03,
+   "detail": false,
+   "height": 3.99,
+   "width": 9.17,
+   "tris": [
+    6604,
+    1985,
+    4
+   ],
+   "lodScreen": [
+    0.3,
+    0.08,
+    0.006
+   ],
+   "collider": "mesh",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "bone_skull",
+   "ko": "거수머리뼈",
+   "biome": "waste",
+   "attach": "ground",
+   "spacing": 140,
+   "slopeMax": 12,
+   "scaleMin": 0.6,
+   "scaleMax": 1.3,
+   "weight": 0.02,
+   "detail": false,
+   "height": 1.63,
+   "width": 3.01,
+   "tris": [
+    7970,
+    2414,
+    4
+   ],
+   "lodScreen": [
+    0.3,
+    0.08,
+    0.006
+   ],
+   "collider": "mesh",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "mound_spire",
+   "ko": "흙기둥집",
+   "biome": "waste",
+   "attach": "ground",
+   "spacing": 30,
+   "slopeMax": 18,
+   "scaleMin": 0.45,
+   "scaleMax": 1.3,
+   "weight": 0.25,
+   "detail": false,
+   "height": 3.8,
+   "width": 3.35,
+   "tris": [
+    4112,
+    1056,
+    4
+   ],
+   "lodScreen": [
+    0.3,
+    0.08,
+    0.006
+   ],
+   "collider": "mesh",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "geyser_vent",
+   "ko": "간헐천구멍",
+   "biome": "waste",
+   "attach": "ground",
+   "spacing": 60,
+   "slopeMax": 8,
+   "scaleMin": 0.6,
+   "scaleMax": 1.5,
+   "weight": 0.06,
+   "detail": false,
+   "height": 0.73,
+   "width": 5.39,
+   "tris": [
+    1740,
+    870,
+    2
+   ],
+   "lodScreen": [
+    0.3,
+    0.08,
+    0.006
+   ],
+   "collider": "mesh",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "salt_cluster",
+   "ko": "소금결정",
+   "biome": "waste",
+   "attach": "ground",
+   "spacing": 35,
+   "slopeMax": 25,
+   "scaleMin": 0.4,
+   "scaleMax": 1.5,
+   "weight": 0.2,
+   "detail": false,
+   "height": 1.27,
+   "width": 2.14,
+   "tris": [
+    1400,
+    862,
+    4
+   ],
+   "lodScreen": [
+    0.18,
+    0.05,
+    0.008
+   ],
+   "collider": "mesh",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  },
+  {
+   "name": "cliff_vine",
+   "ko": "절벽덩굴",
+   "biome": "cliff",
+   "attach": "wall_hang",
+   "spacing": 7,
+   "slopeMax": 90,
+   "scaleMin": 0.6,
+   "scaleMax": 1.3,
+   "weight": 1,
+   "detail": false,
+   "height": 8.47,
+   "width": 7.55,
+   "tris": [
+    2200,
+    460,
+    2
+   ],
+   "lodScreen": [
+    0.3,
+    0.08,
+    0.006
+   ],
+   "collider": "none",
+   "colliderRadius": 0,
+   "colliderHeight": 0
+  }
+ ]
+}

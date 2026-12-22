@@ -1,0 +1,70 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da9ba89582cbf664f91b52a926514fa8, type: 3}
+  m_Name: Light_Work_motion
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Machines.MotionData
+  parts:
+  - name: Light_Work_L
+    pos: {x: 0.0029999996, y: 0, z: 0.0164}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Light_Work_R
+    pos: {x: -0.0029999996, y: 0, z: 0.0164}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  clips:
+  - name: Deploy
+    length: 1.6
+    loop: 0
+    tracks:
+    - part: 0
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 0.15
+      - 1
+      - 1.6
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 100, y: 0, z: 0}
+      - {x: 100, y: 0, z: 0}
+      - {x: -4, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    - part: 1
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 0.4
+      - 1.3
+      - 1.6
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 100, y: 0, z: 0}
+      - {x: 100, y: 0, z: 0}
+      - {x: -4, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    cueAt:
+    - 0.2
+    - 1
+    - 1.3
+    cues: 040000000200000002000000
+    cuePoint: 000000000000000000000000

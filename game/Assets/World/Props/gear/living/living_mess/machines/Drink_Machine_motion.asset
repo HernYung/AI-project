@@ -1,0 +1,114 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da9ba89582cbf664f91b52a926514fa8, type: 3}
+  m_Name: Drink_Machine_motion
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Machines.MotionData
+  parts:
+  - name: Drink_Machine_StirL
+    pos: {x: 0.0017000007, y: -0.0022000002, z: 0.016}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Drink_Machine_StirR
+    pos: {x: -0.0017000007, y: -0.0022000002, z: 0.016}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Drink_Machine_Tap
+    pos: {x: 0.0017000007, y: -0.0037, z: 0.012}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Drink_Machine_Pour
+    pos: {x: -0, y: 0, z: -0.0006000006}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  clips:
+  - name: Work
+    length: 4
+    loop: 1
+    tracks:
+    - part: 0
+      linear: 1
+      posAt: []
+      rotAt:
+      - 0
+      - 4
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: -720}
+      scale: []
+    - part: 1
+      linear: 1
+      posAt: []
+      rotAt:
+      - 0
+      - 4
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 720}
+      scale: []
+    - part: 2
+      linear: 0
+      posAt:
+      - 0
+      - 0.4
+      - 0.9
+      - 3
+      - 3.4
+      - 4
+      rotAt: []
+      scaleAt: []
+      pos:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: -0.045}
+      - {x: 0, y: 0, z: -0.045}
+      - {x: 0, y: 0, z: 0.005}
+      - {x: 0, y: 0, z: 0}
+      rot: []
+      scale: []
+    - part: 3
+      linear: 0
+      posAt: []
+      rotAt: []
+      scaleAt:
+      - 0
+      - 1
+      - 1.15
+      - 2.7
+      - 2.85
+      - 4
+      pos: []
+      rot: []
+      scale:
+      - {x: 0.01, y: 0.01, z: 0.01}
+      - {x: 0.01, y: 0.01, z: 0.01}
+      - {x: 1, y: 1, z: 0.75}
+      - {x: 1, y: 1, z: 0.6}
+      - {x: 0.01, y: 0.01, z: 0.01}
+      - {x: 0.01, y: 0.01, z: 0.01}
+    cueAt:
+    - 0.3
+    - 1.1
+    - 3.2
+    cues: 040000000100000004000000
+    cuePoint: 000000000000000000000000

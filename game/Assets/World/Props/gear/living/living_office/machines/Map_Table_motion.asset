@@ -1,0 +1,116 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da9ba89582cbf664f91b52a926514fa8, type: 3}
+  m_Name: Map_Table_motion
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Machines.MotionData
+  parts:
+  - name: Map_Table_Scan
+    pos: {x: -0, y: 0, z: 0.00885}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Map_Table_Holo
+    pos: {x: -0, y: 0, z: 0.00885}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  clips:
+  - name: Idle
+    length: 6
+    loop: 1
+    tracks:
+    - part: 0
+      linear: 0
+      posAt:
+      - 0
+      - 3
+      - 6
+      rotAt: []
+      scaleAt: []
+      pos:
+      - {x: -0.7, y: 0, z: 0}
+      - {x: 0.7, y: 0, z: 0}
+      - {x: -0.7, y: 0, z: 0}
+      rot: []
+      scale: []
+    - part: 1
+      linear: 0
+      posAt: []
+      rotAt: []
+      scaleAt:
+      - 0
+      - 1.5
+      - 3.1
+      - 6
+      pos: []
+      rot: []
+      scale:
+      - {x: 1, y: 1, z: 1}
+      - {x: 1, y: 1, z: 1.03}
+      - {x: 1, y: 1, z: 0.985}
+      - {x: 1, y: 1, z: 1}
+    cueAt: []
+    cues: 
+    cuePoint: 
+  - name: Start
+    length: 1.8
+    loop: 0
+    tracks:
+    - part: 1
+      linear: 0
+      posAt: []
+      rotAt: []
+      scaleAt:
+      - 0
+      - 0.3
+      - 0.75
+      - 1.5
+      - 1.65
+      - 1.8
+      pos: []
+      rot: []
+      scale:
+      - {x: 0.02, y: 0.02, z: 0.02}
+      - {x: 0.02, y: 1, z: 0.02}
+      - {x: 1, y: 1, z: 0.02}
+      - {x: 1, y: 1, z: 1.12}
+      - {x: 1, y: 1, z: 0.97}
+      - {x: 1, y: 1, z: 1}
+    - part: 0
+      linear: 0
+      posAt:
+      - 0
+      - 0.3
+      - 0.75
+      - 1.8
+      rotAt: []
+      scaleAt:
+      - 0
+      - 0.3
+      - 0.75
+      pos:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0.7, y: 0, z: 0}
+      - {x: -0.7, y: 0, z: 0}
+      rot: []
+      scale:
+      - {x: 1, y: 0.02, z: 0.02}
+      - {x: 1, y: 1, z: 0.02}
+      - {x: 1, y: 1, z: 1}
+    cueAt:
+    - 0.05
+    - 0.75
+    cues: 0400000004000000
+    cuePoint: 0000000000000000

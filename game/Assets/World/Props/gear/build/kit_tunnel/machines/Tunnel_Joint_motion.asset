@@ -1,0 +1,164 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da9ba89582cbf664f91b52a926514fa8, type: 3}
+  m_Name: Tunnel_Joint_motion
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Machines.MotionData
+  parts:
+  - name: Tunnel_Joint_Ring
+    pos: {x: -0.0092, y: 0, z: 0}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Tunnel_Joint_Bellows
+    pos: {x: 0.005, y: 0, z: 0}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Tunnel_Joint_Clamp0
+    pos: {x: -0.001099999, y: -0.0186, z: 0.0075}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Tunnel_Joint_Clamp1
+    pos: {x: -0.001099999, y: 0.018599996, z: 0.0075}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Tunnel_Joint_Clamp2
+    pos: {x: -0.001099999, y: -0.0186, z: 0.020999998}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Tunnel_Joint_Clamp3
+    pos: {x: -0.001099999, y: 0.018599996, z: 0.020999998}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  clips:
+  - name: Deploy
+    length: 3.2
+    loop: 0
+    tracks:
+    - part: 0
+      linear: 0
+      posAt:
+      - 0
+      - 0.3
+      - 1.9
+      - 2.1
+      - 2.3
+      rotAt: []
+      scaleAt: []
+      pos:
+      - {x: -0.85, y: 0, z: 0}
+      - {x: -0.85, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: -0.01275, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      rot: []
+      scale: []
+    - part: 1
+      linear: 0
+      posAt: []
+      rotAt: []
+      scaleAt:
+      - 0
+      - 0.3
+      - 1.9
+      - 2.1
+      - 2.3
+      pos: []
+      rot: []
+      scale:
+      - {x: 0.41379312, y: 1, z: 1}
+      - {x: 0.41379312, y: 1, z: 1}
+      - {x: 1, y: 1, z: 1}
+      - {x: 0.9912069, y: 1, z: 1}
+      - {x: 1, y: 1, z: 1}
+    - part: 2
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 2.3
+      - 2.6
+      - 2.75
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: -75}
+      - {x: 0, y: 0, z: -75}
+      - {x: 0, y: 0, z: 3}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    - part: 3
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 2.42
+      - 2.72
+      - 2.87
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 75}
+      - {x: 0, y: 0, z: 75}
+      - {x: 0, y: 0, z: -3}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    - part: 4
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 2.54
+      - 2.84
+      - 2.99
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: -75}
+      - {x: 0, y: 0, z: -75}
+      - {x: 0, y: 0, z: 3}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    - part: 5
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 2.66
+      - 2.96
+      - 3.11
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 75}
+      - {x: 0, y: 0, z: 75}
+      - {x: 0, y: 0, z: -3}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    cueAt:
+    - 0.1
+    - 1.9
+    - 2.6
+    - 2.95
+    - 3.1
+    cues: 0400000003000000030000000300000001000000
+    cuePoint: 0000000000000000000000000000000000000000

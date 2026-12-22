@@ -1,0 +1,147 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da9ba89582cbf664f91b52a926514fa8, type: 3}
+  m_Name: chest_heavy_motion
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Machines.MotionData
+  parts:
+  - name: Lock
+    pos: {x: -0.0020800002, y: 0.0024, z: 0.00044999996}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Belly
+    pos: {x: -0.00142, y: 0, z: -0.00252}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: FrontR
+    pos: {x: -0.00012, y: -0.0024, z: 0}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: FrontL
+    pos: {x: -0.00012, y: 0.0024, z: 0}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  clips:
+  - name: Open
+    length: 3.1
+    loop: 0
+    tracks:
+    - part: 0
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 0.12
+      - 0.6
+      - 0.75
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: -8, y: 0, z: 0}
+      - {x: 124, y: 0, z: 0}
+      - {x: 120, y: 0, z: 0}
+      scale: []
+    - part: 1
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 0.75
+      - 1.45
+      - 1.59
+      - 1.73
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 78.44, z: 0}
+      - {x: 0, y: 71.78, z: 0}
+      - {x: 0, y: 74, z: 0}
+      scale: []
+    - part: 2
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 1.05
+      - 1.25
+      - 2.15
+      - 2.32
+      - 2.5
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: -5}
+      - {x: 0, y: 0, z: -98}
+      - {x: 0, y: 0, z: -91}
+      - {x: 0, y: 0, z: -94}
+      scale: []
+    - part: 3
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 1.35
+      - 1.55
+      - 2.5
+      - 2.68
+      - 2.9
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 5}
+      - {x: 0, y: 0, z: 98}
+      - {x: 0, y: 0, z: 91}
+      - {x: 0, y: 0, z: 94}
+      scale: []
+    cueAt:
+    - 0.6
+    - 0.75
+    - 1.45
+    - 2.15
+    - 2.5
+    cues: 0300000001000000030000000300000003000000
+    cuePoint: 0000000000000000000000000000000000000000
+  - name: Idle
+    length: 3.6
+    loop: 1
+    tracks:
+    - part: 1
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 1.6
+      - 3.6
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 1.4, z: 0}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    cueAt: []
+    cues: 
+    cuePoint: 
