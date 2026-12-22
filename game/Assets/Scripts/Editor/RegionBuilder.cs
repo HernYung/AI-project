@@ -456,9 +456,12 @@ namespace RPG.EditorTools
                 var p = (GameObject)PrefabUtility.InstantiatePrefab(name is "crate" or "tank" ? ShipAssembler.KitProp(name) : CrashPart(name)); at.y = Ground(at.x, at.z) - sink; p.transform.SetPositionAndRotation(at, Quaternion.Euler(0, yaw + turn, 0) * Quaternion.Euler(pitch, 0, roll));
             }
             // 램프 각: 경첩 높이와 램프 끝 땅 높이로
-            Vector3 hinge = W(0, ShipAssembler.RampHinge, ShipAssembler.LowerFloor - 0.06f), tip = W(0, ShipAssembler.RampHinge - 8f, 0); float drop = hinge.y - Ground(tip.x, tip.z) - 0.12f;
+            Vector3 hinge = W(0, ShipAssembler.RampHinge, ShipAssembler.LowerFloor - 0.06f), tip = W(0, ShipAssembler.RampHinge - 10.8f, 0); float drop = hinge.y - Ground(tip.x, tip.z) - 0.12f;
             shipInScene.rampAngle = Mathf.Asin(Mathf.Clamp(drop / ShipAssembler.RampReach, 0.2f, 0.7f)) * Mathf.Rad2Deg; shipInScene.SetPose(0);
             Smoke("Smoke Pod", W(-13.2f, -8.8f, 13.5f), 1.2f); Smoke("Smoke Drive", W(0, -31f, 12f), 1.2f);
+            var hatch = shipInScene.side; Vector3 fold = hatch.plate.position; float high = -999f, deep = 999f; // 승강판은 닿을 자리의 가장 높은 땅에 맞춘다
+            foreach (float u in new[] { 0.2f, 1f, 1.9f }) foreach (float v in new[] { -0.8f, 0f, 0.8f }) { Vector3 q = fold + ship.TransformDirection(new Vector3(-u, 0, v)); float gy = Ground(q.x, q.z); high = Mathf.Max(high, gy); deep = Mathf.Min(deep, gy); }
+            hatch.drop = fold.y - high - 0.12f; Debug.Log($"[Region] 옆 승강판 내려갈 거리 {hatch.drop:F2}m, 자리 높이 차이 {high - deep:F2}m");
             // 거주 모듈이 내려앉을 자리는 문 쪽 평지, 문은 우주선을 본다. 네 발의 땅에 맞춰 살짝 기운다
             Vector3 h = info.At("hab"); float hy = Quaternion.LookRotation(h - ship.position).eulerAngles.y; var turnTo = Quaternion.Euler(0, hy, 0);
             Vector3[] f4 = habInScene.anchors.Select(t => { Vector3 w = h + turnTo * new Vector3(t.localPosition.x, 0, t.localPosition.z); w.y = Ground(w.x, w.z); return w; }).ToArray();
@@ -466,6 +469,7 @@ namespace RPG.EditorTools
             habInScene.landPosition = new Vector3(h.x, f4.Average(w => w.y) - 0.05f, h.z); habInScene.landRotation = Quaternion.FromToRotation(Vector3.up, n) * turnTo;
             Vector3 hr = habInScene.landPosition + habInScene.landRotation * habInScene.ramp.localPosition, ht = hr + turnTo * Vector3.back * 3.9f; habInScene.rampAngle = Mathf.Asin(Mathf.Clamp((hr.y - Ground(ht.x, ht.z)) / HabModule.RampReach, 0.15f, 0.7f)) * Mathf.Rad2Deg;
             Debug.Log($"[Region] 램프 각 {shipInScene.rampAngle:F1}도, 거주 모듈 기울기 {Vector3.Angle(n, Vector3.up):F1}도, 발판 각 {habInScene.rampAngle:F1}도");
+            VehicleAssembler.Park(shipInScene); foreach (Component c in new Component[] { shipInScene, hatch, habInScene }) PrefabUtility.RecordPrefabInstancePropertyModifications(c); // 프리팹을 새로 저장하면 적어 두지 않은 값이 씬에서 빠진다
             for (int i = 0; i < 6; i++) Put($"DebrisPanel{i % 3}", b0 - ahead * R(-20, 30) + door * R(20f, 34f) * (i % 2 * 2 - 1), R(0, 360), R(-14, 14), R(-14, 14), 0.03f);
             Vector3 side = turnTo * Vector3.right, back = turnTo * Vector3.forward;
             foreach (var (a, s2, r) in new[] { (9f, 3f, 20f), (10.4f, 4.6f, 64f), (-9f, -2f, 130f) }) Put("crate", h + side * a + back * s2, r, R(-4, 4), R(-4, 4), 0.06f);
@@ -597,6 +601,13 @@ namespace RPG.EditorTools
                 Free("7_ship", OnGround(S(-52f, 44f, 0)), S(0, 0, 9f)); Free("8_rear", OnGround(S(44f, -52f, 0)), S(0, -4f, 9f)); rig.SetTestPose(8.2f); Free("9_test", OnGround(S(-30f, 34f, 0)), S(0, 6f, 11f)); rig.SetTestPose(0f);
                 hab.ResetState(false); hab.SetPose(1, 1, 1); Free("a_hab", OnGround(land + away * 17f + Vector3.Cross(Vector3.up, away) * 14f), Vector3.Lerp(land + Vector3.up * 3f, S(0, 0, 8f), 0.35f)); Free("b_habfront", OnGround(land + hab.landRotation * new Vector3(3f, 0, -14f)), land + Vector3.up * 2.4f); Free("c_habin", land + hab.landRotation * new Vector3(0, 2.44f + E, -4.4f), land + hab.landRotation * new Vector3(0, 3.2f, 6f));
                 hab.transform.SetPositionAndRotation(dockPos, dockRot); hab.ResetState(true); shipInScene.SetPose(0);
+            }
+            if (Want("deck")) // 격납고 배치, 에어록, 꾸민 방, 운전석
+            {
+                Free("k1_deck", S(0, 9.8f, FU + E), S(0, -6f, 6.2f)); Free("k2_rear", S(1.5f, -9.6f, FL + E), S(-.5f, 6f, 7.2f)); Free("k3_left", S(-2.5f, 3.5f, FL + E), S(-4.6f, -6f, 6.5f)); Free("k4_right", S(2.4f, 3.5f, FL + E), S(4.6f, -6f, 6.5f));
+                Free("k5_lock", S(4.1f, 17.2f, FU + E), S(8f, 17.1f, 10.4f)); Free("k6_mess", S(2.6f, 14.7f, FU + E), S(-2f, 11.4f, 10.2f)); Free("k7_shop", S(2.4f, 14.6f, FL + E), S(-2.4f, 11.2f, 6.6f)); Free("k8_store", S(-2.6f, 16.2f, FL + E), S(2f, 19.6f, 6.6f));
+                foreach (var v in UnityEngine.Object.FindObjectsByType<VehicleController>(FindObjectsSortMode.None)) Free("s_" + v.name, v.seat.position, v.seat.position + v.transform.forward * 5f - Vector3.up * .8f);
+                shipInScene.SetPose(1); shipInScene.side.SetPose(1, 1); Free("m1_ramp", OnGround(S(7f, -19f, 0)), S(0, -3f, 4.5f)); Free("m2_side", OnGround(S(19f, 25f, 0)), S(8f, 17f, 5f)); shipInScene.side.SetPose(0, 0); shipInScene.SetPose(0);
             }
             if (Want("world"))
             {

@@ -13,6 +13,7 @@ namespace RPG.World
         public Transform ramp, rampExt;
         public HabModule hab;
         public ShipRig rig;
+        public ShipSideHatch side;
         [Tooltip("멀리 있으면 그리지 않는 실내")] public GameObject interior;
         [Tooltip("열린 램프가 바닥과 이루는 각(도). 지형에 맞춰 만들 때 정한다.")] public float rampAngle = 34.5f;
         [SerializeField, HideInInspector] private Vector3 extHome;

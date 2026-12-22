@@ -8,7 +8,8 @@ namespace RPG.EditorTools
 {
     /// <summary>
     /// 첫 지역을 실제 플레이 상태로 돌려 검사한다: 함교에서 시작해 승강기로 내려와 모든 방을 걸어 보고, 하강 램프로 배 밑에 나갔다 돌아올 수 있는가,
-    /// 비상 정착 프로토콜로 거주 모듈이 날아가 땅에 앉고, 문이 순서대로 열려 안으로 걸어 들어갈 수 있는가.
+    /// 비상 정착 프로토콜로 거주 모듈이 날아가 땅에 앉고, 문이 순서대로 열려 안으로 걸어 들어갈 수 있는가,
+    /// 옆 에어록 승강판으로 땅에 내렸다 올라올 수 있는가, 차 세 대를 격납고에서 램프로 몰고 나갈 수 있는가.
     /// 명령줄(-quit 없이): -executeMethod RPG.EditorTools.RegionPlayCheck.Run
     /// </summary>
     [InitializeOnLoad]
@@ -42,7 +43,7 @@ namespace RPG.EditorTools
                 Report("처음 자세: 램프 닫힘, 모듈은 등에", ship.DoorPhase == 0f && module.State == HabModule.Stage.Docked, "");
                 player.enabled = false; ship.rig.StartTest(); lift.Toggle(); Next();
             }
-            else if (Time.time - mark > 45f) { Report($"{step}단계 제한 시간", false, $"움직임이 끝나지 않음, 자리 {Here}"); Finish(); }
+            else if (Time.time - mark > 45f) { Report($"{step}단계 제한 시간", false, $"움직임이 끝나지 않음, 자리 {Here}, 승강판 {ship.side.State}"); Finish(); }
             else if (step == 1 && !lift.Moving && lift.transform.localPosition.y < 12f) // 비어서 내려간 승강기를 다시 부른다
             {
                 Report("승강기 난간이 막고 있다", !Walk(0, 17f, 40) , $"자리 {Here}"); Walk(0, 18.7f); lift.Call(false); Next();
@@ -62,11 +63,11 @@ namespace RPG.EditorTools
             else if (step == 5 && ship.DoorPhase == 1f)
             {
                 Report("하강 램프 내리기", true, $"{Time.time - mark:F1}초, 각 {ship.rampAngle:F1}도");
-                bool went = Walk(0, 3.6f) && Walk(0, -7f) && Walk(0, -12f) && Walk(-20f, -12f); float gap = body.transform.position.y - Terrain.activeTerrain.SampleHeight(body.transform.position);
+                bool went = Walk(0, 3.6f) && Walk(0, -7f) && Walk(0, -15f) && Walk(-20f, -15f); float gap = body.transform.position.y - Terrain.activeTerrain.SampleHeight(body.transform.position);
                 Report("램프로 배 밑에 내려 밖으로 걸어 나가기", went && Mathf.Abs(gap) < 0.4f, $"땅과의 차이 {gap:F2}m, 자리 {Here}");
-                bool back = Walk(0, -12f) && Walk(0, -6f) && Walk(0, 4.5f); Report("램프로 다시 올라오기", back && Mathf.Abs(Here.y - ShipAssembler.LowerFloor) < 0.3f, $"자리 {Here}");
+                bool back = Walk(0, -15f) && Walk(0, -6f) && Walk(0, 3.6f); Report("램프로 다시 올라오기", back && Mathf.Abs(Here.y - ShipAssembler.LowerFloor) < 0.3f, $"자리 {Here}");
                 Report("외부 장비 점검이 끝나 제자리", !ship.rig.Testing && Quaternion.Angle(ship.rig.turrets[0].localRotation, Quaternion.identity) < 0.5f, "");
-                Walk(0, -12f); Walk(-20f, -12f); ship.StartDeploy(); Next();
+                Walk(0, -15f); Walk(-20f, -15f); ship.StartDeploy(); Next();
             }
             else if (step == 6 && module.State == HabModule.Stage.Landed)
             {
@@ -79,18 +80,72 @@ namespace RPG.EditorTools
                 body.enabled = false; body.transform.position = new Vector3(M(-13f).x, Terrain.activeTerrain.SampleHeight(M(-13f)) + 0.1f, M(-13f).z); body.enabled = true;
                 bool inside = WalkTo(M(-5.3f)); float up = h.InverseTransformPoint(body.transform.position).y; Report("발판으로 거주 모듈에 들어가기", inside && up > 2.2f, $"모듈 기준 {h.InverseTransformPoint(body.transform.position)}"); Next();
             }
-            else if (step == 8 && Time.time - mark > 1.2f) { bool deep = WalkTo(module.transform.TransformPoint(new Vector3(0, 0, -3.1f))); Vector3 at = module.transform.InverseTransformPoint(body.transform.position); Report("에어록 안쪽 문을 지나 숙소로", deep && at.y > 2.2f, $"모듈 기준 {at}"); Finish(); }
+            else if (step == 8 && Time.time - mark > 1.2f) { bool deep = WalkTo(module.transform.TransformPoint(new Vector3(0, 0, -3.1f))); Vector3 at = module.transform.InverseTransformPoint(body.transform.position); Report("에어록 안쪽 문을 지나 숙소로", deep && at.y > 2.2f, $"모듈 기준 {at}"); Put(5.2f, 17.2f, ShipAssembler.UpperFloor); ship.side.Pad(); Next(); }
+            else if (step == 9 && ship.side.Open && !ship.side.Moving && Time.time - mark > 1.5f)
+            {
+                bool on = Walk(8.8f, 17.1f) && Mathf.Abs(Here.y - ShipAssembler.UpperFloor) < 0.35f; Report("옆 외판이 펼쳐지고 그 위로 나가기", on, $"자리 {Here}"); ship.side.Ride(); Next();
+            }
+            else if (step == 10 && !ship.side.Moving && ship.side.Depth > 1f)
+            {
+                float rode = Here.y; bool down = Walk(11.6f, 17.1f); float gap = body.transform.position.y - Terrain.activeTerrain.SampleHeight(body.transform.position); Report("승강판을 타고 내려가 땅에 내리기", down && Mathf.Abs(gap) < 0.4f, $"{Time.time - mark:F1}초, 판 위 높이 {rode:F2}, 땅과의 차이 {gap:F2}m, 자리 {Here}");
+                Report("땅에서 승강판에 다시 오르기", Walk(8.8f, 17.1f) && Mathf.Abs(Here.y - rode) < 0.3f, $"자리 {Here}"); ship.side.Ride(); Next();
+            }
+            else if (step == 11 && ship.side.AtTop && !ship.side.Moving && Time.time - mark > 2f) { Report("승강판으로 올라와 에어록에 들어가기", Walk(5.2f, 17.2f), $"자리 {Here}"); Near(3.66f, 17.2f).Set(ShipDoor.Mode.Locked); Next(); }
+            else if (step == 12 && ship.side.Open && !ship.side.Moving) { if (Time.time - mark > 0.3f) ship.side.Pad(); } // 걸어간 자리가 물리에 반영된 뒤 접는다
+            else if (step == 12 && !ship.side.Moving && ship.side.Fold == 0f && Time.time - mark > 1.5f)
+            {
+                var door = Near(3.66f, 17.2f); Report("잠근 문은 막힌다", !Walk(2.2f, 17.6f, 120), $"자리 {Here}"); door.Set(ShipDoor.Mode.Auto); Next();
+            }
+            else if (step == 13 && Time.time - mark > 1.2f)
+            {
+                Report("자동으로 돌리면 다시 지난다", Walk(2.2f, 17.6f), $"자리 {Here}"); if (ship.DoorPhase < 1f && !ship.DoorMoving) ship.ToggleDoor(); Put(-2.15f, 5.5f, ShipAssembler.LowerFloor);
+                Aim("rover", new Vector3(0, 5.5f, 7.2f)); Drive("rover", (0, -1), (0, -12), (0, -20), (0, -12), (0, 0), (0, 5.5f), (0, -12), (0, -22), (-9, -28));
+            }
+            else if (step == 14 && Arrived("탐사차: 램프로 나갔다 올라오고 다시 나가기")) { ship.ToggleDoor(); Next(); }
+            else if (step == 15 && ship.DoorPhase == 0f && !ship.DoorMoving) { Put(-1.2f, -6f, ShipAssembler.LowerFloor); Drive("strider", (0, -7.6f), (0, 5.5f)); }
+            else if (step == 16 && Arrived("작업차: 닫힌 램프 위를 지나 앞으로", false)) { car.ToggleArms(); Report("차에서 램프 원격", car.RemoteRamp(), ""); Next(); }
+            else if (step == 17 && ship.DoorPhase == 1f && !ship.DoorMoving) Drive("strider", (0, -12), (0, -22), (9, -28));
+            else if (step == 18 && Arrived("작업차: 램프로 내려가기")) { Put(2.2f, 5.5f, ShipAssembler.LowerFloor); Drive("scout", (0, 5.6f), (0, -12), (0, -22), (0, -32)); }
+            else if (step == 19 && Arrived("정찰차: 옆걸음으로 빠져 램프로 내려가기")) Finish();
             else if (step == 7 && module.DoorPhase > 0f && module.RampPhase < 1f) { Report("안전 순서", false, "발판보다 문이 먼저 움직임"); Finish(); }
+        }
+
+        // ---------- 운전 ----------
+        private static VehicleController car; private static (float x, float y)[] goals; private static int goal;
+        private static VehicleController Car(string key) => System.Array.Find(Object.FindObjectsByType<VehicleController>(FindObjectsSortMode.None), v => v.name.EndsWith(key));
+        private static ShipDoor Near(float x, float y) { Vector3 p = ShipAssembler.Local(x, y, ShipAssembler.UpperFloor); return System.Array.Find(ship.GetComponentsInChildren<ShipDoor>(), d => (d.transform.localPosition - p).magnitude < 0.3f); }
+        private static void Put(float x, float y, float floor) { body.enabled = false; body.transform.SetParent(null); body.transform.position = ship.transform.TransformPoint(ShipAssembler.Local(x, y, floor + 0.08f)); body.enabled = true; Physics.SyncTransforms(); }
+        /// <summary>눈높이에서 바라봐 차에 닿는지(E로 탈 수 있는지) 본다.</summary>
+        private static void Aim(string key, Vector3 at)
+        {
+            Vector3 eye = body.transform.position + Vector3.up * 1.6f, to = ship.transform.TransformPoint(ShipAssembler.Local(at.x, at.y, at.z)); bool hit = Physics.Raycast(eye, to - eye, out var h, 2.5f, ~0, QueryTriggerInteraction.Ignore);
+            Report("바라보면 탈 수 있다", hit && h.collider.GetComponentInParent<RPG.Interaction.IInteractable>() as Object == Car(key), hit ? h.collider.name : "닿지 않음");
+        }
+        private static void Drive(string key, params (float, float)[] way) { car = Car(key); if (!car.Driven) car.Board(player, player.GetComponent<RPG.Interaction.Interactor>()); goals = way; goal = 0; Next(); }
+        /// <summary>차를 목표점들로 몬다. 다 지나면 결과를 적고 내린다.</summary>
+        private static bool Arrived(string what, bool leave = true)
+        {
+            Vector3 to = ship.transform.TransformPoint(ShipAssembler.Local(goals[goal].x, goals[goal].y, 0)) - car.transform.position; to.y = 0; Vector3 d = car.transform.InverseTransformDirection(to); d.y = 0;
+            if (to.magnitude > 0.35f)
+            {
+                float v = Mathf.Clamp(to.magnitude * 0.8f, 0.6f, 3f); d = d.normalized * v; car.Command = new Vector3(0, d.z / car.topSpeed / (d.z < 0 ? 0.5f : 1f), d.x / car.topSpeed / 0.3f);
+                if (Time.time - mark > 30f || car.transform.up.y < 0.6f) { Vector3 p = ship.transform.InverseTransformPoint(car.transform.position); Report(what, false, $"{goal}번 목표에서 멈춤, 차 자리 x {-p.x:F2} y {-p.z:F2} z {p.y:F2}, 바로 선 정도 {car.transform.up.y:F2}, 바퀴 {car.GroundedWheels}"); Finish(); }
+                return false;
+            }
+            mark = Time.time; if (++goal < goals.Length) return false;
+            car.Command = Vector3.zero; goal--; bool sane = car.transform.up.y > 0.85f && car.GroundedWheels >= 3; Report(what, sane, $"바로 선 정도 {car.transform.up.y:F2}, 닿은 바퀴 {car.GroundedWheels}");
+            if (leave) { bool got = car.Leave(); Vector3 b = body.transform.position; Report("차에서 내리기", got && body.enabled && Mathf.Abs(b.y - Terrain.activeTerrain.SampleHeight(b)) < 0.5f, $"자리 {Here}"); player.enabled = false; }
+            return true;
         }
 
         private static FirstPersonController player; private static CharacterController body; private static ShipLift lift; private static int route;
         /// <summary>돌아볼 길(Blender 좌표 x, y, 바닥 높이). 이름이 빈 곳은 지나는 점.</summary>
         private static readonly (string name, float x, float y, float floor)[] Route =
         {
-            ("동면실 앞", 0, 18.3f, 9.2f), ("동면실", 0, 19.9f, 9.2f), ("", 0, 18.4f, 9.2f), ("승강기 바닥을 밟고 지나기", 0, 17f, 9.42f), ("", 0, 15.85f, 9.3f), ("식당·침상", 0, 14.6f, 9.2f), ("", 0, 11.3f, 9.2f), ("격납고 위 통로", 0, 9.8f, 9.2f),
-            ("", -3.2f, 9.7f, 9.2f), ("계단 아래", -3.2f, 3.6f, 5.6f), ("", -1.7f, 3.8f, 5.6f), ("", -1.7f, 9.3f, 5.6f), ("", 0, 9.9f, 5.6f), ("정비소", 0, 12f, 5.6f), ("", 0, 16.2f, 5.6f), ("창고", 0, 18f, 5.6f), ("", 0, 16.2f, 5.6f), ("", 0, 12f, 5.6f), ("", 0, 9.8f, 5.6f), ("", 0, 3.55f, 5.6f),
-            ("", 2.8f, 3.55f, 5.6f), ("", 2.8f, -3.75f, 5.6f), ("", 0, -3.8f, 5.6f), ("", 0, -8f, 5.6f), ("동력실 계단", 0, -9.8f, 6.25f), ("동력실", 0, -11.6f, 6.8f), ("", 2.6f, -12.4f, 6.8f), ("", 2.6f, -18f, 6.8f), ("", 0, -18.8f, 6.8f), ("재생·수경 구역", 0, -20.8f, 6.8f),
-            ("", 0, -18.8f, 6.8f), ("", 2.6f, -18f, 6.8f), ("", 2.6f, -12.4f, 6.8f), ("", 0, -11.4f, 6.8f), ("", 0, -8f, 5.6f), ("", 0, -3.8f, 5.6f), ("", 2.8f, -3.75f, 5.6f), ("", 2.8f, 3.55f, 5.6f), ("격납고 램프 앞", 0, 3.7f, 5.6f),
+            ("동면실 앞", 0, 18.3f, 9.2f), ("동면실", 0, 19.9f, 9.2f), ("", 0, 18.4f, 9.2f), ("", 2.2f, 18.2f, 9.2f), ("", 2.2f, 17.3f, 9.2f), ("에어록", 5.2f, 17.2f, 9.2f), ("", 2.2f, 17.3f, 9.2f), ("", 2.2f, 18.2f, 9.2f), ("", 0, 18.4f, 9.2f), ("승강기 바닥을 밟고 지나기", 0, 17f, 9.42f), ("", 0, 15.85f, 9.3f), ("식당·침상", 0, 14.6f, 9.2f), ("", 0, 11.3f, 9.2f), ("격납고 위 통로", 0, 9.8f, 9.2f),
+            ("", -3.2f, 9.7f, 9.2f), ("계단 아래", -3.2f, 3.6f, 5.6f), ("탐사차 옆", -2.15f, 3.8f, 5.6f), ("", -2.15f, 8.7f, 5.6f), ("", 0, 8.65f, 5.6f), ("", 0, 9.9f, 5.6f), ("정비소", 0, 12f, 5.6f), ("", 0, 16.2f, 5.6f), ("창고", 0, 18f, 5.6f), ("", 0, 16.2f, 5.6f), ("", 0, 12f, 5.6f), ("", 0, 8.65f, 5.6f), ("", 2.16f, 8.65f, 5.6f), ("", 2.16f, 3.55f, 5.6f),
+            ("", 3f, 3.2f, 5.6f), ("오른쪽 길", 2.75f, -5.3f, 5.6f), ("", 2.1f, -6.1f, 5.6f), ("", 0, -6.1f, 5.6f), ("", 0, -8f, 5.6f), ("동력실 계단", 0, -9.8f, 6.25f), ("동력실", 0, -11.6f, 6.8f), ("", 2.6f, -12.4f, 6.8f), ("", 2.6f, -18f, 6.8f), ("", 0, -18.8f, 6.8f), ("재생·수경 구역", 0, -20.8f, 6.8f),
+            ("", 0, -18.8f, 6.8f), ("", 2.6f, -18f, 6.8f), ("", 2.6f, -12.4f, 6.8f), ("", 0, -11.4f, 6.8f), ("", 0, -8f, 5.6f), ("", 0, -6.1f, 5.6f), ("", 2.1f, -6.1f, 5.6f), ("", 2.75f, -5.3f, 5.6f), ("", 3f, 3.2f, 5.6f), ("격납고 램프 앞", 0, 3.6f, 5.6f),
         };
 
         private static bool failed;

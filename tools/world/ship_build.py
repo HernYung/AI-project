@@ -71,11 +71,12 @@ SHIP = N("Ship"); EXT = N("Exterior", parent=SHIP); INT = N("Interior", parent=S
 def named(me, n): me.name = n; return me
 
 KEEP = dict(bow=.55, mid=.55, stern=.55, tower=.8, hab=.8, pod=.6, leg=.6, turret=.8)
-HOLE = (-2.0, 2.0, -3.0, 3.0)                                                             # 배 밑 램프 구멍 x0, x1, y0, y1
+HOLE = (-2.1, 2.1, -5.5, 3.0)                                                             # 배 밑 램프 구멍 x0, x1, y0, y1
 FL, FU, FS, FB = 5.6, 9.2, 6.8, 18.9                                                      # 바닥: 아래층, 위층, 뒤쪽 동력 구역, 함교
 HX, HY, BL, BU, RX = 5.45, 10.5, 3.6, 3.6, 4.2                                          # 방의 반폭: 격납고, 앞 아래층, 앞 위층, 동력실 (외피까지 재서 정했다)
 # 방 안에 남는 외피 면(토막 이음매의 끝면)은 지운다
-VOID = [(-HX, HX, -HY - .1, 12.6, FL, 13.2), (-BL, BL, 10.5, 20.0, FL, 8.8), (-BU, BU, 10.5, 22.0, FU, 12.4), (-1.1, 1.1, 15.9, 18.1, 12.0, 19.0), (-2.05, 2.05, 15.3, 20.85, FB, 21.1), (-RX, RX, -19.5, -10.4, FS, 11.8), (-3.6, 3.6, -26.0, -19.5, FS, 10.0)]
+VOID = [(-HX, HX, -HY - .1, 12.6, FL, 13.2), (-BL, BL, 10.5, 20.0, FL, 8.8), (-BU, BU, 10.5, 22.0, FU, 12.4), (-1.1, 1.1, 15.9, 18.1, 12.0, 19.0), (-2.05, 2.05, 15.3, 20.85, FB, 21.1), (-RX, RX, -19.5, -10.4, FS, 11.8), (-3.6, 3.6, -26.0, -19.5, FS, 10.0), (3.5, 7.35, 15.5, 18.8, FU - .1, 11.75)]
+SIDE = (16.2, 18.0, FU + .02, 11.22); SX = 7.85                                             # 옆 에어록 문: y0, y1, z0, z1과 경첩 x
 VOID[0] = (-HX, HX, -HY - .1, HY + .1, FL, 13.2)
 def world_mesh(name):
     me = parts[name][0].data.copy(); me.transform(Matrix.Translation(PLAN[name][0][0])); return me
@@ -85,6 +86,7 @@ for n in ("bow", "mid", "stern"):
     print("S", n, "면", len(c), "이음매에서 지운 면", int(m.sum())); me = drop(me, m)
     if n == "mid":
         me, skin = carve(me, box_planes((HOLE[0], HOLE[2], None), (HOLE[1], HOLE[3], FL - .02)), cap=False); HATCH = skin
+    if n == "bow": me, SKIN2 = carve(me, box_planes((6.9, SIDE[0], SIDE[2]), (9.4, SIDE[1], SIDE[3])), cap=False); q = co(SKIN2); print("S 옆문", q.min(0).round(2), q.max(0).round(2), len(SKIN2.polygons))
     N("Hull_" + n, named(me, "hull_" + n), EXT)
 # ----- 지휘탑: 레이더
 me = slim(world_mesh("tower"), KEEP["tower"]); c = centers(me); m = np.zeros(len(c), bool)
@@ -138,8 +140,12 @@ if len(a) > 3 and a[3] == "cut":
     bpy.ops.wm.save_as_mainfile(filepath=f"{OUT}/ship.blend"); sys.exit()
 
 # ---------- 실내 ----------
-with bpy.data.libraries.load(KIT + "/kit.blend") as (src, dst): dst.objects = list(src.objects)
-K = {o.name: o.data for o in dst.objects if o is not None}; cnt = [0]; DIM = {n: (co(m).min(0), co(m).max(0)) for n, m in K.items()}; WALLH = dict(window=2.3, wall_low=2.3, strip=.4)
+K = {}
+for lib in ("kit_tripo", "kit"):                                                          # 다시 구운 세트가 먼저. 같은 이름은 앞의 것을 쓴다
+    if not os.path.exists(f"{KIT}/{lib}.blend"): continue
+    with bpy.data.libraries.load(f"{KIT}/{lib}.blend") as (src, dst): names = list(src.objects); dst.objects = list(src.objects)
+    K.update({n: o.data for n, o in zip(names, dst.objects) if o is not None and n not in K and n not in ("rover", "loader")})
+cnt = [0]; DIM = {n: (co(m).min(0), co(m).max(0)) for n, m in K.items()}; v = co(K["table"]); TABLE = float(np.quantile(v[abs(v[:, 1]) < .3][:, 2], .98)); WALLH = dict(window=2.3, wall_low=2.3, strip=.4)
 def P(name, loc, rz=0, scale=(1, 1, 1), parent=INT, rot=None, label=None, solid=True):
     """모듈·소품 하나. solid면 크기에 맞는 상자 충돌체도 만든다."""
     cnt[0] += 1; o = N(label or f"{name}.{cnt[0]}", K[name], parent, loc, rot if rot is not None else (0, 0, rad(rz)), scale, "kit")
@@ -168,9 +174,12 @@ def slab(kind, x0, x1, y0, y1, z, hole=None, parent=INT):
         for i in range(nx):
             for j in range(ny): P(kind, (a0 + w * (i + .5), b0 + l * (j if s < 0 else j + 1), z), rot=(s * math.pi / 2, 0, 0), scale=(w / 3, 1, l / 3.2), parent=parent, solid=False)
         col(a0, a1, b0, b1, z - .2 if s < 0 else z - .04, z + .028 if s < 0 else z + .2, parent)
+def pads(r):
+    """문 양쪽 조작판. 문틀 앞면에 붙는다."""
+    v = co(K["door"]); m = (abs(v[:, 0] - 1.14) < .1) & (abs(v[:, 2] - 1.3) < .25); d = -float(v[m][:, 1].min()) if m.any() else .2; [P("doorpad", (1.14 * s, -(.06 + d) * s, 1.3), 0 if s > 0 else 180, parent=r, label=f"{r.name}_Pad{int(s > 0)}") for s in (1, -1)]
 def leaves(x, y, z, rz=0):
     """미닫이문 한 짝. 열리면 문짝이 벽 속으로 들어간다."""
-    r = N(f"Door{len(DOORS)}", None, INT, (x, y, z), (0, 0, rad(rz)), kind="door"); DOORS.append(r); P("door_leaf", (0, 0, 0), parent=r, label=f"Door{len(DOORS) - 1}_R"); P("door_leaf", (0, 0, 0), 180, parent=r, label=f"Door{len(DOORS) - 1}_L")
+    r = N(f"Door{len(DOORS)}", None, INT, (x, y, z), (0, 0, rad(rz)), kind="door"); DOORS.append(r); P("door_leaf", (0, 0, 0), parent=r, label=f"Door{len(DOORS) - 1}_R"); P("door_leaf", (0, 0, 0), 180, parent=r, label=f"Door{len(DOORS) - 1}_L"); pads(r)
 LIGHTS = dict(warm=(1, .86, .70), white=(.93, .96, 1), cyan=(.45, .85, 1), red=(1, .12, .07), amber=(1, .6, .25), grow=(1, .72, .92))
 def lamp(c, x, y, z, power, rng, parent=INT, mode=""): cnt[0] += 1; return N(f"Light.{c}.{cnt[0]}{mode}", None, parent, (x, y, z), scale=(rng, power, 1), kind="light")
 def room(x0, x1, y0, y1, z, n, s, e, w, h=3.1, floor=True, ceil=True, hole=None, chole=None, parent=INT):
@@ -199,7 +208,7 @@ def skirt(V, x0, x1, y0, y1, top, parent, off, out=False, seg=.75):
             c = p + d * L * (i + .5) / n; m = np.abs(V[:, :2] - np.array(c)).max(1) < L / n / 2 + .1; zb = max(4.62, float(np.quantile(V[m][:, 2], .1)) + .05 if m.any() else 5.2)
             if zb < top - .06: P("strip", Vector((c.x, c.y, zb)) - off, math.degrees(math.atan2(d.y, d.x)), (L / n / 3, .3, (top - zb) / .4), parent=parent, solid=False)
 HV = co(HULL["hull_mid"]); skirt(HV[HV[:, 2] < FL], HOLE[0] - .03, HOLE[1] + .03, HOLE[2] - .03, HOLE[3] + .03, FL - .04, INT, Vector())
-[P("rail", (x, 0, FL + .02), 90, (2.0, 1, 1)) for x in (HOLE[0] - .12, HOLE[1] + .12)]
+[P("rail", (x, (HOLE[2] + HOLE[3]) / 2 + d * 2.83, FL + .02), 90, (2.8 / 3, 1, 1)) for x in (HOLE[0] - .12, HOLE[1] + .12) for d in (-1, 0, 1)]; [col(x - .05, x + .05, HOLE[2], HOLE[3], 4.65, FL) for x in (HOLE[0] - .05, HOLE[1] + .05)]
 # 위층 통로와 계단
 CW = HX - .75
 for s in (-1, 1):
@@ -207,22 +216,43 @@ for s in (-1, 1):
 [P("catwalk", (-2.63 + 2.63 * i, HY - .75, FU), 0, (2.63 / 3, 1, 1), solid=False) for i in range(3)]; col(-3.95, 3.95, 9.0, HY, FU - .18, FU); [P("rail", (-2.52 + 3.23 * (i + .5), 9.0, FU), 0, (3.23 / 3, 1, 1)) for i in range(2)]
 P("stair", (-3.2, 4.5, FL), solid=False); sl = math.atan2(3.6, 4.5); L = math.hypot(3.6, 4.5) + .3; N("Col.stair", None, INT, (-3.2, 6.75 - .12 - math.sin(sl) * -.05, FL + 1.8 + .10), (sl, 0, 0), (1.14, L, .1), "col"); [N(f"Col.sr{x}", None, INT, (x, 6.75, FL + 2.5), (sl, 0, 0), (.05, L - .5, 1.0), "col") for x in (-3.8, -2.6)]
 [P("strip", (s * (HX - .28), -HY + 3 * (i + .5), 11.2), 90 * -s, (1, .6, 1), solid=False) for s in (-1, 1) for i in range(7)]; P("crane", (0, -3.2, 11.75), 0, (.9, 1, 1), label="Crane", solid=False)
-# 중장비와 짐
-P("rover", (3.62, -7.2, FL + .03), 180, label="Rover"); P("loader", (2.1, 7.15, FL + .03), 0, (.86, .86, .86), label="Loader"); P("container", (-3.95, -6.4, FL + .03), 90, (1, .9, .95)); [P("crate", p, r) for p, r in (((-2.2, -8.9, FL + .03), 12), ((-4.6, -1.9, FL + .03), 4), ((-4.5, -1.95, FL + 1.03), -9), ((-3.4, -2.3, FL + .03), 85), ((4.5, 9.3, FL + .03), 0), ((4.45, 9.3, FL + 1.03), 14))]; P("rack", (-4.75, 1.8, FL + .03), 90); P("tank", (4.5, 2.2, FL + .03), -90, (.85, .85, .9)); P("console", (-2.62, -4.3, FL + .03), 90, (.6, 1, .8), label="RampConsole")
+# 차량 자리: 램프 정면 = 출동 대기(1번), 앞쪽 오른편 2번, 뒤 왼편 3번. 모두 앞머리를 나갈 길로 두고 사슬로 묶는다. 가운데 차로와 양옆 통로는 비운다
+def tie(name, pts):
+    t = N("Tie_" + name, None, INT, (0, 0, FL + .03)); [P("chain", (x, y, 0), rz, parent=t, solid=False) for x, y, rz in pts]; return t
+def frame(x0, x1, y0, y1, corner=.9):
+    """주차 칸: 모서리만 그린 노란 줄."""
+    for x, sx in ((x0, 1), (x1, -1)):
+        for y, sy in ((y0, 1), (y1, -1)): P("line", (x + sx * corner / 2, y, FL + .03), 0, (corner, 1, 1), solid=False); P("line", (x, y + sy * corner / 2, FL + .03), 90, (corner, 1, 1), solid=False)
+def veh(name, x, y, rz, x0, x1, y0, y1): N("Bay_" + name, None, INT, (x, y, FL + .03), (0, 0, rad(rz)), kind="veh"); frame(x0, x1, y0, y1)
+veh("rover", 0, 6.15, 180, -1.85, 1.85, 4.0, 8.4); veh("scout", 4.02, 5.6, 180, 2.6, 5.4, 4.0, 7.2); veh("strider", -3.5, -7.75, 0, -5.3, -1.75, -9.8, -5.8)
+tie("rover", ((-1.2, 3.95, 0), (1.2, 3.95, 0), (-1.2, 8.35, 180), (1.2, 8.35, 180))); tie("scout", ((3.2, 3.75, 0), (4.85, 3.75, 0), (3.2, 7.4, 180), (4.85, 7.4, 180))); tie("strider", ((-4.6, -5.75, 180), (-2.4, -5.75, 180), (-4.5, -9.95, 0), (-2.5, -9.95, 0)))
+for s in (-1, 1): [P("line", (s * 2.42, y, FL + .03), 90, (1.35, 1, 1), solid=False) for y in np.arange(-4.8, 3.0, 1.55)]; P("beacon", (s * 2.42, 3.25, FL + .03)); P("beacon", (s * 2.42, -5.72, FL + .03))
+P("console", (-2.72, 1.6, FL + .03), -90, (.6, 1, .8), label="RampConsole"); P("charger", (2.2, 9.7, FL + .03), 0); P("winch", (-1.75, 9.75, FL + .03), 0)
+# 짐은 오른쪽 벽과 뒤 오른편에 모아 묶는다. 왼쪽 벽은 정비 벽
+P("container", (4.2, -8.15, FL + .03), 90, (.72, .8, .8)); P("pallet", (4.55, -4.6, FL + .03), 90); P("pallet", (4.55, -2.9, FL + .03), -90, (1, 1, .85)); P("crate", (4.8, -1.35, FL + .03), 4, (.9, .9, .9)); P("crate", (4.75, -1.35, FL + .93), -8, (.7, .7, .7)); P("tank", (4.65, 1.0, FL + .03), -90, (.85, .85, .9)); [P("line", (3.75, y, FL + .03), 90, (1.6, 1, 1), solid=False) for y in (-4.6, -2.8, -1.0, .8)]
+P("toolwall", (-5.16, -.6, FL + 1.0), 90); P("bench", (-5.0, -.6, FL + .03), 90, (1, .85, .9)); P("cart", (-4.7, 1.45, FL + .03), 75); P("cylinders", (-5.2, -3.0, FL + .03), 90); P("extinguisher", (-5.2, -4.35, FL + .9), 90); P("hosereel", (5.2, 2.75, FL + 1.1), -90); P("extinguisher", (5.2, 8.6, FL + .9), -90); P("rack", (4.75, 9.0, FL + .03), -90, (.8, .9, .9)); P("stool", (-4.3, -.2, FL + .03))
+[P("tray", (s * 4.55, y, FU - .2), 90, solid=False) for s in (-1, 1) for y in (-9, -6, -3, 0, 3, 6)]
 [lamp("white", x, y, 11.9, 26, 13) for x in (-3.2, 3.2) for y in (-7.5, 0, 7.5)]; [lamp("warm", s * 4.4, y, 8.2, 9, 8) for s in (-1, 1) for y in (-6, 4)]; lamp("amber", 0, 0, 4.9, 6, 7, mode=".hatch")
 # ----- 앞 아래층: 정비소, 창고
 room(-BL, BL, 10.62, 17.0, FL, [te, D, pl], [lk, D, pl], [pl, pp], [te, pl]); room(-BL, BL, 17.12, 20.0, FL, [pl, hg, pl], [pl, D, pl], [hg], [hg])
-P("machine", (2.75, 14.8, FL + .03), -90); P("bench", (-2.9, 12.4, FL + .03), 90); P("bench", (-2.9, 15.2, FL + .03), 90); P("crate", (2.8, 12.2, FL + .03), 8); P("crate", (2.75, 12.2, FL + 1.03), -6, (.8, .8, .8)); [P("rack", (x, 19.35, FL + .03), 0) for x in (-2.3, 0, 2.3)]; P("crate", (-2.8, 18.0, FL + .03), 0, (.8, .8, .8)); P("crate", (2.8, 17.9, FL + .03), 5, (.8, .8, .8))
+P("machine", (2.75, 14.8, FL + .03), -90); P("bench", (-2.9, 12.4, FL + .03), 90); P("bench", (-2.9, 15.2, FL + .03), 90); P("crate", (2.8, 12.2, FL + .03), 8); P("crate", (2.75, 12.2, FL + 1.03), -6, (.8, .8, .8)); [P("rack", (x, 19.35, FL + .03), 0) for x in (-2.3, 0, 2.3)]; P("crate", (2.9, 17.65, FL + .03), 5, (.7, .7, .7))
+P("monitors", (3.42, 12.2, FL + 1.75), -90, solid=False); P("toolwall", (-3.42, 13.8, FL + 1.25), 90, solid=False); P("cart", (-1.7, 11.25, FL + .03), 180); P("stool", (-2.1, 12.7, FL + .03)); P("extinguisher", (1.75, 10.72, FL + .9), 180); [P("tray", (s * 1.5, y, FL + 3.1), 90, solid=False) for s in (-1, 1) for y in (12.2, 15.2)]; P("pallet", (-2.4, 17.95, FL + .03), 90, (.8, .8, .9)); P("cylinders", (3.42, 18.9, FL + .03), -90, (.9, 1, 1))
 [lamp("warm", x, 13.8, FL + 2.7, 11, 7) for x in (-2.2, 2.2)]; lamp("white", 0, 18.6, FL + 2.7, 9, 7)
 # ----- 앞 위층: 식당·침상, 승강기 홀, 동면실
 LY = 17.0; LH = (-1.1, 1.1, LY - 1.1, LY + 1.1); CEIL = FU + 3.1
-room(-BU, BU, 10.62, 15.38, FU, [pl, D, te], [pl, D, pl], [pl, pp], [pl, pl]); room(-BU, BU, 15.5, 18.9, FU, [lk, D, pl], [lk, D, pp], [te], [pl], chole=LH); room(-BU, BU, 19.02, 21.7, FU, [te, pp, te], [te, D, te], [pl], [pp])
-P("table", (1.95, 13.0, FU + .03), 0); [P("bunk", (-2.85, y, FU + .03), 90) for y in (11.95, 14.15)]; P("crate", (3.0, 11.2, FU + .03), 0, (.7, .7, .7)); [P("cryo", (x, 20.9, FU + .03), 0, (1, 1, .97)) for x in (-2.5, -1.25, 0, 1.25, 2.5)]; P("console", (2.85, 19.6, FU + .03), 180 + 60, (.7, .9, .8), solid=False)
+room(-BU, BU, 10.62, 15.38, FU, [pl, D, te], [pl, D, pl], [pl, pp], [pl, pl]); room(-BU, BU, 15.5, 18.9, FU, [lk, D, pl], [lk, D, pp], [pl, D, pl], [pl], chole=LH); room(-BU, BU, 19.02, 21.7, FU, [te, pp, te], [te, D, te], [pl], [pp])
+P("table", (1.95, 13.0, FU + .03), 0); [P("bunk", (-2.85, y, FU + .03), 90) for y in (11.95, 14.15)]; P("galley", (2.3, 10.74, FU + .03), 180); P("clutter", (1.95, 13.0, FU + .03 + TABLE), 0, solid=False); P("shelf", (3.44, 13.6, FU + 1.55), -90, solid=False); P("shelf", (-1.9, 15.27, FU + 1.6), 0, (.8, 1, 1), solid=False); P("duffel", (-1.75, 11.0, FU + .03), 20); P("extinguisher", (1.3, 15.27, FU + .9)); P("monitors", (3.44, 14.75, FU + 1.75), -90, (.6, .8, .8), solid=False); P("tray", (0, 13.0, CEIL), 90, solid=False); P("duffel", (-2.95, 16.1, FU + .03), 80); P("monitors", (-3.42, 17.2, FU + 1.7), 90, solid=False); P("stool", (2.3, 19.9, FU + .03)); [P("cryo", (x, 20.9, FU + .03), 0, (1, 1, .97)) for x in (-2.5, -1.25, 0, 1.25, 2.5)]; P("console", (2.85, 19.6, FU + .03), 180 + 60, (.7, .9, .8), solid=False)
 [lamp("warm", x, 13.0, FU + 2.7, 10, 7) for x in (-2.2, 2.2)]; lamp("white", -2.8, 17.2, FU + 2.7, 8, 6); lamp("white", 2.8, 17.2, FU + 2.7, 8, 6); lamp("cyan", 0, 20.2, FU + 2.2, 10, 7)
 P("strip", (0, 10.6, CEIL + .02), rot=(-math.pi / 2, 0, 0), scale=(2.38, .4, 4.5), solid=False)              # 앞 토막 이음매 홈 밑을 덮는 판
+# ----- 옆 에어록(위층 오른쪽): 우주복을 입고, 외판이 접혀 만든 승강판으로 땅에 내린다
+AH, TH = 2.5, 1.95; room(3.72, 6.6, 15.7, 18.7, FU, [pl], [pp], [D], [D], AH); room(6.72, SX - .2, SIDE[0] + .02, SIDE[1] - .02, FU, [pl], [pl], [], [], TH); [P("suit", (x, 18.52, FU + .03), 0, (1, 1, .98)) for x in (4.3, 5.25)]; P("cylinders", (4.7, 15.88, FU + .03), 180, (.9, 1, 1)); P("duffel", (5.9, 16.15, FU + .03), 0); P("extinguisher", (5.95, 15.86, FU + 1.0), 180); lamp("white", 5.1, 17.2, FU + 2.2, 8, 6); lamp("amber", 7.2, 17.1, FU + 1.75, 3, 4, mode=".pulse"); P("tray", (5.1, 17.9, FU + AH), 0, (.9, 1, .6), solid=False)
+P("doorpad", (7.2, SIDE[1] - .16, FU + 1.3), 0, (1.3, 1, 1.3), label="SidePad"); P("rail", (SX - .3, 17.1, FU + .02), 90, (.55, 1, 1), label="SideGate"); P("line", (SX - .55, 17.1, FU + .03), 90, (1.6, 1.4, 1), solid=False)
+SP = N("Side", None, SHIP, (SX, 17.1, FU + .02), kind="side"); SKIN2.transform(Matrix.Translation(-Vector((SX, 17.1, FU + .02)))); N("Side_Skin", named(SKIN2, "side_skin"), SP); SH = SIDE[3] - SIDE[2]
+P("floor", (-.05, 0, 0), -90, (1.76 / 3, 1, SH / 3.2), SP, solid=False)
+N("Col.side", None, SP, (0, 0, SH / 2), scale=(.1, 1.76, SH), kind="col"); P("line", (-.06, 0, SH - .1), rot=(Matrix(((0, 0, -1), (1, 0, 0), (0, -1, 0)))).to_quaternion(), scale=(1.7, 1.4, 1), parent=SP, solid=False)
 # ----- 승강로와 함교
 for (p, q) in (((LH[0], LH[3]), (LH[1], LH[3])), ((LH[1], LH[2]), (LH[0], LH[2])), ((LH[1], LH[3]), (LH[1], LH[2])), ((LH[0], LH[2]), (LH[0], LH[3]))): [run(p, q, CEIL + .2 + i * 3.2, [pl], 3.2) for i in range(2)]
-lamp("white", 0, LY, 15.6, 5, 5); LIFT = N("Lift", None, INT, (0, LY, FB), kind="lift", data=FU + .22); P("lift", (0, 0, 0), 180, (1.06, 1.06, 1), parent=LIFT, solid=False, label="Lift_Deck"); col(-1.06, 1.06, -1.06, 1.06, -.18, .015, LIFT); [col(x - .03, x + .03, -1.0, 1.0, 0, 1.05, LIFT) for x in (-1.0, 1.0)]
+lamp("white", 0, LY, 15.6, 5, 5); LIFT = N("Lift", None, INT, (0, LY, FB), kind="lift", data=FU + .22); P("lift", (0, 0, 0), 180, (1.06, 1.06, 1), parent=LIFT, solid=False, label="Lift_Deck"); col(-1.06, 1.06, -1.06, 1.06, -.18, .015, LIFT); [col(x - .03, x + .03, -.78, .78, 0, 1.05, LIFT) for x in (-1.0, 1.0)]
 BX, B0, B1 = 2.0, 15.4, 20.8; room(-BX, BX, B0, B1, FB, ["window", "window"], ["wall_low", "wall_low"], ["wall_low", "window"], ["wall_low", "window"], 2.14, hole=LH)
 P("helm", (0, 20.15, FB + .03), 0); [P("chair", (x, 19.05, FB + .03), 180, solid=False) for x in (-.75, .75)]; lamp("white", 0, 18.6, FB + 2.0, 5, 5); lamp("red", 0, 15.6, FB + 2.0, 4, 6, mode=".pulse"); lamp("cyan", 0, 19.6, FB + 1.75, 2, 3.5)
 [P("rail", (s * 1.18, LY, FB + .02), 90, (.74, 1, .9)) for s in (-1, 1)]; P("rail", (0, LY - 1.18, FB + .02), 0, (.72, 1, .9))
@@ -237,13 +267,16 @@ room(-3.6, 3.6, -26.0, -19.62, FS, [pl, D, pl], [pp, pp], [pl, pl], [pl, pl]); [
 [lamp("grow", 1.6, y, FS + 2.4, 8, 6) for y in (-21.4, -24.2)]; lamp("white", -1.6, -22.6, FS + 2.8, 8, 6)
 # 문짝: 맞붙은 두 문틀 사이
 for y, z in ((10.56, FL), (17.06, FL), (10.56, FU), (15.44, FU), (18.96, FU), (-10.56, FS), (-19.56, FS)): leaves(0, y, z)
+leaves(3.66, 17.2, FU, 90); leaves(6.66, 17.2, FU, 90); DOORS[-1].scale = (1, 1, AH / 3.2)
 
 # ----- 배 밑 램프: 떼어 낸 외피가 그대로 바깥 면이 된다
 hy = HOLE[3] - .02; RAMP = N("Ramp", None, SHIP, (0, hy, FL - .06), kind="ramp"); HATCH.transform(Matrix.Translation(-Vector((0, hy, FL - .06)))); N("Ramp_Skin", named(HATCH, "ramp_skin"), RAMP)
+RL, RW = HOLE[3] - HOLE[2] - .05, HOLE[1] - HOLE[0] - .1                                  # 램프 길이와 폭
 for i in range(2):
-    for j in range(2): P("floor", (-.98 + 1.96 * i, -.02 - 2.97 * j, .05), parent=RAMP, rot=(-math.pi / 2, 0, math.pi), scale=(1.94 / 3, 1, 2.95 / 3.2), solid=False)
+    for j in range(3): P("floor", ((i - .5) * RW / 2, -.02 - RL / 3 * j, .05), parent=RAMP, rot=(-math.pi / 2, 0, math.pi), scale=((RW / 2 - .02) / 3, 1, (RL / 3 - .02) / 3.2), solid=False)
+[P("line", (s * (RW / 2 - .08), -RL * (k + .5) / 4, .082), 90, (RL / 4 - .3, 1, 1), parent=RAMP, solid=False) for s in (-1, 1) for k in range(4)]
 skirt(co(HATCH) + np.array((0, hy, FL - .06)), HOLE[0] + .09, HOLE[1] - .09, HOLE[2] + .09, HOLE[3] - .09, FL - .02, RAMP, Vector((0, hy, FL - .06)), True)
-EXTN = N("Ramp_Ext", None, RAMP, (0, -2.05, -.06), kind="rampext"); [P("plank", (0, -1.3 * i, 0), 180, (1.2, 1.3 / 1.5, 1), parent=EXTN, solid=False) for i in range(3)]; N("Col.ramp", None, RAMP, (0, -2.98, 0), scale=(3.9, 5.95, .12), kind="col"); N("Col.rext", None, EXTN, (0, -1.95, -.05), scale=(3.6, 3.9, .1), kind="col")
+EXTN = N("Ramp_Ext", None, RAMP, (0, 3.9 - RL, -.06), kind="rampext"); [P("plank", (0, -1.3 * i, 0), 180, (1.25, 1.3 / 1.5, 1), parent=EXTN, solid=False) for i in range(3)]; N("Col.ramp", None, RAMP, (0, -RL / 2 - .02, 0), scale=(RW - .02, RL, .12), kind="col"); N("Col.rext", None, EXTN, (0, -1.95, -.05), scale=(3.8, 3.9, .1), kind="col")
 P("hatch_in", (1.04, -.12, .02), 0, parent=HD, solid=False); N("Col.hdoor", None, HD, (1.04, 0, 1.53), scale=(2.0, .2, 3.05), kind="col")
 # ----- 거주 모듈 안: 문 앞면부터 뒤까지 한 칸
 HB = HF + .06; fy = face - .82; room(-3.0, 3.0, -6.1, fy, HB, [], [te, pl], [pl, pp, pl, pl], [pl, pl, te, pl], parent=HAB); run((-3.0, fy), (3.0, fy), HB, [pl, D, pl], parent=HAB)
@@ -263,7 +296,7 @@ for i, (sx, y) in enumerate(((-1, -4.2), (-1, 3.6), (1, -4.2), (1, 3.6))): P("je
 bpy.context.view_layer.update(); nodes = []
 def walk(o):
     q = o.rotation_quaternion; s = o.scale; l = o.location; nodes.append(dict(name=o.name, mesh=o.data.name if o.data else "", parent=o.parent.name if o.parent else "", kind=o["kind"], data=float(o["data"]), pos=dict(x=-l.x, y=l.z, z=-l.y), rot=dict(x=q.x, y=-q.z, z=q.y, w=q.w), scale=dict(x=s.x, y=s.z, z=s.y))); [walk(c) for c in o.children]
-walk(SHIP); json.dump(dict(nodes=nodes, joints=[dict(name=n, y=p.y, z=p.z) for n, p in J.items()], habFloor=HB, meshes=[dict(name=n, mats=[m.materials[i].name if m.materials[i] else "" for i in sorted({p.material_index for p in m.polygons})]) for n, m in list(HULL.items()) + list(K.items())], habFace=float(face), rampTilt=ta, rampLen=5.95, hatchY=hy), open(f"{OUT}/ship.json", "w", encoding="utf-8"), ensure_ascii=False)
+walk(SHIP); json.dump(dict(nodes=nodes, joints=[dict(name=n, y=p.y, z=p.z) for n, p in J.items()], habFloor=HB, meshes=[dict(name=n, mats=[m.materials[i].name.split(".")[0] if m.materials[i] else "" for i in sorted({p.material_index for p in m.polygons})]) for n, m in list(HULL.items()) + list(K.items())], habFace=float(face), rampTilt=ta, rampLen=RL, hatchY=hy), open(f"{OUT}/ship.json", "w", encoding="utf-8"), ensure_ascii=False)
 for fn, ms in (("ship_hull", HULL), ("ship_kit", K)):
     bpy.ops.object.select_all(action="DESELECT"); tmp = []
     for n, m in ms.items(): o = bpy.data.objects.new("M_" + n, m); scn.collection.objects.link(o); o.select_set(True); tmp.append(o)

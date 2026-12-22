@@ -27,10 +27,12 @@
 - 유전자 개조: 유전자, 유전 강화, 바이오 강화, 변이, 생체 강화, genetic, gene mod
 - 무력: 근접, 물리 전투, 총기, 사격, 순수 전투, melee, firearms
 - 조작감: 손맛, 타격감, 반응성, 게임 필, game feel
-- 장비: 무기, 방어구, 갑옷, 아이템, 도구, 시설, 파츠, 부품, 총, 권총, 소총, gear, weapon, armor, equipment, parts
+- 장비: 무기, 방어구, 갑옷, 아이템, 도구, 시설, 파츠, 부품, 총, 권총, 소총, 저격총, 기관총, 산탄총, 수류탄, 유탄, 화염방사기, 로켓, gear, weapon, armor, equipment, parts
+- 탄약: 탄약, 총알, 탄창, 탄자, 잔탄, 재장전, ammo, magazine
+- 가우스: 가우스, 가속 코일, 레일, 전자기, gauss, coil, rail
 - 전투: 공격, 데미지, 피해, 특효, 약점, 저항, combat, damage
 - 성장: 레벨, 경험치, 스킬, 스탯, 능력치, 특성, 성장 루트, 빌드, 클래스, progression, skill
-- 탈것: 마운트, 차량, 비행선, 우주선 조종, mount, vehicle
+- 탈것: 마운트, 차량, 비행선, 우주선 조종, 운전, 중장비, 탐사차, 작업차, 정찰차, 로버, rover, mount, vehicle
 - 그래픽: 렌더링, 모델링, 텍스처, 조명, 화풍, 아트 스타일, 비주얼, 폴리곤, graphics, rendering
 - 아트 방향: 분위기, 감성, 톤, 질감, 묵직, 중후, 깔끔, 낡은 미래, 사용감, 웨더링, 녹, 때, 공업풍, 인더스트리얼, 사이버펑크, 네온, used future, gritty, cyberpunk, neon
 - 스팀펑크: 증기, 증기기관, 황동, 구리, 놋쇠, 리벳, 압력계, 계기판 바늘, 밸브, 빅토리아풍, 태엽, 레트로 기계, 디젤펑크, steampunk, brass, copper
