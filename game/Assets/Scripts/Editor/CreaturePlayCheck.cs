@@ -23,7 +23,7 @@ namespace RPG.EditorTools
     public static class CreaturePlayCheck
     {
         private const string Key = "RPG.CreaturePlayCheck";
-        private enum Step { Start, Hear, Surround, Meet, Equip, Shoot, Fall, Clean, Crowd, Hud }
+        private enum Step { Start, Hear, Surround, Meet, Equip, Shoot, Fall, Clean, Trial, Crowd, Hud }
         private static Step step;
         private static float mark, startGap, minGap, health0, life0, worstFloat, widest, rise;
         private static int item, errors, spawned;
@@ -35,7 +35,9 @@ namespace RPG.EditorTools
         private static string firstError;
         private static readonly List<Creature> pack = new List<Creature>(), corpses = new List<Creature>();
         private static readonly List<ProfilerRecorder> recorders = new List<ProfilerRecorder>();
-        private static double[][] quiet;
+        private static double[][] quiet, quiet60;
+        private static byte[] control;
+        private static void Allocate() => control = new byte[1000];
         private static string shot;
         /// <summary>환경 변수 RPG_ONLY: 이 종만 본다(쉼표로 나눈다. none이면 혼잡과 화면만).</summary>
         private static readonly string only = Environment.GetEnvironmentVariable("RPG_ONLY") ?? "";
@@ -52,7 +54,7 @@ namespace RPG.EditorTools
 
         public static void RunWithStandIns()
         {
-            try { if (CreatureAssembler.Build(true).Count > 0) { EditorApplication.Exit(2); return; } CreatureArenaBuilder.Build(); Run(); } catch (Exception e) { Debug.LogException(e); if (Application.isBatchMode) EditorApplication.Exit(1); }
+            try { if (CreatureAssembler.Build(true).Count > 0) { EditorApplication.Exit(2); return; } Environment.SetEnvironmentVariable("RPG_STANDINS", "1"); SessionState.SetString(Key + ".Region", CreatureTrials.Region()); CreatureArenaBuilder.Build(); Run(); } catch (Exception e) { Debug.LogException(e); if (Application.isBatchMode) EditorApplication.Exit(1); }
         }
 
         private static void Listen(string text, string trace, LogType type)
@@ -71,10 +73,10 @@ namespace RPG.EditorTools
             switch (step)
             {
                 case Step.Start:
-                    arsenal = Object.FindFirstObjectByType<WeaponArsenal>(); player = PlayerHealth.I; Report("플레이어 체력이 있다", player != null, ""); if (player == null) { Finish(); return; }
+                    arsenal = Object.FindFirstObjectByType<WeaponArsenal>(); player = PlayerHealth.I; string placed = SessionState.GetString(Key + ".Region", "-"); if (placed != "-") Report("첫 지역 배치", placed == "", placed); Report("플레이어 체력이 있다", player != null, ""); if (player == null) { Finish(); return; }
                     body = player.GetComponent<CharacterController>(); player.GetComponent<FirstPersonController>().enabled = false; arsenal.Scripted = true; for (int i = 0; i < arsenal.WeaponCount; i++) if (arsenal.DataAt(i).id == "rifle_gauss") arsenal.Equip(i); Creature.CorpseSeconds = 1f;
                     player.maxHealth = 1e5f; player.regenPerSecond = 0f; player.Heal(1e5f); Stand(new Vector3(-180, .05f, -120));
-                    int own = 0; Vector3 from = arsenal.View.Eye.position; for (int a = 0; a <= 90; a += 5) for (int b = 0; b < 360; b += 15) if (Physics.Raycast(from, Quaternion.Euler(a, b, 0) * Vector3.forward, out RaycastHit self, 3f, ~0, QueryTriggerInteraction.Ignore) && self.collider == player.Body) own++; Report("내려다보고 쏴도 제 몸에 맞지 않는다", own == 0, $"{own}줄이 제 몸에 걸림, 눈 높이 {from.y - player.transform.position.y:F2}m"); CreatureData ear = CreatureAssembler.Load("wild_stalker"); if (only != "" || ear == null || ear.prefab == null) { item = -1; Next(); break; }
+                    int own = 0; Vector3 from = arsenal.View.Eye.position; for (int a = 0; a <= 90; a += 5) for (int b = 0; b < 360; b += 15) if (Area.Ray(from, Quaternion.Euler(a, b, 0) * Vector3.forward, out RaycastHit self, 3f, arsenal.gameObject) && self.collider == player.Body) own++; /* 총이 쓰는 것과 같은 레이 */ Report("내려다보고 쏴도 제 몸에 맞지 않는다", own == 0, $"{own}줄이 제 몸에 걸림, 눈 높이 {from.y - player.transform.position.y:F2}m"); CreatureData ear = CreatureAssembler.Load("wild_stalker"); if (only != "" || ear == null || ear.prefab == null) { item = -1; Next(); break; }
                     one = CreatureWorld.Spawn(ear, body.transform.position + Vector3.forward * 50f, 0f); Go(Step.Hear); break; // 등을 돌리고 있다
 
                 case Step.Hear:
@@ -103,15 +105,19 @@ namespace RPG.EditorTools
                     if (player.Dead && t < 6f) return; Report("시작 자리에서 다시 깨어난다", !player.Dead && player.Health == 100f && new Vector2(player.transform.position.x, player.transform.position.z).magnitude < 1f, $"{t:F1}초, 체력 {player.Health:F0}, 자리 {player.transform.position:F1}"); Go(Step.Clean); break;
 
                 case Step.Clean:
-                    if (t < 6f) return; int left = 0; foreach (Creature c in corpses) if (c != null) left++; Report("주검이 사라진다", left == 0, $"{corpses.Count}구 가운데 {left}구 남음"); Stand(new Vector3(0, .05f, -60)); player.maxHealth = 1e5f; player.Heal(1e5f); player.Invulnerable = true; spawned = 0; Go(Step.Crowd); break;
+                    if (t < 6f) return; int left = 0; foreach (Creature c in corpses) if (c != null) left++; Report("주검이 사라진다", left == 0, $"{corpses.Count}구 가운데 {left}구 남음"); Stand(new Vector3(0, .05f, -60)); player.maxHealth = 1e5f; player.Heal(1e5f); player.Invulnerable = true; CreatureTrials.Begin(Report, Stand); Go(Step.Trial); break;
+
+                case Step.Trial: if (!CreatureTrials.Tick()) return; Stand(new Vector3(0, .05f, -60)); player.maxHealth = 1e5f; player.Heal(1e5f); player.Invulnerable = true; spawned = 0; Go(Step.Crowd); break;
 
                 case Step.Crowd: // 빈 장면을 먼저 재고 60마리와 견준다
                     if (spawned == 0) { if (t < 1f) return; Record(); spawned = 1; return; }
-                    if (spawned == 1) { if (t < 4f) return; quiet = Read(); Fill(60); spawned = 2; return; }
+                    if (spawned == 1) { if (t < 4f) return; quiet = Read(); Application.targetFrameRate = 60; Record(); spawned = -1; return; }
+                    if (spawned == -1) { if (t < 9f) return; quiet60 = Read(); Application.targetFrameRate = -1; Fill(60); mark = Time.time - 4f; spawned = 2; return; }
                     if (spawned == 2) { if (t < 10f) return; Record(); spawned = 3; return; }
-                    if (spawned == 3) { if (t < 14f) return; Cost("제한 없이", Read()); Application.targetFrameRate = 60; Record(); spawned = 4; return; }
-                    if (spawned == 4) { if (t < 20f) return; Cost("초당 60장", Read()); Application.targetFrameRate = -1; UnityEditorInternal.ProfilerDriver.profileEditor = false; UnityEditorInternal.ProfilerDriver.enabled = true; spawned = 5; return; }
-                    if (t < 21f) return; Blame(); UnityEditorInternal.ProfilerDriver.enabled = false; for (int i = CreatureWorld.All.Count - 1; i >= 0; i--) Object.Destroy(CreatureWorld.All[i].gameObject); spawned = 0; Go(Step.Hud); break;
+                    if (spawned == 3) { if (t < 14f) return; Cost("제한 없이", Read(), quiet); Application.targetFrameRate = 60; Record(); spawned = 4; return; }
+                    if (spawned == 4) { if (t < 20f) return; Cost("초당 60장", Read(), quiet60); Control(true); // 대조: 일부러 1000B씩 할당해 찾아내는지 본다
+                        UnityEditorInternal.ProfilerDriver.profileEditor = false; UnityEngine.Profiling.Profiler.enabled = true; UnityEditorInternal.ProfilerDriver.enabled = true; spawned = 5; return; }
+                    if (t < 21f) return; Blame(); Control(false); UnityEditorInternal.ProfilerDriver.enabled = false; UnityEngine.Profiling.Profiler.enabled = false; Application.targetFrameRate = -1; for (int i = CreatureWorld.All.Count - 1; i >= 0; i--) Object.Destroy(CreatureWorld.All[i].gameObject); spawned = 0; Go(Step.Hud); break;
 
                 case Step.Hud: // 1인칭 화면: 오른쪽 뒤에서 한 번, 앞에서 한 번 맞은 때
                     if (spawned == 0) { if (t < 2f) return; Stand(new Vector3(0, .05f, -60)); player.maxHealth = 100f; player.Heal(100f); player.Invulnerable = false; AimAt(arsenal.View.Eye.position + Vector3.forward); pack.Clear(); pack.Add(CreatureWorld.Spawn(CreatureAssembler.Load("wild_stalker"), player.transform.position + new Vector3(0, 0, 3.5f), 180f)); pack.Add(CreatureWorld.Spawn(CreatureAssembler.Load("hive_warrior"), player.transform.position + new Vector3(3, 0, -2), 0f)); foreach (Creature c in pack) c.enabled = false; Look(); spawned = 1; mark = Time.time; return; }
@@ -170,7 +176,7 @@ namespace RPG.EditorTools
         }
 
         // ---------- 프레임 시간 ----------
-        private static readonly (ProfilerCategory in_, string name, string label, double unit)[] Meters = { (ProfilerCategory.Scripts, "Creature.Think", "생각 ms", 1e-6), (ProfilerCategory.Scripts, "Creature.Act", "이동·공격 ms", 1e-6), (ProfilerCategory.Internal, "Main Thread", "프레임 전체 ms", 1e-6), (ProfilerCategory.Memory, "GC Allocated In Frame", "할당 B", 1) };
+        private static readonly (ProfilerCategory in_, string name, string label, double unit)[] Meters = { (ProfilerCategory.Scripts, "Creature.Think", "생각 ms", 1e-6), (ProfilerCategory.Scripts, "Creature.Act", "이동·공격 ms", 1e-6), (ProfilerCategory.Scripts, "Creature.Paths", "길찾기 ms", 1e-6), (ProfilerCategory.Internal, "Main Thread", "프레임 전체 ms", 1e-6), (ProfilerCategory.Memory, "GC Allocated In Frame", "할당 B", 1) };
         private static void Record() { recorders.Clear(); foreach (var m in Meters) recorders.Add(ProfilerRecorder.StartNew(m.in_, m.name, 4000)); }
         private static double[][] Read()
         {
@@ -181,25 +187,37 @@ namespace RPG.EditorTools
         private static void Fill(int n)
         {
             string[] kinds = { "wild_stalker", "wild_scuttler", "hive_runner", "hive_warrior", "wild_scuttler", "wild_brachiator", "hive_spitter", "wild_stalker", "wild_skyray", "wild_crystalback", "hive_runner", "wild_hulkback" };
-            for (int i = 0; i < n; i++) CreatureWorld.Spawn(CreatureAssembler.Load(kinds[i % kinds.Length]), player.transform.position + Quaternion.Euler(0, i * 137.5f, 0) * Vector3.forward * (14f + i * .5f), i * 137.5f + 180f, 900 + i % kinds.Length);
+            for (int i = 0; i < n; i++) CreatureWorld.Spawn(CreatureAssembler.Load(kinds[i % kinds.Length]), player.transform.position + Quaternion.Euler(0, i * 137.5f, 0) * Vector3.forward * (14f + i * .5f), i * 137.5f + 180f, 900 + i % kinds.Length).Immortal = true;
         }
 
-        private static void Cost(string how, double[][] busy)
+        private static void Cost(string how, double[][] busy, double[][] quiet)
         {
             int live = 0, fight = 0; foreach (Creature c in CreatureWorld.All) { live++; if (c.Engaged) fight++; }
             for (int i = 0; i < Meters.Length; i++) { string S(double[] v) => v.Length == 0 ? "기록 없음" : $"평균 {v.Average():F3} 가운데 {v[v.Length / 2]:F3} 95% {v[(int)(v.Length * .95f)]:F3} 최대 {v[v.Length - 1]:F3} ({v.Length}프레임)"; Debug.Log($"[CreatureCheck] 비용({how}) {Meters[i].label}: {live}마리({fight} 싸움) {S(busy[i])} | 빈 장면 {S(quiet[i])}"); }
+            double sum = 0; for (int i = 0; i < 3; i++) if (busy[i].Length > 0) sum += busy[i].Average(); double idle = CreaturePlayCheck.quiet[3][CreaturePlayCheck.quiet[3].Length / 2]; if (live > 0) { if (sum >= .65 && idle > .3) Debug.Log($"[CreatureCheck] 판정 못 함: 비용({how}) {sum:F3}ms, 빈 장면이 {idle:F2}ms라 기계가 바쁘다(한가하면 0.20)"); else Report($"비용({how}): 60마리 0.65ms 아래", sum < .65 && live >= 55, $"{sum:F3}ms, {live}마리, 빈 장면 {idle:F2}ms"); } // 처음 잰 값 0.23~0.34ms의 두 배
         }
 
-        /// <summary>마지막 200프레임에서 할당한 곳을 모은다.</summary>
+        /// <summary>마지막 100프레임에서 할당한 곳을 원시 표본으로 모은다.</summary>
         private static void Blame()
         {
-            var sum = new Dictionary<string, (float bytes, int frames)>(); int last = UnityEditorInternal.ProfilerDriver.lastFrameIndex, n = 0;
-            for (int f = Mathf.Max(UnityEditorInternal.ProfilerDriver.firstFrameIndex, last - 200); f >= 0 && f < last; f++)
+            var sum = new Dictionary<string, (long bytes, int count)>(); int last = UnityEditorInternal.ProfilerDriver.lastFrameIndex, n = 0, ours = 0; var stack = new List<(string name, int left)>();
+            for (int f = Mathf.Max(UnityEditorInternal.ProfilerDriver.firstFrameIndex, last - 100); f >= 0 && f < last; f++)
             {
-                using var v = UnityEditorInternal.ProfilerDriver.GetHierarchyFrameDataView(f, 0, UnityEditor.Profiling.HierarchyFrameDataView.ViewModes.Default, UnityEditor.Profiling.HierarchyFrameDataView.columnGcMemory, false); if (!v.valid) continue; n++; var stack = new Stack<int>(); stack.Push(v.GetRootItemID());
-                while (stack.Count > 0) { int id = stack.Pop(); var kids = new List<int>(); v.GetItemChildren(id, kids); float mine = v.GetItemColumnDataAsFloat(id, UnityEditor.Profiling.HierarchyFrameDataView.columnGcMemory); foreach (int k in kids) { stack.Push(k); if (v.GetItemName(k) != "GC.Alloc") mine -= v.GetItemColumnDataAsFloat(k, UnityEditor.Profiling.HierarchyFrameDataView.columnGcMemory); } if (mine < 1f || v.GetItemName(id) == "GC.Alloc") continue; string path = v.GetItemPath(id); sum.TryGetValue(path, out var old); sum[path] = (old.bytes + mine, old.frames + 1); }
+                using var v = UnityEditorInternal.ProfilerDriver.GetRawFrameDataView(f, 0); if (!v.valid) continue; n++; int alloc = v.GetMarkerId("GC.Alloc"); stack.Clear();
+                for (int i = 0; i < v.sampleCount; i++)
+                {
+                    while (stack.Count > 0 && stack[^1].left == 0) stack.RemoveAt(stack.Count - 1); if (stack.Count > 0) stack[^1] = (stack[^1].name, stack[^1].left - 1); string name = v.GetSampleName(i); if (name.Contains("Creature.Update")) ours++;
+                    if (alloc >= 0 && v.GetSampleMarkerId(i) == alloc && v.GetSampleMetadataCount(i) > 0) { string path = string.Join(" > ", stack.Skip(Mathf.Max(0, stack.Count - 4)).Select(p => p.name)); sum.TryGetValue(path, out var old); sum[path] = (old.bytes + v.GetSampleMetadataAsLong(i, 0), old.count + 1); }
+                    stack.Add((name, v.GetSampleChildrenCount(i)));
+                }
             }
-            Debug.Log($"[CreatureCheck] 할당한 곳({n}프레임): " + (sum.Count == 0 ? "없음" : string.Join(" ; ", sum.OrderByDescending(p => p.Value.bytes).Take(8).Select(p => $"{p.Key} {p.Value.bytes:F0}B/{p.Value.frames}회"))));
+            Debug.Log($"[CreatureCheck] 할당한 곳({n}프레임, Creature.Update {ours}번 봄): {sum.Count}곳"); foreach (var p in sum.OrderByDescending(p => p.Value.bytes).Take(12)) Debug.Log($"[CreatureCheck] 할당 {p.Value.bytes}B {p.Value.count}회: {p.Key}");
+        }
+
+        /// <summary>대조용 할당을 게임 루프에 넣고 뺀다.</summary>
+        private static void Control(bool on)
+        {
+            var loop = UnityEngine.LowLevel.PlayerLoop.GetCurrentPlayerLoop(); var list = loop.subSystemList.Where(s => s.type != typeof(CreatureCatalog)).ToList(); if (on) list.Add(new UnityEngine.LowLevel.PlayerLoopSystem { type = typeof(CreatureCatalog), updateDelegate = Allocate }); loop.subSystemList = list.ToArray(); UnityEngine.LowLevel.PlayerLoop.SetPlayerLoop(loop);
         }
 
         /// <summary>게임 화면을 연다(배치에서는 없다).</summary>

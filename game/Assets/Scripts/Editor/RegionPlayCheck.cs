@@ -1,4 +1,8 @@
+using RPG.Creatures;
+using RPG.Interaction;
 using RPG.Player;
+using RPG.UI;
+using RPG.Weapons;
 using RPG.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -10,6 +14,7 @@ namespace RPG.EditorTools
     /// 첫 지역을 실제 플레이 상태로 돌려 검사한다: 함교에서 시작해 승강기로 내려와 모든 방을 걸어 보고, 하강 램프로 배 밑에 나갔다 돌아올 수 있는가,
     /// 비상 정착 프로토콜로 거주 모듈이 날아가 땅에 앉고, 문이 순서대로 열려 안으로 걸어 들어갈 수 있는가,
     /// 옆 에어록 승강판으로 땅에 내렸다 올라올 수 있는가, 차 세 대를 격납고에서 램프로 몰고 나갈 수 있는가.
+    /// 끝으로 고친 버그를 되짚는다: 방 비침, 램프와 모듈 밑의 사람, 움직이는 승강기에서 뛰기, 점프 높이, 열린 창, 차에서 쓰러지기, 지도 끝.
     /// 명령줄(-quit 없이): -executeMethod RPG.EditorTools.RegionPlayCheck.Run
     /// </summary>
     [InitializeOnLoad]
@@ -41,6 +46,7 @@ namespace RPG.EditorTools
                 player = Object.FindFirstObjectByType<FirstPersonController>(); body = player.GetComponent<CharacterController>(); ship = Object.FindFirstObjectByType<ShipController>(); module = ship.hab; lift = ship.GetComponentInChildren<ShipLift>();
                 Vector3 home = Here; Report("함교 바닥에 서 있다", player.IsGrounded && Mathf.Abs(home.y - ShipAssembler.BridgeFloor) < 0.3f, $"우주선 기준 {home}");
                 Report("처음 자세: 램프 닫힘, 모듈은 등에", ship.DoorPhase == 0f && module.State == HabModule.Stage.Docked, "");
+                var probes = ship.GetComponentsInChildren<ReflectionProbe>(true); int baked = System.Array.FindAll(probes, p => p.customBakedTexture != null).Length; Report("방마다 구운 비침이 장면에 남아 있다", probes.Length > 0 && baked == probes.Length, $"{baked}/{probes.Length}");
                 player.enabled = false; ship.rig.StartTest(); lift.Toggle(); Next();
             }
             else if (Time.time - mark > 45f) { Report($"{step}단계 제한 시간", false, $"움직임이 끝나지 않음, 자리 {Here}, 승강판 {ship.side.State}"); Finish(); }
@@ -67,7 +73,12 @@ namespace RPG.EditorTools
                 Report("램프로 배 밑에 내려 밖으로 걸어 나가기", went && Mathf.Abs(gap) < 0.4f, $"땅과의 차이 {gap:F2}m, 자리 {Here}");
                 bool back = Walk(0, -15f) && Walk(0, -6f) && Walk(0, 3.6f); Report("램프로 다시 올라오기", back && Mathf.Abs(Here.y - ShipAssembler.LowerFloor) < 0.3f, $"자리 {Here}");
                 Report("외부 장비 점검이 끝나 제자리", !ship.rig.Testing && Quaternion.Angle(ship.rig.turrets[0].localRotation, Quaternion.identity) < 0.5f, "");
-                Walk(0, -15f); Walk(-20f, -15f); ship.StartDeploy(); Next();
+                Walk(0, -15f); Walk(-20f, -15f); OnGround(module.landPosition); ship.StartDeploy(); Next();
+            }
+            else if (step == 6 && !cleared)
+            {
+                if (Time.time - mark < 14f) return;
+                Report("착륙 자리에 사람이 있으면 모듈이 떠서 기다린다", module.Waiting && module.transform.position.y - module.landPosition.y > 5f, $"높이 {module.transform.position.y - module.landPosition.y:F1}m"); OnGround(module.landPosition + module.landRotation * Vector3.back * 13f); cleared = true;
             }
             else if (step == 6 && module.State == HabModule.Stage.Landed)
             {
@@ -106,9 +117,79 @@ namespace RPG.EditorTools
             else if (step == 16 && Arrived("작업차: 닫힌 램프 위를 지나 앞으로", false)) { car.ToggleArms(); Report("차에서 램프 원격", car.RemoteRamp(), ""); Next(); }
             else if (step == 17 && ship.DoorPhase == 1f && !ship.DoorMoving) Drive("strider", (0, -12), (0, -22), (9, -28));
             else if (step == 18 && Arrived("작업차: 램프로 내려가기")) { Put(2.2f, 5.5f, ShipAssembler.LowerFloor); Drive("scout", (0, 5.6f), (0, -12), (0, -22), (0, -32)); }
-            else if (step == 19 && Arrived("정찰차: 옆걸음으로 빠져 램프로 내려가기")) Finish();
+            else if (step == 19 && Arrived("정찰차: 옆걸음으로 빠져 램프로 내려가기")) { ship.ToggleDoor(); Next(); }
+            else if (step >= 20) Bugs();
             else if (step == 7 && module.DoorPhase > 0f && module.RampPhase < 1f) { Report("안전 순서", false, "발판보다 문이 먼저 움직임"); Finish(); }
         }
+
+        // ---------- 고친 버그 되짚기 ----------
+        private static bool cleared, leapt; private static int frames, onFloor; private static float worstFall, top; private static WeaponArsenal arsenal;
+        private static Interactor Hands => player.GetComponent<Interactor>();
+        private static float Waited => Time.time - mark;
+        private static void Set(Vector3 at) { body.enabled = false; body.transform.SetParent(null); body.transform.position = at; body.enabled = true; Physics.SyncTransforms(); }
+        private static void OnGround(Vector3 at) => Set(new Vector3(at.x, Terrain.activeTerrain.SampleHeight(at) + 0.1f, at.z));
+        private static Vector3 Out(float x, float y) => ship.transform.TransformPoint(ShipAssembler.Local(x, y, 0));
+        /// <summary>점프 키를 방금 누른 것으로 만든다.</summary>
+        private static void Jump() => typeof(FirstPersonController).GetField("lastJumpPressedTime", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(player, Time.time);
+        private static void Watch() { frames++; if (player.IsGrounded) onFloor++; worstFall = Mathf.Min(worstFall, player.Velocity.y); }
+        private static void StartWatch() { frames = onFloor = 0; worstFall = 0f; leapt = false; }
+
+        private static void Bugs()
+        {
+            if (step == 20 && ship.DoorPhase == 0f && !ship.DoorMoving) { OnGround(Out(0, -5f)); ship.ToggleDoor(); Next(); }
+            else if (step == 21 && Waited > 7f) { Report("내려오는 램프가 밑에 있는 사람 위에서 멈춘다", ship.DoorMoving && ship.DoorPhase > 0.1f && ship.DoorPhase < 0.95f, $"열림 {ship.DoorPhase:F2}"); OnGround(Out(-20f, -15f)); Next(); }
+            else if (step == 22 && ship.DoorPhase == 1f) { Report("비키면 램프가 마저 내려간다", true, ""); Put(0, 17f, 9.42f); player.enabled = true; Next(); }
+            else if (step == 23 && Waited > 0.5f) { StartWatch(); lift.Call(false); Next(); }
+            else if (step == 24)
+            {
+                if (Waited > 0.1f && Waited < 2f) Watch(); else if (Waited >= 2f && !leapt) { leapt = true; top = 0f; Jump(); } else if (leapt) top = Mathf.Max(top, player.Velocity.y);
+                if (Waited < 3f || lift.Moving) return;
+                Report("올라가는 승강기에서 바닥에 서 있다", onFloor > frames * 0.9f && worstFall > -4f, $"{onFloor}/{frames}프레임, 가장 빠른 낙하 {worstFall:F1}m/s"); Report("올라가는 승강기에서 뛸 수 있다", top > 5f && Mathf.Abs(Here.y - ShipAssembler.BridgeFloor) < 0.4f, $"뛰는 속도 {top:F1}m/s, 자리 {Here}"); StartWatch(); lift.Call(true); Next();
+            }
+            else if (step == 25)
+            {
+                if (Waited > 0.1f && lift.Moving) Watch(); if (Waited < 3f || lift.Moving) return;
+                Report("내려가는 승강기에서 바닥에 서 있다", onFloor > frames * 0.9f && worstFall > -4f, $"{onFloor}/{frames}프레임, 가장 빠른 낙하 {worstFall:F1}m/s"); OnGround(Out(-20f, -15f)); Time.captureFramerate = 30; Next();
+            }
+            else if (step == 26 && Waited > 1f) { top = 0f; rise = body.transform.position.y; Jump(); Next(); }
+            else if (step == 27)
+            {
+                top = Mathf.Max(top, body.transform.position.y - rise); if (Waited < 1.5f) return;
+                Time.captureFramerate = 0; Report("초당 30프레임에서도 점프 높이가 1.2m", Mathf.Abs(top - 1.2f) < 0.04f, $"{top:F3}m");
+                car = Car("rover"); Vector3 side = -car.transform.right; OnGround(car.transform.position + side * (car.halfWidth + 0.6f)); side.y = 0f; body.transform.rotation = Quaternion.LookRotation(-side); Next();
+            }
+            else if (step == 28 && Waited > 0.5f) { Report("차를 바라보고 있다", Hands.Current as Object == car, ""); UiFocus.Push(); Jump(); StartWatch(); top = 0f; Next(); }
+            else if (step == 29)
+            {
+                top = Mathf.Max(top, player.Velocity.y); if (Waited < 0.4f) return;
+                Report("창이 열려 있으면 뛰지도 누르지도 못한다", !PlayerState.CanAct && !PlayerState.CanDrive && Hands.Current == null && top <= 0f, ""); UiFocus.Pop(); arsenal = player.gameObject.AddComponent<WeaponArsenal>(); Next();
+            }
+            else if (step == 30 && Waited > 0.3f)
+            {
+                Report("창을 닫으면 다시 할 수 있다", PlayerState.CanAct && Hands.Current as Object == car, ""); car.Board(player, Hands); Vector3 seat = car.seat.position - car.transform.up * 1.65f;
+                Report("차에 타면 몸이 운전석에 앉는다", car.Driven && (body.transform.position - seat).magnitude < 0.05f, ""); Report("차에 타면 무기를 넣는다", !arsenal.enabled && !arsenal.View.Mount.gameObject.activeSelf && !PlayerState.CanAct, "");
+                PlayerHealth.I.TakeDamage(new DamageInfo { amount = 1000f, type = DamageType.Blast, point = seat, direction = Vector3.up }); Next();
+            }
+            else if (step == 31 && Waited > 0.5f)
+            {
+                Report("차에서 쓰러지면 차에서 내려진다", PlayerState.Down && !car.Driven && PlayerState.Riding == null && body.transform.parent == null, ""); car.Board(player, Hands); Report("쓰러진 채로는 차에 타지 못한다", !car.Driven && Hands.Current == null, ""); Next();
+            }
+            else if (step == 32 && !PlayerState.Down && Waited > 0.5f)
+            {
+                Report("깨어나면 함교에서 다시 걷는다", AtStart() && player.enabled && body.enabled && Hands.enabled && arsenal.enabled && PlayerState.CanAct, $"자리 {Here}"); player.enabled = false;
+                Vector3 size = Terrain.activeTerrain.terrainData.size; bool kept = true; string where = "";
+                foreach (var (x, z, dx, dz) in new[] { (4f, size.z / 2, -1f, 0f), (size.x - 4f, size.z / 2, 1f, 0f), (size.x / 2, 4f, 0f, -1f), (size.x / 2, size.z - 4f, 0f, 1f) })
+                { OnGround(new Vector3(x, 0, z)); WalkTo(body.transform.position + new Vector3(dx, 0, dz) * 12f, 300); Vector3 p = body.transform.position; kept &= p.x > 0f && p.z > 0f && p.x < size.x && p.z < size.z; where += $" ({p.x:F1}, {p.z:F1})"; }
+                Report("지도 네 끝에서 밖으로 나가지 못한다", kept, where); car.transform.position = new Vector3(100f, -60f, 100f); Set(new Vector3(110f, -60f, 100f)); player.enabled = true; Next();
+            }
+            else if (step == 33 && PlayerState.Down) Next();
+            else if (step == 34 && !PlayerState.Down && Waited > 0.5f)
+            {
+                Report("세상 밖으로 떨어지면 함교에서 깨어난다", AtStart() && PlayerState.CanAct, $"자리 {Here}"); Report("떨어진 차는 처음 자리로 돌아온다", car.Parked && (car.transform.position - ship.transform.position).magnitude < 15f, $"자리 {ship.transform.InverseTransformPoint(car.transform.position)}"); Finish();
+            }
+        }
+        private static float rise;
+        private static bool AtStart() => Mathf.Abs(Here.y - ShipAssembler.BridgeFloor) < 0.3f && new Vector2(Here.x, Here.z + 18.68f).magnitude < 0.5f;
 
         // ---------- 운전 ----------
         private static VehicleController car; private static (float x, float y)[] goals; private static int goal;

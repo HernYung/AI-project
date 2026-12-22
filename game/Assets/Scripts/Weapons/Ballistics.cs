@@ -33,7 +33,7 @@ namespace RPG.Weapons
             float left = distance; bool alive = b.travelled + distance < b.data.range;
             for (int guard = 0; guard < 12 && left > 0f; guard++)
             {
-                if (!Physics.Raycast(b.at, b.dir, out RaycastHit hit, left, ~0, QueryTriggerInteraction.Ignore)) { b.at += b.dir * left; b.travelled += left; break; }
+                if (!Area.Ray(b.at, b.dir, out RaycastHit hit, left, b.source)) { b.at += b.dir * left; b.travelled += left; break; }
                 b.travelled += hit.distance; left -= hit.distance + 0.02f; IDamageable target = hit.collider.GetComponentInParent<IDamageable>();
                 if (target != null && !ReferenceEquals(target, b.last)) // 한 몸의 여러 콜라이더는 한 번만
                 {

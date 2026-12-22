@@ -1,0 +1,40 @@
+{
+  "talks": [
+    { "id": "day.ore", "source": "Claude 제안", "lines": [
+      { "who": "ship", "text": "질량 변환 제작기 대기 중. 사이오닉 광석을 넣으면 부품을 만들 수 있습니다." } ] },
+    { "id": "day.repair", "source": "Claude 제안", "lines": [
+      { "who": "ship", "text": "교체 부품 확인. 통신 어레이 정비반은 동력실 뒤쪽에 있습니다." } ] },
+    { "id": "day.repaired", "source": "Claude 제안", "when": ["comms.repaired"], "lines": [
+      { "who": "ship", "text": "통신 어레이 일부 복구. 수신은 되지만 신호가 고르지 않습니다. 높은 곳일수록 유리합니다." } ] },
+    { "id": "day.creature", "source": "Claude 제안", "when": ["creature.near", "opening.done"], "urgent": true, "lines": [
+      { "who": "ship", "text": "근처에서 움직임 감지. 미확인 생물입니다." } ] },
+    { "id": "day.night", "source": "Claude 제안", "when": ["night.began", "opening.done"], "lines": [
+      { "who": "ship", "text": "일몰. 외부 시야가 줄어듭니다. 거주 모듈로 돌아오기를 권합니다." } ] },
+    { "id": "day.cryo", "source": "CHR-0003, 문장은 Claude 제안", "when": ["cryo.seen", "opening.awake"], "lines": [
+      { "who": "ship", "text": "동면 장치 작동 중. 지금은 승무원을 깨울 수 없습니다." } ] }
+  ],
+  "quests": [
+    { "id": "firstday", "title": "첫날", "source": "Claude 제안", "start": ["opening.done"], "first": ["hab"], "steps": [
+      { "id": "hab", "text": "거주 모듈 안을 살펴본다", "hint": "문 앞 발판이나 문을 바라보고 연다.",
+        "done": ["hab.entered"], "next": ["ore"] },
+      { "id": "ore", "text": "사이오닉 광석을 캔다", "hint": "", "say": "day.ore",
+        "done": ["ore.mined>=5"], "next": ["craft"] },
+      { "id": "craft", "text": "제작기로 통신 부품을 만든다", "hint": "제작기는 우주선 안에 있다.",
+        "done": ["craft.made"], "next": ["repair"] },
+      { "id": "repair", "text": "통신 어레이를 고친다", "hint": "우주선 뒤쪽 정비반에서 부품을 갈아 끼운다.", "mark": "array", "say": "day.repair",
+        "done": ["comms.repaired"], "next": ["listen"] },
+      { "id": "listen", "text": "개척단의 신호를 기다린다", "hint": "정비반에서 직접 불러 볼 수도 있다. 높은 곳에서 더 잘 들린다.", "mark": "array",
+        "done": ["comms.first"], "next": ["relay"] },
+      { "id": "relay", "text": "언덕의 중계탑까지 간다", "hint": "", "mark": "relay.reached",
+        "done": ["relay.reached"] }
+    ] },
+    { "id": "firstcreature", "title": "낯선 생물", "source": "Claude 제안", "start": ["creature.near", "opening.done"], "first": ["fight", "avoid"], "steps": [
+      { "id": "fight", "text": "생물을 물리친다", "hint": "", "done": ["+creature.killed"], "closes": ["avoid"] },
+      { "id": "avoid", "text": "생물을 물리치거나 멀리 피한다", "hint": "모든 생물이 먼저 덤비지는 않는다.", "done": ["+creature.avoided"], "closes": ["fight"] }
+    ] },
+    { "id": "firstnight", "title": "첫 밤", "source": "Claude 제안", "start": ["night.began", "opening.done"], "first": ["return"], "steps": [
+      { "id": "return", "text": "거주 모듈이나 우주선으로 돌아간다", "hint": "", "done": ["+hab.entered|+ship.entered|+day.began"], "next": ["wait"] },
+      { "id": "wait", "text": "아침을 기다린다", "hint": "", "done": ["day.began"] }
+    ] }
+  ]
+}

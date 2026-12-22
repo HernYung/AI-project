@@ -42,6 +42,8 @@ namespace RPG.EditorTools
         private static TerrainData data;
 
         [MenuItem("RPG/첫 지역 만들기")]
+        private static void BuildFromMenu() { if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) Build(); }
+
         public static void Build()
         {
             info = JsonUtility.FromJson<Region>(File.ReadAllText($"{Root}/Source~/region.json"));
@@ -49,6 +51,7 @@ namespace RPG.EditorTools
             ImportTextures();
             CreateSky();
             CreateTerrain();
+            CreateEdges();
             CreateWater();
             PlaceLandmarks();
             CreatePlayer();
@@ -286,6 +289,17 @@ namespace RPG.EditorTools
             t.treeDistance = 2500f; t.treeMaximumFullLODCount = 100000; t.detailObjectDistance = 110f; t.detailObjectDensity = 1f;
             t.shadowCastingMode = ShadowCastingMode.TwoSided;
             Debug.Log($"[Region] 지형: 나무·바위 {data.treeInstanceCount}, 풀 해상도 {d}");
+        }
+
+        /// <summary>지도 네 변의 보이지 않는 벽. 사람도 차도 밖으로 떨어지지 않는다.</summary>
+        private static void CreateEdges()
+        {
+            var root = new GameObject("Region01 Edges"); const float thick = 20f; float size = info.size, tall = info.hmax + 300f;
+            for (int i = 0; i < 4; i++)
+            {
+                var box = new GameObject($"Edge{i}").AddComponent<BoxCollider>(); box.transform.SetParent(root.transform, false); float at = i % 2 == 0 ? 1f - thick / 2 : size - 1f + thick / 2; // 안쪽 면이 가장자리에서 1m 안
+                box.transform.position = i < 2 ? new Vector3(at, tall / 2 - 50f, size / 2) : new Vector3(size / 2, tall / 2 - 50f, at); box.size = i < 2 ? new Vector3(thick, tall, size + thick * 2) : new Vector3(size + thick * 2, tall, thick);
+            }
         }
 
         private static float[] Floats(string name)

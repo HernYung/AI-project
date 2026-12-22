@@ -15,7 +15,7 @@ namespace RPG.EditorTools
     public static class WeaponPlayCheck
     {
         private const string Key = "RPG.WeaponPlayCheck";
-        private enum Step { Start, Equip, Shoot, Settle, Reload, Toss, Watch }
+        private enum Step { Start, Feet, FeetWait, Equip, Shoot, Settle, Reload, Toss, Watch }
         private static Step step;
         private static float mark, magFar;
         private static int item, rounds0, reserve0, carried0, errors;
@@ -51,7 +51,13 @@ namespace RPG.EditorTools
             {
                 case Step.Start:
                     arsenal = Object.FindFirstObjectByType<WeaponArsenal>(); body = arsenal.GetComponent<CharacterController>(); arsenal.GetComponent<FirstPersonController>().enabled = false; arsenal.Scripted = true;
-                    Debug.Log($"[WeaponCheck] 무기 {arsenal.WeaponCount}, 수류탄 {arsenal.GrenadeKinds}"); Report("효과 물체가 장면에 있다", WeaponFx.I != null && Ballistics.I != null && AreaZones.I != null, ""); item = 0; Begin(); break;
+                    Debug.Log($"[WeaponCheck] 무기 {arsenal.WeaponCount}, 수류탄 {arsenal.GrenadeKinds}"); Report("효과 물체가 장면에 있다", WeaponFx.I != null && Ballistics.I != null && AreaZones.I != null, ""); Report("눈높이 1.65m", Mathf.Abs(arsenal.View.Eye.localPosition.y - 1.65f) < 0.001f, $"{arsenal.View.Eye.localPosition.y:F2}m"); item = 0;
+                    body.enabled = false; body.transform.SetPositionAndRotation(new Vector3(60f, 0.05f, -60f), Quaternion.identity); body.enabled = true; target = WeaponRangeBuilder.Target("FeetTarget", new Vector3(60f, -1.15f, -59.4f)); target.maxHealth = 1e6f; Physics.SyncTransforms(); arsenal.Equip(3); Go(Step.Feet); break;
+
+                case Step.Feet: // 발 바로 앞을 내려다보고 쏜다: 레이가 제 몸 캡슐에 막히면 안 된다
+                    if (arsenal.Switching || t < 1.2f) return; Vector3 low = target.transform.position + Vector3.up * 1.62f - arsenal.View.Eye.position; arsenal.View.Eye.localRotation = Quaternion.LookRotation(low); arsenal.ScriptFire = true; Go(Step.FeetWait); break;
+                case Step.FeetWait:
+                    if (t < 0.25f) return; arsenal.ScriptFire = false; if (t < 0.6f) return; Report("발밑을 보고 쏴도 과녁에 맞는다", target.Taken > 0f, $"내려다본 각 {Mathf.DeltaAngle(0f, arsenal.View.Eye.localEulerAngles.x):F0}도, 피해 {target.Taken:F0}"); arsenal.Refill(); Begin(); break;
 
                 case Step.Equip: // 빈 땅에 과녁 하나를 세우고 조준한다
                     if (arsenal.Switching || arsenal.Index != item) { if (t > 5f) { Report(Name + ": 들기", false, "무기가 바뀌지 않는다"); NextWeapon(); } return; }
@@ -71,11 +77,12 @@ namespace RPG.EditorTools
                     Report($"{Name}: 과녁 피해", hurt > 0f, $"{used}발, {type} {hurt:F0}, 전부 {target.Taken:F0}, 거리 {Range(gun.data):F0}m"); Report($"{Name}: 탄약 감소", used > 0 && gun.Rounds == rounds0 - used, $"{rounds0} → {gun.Rounds}");
                     if (gun.data.status != StatusKind.None) Report($"{Name}: {gun.data.status}", hot, "");
                     if (gun.model.pips.Length > 0) { int lit = 0; foreach (Renderer r in gun.model.pips) if (r.sharedMaterial == gun.model.pipOn) lit++; int want = gun.Rounds == 0 ? 0 : Mathf.Clamp(Mathf.CeilToInt(gun.model.pips.Length * gun.Rounds / (float)gun.data.magazine), 1, gun.model.pips.Length); Report($"{Name}: 잔탄 막대등", lit == want, $"{lit}/{gun.model.pips.Length}"); }
-                    arsenal.ScriptAim = false; rounds0 = gun.Rounds; magFar = 0f; arsenal.Reload(); Go(Step.Reload); break;
+                    arsenal.ScriptAim = false; rounds0 = lastRounds = gun.Rounds; loaded = 0; magFar = 0f; arsenal.Reload(); Go(Step.Reload); break;
 
                 case Step.Reload:
-                    magFar = Mathf.Max(magFar, gun.model.MagazineOffset.magnitude); if (gun.Reloading && t < gun.data.reloadTime + 3f) return;
+                    magFar = Mathf.Max(magFar, gun.model.MagazineOffset.magnitude); if (gun.Rounds > lastRounds) loaded++; lastRounds = gun.Rounds; if (gun.Reloading && t < gun.data.reloadTime + 3f) return;
                     int need = gun.data.magazine - rounds0; Report($"{Name}: 재장전", gun.Rounds == gun.data.magazine && arsenal.Ammo(gun.data.ammo) == reserve0 - need, $"{rounds0} → {gun.Rounds}, 가진 탄 {reserve0} → {arsenal.Ammo(gun.data.ammo)}, {t:F1}초");
+                    if (gun.data.singleLoad) Report($"{Name}: 한 발씩 채운다", loaded >= need, $"{loaded}번");
                     if (gun.model.magazine != null) Report($"{Name}: 탄창이 빠졌다 들어온다", magFar > gun.model.magOut.magnitude * 0.8f && gun.model.MagazineOffset.magnitude < 0.001f && gun.model.magazine.gameObject.activeSelf, $"최대 {magFar:F2}m");
                     NextWeapon(); break;
 
@@ -94,7 +101,7 @@ namespace RPG.EditorTools
             }
         }
 
-        private static int shots0; private static bool hot;
+        private static int shots0, lastRounds, loaded; private static bool hot;
         private static string Name => arsenal.DataAt(item).displayName;
         /// <summary>검사할 거리: 사거리에 맞춘다.</summary>
         private static float Range(WeaponData d) => d.shot == ShotKind.Flame ? 5f : d.shot == ShotKind.Arc ? 12f : d.shot == ShotKind.Launch ? 24f : d.pellets > 1 ? 8f : d.range < 100f ? 15f : 40f;

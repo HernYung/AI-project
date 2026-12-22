@@ -8,8 +8,8 @@ namespace RPG.Creatures
     /// </summary>
     public sealed class CreatureMover
     {
-        private const float Gravity = 20f, StepUp = 0.45f, Drop = 4f, PlayerHeight = 1.8f;
-        internal const float PlayerRadius = 0.35f;
+        private const float Gravity = 20f, StepUp = 0.45f, Drop = 4f;
+        internal const float PlayerRadius = 0.35f, PlayerHeight = 1.8f;
         private readonly Transform root;
         private readonly CreatureData d;
         private readonly float slopeTan, slopeCos;
@@ -29,18 +29,22 @@ namespace RPG.Creatures
         public bool Airborne { get; private set; }
         /// <summary>방금 걸음이 벽이나 낭떠러지에 막혔다.</summary>
         public bool Blocked { get; private set; }
+        /// <summary>방금 길을 막은 벽.</summary>
+        public Collider Wall { get; private set; }
+        /// <summary>깊은 물에 들어가지 않는다.</summary>
+        public bool Dry { get; set; }
 
         // ---------- 땅 ----------
-        /// <summary>want(수평 속도)로 걷는다. 멈춰 있으면 face를 본다. straight = 돌진: 장애물을 돌아가지 않는다. cheap = 멀리 있다: 드물게 살핀다.</summary>
-        public void Walk(float dt, Vector3 want, Vector3 face, bool cheap, bool straight = false)
+        /// <summary>want(수평 속도)로 걷는다. 멈춰 있으면 face를 본다. straight = 돌진: 장애물을 돌아가지 않는다. guided = 길찾기가 준 자리로 간다: 스스로 비켜 갈 각을 찾지 않는다. cheap = 멀리 있다: 드물게 살핀다.</summary>
+        public void Walk(float dt, Vector3 want, Vector3 face, bool cheap, bool straight = false, bool guided = false)
         {
-            float wish = want.magnitude, now = Time.time; bool go = wish > 0.05f; Vector3 dir = go ? want / wish : new Vector3(face.x, 0f, face.z); Blocked = false;
+            Wall = null; float wish = want.magnitude, now = Time.time; bool go = wish > 0.05f; Vector3 dir = go ? want / wish : new Vector3(face.x, 0f, face.z); Blocked = false;
             if (go && !straight)
             {
                 if (now < escapeUntil) dir = escape;
                 else
                 {
-                    if (now >= nextSteer) { nextSteer = now + (cheap ? 0.5f : 0.15f); Steer(dir); }
+                    if (guided) detour = 0f; else if (now >= nextSteer) { nextSteer = now + (cheap ? 0.5f : 0.15f); Steer(dir); }
                     dir = Quaternion.AngleAxis(detour, Vector3.up) * dir;
                 }
             }
@@ -52,7 +56,7 @@ namespace RPG.Creatures
             if (CreatureWorld.Ground(next, Mathf.Max(StepUp + 0.1f, d.height * 0.5f), Drop, out RaycastHit g))
             {
                 float rise = g.point.y - at.y; normal = g.normal;
-                if (rise > StepUp || rise > 0.02f && normal.y < slopeCos) { Blocked = true; next = at; normal = up; }
+                if (rise > StepUp || rise > 0.02f && normal.y < slopeCos || Dry && CreatureLand.Deep(next) && !CreatureLand.Deep(at)) { Blocked = true; next = at; normal = up; }
                 else if (rise < -StepUp * 1.5f) { Airborne = true; velocity = Heading * speed; }
                 else next.y = Mathf.MoveTowards(at.y, g.point.y, (3f + speed * 2f) * dt);
             }
@@ -97,16 +101,16 @@ namespace RPG.Creatures
         {
             float r = Mathf.Clamp(d.radius * 0.7f, 0.12f, 1.2f); Vector3 at = root.position, from = at + Vector3.up * (r + Mathf.Max(StepUp * 0.7f, d.height * 0.15f));
             if (Physics.SphereCast(from, r, dir, out RaycastHit hit, look, CreatureWorld.Solid, QueryTriggerInteraction.Ignore) && hit.normal.y < 0.6f && !CreatureWorld.IsPlayer(hit.collider)) return false;
-            float ahead = Mathf.Min(look, 2.5f + d.radius), reach = ahead * slopeTan + StepUp; // 앞 땅의 경사와 낭떠러지
+            float ahead = Mathf.Min(look, 2.5f + d.radius), reach = ahead * slopeTan + StepUp; if (Dry && CreatureLand.Deep(at + dir * ahead)) return false; // 앞 땅의 경사와 낭떠러지
             return CreatureWorld.Ground(at + dir * ahead, reach + 0.5f, reach + 0.5f, out RaycastHit g) && Mathf.Abs(g.point.y - at.y) <= reach;
         }
 
         /// <summary>벽에 닿으면 벽을 따라 미끄러진다.</summary>
         private Vector3 Slide(Vector3 at, Vector3 step)
         {
-            float length = step.magnitude, reach = Mathf.Max(d.radius, d.length * 0.45f); Vector3 dir = step / length, from = at + Vector3.up * Mathf.Max(StepUp + 0.1f, d.height * 0.45f);
+            float length = step.magnitude, reach = Mathf.Max(d.radius, d.length * 0.45f); Vector3 dir = step / length, from = at + Vector3.up * Mathf.Clamp(d.height * 0.45f, StepUp + 0.1f, 1.1f); // 키 큰 몸도 낮은 벽에 걸린다
             if (!Physics.Raycast(from, dir, out RaycastHit hit, reach + length, CreatureWorld.Solid, QueryTriggerInteraction.Ignore) || hit.normal.y > 0.6f || CreatureWorld.IsPlayer(hit.collider)) return step;
-            Blocked = Vector3.Dot(dir, hit.normal) < -0.7f; Vector3 n = hit.normal; n.y = 0f; return Vector3.ProjectOnPlane(step, n.normalized);
+            Blocked = Vector3.Dot(dir, hit.normal) < -0.7f; Wall = hit.collider; Vector3 n = hit.normal; n.y = 0f; return Vector3.ProjectOnPlane(step, n.normalized);
         }
 
         /// <summary>플레이어 몸속으로 들어가지 않는다. 겹쳤으면 천천히 비킨다.</summary>
@@ -129,6 +133,13 @@ namespace RPG.Creatures
         {
             float flat = Mathf.Max(0f, Off(root.position, feet).magnitude - d.radius - PlayerRadius), low = root.position.y - (d.centered ? d.height * 0.5f : 0f), high = low + d.height;
             float dy = feet.y > high ? feet.y - high : feet.y + PlayerHeight < low ? low - feet.y - PlayerHeight : 0f; return Mathf.Sqrt(flat * flat + dy * dy);
+        }
+
+        /// <summary>몸 겉에서 다른 대상의 몸 겉까지의 거리.</summary>
+        public float Gap(ICreatureTarget t)
+        {
+            Vector3 feet = t.Feet; float flat = Mathf.Max(0f, Off(root.position, feet).magnitude - d.radius - t.BodyRadius), low = root.position.y - (d.centered ? d.height * 0.5f : 0f), high = low + d.height;
+            float dy = feet.y > high ? feet.y - high : feet.y + t.BodyHeight < low ? low - feet.y - t.BodyHeight : 0f; return Mathf.Sqrt(flat * flat + dy * dy);
         }
 
         /// <summary>겹친 이웃을 밀어낸다. 큰 쪽이 덜 밀린다. 생각할 때마다 한 번 부른다.</summary>

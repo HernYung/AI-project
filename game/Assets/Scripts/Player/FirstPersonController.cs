@@ -1,3 +1,4 @@
+using RPG.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -50,12 +51,14 @@ namespace RPG.Player
         private Vector3 horizontalVelocity;
         private float verticalVelocity;
         private float pitch;
+        private bool grounded;
         private float lastGroundedTime = float.NegativeInfinity;
         private float lastJumpPressedTime = float.NegativeInfinity;
 
         /// <summary>시점 감도 배율. 조준경으로 확대할 때 줄인다.</summary>
         public float LookScale { get; set; } = 1f;
-        public bool IsGrounded => controller != null && controller.isGrounded;
+        /// <summary>지난번 제 걸음에서 바닥에 닿았는가. controller.isGrounded는 승강기나 밀림이 몸을 옮기면 바닥에 있어도 false가 된다.</summary>
+        public bool IsGrounded => grounded;
         public Vector3 Velocity => horizontalVelocity + Vector3.up * verticalVelocity;
 
         private void Awake()
@@ -143,15 +146,18 @@ namespace RPG.Player
         private void Update()
         {
             HandleCursor();
-            if (Cursor.lockState == CursorLockMode.Locked)
+            bool free = PlayerState.CanAct;
+            if (free && Cursor.lockState == CursorLockMode.Locked)
             {
                 Look();
             }
-            Move();
+            Move(free);
+            PlayerState.Fell(transform.position);
         }
 
         private void HandleCursor()
         {
+            if (UiFocus.Busy) return; // 창이 열린 동안 커서는 UiFocus 것이다
             if (unlockCursorAction.WasPressedThisFrame())
             {
                 SetCursorLocked(false);
@@ -175,10 +181,10 @@ namespace RPG.Player
             cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
 
-        private void Move()
+        /// <summary>free가 아니면 입력 없이 제자리에 선다(중력은 받는다).</summary>
+        private void Move(bool free)
         {
-            Vector2 input = Vector2.ClampMagnitude(moveAction.ReadValue<Vector2>(), 1f);
-            bool grounded = controller.isGrounded;
+            Vector2 input = free ? Vector2.ClampMagnitude(moveAction.ReadValue<Vector2>(), 1f) : Vector2.zero;
 
             // 달리기는 앞으로 갈 때만 적용한다.
             bool sprinting = sprintAction.IsPressed() && input.y > 0.1f;
@@ -197,16 +203,19 @@ namespace RPG.Player
             float now = Time.time;
             if (grounded) lastGroundedTime = now;
             if (jumpAction.WasPressedThisFrame()) lastJumpPressedTime = now;
-            bool canJump = now - lastGroundedTime <= coyoteTime && verticalVelocity <= 0f;
+            bool canJump = free && now - lastGroundedTime <= coyoteTime && verticalVelocity <= 0f;
             if (canJump && now - lastJumpPressedTime <= jumpBufferTime)
             {
                 verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
                 lastJumpPressedTime = float.NegativeInfinity;
                 lastGroundedTime = float.NegativeInfinity;
             }
+            float before = verticalVelocity;
             verticalVelocity += gravity * Time.deltaTime;
 
-            CollisionFlags flags = controller.Move((horizontalVelocity + Vector3.up * verticalVelocity) * Time.deltaTime);
+            // 한 프레임의 앞뒤 속도를 평균해 움직인다. 그래야 점프 높이가 프레임 속도와 상관없이 같다.
+            CollisionFlags flags = controller.Move((horizontalVelocity + Vector3.up * ((before + verticalVelocity) * 0.5f)) * Time.deltaTime);
+            grounded = (flags & CollisionFlags.Below) != 0;
             if ((flags & CollisionFlags.Above) != 0 && verticalVelocity > 0f)
             {
                 // 천장에 부딪히면 상승을 멈춘다.
@@ -216,6 +225,7 @@ namespace RPG.Player
 
         private static void SetCursorLocked(bool locked)
         {
+            if (UiFocus.Busy) return;
             Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !locked;
         }

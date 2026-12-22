@@ -191,7 +191,8 @@ namespace RPG.EditorTools
             foreach (var p in ship.GetComponentsInChildren<ReflectionProbe>())
             {
                 string path = $"{dir}/{p.name.Replace(' ', '_')}.exr"; bool ok = Lightmapping.BakeReflectionProbe(p, path); AssetDatabase.ImportAsset(path);
-                p.customBakedTexture = AssetDatabase.LoadAssetAtPath<Texture>(path); Debug.Log($"[Region] 비침 {p.name}: {(ok && p.customBakedTexture != null ? "완료" : "실패")}");
+                p.customBakedTexture = AssetDatabase.LoadAssetAtPath<Texture>(path); EditorUtility.SetDirty(p); PrefabUtility.RecordPrefabInstancePropertyModifications(p); // 적어 두지 않으면 저장한 장면에서 빠진다
+                Debug.Log($"[Region] 비침 {p.name}: {(ok && p.customBakedTexture != null ? "완료" : "실패")}");
             }
         }
     }

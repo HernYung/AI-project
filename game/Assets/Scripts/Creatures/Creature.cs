@@ -11,10 +11,10 @@ namespace RPG.Creatures
     /// 가까우면 매 프레임, 멀면 몇 프레임에 한 번 움직이고 드물게 생각한다. 아주 멀면 잔다. 도는 동안 할당하지 않는다.
     /// </summary>
     [RequireComponent(typeof(CreatureBody))]
-    public class Creature : MonoBehaviour, IDamageable
+    public partial class Creature : MonoBehaviour
     {
-        /// <summary>쉬기, 거닐기, 살피기, 경고, 쫓기, 에워싸기, 공격, 달아나기, 숨어 있기, 숨어서 다가가기, 죽음.</summary>
-        public enum State { Idle, Wander, Investigate, Warn, Chase, Circle, Attack, Retreat, Hidden, Stalk, Dead }
+        /// <summary>쉬기, 거닐기, 살피기, 경고, 쫓기, 에워싸기, 공격, 달아나기, 숨어 있기, 숨어서 다가가기, 먹기, 죽음.</summary>
+        public enum State { Idle, Wander, Investigate, Warn, Chase, Circle, Attack, Retreat, Hidden, Stalk, Feed, Dead }
 
         public CreatureData data;
         public CreatureBody body;
@@ -23,7 +23,7 @@ namespace RPG.Creatures
         /// <summary>시험장: 피해 숫자를 띄운다.</summary>
         public static bool ShowNumbers { get; set; }
         /// <summary>주검이 남아 있는 시간(초).</summary>
-        public static float CorpseSeconds { get; set; } = 14f;
+        public static float CorpseSeconds { get; set; } = 40f;
 
         public State Now { get; private set; }
         public float Health { get; private set; }
@@ -35,6 +35,8 @@ namespace RPG.Creatures
         public Vector3 Home { get; private set; }
         /// <summary>몸 겉에서 플레이어까지의 거리. 플레이어가 없으면 무한대.</summary>
         public float PlayerGap { get; private set; } = float.PositiveInfinity;
+        /// <summary>몸 겉에서 지금 상대(플레이어나 다른 생물)까지의 거리.</summary>
+        public float Gap { get; private set; } = float.PositiveInfinity;
         public CreatureMover Mover { get; private set; }
         /// <summary>죽었을 때 한 번.</summary>
         public event Action<Creature> Died;
@@ -44,26 +46,26 @@ namespace RPG.Creatures
         private StatusEffects status;
         private int serial, order, orderOf = 1;
         private float stateAt, nextThink, lastThink, pending, sleepUntil, pauseUntil, vanishAt, surfacedAt;
-        private float aware, lastSeen = float.NegativeInfinity, provokedAt = float.NegativeInfinity, calmUntil, nextCry, nextStagger, nextFlee, restFor, waited, orbit, diedAt, warnFor, hurt, nextNumber;
+        private float aware, lastSeen = float.NegativeInfinity, provokedAt = float.NegativeInfinity, calmUntil, nextCry, nextStagger, nextFlee, restFor, waited, orbit, diedAt, firstDied, warnFor, hurt, nextNumber;
         private DamageType hurtType;
         private Vector3 lastPos, goal, hurtAt;
         private bool seen, arrived, burst;
         private static int serials;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ClearStatics() { ShowNumbers = false; CorpseSeconds = 14f; serials = 0; }
+        private static void ClearStatics() { ShowNumbers = false; CorpseSeconds = 40f; serials = 0; }
 
         private void Awake()
         {
-            serial = serials++; Health = data.health; Mover = new CreatureMover(transform, data); attacker = new CreatureAttacker(this); body.Prepare(data);
-            Settle(transform.position, 0); orbit = Random.Range(0f, 360f); lastThink = Time.time; nextThink = Time.time + Random.value * 0.3f;
+            serial = serials++; Health = data.health; Mover = new CreatureMover(transform, data) { Dry = !data.flies }; attacker = new CreatureAttacker(this); body.Prepare(data);
+            Settle(transform.position, 0); orbit = Random.Range(0f, 360f); Hunger = Random.Range(0.4f, 0.75f); lastThink = Time.time; nextThink = Time.time + Random.value * 0.3f;
             if (data.stealth == Stealth.None) { Go(State.Idle); return; }
             Go(State.Hidden); if (data.stealth == Stealth.Still) { HoldHide(); return; }
             body.Show(false); if (data.stealth == Stealth.Burrow) { Buried = true; body.Solid(false); }
         }
 
         private void OnEnable() { if (!Dead) CreatureWorld.All.Add(this); }
-        private void OnDisable() => CreatureWorld.All.Remove(this);
+        private void OnDisable() { CreatureWorld.All.Remove(this); CreatureWorld.Corpses.Remove(this); }
 
         /// <summary>집(돌아올 자리)과 무리 번호.</summary>
         public void Settle(Vector3 home, int pack) { Home = goal = home; Pack = pack; }
@@ -95,22 +97,29 @@ namespace RPG.Creatures
         /// <summary>쫓기를 그만두고 돌아간다. ignore초 동안은 다시 알아채지 않는다.</summary>
         private void Calm(float ignore)
         {
-            aware = 0f; provokedAt = float.NegativeInfinity; calmUntil = Time.time + ignore; if (data.stealth != Stealth.None) Vanish(State.Hidden); else Go(data.Rooted ? State.Idle : State.Wander);
+            aware = 0f; Rival = null; springAt = watched = 0f; provokedAt = float.NegativeInfinity; calmUntil = Time.time + ignore; if (data.stealth != Stealth.None) Vanish(State.Hidden); else Go(data.Rooted ? State.Idle : State.Wander);
         }
 
         // ---------- 감각 ----------
         private void Sense(float now, PlayerHealth p)
         {
-            float dt = now - lastThink; seen = false; if (now < calmUntil) return;
+            float dt = now - lastThink, sight = Sight; bool sees = false; seen = false; if (PlayerGap < 60f && !CreatureCodex.Has(data, CreatureCodex.Note.Seen)) Spotted(p);
+            if (Rival != null) { seen = Gap < sight && Sees(Rival.Center); if (seen || Gap < 3f) { lastSeen = now; lastPos = Rival.transform.position; } } if (now < calmUntil) return;
             float d = Vector3.Distance(body.Eye, p.Center); bool feel = PlayerGap < data.smell;
-            if (!Buried && d < data.sight)
+            if (!Buried && d < sight)
             {
-                Vector3 to = p.Center - body.Eye; to.y = 0f; if (Engaged || d < 3f || Vector3.Angle(Mover.Heading, to) < data.sightAngle * 0.5f) seen = Sees(p.Eye) || Sees(p.Center);
+                Vector3 to = p.Center - body.Eye; to.y = 0f; if (Engaged || d < 3f || Vector3.Angle(Mover.Heading, to) < data.sightAngle * 0.5f) sees = Sees(p.Eye) || Sees(p.Center);
             }
             Vector3 v = p.Velocity; v.y = 0f; float steps = Mathf.Clamp01(v.magnitude / 7.5f); // 발소리: 걸으면 들릴락 말락, 뛰면 멀리서도 안다
             if (steps > 0.3f && PlayerGap < data.hearing * 0.16f * steps) feel |= Buried || PlayerGap < data.smell * 2f;
-            if (seen || feel) { aware = Mathf.Min(1f, aware + Mathf.Max(feel ? 1.2f : 0f, seen ? Mathf.Lerp(4f, 0.8f, d / data.sight) : 0f) * dt); lastSeen = now; lastPos = p.transform.position; } // 멀리서는 1초 넘게 봐야 알아챈다
-            else if (!Engaged) aware = Mathf.Max(0f, aware - 0.12f * dt);
+            if (sees || feel) { aware = Mathf.Min(1f, aware + Mathf.Max(feel ? 1.2f : 0f, sees ? Mathf.Lerp(4f, 0.8f, d / sight) : 0f) * dt); if (Rival == null) { lastSeen = now; lastPos = p.transform.position; } } // 멀리서는 1초 넘게 봐야 알아챈다
+            else if (!Engaged || Rival != null) aware = Mathf.Max(0f, aware - 0.12f * dt); if (Rival == null) seen = sees;
+        }
+
+        /// <summary>플레이어가 나를 보았는가(내가 플레이어를 보는지와 상관없다). 숨은 것은 세지 않는다.</summary>
+        private void Spotted(PlayerHealth p)
+        {
+            if (!Buried && body.Visible && Now != State.Hidden && Vector3.Dot(p.Looking, (body.Chest - p.Eye).normalized) > 0.85f && Sees(p.Eye)) CreatureCodex.Add(data, CreatureCodex.Note.Seen);
         }
 
         private bool Sees(Vector3 at)
@@ -131,9 +140,14 @@ namespace RPG.Creatures
         }
 
         /// <summary>동료가 알려 줬다. 싸움에 나서면 true.</summary>
-        public bool Rally(Vector3 at)
+        public bool Rally(Vector3 at, Creature foe = null)
         {
             if (Dead || Engaged || Now == State.Retreat || data.temper == Temper.Docile || data.fleeBelow >= 1f || data.Rooted && data.attacks.Length == 0) return false;
+            if (foe != null) // 동료의 사냥을 거든다
+            {
+                if (foe.Dead || data.Rooted || data.stealth != Stealth.None || Rival != null) return false; Bond b = Toward(foe); if (b == Bond.Ignore || b == Bond.Fear) return false;
+                sleepUntil = 0f; Rival = foe; giveUpAt = Time.time + HuntSeconds; lastSeen = Time.time; lastPos = at; Fight(); return true;
+            }
             sleepUntil = calmUntil = 0f; aware = 1f; lastSeen = Time.time; lastPos = at; if (data.Rooted) return false;
             if (data.stealth == Stealth.Burrow || data.stealth == Stealth.Cloak) Go(State.Stalk); else Fight(); return true;
         }
@@ -142,9 +156,11 @@ namespace RPG.Creatures
         private void Think(float now, PlayerHealth p)
         {
             bool live = p != null && !p.Dead; PlayerGap = live ? Mover.Gap(p.transform.position) : float.PositiveInfinity; float dt = now - lastThink;
-            if (live) Sense(now, p); else { seen = false; aware = 0f; if (Engaged) { attacker.Cancel(); body.Release(); Calm(2f); } }
+            if (Rival == null && !ReferenceEquals(Rival, null)) { Rival = null; if (Engaged || Now == State.Retreat) { attacker.Cancel(); body.Release(); Go(State.Idle); } } // 상대가 사라졌다
+            Gap = Rival != null ? Mover.Gap(Rival) : PlayerGap;
+            if (live) Sense(now, p); else { seen = false; aware = 0f; if (Engaged && Rival == null) { attacker.Cancel(); body.Release(); Calm(2f); } }
             if (data.Rooted) { if (Now != State.Attack) ThinkRooted(now); return; }
-            Mover.Separate(this); if (Now == State.Attack || now < vanishAt) return; float t = now - stateAt;
+            if (Now != State.Attack) { LookAround(now); Gap = Rival != null ? Mover.Gap(Rival) : PlayerGap; } Mover.Separate(this); if (Now == State.Attack || now < vanishAt) return; float t = now - stateAt;
             switch (Now)
             {
                 case State.Idle: case State.Wander:
@@ -155,22 +171,24 @@ namespace RPG.Creatures
                     if (Provoked(now)) Fight(); else if (PlayerGap > data.territory * 1.35f || now - lastSeen > 4f) Calm(1f);
                     else { warnFor += dt; if (warnFor > data.warnSeconds || PlayerGap < data.territory * 0.25f) { provokedAt = now; Fight(); } } break;
                 case State.Chase: case State.Circle: ThinkFight(now, t); break;
+                case State.Feed: ThinkFeed(now, t); break;
                 case State.Retreat:
-                    if (t > 4f && PlayerGap > 35f || t > 14f) Calm(4f); else if (PlayerGap < 1.5f && t > 1f && data.fleeBelow < 1f) attacker.TryStart(now, PlayerGap, seen); break; // 몰리면 덤빈다
+                    if (t > 4f && Gap > (Rival != null ? 20f : 35f) || t > 14f) Calm(Rival != null ? 0f : 4f); else if (Gap < 1.5f && t > 1f && data.fleeBelow < 1f) attacker.TryStart(now, Gap, seen); break; // 몰리면 덤빈다
                 case State.Hidden:
                     if (now < calmUntil || !live || PlayerGap > data.territory * (aware >= 0.6f ? 2f : 1f)) break;
                     lastSeen = now; lastPos = p.transform.position; if (data.stealth == Stealth.Still) Surface(now); else Go(State.Stalk); break;
                 case State.Stalk:
-                    if (now - lastSeen > data.memory || TooFar) Calm(3f); else if (!Buried && body.Visible) Vanish(State.Stalk); else if (data.stealth == Stealth.Burrow ? PlayerGap > 0.75f && PlayerGap < 1.35f : PlayerGap < 2.2f) Surface(now); break; // 바로 밑에서 솟으면 눈이 몸속에 들어가 쏠 수 없다
+                    if (now - lastSeen > data.memory || TooFar) Calm(3f); else if (!Buried && body.Visible) Vanish(State.Stalk); else if (data.stealth == Stealth.Cloak) ThinkAmbush(now); else if (PlayerGap > 0.75f && PlayerGap < 1.35f) Surface(now); break; // 바로 밑에서 솟으면 눈이 몸속에 들어가 쏠 수 없다
             }
         }
 
         private bool Provoked(float now) => now - provokedAt < 20f;
-        private bool TooFar => (transform.position - Home).sqrMagnitude > data.leash * data.leash && PlayerGap > 8f;
+        private bool TooFar { get { float far = data.leash * (Hunger > 0.7f ? 1.3f : 1f); return (transform.position - Home).sqrMagnitude > far * far && Gap > 8f; } } // 굶주리면 더 멀리까지 쫓는다
 
         /// <summary>플레이어를 알아챘다. 성격대로 한다. 상태를 바꿨으면 true.</summary>
         private bool Notice(float now)
         {
+            if (!Provoked(now) && data.faction == Faction.Wild && (PlayerGap > 6f && CreatureLand.Safe(PlayerHealth.I.transform.position) || Sated && PlayerGap > 7f)) return false;
             if (data.temper == Temper.Docile || data.temper == Temper.Territorial)
             {
                 if (data.fleeBelow >= 1f) { if (PlayerGap > data.territory) return false; Go(State.Retreat); return true; }
@@ -192,14 +210,16 @@ namespace RPG.Creatures
 
         private void ThinkFight(float now, float t)
         {
-            if (now - lastSeen > data.memory) { aware = 0.5f; Go(State.Investigate); return; }
-            if (data.fleeBelow > 0f && Health < data.health * data.fleeBelow && now >= nextFlee) { nextFlee = now + 40f; Go(State.Retreat); return; }
-            if (TooFar || (data.temper == Temper.Docile || data.temper == Temper.Territorial) && !Provoked(now) && PlayerGap > data.territory * 1.5f) { Calm(6f); return; }
+            if (now - lastSeen > data.memory) { if (Rival != null) { Rival = null; Go(State.Idle); return; } aware = 0.5f; Go(State.Investigate); return; }
+            if (data.fleeBelow > 0f && Health < data.health * data.fleeBelow * (Hunger > 0.8f ? 0.5f : 1f) && now >= nextFlee) { nextFlee = now + 40f; Go(State.Retreat); return; }
+            if (TooFar || (data.temper == Temper.Docile || data.temper == Temper.Territorial) && !Provoked(now) && Rival == null && PlayerGap > data.territory * 1.5f) { Calm(6f); return; }
             if (now < pauseUntil || Stunned || Mover.Airborne) return;
-            bool turn = MyTurn(); if (attacker.TryStart(now, PlayerGap, seen, Now == State.Chase || turn || PlayerGap < 2f)) return;
+            if (data.breaks && Mover.Wall != null && CreaturePaths.CanBreak(Mover.Wall) && attacker.Breach(Mover.Wall, now)) { CreatureWorld.Tell(this, CreatureWorld.Sign.Breach); return; }
+            bool turn = Commanded(now, MyTurn()); Plan(now); if (now < pauseUntil) return;
+            if ((!data.covers || Rival != null || FireTurn && !Flanking || PlayerGap < 4f) && attacker.TryStart(now, Gap, seen, Now == State.Chase || turn || Gap < 2f)) return;
             if (data.stealth == Stealth.Burrow && now - surfacedAt > 7f && PlayerGap > 1.5f || data.stealth == Stealth.Cloak && now - surfacedAt > 9f) { Go(State.Stalk); return; }
             if (data.ring <= 0f || !attacker.Close) return;
-            if (Now == State.Chase) { if (t > 5f) Go(State.Circle); } else if (turn && t > 1.2f + serial % 5 * 0.4f) Go(State.Chase);
+            if (Now == State.Chase) { if (t > (Shaken ? 12f : 5f)) Go(State.Circle); } else if (turn && t > 1.2f + serial % 5 * 0.4f) Go(State.Chase);
         }
 
         /// <summary>함께 싸우는 같은 종 가운데 몇 번째인지 세고(에워쌀 각도), 지금 덤비는 수가 적으면 true.</summary>
@@ -245,36 +265,45 @@ namespace RPG.Creatures
         // ---------- 움직임 ----------
         private void Act(float now, float dt, PlayerHealth p, bool cheap)
         {
-            Vector3 at = transform.position; bool live = p != null && !p.Dead; Vector3 target = live && now - lastSeen < KnowSeconds ? p.transform.position : lastPos, face = target - at;
-            if (live && (Engaged && now - lastSeen < 3f || aware > 0.5f && seen)) body.Look(p.Eye); else body.LookAway();
+            Vector3 at = transform.position; bool live = p != null && !p.Dead; ICreatureTarget foe = Target; Vector3 target = foe != null && !foe.Dead && now - lastSeen < KnowSeconds ? foe.Feet : lastPos, face = target - at;
+            if (Rival != null) body.Look(Rival.Eye); else if (live && (Engaged && now - lastSeen < 3f || aware > 0.5f && seen)) body.Look(p.Eye); else body.LookAway();
             if (vanishAt > 0f && now >= vanishAt)
             {
                 vanishAt = 0f; body.Show(false); body.Release(); if (data.stealth == Stealth.Burrow) { Buried = true; body.Solid(false); if (TryGetComponent(out StatusEffects s)) s.Clear(); Dust(6); }
             }
-            if (Mover.Airborne) { Mover.Fall(dt); if (Now == State.Attack) attacker.Tick(dt, p); return; }
-            if (Now == State.Attack) { if (Stunned) { attacker.Cancel(); body.Release(); Fight(); } else attacker.Tick(dt, p); body.Move(Mover.Speed, attacker.Diving); return; }
+            if (Mover.Airborne) { Mover.Fall(dt); if (Now == State.Attack) attacker.Tick(dt, foe); return; }
+            if (Now == State.Attack) { if (Stunned) { attacker.Cancel(); body.Release(); Fight(); } else attacker.Tick(dt, foe); body.Move(Mover.Speed, attacker.Diving); return; }
             if (data.Rooted) { body.Move(0f, false); return; }
             if (now < pauseUntil || now < vanishAt || Stunned) { Stay(dt, Engaged ? face : Vector3.zero, cheap); body.Move(Mover.Speed, false); return; }
-            float walk = data.walkSpeed, run = data.runSpeed;
+            float walk = data.walkSpeed, run = data.runSpeed * Vigor;
             switch (Now)
             {
                 case State.Idle: if (data.flies) Orbit(dt, Home, 7f, walk, cheap); else Stay(dt, aware > 0.5f ? face : Vector3.zero, cheap); break;
                 case State.Wander: if (data.flies) Orbit(dt, goal, 14f, walk, cheap); else Travel(dt, goal, walk, cheap); break;
                 case State.Investigate:
                     if (arrived) Stay(dt, Quaternion.Euler(0f, Mathf.Sin(now * 0.9f + serial) * 70f, 0f) * face, cheap); // 둘레를 두리번거린다
+                    else if (!data.flies && live && (lastPos - p.transform.position).sqrMagnitude < 150f && Path(dt, run * 0.4f, cheap)) { }
                     else Travel(dt, data.flies ? lastPos + Vector3.up * (data.altitude * 0.6f) : lastPos, Mathf.Lerp(walk, run, 0.25f), cheap, 2.5f); break;
                 case State.Warn: Stay(dt, face, cheap); break;
-                case State.Chase: if (PlayerGap <= attacker.Reach * 0.6f) Stay(dt, face, cheap); else Travel(dt, data.flies ? target + Vector3.up * 1.2f : target, run, cheap, 0.1f); break;
-                case State.Circle: Surround(now, dt, target, face, cheap); break;
+                case State.Feed: ActFeed(now, dt, cheap); break;
+                case State.Chase: if (Gap <= attacker.Reach * 0.6f) Stay(dt, face, cheap); else if (data.flies || !Path(dt, run, cheap)) Travel(dt, data.flies ? target + Vector3.up * 1.2f : target, run, cheap, 0.1f); break;
+                case State.Circle: if (data.covers && Skirmish(dt, target, face, cheap) || !seen && !data.flies && Path(dt, run, cheap)) break; Surround(now, dt, target, face, cheap); break;
                 case State.Retreat:
                     Vector3 away = new Vector3(-face.x, 0f, -face.z); away = away.sqrMagnitude > 0.01f ? away.normalized : -Mover.Heading; Vector3 to = at + away * 12f; if (data.flies) to.y = Home.y + data.altitude + 2f; Travel(dt, to, run, cheap); break;
                 case State.Hidden: if (data.stealth == Stealth.Cloak && (at - Home).sqrMagnitude > 25f) Travel(dt, Home, walk, cheap); else Stay(dt, Vector3.zero, cheap); break;
                 case State.Stalk: // 땅속이면 바로 옆으로, 투명하면 등 뒤로
                     if (data.stealth == Stealth.Burrow) { Vector3 beside = new Vector3(-face.x, 0f, -face.z); beside = beside.sqrMagnitude > 0.01f ? beside.normalized : Mover.Heading; Travel(dt, target + beside * (data.radius + CreatureMover.PlayerRadius + BesideGap), run, cheap, 0.1f); if (Time.frameCount % 5 == 0) Dust(1); break; }
+                    if (Frozen(dt, p, face)) { Stay(dt, face, cheap); break; } if (!seen && Path(dt, run * 0.6f, cheap)) break;
                     Travel(dt, live && PlayerGap > 3f ? target - p.transform.forward * 3f : target, Mathf.Lerp(walk, run, 0.5f), cheap, 0.1f);
                     if (Time.frameCount % 12 == 0 && WeaponFx.I != null) WeaponFx.I.Puff(body.Chest, Vector3.zero, 0.7f, 0.5f, new Color32(150, 170, 175, 26)); break; // 투명해도 아지랑이가 보인다
             }
             body.Move(Mover.Speed, false);
+        }
+
+        /// <summary>플레이어에게 돌아가는 길이 있으면 한 걸음 간다. 곧장 가면 되면 false.</summary>
+        private bool Path(float dt, float speed, bool cheap)
+        {
+            if (Rival != null || Buried || !CreaturePaths.Way(transform.position, data, out Vector3 to)) return false; to -= transform.position; to.y = 0f; Mover.Walk(dt, to.normalized * speed, to, cheap, false, true); return true;
         }
 
         /// <summary>제자리에 선다(나는 것은 떠 있는다).</summary>
@@ -313,7 +342,7 @@ namespace RPG.Creatures
         {
             Vector2 r = Random.insideUnitCircle; var all = CreatureWorld.All;
             if (Pack != 0) for (int i = 0; i < all.Count; i++) if (all[i].Pack == Pack && all[i].serial < serial) return all[i].goal + new Vector3(r.x, 0f, r.y) * (3f + data.length * 1.5f);
-            return Home + new Vector3(r.x, 0f, r.y) * Mathf.Clamp(data.territory * 1.2f, 6f, 30f);
+            Vector3 to = Home; for (int i = 0; i < 4; i++) { to = Home + new Vector3(r.x, 0f, r.y) * Mathf.Clamp(data.territory * 1.2f, 6f, 30f); if (!CreatureLand.Deep(to) && !CreatureLand.Safe(to)) break; r = Random.insideUnitCircle; } return to;
         }
 
         // ---------- CreatureAttacker가 부른다 ----------
@@ -326,19 +355,23 @@ namespace RPG.Creatures
         // ---------- 피해 ----------
         public void TakeDamage(in DamageInfo hit)
         {
-            if (Dead || Buried || hit.amount <= 0f || hit.source != null && hit.source.TryGetComponent(out Creature other) && other.data.faction == data.faction) return;
+            if (Dead || Buried || Immortal || hit.amount <= 0f) return; Creature by = null; if (hit.source != null) hit.source.TryGetComponent(out by);
+            if (by != null && by.data.faction == data.faction && by.Rival != this && Rival != by) return; // 같은 갈래는 서로 노릴 때만 다친다
+            bool mine = PlayerHealth.I != null && hit.source == PlayerHealth.I.gameObject;
             float m = data.Against(hit.type), now = Time.time; Vector3 from = new Vector3(-hit.direction.x, 0f, -hit.direction.z); bool direct = from.sqrMagnitude > 0.1f; // 불탐·중독은 방향이 위쪽이다
             bool front = direct && data.frontArmor > 0f && Vector3.Angle(from, Mover.Heading) < data.frontAngle; if (front) m *= 1f - data.frontArmor;
-            else if (hit.type == DamageType.Pierce && body.head != null && (hit.point - body.head.position).sqrMagnitude < body.headRadius * body.headRadius) m *= data.headMultiplier;
-            float amount = hit.amount * m; if (amount <= 0f) return; Health -= amount;
+            else if (hit.type == DamageType.Pierce && body.head != null && (hit.point - body.head.position).sqrMagnitude < body.headRadius * body.headRadius) { m *= data.headMultiplier; if (mine && data.headMultiplier > 1.2f) CreatureCodex.Add(data, CreatureCodex.Note.WeakHead); }
+            if (mine && data.Against(hit.type) >= 1.25f) CreatureCodex.Add(data, CreatureCodex.Note.Weakness, hit.type);
+            float amount = hit.amount * m; if (amount <= 0f) return; Health -= amount; hurtAtTime = now;
             if (ShowNumbers) { if (hurt > 0f && hurtType != hit.type) ShowHurt(); hurt += amount; hurtType = hit.type; hurtAt = hit.point; }
             if (direct && WeaponFx.I != null) WeaponFx.I.Puff(hit.point, -hit.direction * 0.8f + Vector3.up * 0.3f, 0.12f + Mathf.Min(0.35f, amount * 0.006f), 0.5f, front ? WeaponFx.Dust : data.blood);
-            if (Health <= 0f) { Die(hit.direction); return; }
+            if (Health <= 0f) { if (mine) CreatureCodex.Add(data, CreatureCodex.Note.Killed); Die(hit.direction); return; }
 
             if (direct) body.Flinch(hit.direction, Mathf.Clamp(amount / data.health * 5f, 0.1f, 1f));
             if (direct && amount > data.health * 0.14f && data.radius < 1.1f && now >= nextStagger && !Mover.Airborne && body.Has(CreatureClip.Hit)) // 크게 맞으면 하던 공격이 끊긴다
             { nextStagger = now + 2f; if (Now == State.Attack) { attacker.Cancel(); Fight(); } pauseUntil = now + Mathf.Min(body.Play(CreatureClip.Hit, 0.06f), 0.7f); }
-            if (PlayerHealth.I == null || hit.source != PlayerHealth.I.gameObject || data.Rooted && data.attacks.Length == 0) return;
+            if (by != null) { Struck(by, now); return; } if (mine && Rival != null) { Rival = null; if (Now == State.Attack) { attacker.Cancel(); body.Release(); } Go(State.Idle); }
+            if (!mine || data.Rooted && data.attacks.Length == 0) return;
             sleepUntil = calmUntil = 0f; aware = 1f; provokedAt = lastSeen = now; lastPos = PlayerHealth.I.transform.position;
             if (Now == State.Chase || Now == State.Circle || Now == State.Attack || Now == State.Retreat) return;
             if (data.fleeBelow >= 1f) Go(State.Retreat); else if (Now == State.Hidden || Now == State.Stalk) Surface(now); else if (!data.Rooted) { CreatureWorld.Alert(this, data.callRadius, lastPos); Fight(); }
@@ -348,9 +381,9 @@ namespace RPG.Creatures
 
         private void Die(Vector3 direction)
         {
-            Now = State.Dead; Health = 0f; diedAt = Time.time; vanishAt = 0f; CreatureWorld.All.Remove(this); attacker.Cancel(); body.Show(true); body.LookAway(); body.Flinch(direction, 1f); body.Solid(false); body.Play(CreatureClip.Death, 0.1f, true);
+            Now = State.Dead; Health = 0f; diedAt = firstDied = Time.time; Rival = null; vanishAt = 0f; CreatureWorld.All.Remove(this); attacker.Cancel(); body.Show(true); body.LookAway(); body.Flinch(direction, 1f); body.Solid(false); body.Play(CreatureClip.Death, 0.1f, true);
             if (TryGetComponent(out StatusEffects s)) s.Clear(); if (data.flies) Mover.Plummet();
-            burst = attacker.Bursts; Died?.Invoke(this); // 터지기는 다음 프레임에: 남의 폭발을 나눠 주는 중(Area의 목록을 도는 중)일 수 있다
+            burst = attacker.Bursts; LayDown(); if (data.commands) LoseCommand(); Died?.Invoke(this); // 터지기는 다음 프레임에: 남의 폭발을 나눠 주는 중(Area의 목록을 도는 중)일 수 있다
         }
 
         /// <summary>죽은 뒤: 터질 것은 터지고, 나던 것은 떨어지고, 잠시 뒤 가라앉아 사라진다.</summary>
@@ -358,7 +391,7 @@ namespace RPG.Creatures
         {
             if (burst) { burst = false; body.Show(false); attacker.BurstNow(); diedAt = now - CorpseSeconds; }
             if (Mover.Airborne) Mover.Fall(dt, data.centered ? data.height * 0.25f : 0f);
-            float t = now - diedAt - CorpseSeconds; if (t <= 0f) return; transform.position += Vector3.down * (data.height / SinkSeconds * dt); if (t > SinkSeconds) Destroy(gameObject);
+            Spoil(now, dt); float t = now - diedAt - CorpseSeconds; if (t <= 0f) return; transform.position += Vector3.down * (data.height / SinkSeconds * dt); if (t > SinkSeconds) Destroy(gameObject);
         }
     }
 }

@@ -1,6 +1,9 @@
 using System;
 using RPG.Interaction;
+using RPG.Machines;
 using RPG.Player;
+using RPG.UI;
+using RPG.Weapons;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -32,14 +35,17 @@ namespace RPG.World
         private Rigidbody body;
         private FirstPersonController driver;
         private Interactor driverHands;
+        private WeaponArsenal driverArms;
         private Transform cam, camParent;
-        private Vector3 camHome;
-        private Quaternion camTurn;
+        private Vector3 camHome, homeAt;
+        private Quaternion camTurn, homeTurn;
         private InputAction move, mouse, stick, exit, crab, brake, lamp, remote, reach;
         private float yaw, pitch, still, armPhase, boardedAt, spinRate, noticeUntil;
         private Vector2 speed;
         private bool armsOut;
-        private string notice;
+        private string notice, hint;
+        private int hintSpeed = -1, styledFor;
+        private GUIStyle style;
         private readonly RaycastHit[] hits = new RaycastHit[16];
 
         /// <summary>시험과 영상용: 값이 있으면 키 대신 쓴다. x 돌기, y 앞뒤, z 옆걸음.</summary>
@@ -53,7 +59,7 @@ namespace RPG.World
 
         private void Awake()
         {
-            body = GetComponent<Rigidbody>(); body.isKinematic = true; body.interpolation = RigidbodyInterpolation.Interpolate; SetLamps(false);
+            body = GetComponent<Rigidbody>(); body.isKinematic = true; body.interpolation = RigidbodyInterpolation.Interpolate; SetLamps(false); homeAt = transform.position; homeTurn = transform.rotation; useGUILayout = false;
             move = new InputAction("Move", InputActionType.Value);
             move.AddCompositeBinding("2DVector").With("Up", "<Keyboard>/w").With("Down", "<Keyboard>/s").With("Left", "<Keyboard>/a").With("Right", "<Keyboard>/d"); move.AddBinding("<Gamepad>/leftStick");
             mouse = new InputAction("Look", InputActionType.Value, "<Mouse>/delta"); stick = new InputAction("LookStick", InputActionType.Value, "<Gamepad>/rightStick");
@@ -70,17 +76,34 @@ namespace RPG.World
 
         public void Board(FirstPersonController player, Interactor hands)
         {
-            if (Driven || player == null) return;
-            driver = player; driverHands = hands; cam = player.GetComponentInChildren<Camera>().transform; camParent = cam.parent; camHome = cam.localPosition; camTurn = cam.localRotation;
+            if (Driven || player == null || PlayerState.Riding != null || PlayerState.Down) return;
+            if (HeldTool.InHand != null) HeldTool.InHand.Drop();
+            Holster(player.GetComponent<WeaponArsenal>()); PlayerState.Riding = this; driver = player; driverHands = hands; cam = player.GetComponentInChildren<Camera>().transform; camParent = cam.parent; camHome = cam.localPosition; camTurn = cam.localRotation;
             player.enabled = false; player.GetComponent<CharacterController>().enabled = false; if (hands != null) hands.enabled = false;
-            player.transform.SetParent(transform); cam.SetParent(seat, false); cam.localPosition = Vector3.zero; cam.localRotation = Quaternion.identity; yaw = pitch = 0f; boardedAt = Time.time; Lock(true);
+            player.transform.SetParent(transform); player.transform.position = seat.position - transform.up * camHome.y; // 몸도 운전석에 앉힌다. 탔던 자리에 두면 생물이 빈자리로 몰린다
+            cam.SetParent(seat, false); cam.localPosition = Vector3.zero; cam.localRotation = Quaternion.identity; yaw = pitch = 0f; boardedAt = Time.time; Lock(true);
             foreach (var k in Keys) k.Enable();
             if (tie != null) tie.SetActive(false);
             Wake();
         }
 
-        /// <summary>옆, 뒤, 앞 차례로 설 자리를 찾아 내린다. 설 자리가 없으면 내리지 않는다.</summary>
-        public bool Leave()
+        /// <summary>운전하는 동안 무기를 넣어 둔다. 내리면(GetOut) 다시 꺼낸다.</summary>
+        private void Holster(WeaponArsenal arms)
+        {
+            driverArms = arms; if (arms == null) return;
+            if (arms.Current != null) { arms.View.Aim(false, arms.Current.data, 9f); arms.Current.Holster(); } // 조준하던 화각을 되돌린다
+            ShowArms(false);
+        }
+
+        private void ShowArms(bool on)
+        {
+            if (driverArms == null) return;
+            driverArms.enabled = on; driverArms.View.Mount.gameObject.SetActive(on); if (driverArms.View.Arms != null) driverArms.View.Arms.gameObject.SetActive(on);
+            if (driverArms.TryGetComponent(out WeaponHud hud)) hud.enabled = on;
+        }
+
+        /// <summary>옆, 뒤, 앞 차례로 설 자리를 찾아 내린다. 설 자리가 없으면 내리지 않는다. force면 지붕 위로라도 내린다(운전하다 쓰러졌을 때).</summary>
+        public bool Leave(bool force = false)
         {
             if (!Driven) return false;
             float side = halfWidth + 0.55f; Vector3 r = transform.right, f = transform.forward;
@@ -92,6 +115,7 @@ namespace RPG.World
                 if (Physics.Linecast(hit.point + Vector3.up * 1.2f, transform.position + Vector3.up * 1.4f, out var wall, ~0, QueryTriggerInteraction.Ignore) && wall.rigidbody != body) continue; // 벽 너머로 내리지 않는다
                 GetOut(hit.point + Vector3.up * 0.05f); return true;
             }
+            if (force) { GetOut(transform.position + Vector3.up * 3.1f); return true; }
             Say("내릴 자리가 없다"); return false;
         }
 
@@ -101,21 +125,28 @@ namespace RPG.World
             Transform p = driver.transform; cam.SetParent(camParent, false); cam.localPosition = camHome; cam.localRotation = camTurn;
             p.SetParent(null); p.SetPositionAndRotation(spot, Quaternion.Euler(0f, transform.eulerAngles.y + yaw, 0f));
             driver.GetComponent<CharacterController>().enabled = true; driver.enabled = true; if (driverHands != null) driverHands.enabled = true;
-            driver = null; driverHands = null; Command = null;
+            ShowArms(true); PlayerState.Riding = null; driver = null; driverHands = null; driverArms = null; Command = null;
         }
 
         private void Wake() { still = 0f; foreach (var c in parkedColliders) c.enabled = false; body.isKinematic = false; body.WakeUp(); }
         private void Park() { body.linearVelocity = body.angularVelocity = Vector3.zero; body.isKinematic = true; foreach (var c in parkedColliders) c.enabled = true; speed = Vector2.zero; spinRate = 0f; }
         private void SetLamps(bool on) { foreach (var l in lamps) l.enabled = on; }
         private void Say(string text) { notice = text; noticeUntil = Time.time + 2f; }
-        private static void Lock(bool on) { Cursor.lockState = on ? CursorLockMode.Locked : CursorLockMode.None; Cursor.visible = !on; }
+        private static void Lock(bool on) { if (UiFocus.Busy) return; Cursor.lockState = on ? CursorLockMode.Locked : CursorLockMode.None; Cursor.visible = !on; }
 
         private void Update()
         {
             armPhase = Mathf.MoveTowards(armPhase, armsOut ? 1f : 0f, Time.deltaTime / 1.8f); float a = Mathf.SmoothStep(0f, 1f, armPhase);
             foreach (var arm in arms) { arm.shoulder.localRotation = Quaternion.Euler(62f * a, 0f, 0f); arm.elbow.localRotation = Quaternion.Euler(-38f * a, 0f, 0f); }
             foreach (var w in wheels) { w.hub.localPosition = w.rest + Vector3.up * w.lift; w.hub.localRotation = Quaternion.Euler(0f, w.steer, 0f); w.spin.localRotation = Quaternion.Euler(w.angle, 0f, 0f); }
+            if (transform.position.y < PlayerState.Abyss) // 세상 밖으로 떨어졌다: 운전자는 깨어난 자리로, 차는 처음 자리로
+            {
+                if (Driven) { PlayerState.Fell(transform.position); Leave(true); }
+                Park(); transform.SetPositionAndRotation(homeAt, homeTurn); body.position = homeAt; body.rotation = homeTurn;
+            }
             if (!Driven) return;
+            if (PlayerState.Down) { Leave(true); return; }
+            if (!PlayerState.CanDrive) return;
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) Lock(false);
             else if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) Lock(true);
             if (Cursor.lockState == CursorLockMode.Locked)
@@ -150,6 +181,7 @@ namespace RPG.World
             if (Driven)
             {
                 if (Command.HasValue) want = Command.Value;
+                else if (!PlayerState.CanDrive) stop = true; // 창을 열면 멈춰 선다
                 else { Vector2 m = Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f); bool side = crab.IsPressed(); want = new Vector3(side ? 0f : m.x, m.y, side ? m.x : 0f); stop = brake.IsPressed(); }
             }
             if (stop) want = Vector3.zero;
@@ -195,10 +227,10 @@ namespace RPG.World
 
         private void OnGUI()
         {
-            if (!Driven) return;
-            float s = Screen.height / 1080f; var style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(20 * s), alignment = TextAnchor.LowerCenter }; style.normal.textColor = new Color(1f, 1f, 1f, 0.85f);
-            string keys = $"{displayName}   {Mathf.Abs(Speed) * 3.6f:F0} km/h\nW/S 앞뒤 · A/D 돌기 · Shift+A/D 옆걸음 · L 전조등 · F 램프{(arms.Length > 0 ? " · R 작업 팔" : "")} · E 내리기";
-            GUI.Label(new Rect(0, Screen.height - 90 * s, Screen.width, 75 * s), keys, style);
+            if (!Driven || Event.current.type != EventType.Repaint) return;
+            float s = Screen.height / 1080f; if (styledFor != Screen.height) { styledFor = Screen.height; style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(20 * s), alignment = TextAnchor.LowerCenter }; style.normal.textColor = new Color(1f, 1f, 1f, 0.85f); }
+            int kmh = Mathf.RoundToInt(Mathf.Abs(Speed) * 3.6f); if (kmh != hintSpeed) { hintSpeed = kmh; hint = $"{displayName}   {kmh} km/h\nW/S 앞뒤 · A/D 돌기 · Shift+A/D 옆걸음 · L 전조등 · F 램프{(arms.Length > 0 ? " · R 작업 팔" : "")} · E 내리기"; }
+            GUI.Label(new Rect(0, Screen.height - 90 * s, Screen.width, 75 * s), hint, style);
             if (Time.time < noticeUntil) GUI.Label(new Rect(0, Screen.height * 0.6f, Screen.width, 40 * s), notice, style);
         }
     }

@@ -9,6 +9,7 @@ namespace RPG.Weapons
         private WeaponArsenal arsenal;
         private Texture2D scope;
         private GUIStyle big, small;
+        private float styledFor;
         private string ammoText = "", nameText = "", tossText = "";
         private int ammoKey = -1, tossKey = -1;
         private WeaponData shown;
@@ -40,6 +41,7 @@ namespace RPG.Weapons
                     float gap = Mathf.Tan(g.Spread(arsenal.View.Aiming) * 0.5f * Mathf.Deg2Rad + g.data.pelletSpread * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(35f * Mathf.Deg2Rad) * cy + 4f; var c = new Color(0.85f, 0.95f, 1f, 0.75f * (1f - arsenal.View.Aiming / 0.6f)); const float L = 9f;
                     Fill(new Rect(cx - gap - L, cy - 1, L, 2), c); Fill(new Rect(cx + gap, cy - 1, L, 2), c); Fill(new Rect(cx - 1, cy - gap - L, 2, L), c); Fill(new Rect(cx - 1, cy + gap, 2, L), c);
                 }
+                if (styledFor != h) { styledFor = h; big = small = null; } // 창 크기가 바뀌면 글자도 다시
                 big ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.LowerRight, fontSize = Mathf.RoundToInt(h * 0.045f) }; small ??= new GUIStyle(big) { fontSize = Mathf.RoundToInt(h * 0.022f) };
                 Text(new Rect(w - 620, h - 90, 590, 60), ammoText, big); Text(new Rect(w - 620, h - 128, 590, 40), nameText, small); Text(new Rect(w - 620, h - 42, 590, 34), tossText, small);
             }

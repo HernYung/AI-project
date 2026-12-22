@@ -70,6 +70,30 @@ namespace RPG.EditorTools
                 d.attacks = new[] { A(AttackKind.Shoot, 1, 9, 60f, 1.7f, a => { a.shots = 3; a.interval = .16f; a.speed = 55f; a.spread = 2f; }) }; }),
         };
 
+        /// <summary>표를 고쳐 이미 있는 에셋에도 다시 넣으려면 올린다.</summary>
+        public const int EcologyVersion = 1;
+
+        /// <summary>관계표: 먹이, 두려움, 적(갈래 이름 wild·hive는 그 갈래 전부). 그리고 시체 냄새를 맡는 거리, 나오는 때, 밤눈, 전술.</summary>
+        public static void Ecology(CreatureData d)
+        {
+            string[] L(string s) => s.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries); d.nightSight = d.faction == Faction.Hive ? 1f : .7f;
+            void Set(string prey, string fears, string foes, float night = 1f) { d.prey = L(prey); d.fears = L(fears); d.foes = L(foes); d.nightSight = night; }
+            switch (d.id)
+            {
+                case "wild_stalker": Set("wild_scuttler", "wild_apex", "hive"); d.huntsWounded = true; d.hungerSeconds = 300f; break;
+                case "wild_hulkback": Set("", "wild_apex", "", .7f); break;
+                case "wild_burrower": d.nightSight = 1.2f; break;
+                case "wild_skyray": Set("wild_scuttler", "", "", .4f); d.scent = 110f; d.hours = CreatureHabitat.Hours.Day; break;
+                case "wild_scuttler": Set("", "wild_stalker wild_skyray wild_brachiator wild_apex hive_runner", ""); d.scent = 60f; d.hungerSeconds = 120f; break;
+                case "wild_crystalback": Set("", "wild_apex", "hive", .7f); break;
+                case "wild_brachiator": Set("wild_scuttler", "wild_apex", "hive", 1.3f); d.huntsWounded = true; d.hours = CreatureHabitat.Hours.Night; break;
+                case "wild_apex": Set("wild_hulkback wild_stalker wild_brachiator", "", "hive"); d.hungerSeconds = 600f; break;
+                case "hive_builder": Set("", "wild_stalker wild_brachiator wild_apex", ""); break;
+                case "hive_runner": case "hive_warrior": case "hive_spitter": case "hive_siege": case "hive_overseer": Set("", "", "wild_stalker wild_brachiator wild_apex wild_crystalback"); break;
+            }
+            d.covers = d.id == "hive_warrior"; d.commands = d.id == "hive_overseer"; d.breaks = d.id == "hive_siege";
+        }
+
         /// <summary>땅을 덮기만 하는 장식 조각(여러 개가 한 FBX에 든다).</summary>
         public static readonly string[] Pieces = { "hive_creep" };
 

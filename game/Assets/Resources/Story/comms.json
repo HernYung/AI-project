@@ -1,0 +1,21 @@
+{
+  "comms": {
+    "set": true, "start": ["opening.done"],
+    "broken": 0.12, "repaired": 0.45, "relay": 0.35, "height": 0.25, "heightFrom": 10, "heightTo": 90, "storm": 0.4, "wobble": 0.08,
+    "gapMin": 240, "gapMax": 540, "firstGap": 90, "callWait": 4, "understood": 0.75
+  },
+  "messages": [
+    { "id": "first", "source": "Claude 제안", "who": "colony", "title": "첫 교신", "min": 0.2, "when": [], "lines": [
+      "들립니까. 여기는 개척단 통신실.",
+      "그쪽 신호가 잡혔다가 끊깁니다. 살아 있으면 응답하십시오." ] },
+    { "id": "stay", "source": "Claude 제안", "who": "colony", "title": "버텨 달라는 말", "min": 0.25, "when": ["comms.repaired"], "lines": [
+      "지금은 그쪽으로 사람을 보낼 수 없습니다.",
+      "거처부터 마련하십시오. 우리도 계속 부르겠습니다." ] },
+    { "id": "tower", "source": "Claude 제안", "who": "colony", "title": "중계탑", "min": 0.25, "when": ["comms.repaired"], "lines": [
+      "근처 언덕에 오래된 중계탑이 있을 겁니다.",
+      "그 탑이 살아나면 목소리가 훨씬 잘 닿습니다." ] },
+    { "id": "clear", "source": "Claude 제안", "who": "colony", "title": "또렷한 목소리", "min": 0.4, "when": ["relay.restored"], "lines": [
+      "이제 잘 들립니다. 혼자 거기까지 해냈군요.",
+      "이쪽으로 오는 길을 찾아보겠습니다. 준비가 되면 부르십시오." ] }
+  ]
+}

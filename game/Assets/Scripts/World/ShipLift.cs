@@ -34,7 +34,7 @@ namespace RPG.World
             Vector3 up = transform.up; CharacterController rider = Find(transform.position + up * 1f, new Vector3(0.98f, 0.95f, 0.98f), transform.rotation);
             if (to < y && Find(transform.position - up * 1.1f, new Vector3(0.95f, 0.85f, 0.95f), transform.rotation) is CharacterController under && under != rider) return;
             if (to > y && rider != null) rider.Move(up * (to - y));
-            SetHeight(to);
+            SetHeight(to); Physics.SyncTransforms(); // 바닥이 물리에도 바로 옮겨져야 탄 사람이 뜨지 않는다
             if (to < y && rider != null) rider.Move(up * (to - y));
         }
 

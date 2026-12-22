@@ -9,7 +9,7 @@ namespace RPG.Creatures
     /// 플레이어 오브젝트(CharacterController가 있는 곳)에 붙인다. 생물은 PlayerHealth.I로 플레이어를 찾는다.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
-    public class PlayerHealth : MonoBehaviour, IDamageable
+    public class PlayerHealth : MonoBehaviour, ICreatureTarget
     {
         public static PlayerHealth I { get; private set; }
 
@@ -38,9 +38,15 @@ namespace RPG.Creatures
         /// <summary>검사용: 다치지 않는다.</summary>
         public bool Invulnerable { get; set; }
         public Collider Body => controller;
+        public Vector3 Feet => transform.position;
+        public float BodyRadius => CreatureMover.PlayerRadius;
+        public float BodyHeight => CreatureMover.PlayerHeight;
+        public GameObject Thing => gameObject;
         public Vector3 Center => transform.TransformPoint(controller.center);
         public Vector3 Eye => eye != null ? eye.position : Center;
         public Vector3 Velocity => controller.velocity;
+        /// <summary>보는 쪽.</summary>
+        public Vector3 Looking => eye != null ? eye.forward : transform.forward;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ClearStatics() => I = null;
@@ -48,7 +54,6 @@ namespace RPG.Creatures
         private void Awake()
         {
             I = this; useGUILayout = false; controller = GetComponent<CharacterController>(); look = GetComponent<FirstPersonController>(); Camera cam = GetComponentInChildren<Camera>(); if (cam != null) eye = cam.transform;
-            if (eye != null) { Vector3 at = eye.localPosition; at.y = Mathf.Min(at.y, controller.center.y + controller.height * 0.4f - 0.03f); eye.localPosition = at; } // 레이가 보는 캡슐은 0.8배라 1.8m 몸의 꼭대기가 1.62m다. 눈이 그 위에 있으면 내려다보고 쏜 총이 제 머리에 맞는다
             Health = maxHealth; SetStart(transform.position, transform.rotation); edge = MakeEdge(128); arc = MakeArc(256, 64);
         }
 

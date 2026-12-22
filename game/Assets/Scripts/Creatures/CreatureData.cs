@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using RPG.Weapons;
 using UnityEngine;
 
@@ -14,6 +15,9 @@ namespace RPG.Creatures
     public enum AttackKind { Melee, Charge, Leap, Spit, Shoot, Burst, Call }
     /// <summary>모델에 든 동작 이름. 테이크 이름 "이름|Idle"의 뒷부분과 같다.</summary>
     public enum CreatureClip { Idle, Walk, Run, Attack1, Attack2, Hit, Death, Roar, Fly, Dive, Emerge, Hide }
+
+    /// <summary>다른 종을 대하는 태도: 무시, 먹이로 사냥, 두려워 달아남, 적으로 싸움.</summary>
+    public enum Bond { Ignore, Prey, Fear, Foe }
 
     [Serializable]
     public class CreatureAttack
@@ -98,6 +102,22 @@ namespace RPG.Creatures
         public Vector2Int pack = Vector2Int.one;
         public CreatureAttack[] attacks = Array.Empty<CreatureAttack>();
 
+        [Header("생태: 종 이름, 갈래 이름(wild·hive)")]
+        [Tooltip("배고프면 사냥한다")] public string[] prey = Array.Empty<string>();
+        [Tooltip("보면 달아난다")] public string[] fears = Array.Empty<string>();
+        [Tooltip("보면 싸운다")] public string[] foes = Array.Empty<string>();
+        [Tooltip("종을 가리지 않고 크게 다친 야생을 사냥한다")] public bool huntsWounded;
+        [Tooltip("시체 냄새를 맡는 거리(m). 0이면 시체를 먹지 않는다")] public float scent;
+        [Tooltip("배부른 뒤 다시 굶주릴 때까지(초)")] public float hungerSeconds = 420f;
+        [Tooltip("밤에 보는 거리의 배율")] public float nightSight = 0.7f;
+        public CreatureHabitat.Hours hours;
+
+        [Header("전술")]
+        [Tooltip("엄폐하고 번갈아 쏘고 옆으로 돈다")] public bool covers;
+        [Tooltip("둘레의 군체를 지휘한다")] public bool commands;
+        [Tooltip("부서지는 벽을 부수고 지나간다")] public bool breaks;
+        [HideInInspector] public int ecology;
+
         [Header("모델에서 잰 값(조립할 때마다 새로 쓴다)")]
         public float height = 1f;
         public float length = 1f, radius = 0.4f, clipWalk = 1.5f, clipRun = 6f, hit1 = 0.4f, hit2 = 0.5f;
@@ -106,5 +126,16 @@ namespace RPG.Creatures
         public float Against(DamageType type) => type switch { DamageType.Pierce => pierce, DamageType.Blast => blast, DamageType.Fire => fire, DamageType.Poison => poison, _ => shock };
         public float HitTime(CreatureAttack a) => a.hitAt >= 0f ? a.hitAt : a.clip == CreatureClip.Attack2 ? hit2 : a.clip == CreatureClip.Attack1 ? hit1 : 0.4f;
         public bool Rooted => temper == Temper.Rooted;
+
+        [NonSerialized] private Dictionary<CreatureData, Bond> bonds;
+        private void OnValidate() => bonds = null;
+
+        /// <summary>그 종을 어떻게 대하는가. 두려움이 먼저다.</summary>
+        public Bond Toward(CreatureData o)
+        {
+            bonds ??= new Dictionary<CreatureData, Bond>(); if (bonds.TryGetValue(o, out Bond b)) return b;
+            string side = o.faction == Faction.Hive ? "hive" : "wild"; bool In(string[] list) => Array.IndexOf(list, o.id) >= 0 || Array.IndexOf(list, side) >= 0;
+            b = o == this ? Bond.Ignore : In(fears) ? Bond.Fear : In(prey) ? Bond.Prey : In(foes) ? Bond.Foe : Bond.Ignore; bonds[o] = b; return b;
+        }
     }
 }

@@ -1,0 +1,219 @@
+using System.Collections.Generic;
+using RPG.Core;
+using RPG.Creatures;
+using RPG.Interaction;
+using RPG.Player;
+using RPG.Weapons;
+using RPG.World;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UIElements;
+
+namespace RPG.UI
+{
+    /// <summary>
+    /// 놀이 중 화면 표시. 플레이어가 있는 장면에서 저절로 생긴다. 필요할 때만 나타나고 저절로 흐려진다.
+    /// 다른 체계가 부르는 것: Hud.Say(이름, 글, 초) 함선 AI와 교신 자막, Hud.Objective(글, 자리), Hud.Notice(글) 알림줄, Hud.Mark / Unmark 나침반 표시, Hud.Hurt(때린 자리, 세기), Hud.Hidden 연출 중 숨김.
+    /// 체력, 탄약, 조준선, 상호작용, 타고 있는 차(PlayerState.Riding)는 플레이어 스크립트를 스스로 읽는다.
+    /// </summary>
+    public class Hud : MonoBehaviour
+    {
+        private const string GoalId = "objective";
+        private const float AmmoSeconds = 6f, HealthSeconds = 3f, GoalSeconds = 9f, HurtSeconds = 1.4f, DriveHelp = 9f;
+        private struct Line { public string name, text; public float seconds; }
+        private class Note { public VisualElement box; public Label label; public string text; public float until; public int times; }
+        private struct Hit { public Vector3 from; public float at, power; public VisualElement mark; }
+
+        private static Hud i;
+        private static Hud I { get { if (i == null && Application.isPlaying) Create(); return i; } }
+
+        /// <summary>연출 중에 자막만 남기고 숨긴다.</summary>
+        public static bool Hidden { get; set; }
+        /// <summary>지금 목표 글. 일시정지 화면도 읽는다.</summary>
+        public static string Goal { get; private set; } = "";
+
+        private readonly Queue<Line> lines = new Queue<Line>();
+        private readonly Note[] notes = new Note[5];
+        private readonly Hit[] hits = new Hit[6];
+        private readonly VisualElement[] cross = new VisualElement[4];
+        private VisualElement play, ammo, toss, health, healthFill, goal, prompt, subtitle, drive, dot, scope, edge, haze, dark, talk;
+        private Label rounds, spare, gunName, tossText, healthText, goalText, promptKey, promptText, who, words, speed, driveKeys;
+        private Compass compass;
+
+        private FirstPersonController player;
+        private WeaponArsenal arsenal;
+        private Interactor hands;
+        private Transform eye; private Camera cam;
+        private VehicleController car;
+        private float nextLook, ammoAt = -99f, tossAt = -99f, healthAt = -99f, goalAt = -99f, driveAt, lineUntil, flash, lastHealth = -1f, diedAt, nextPrompt;
+        private float ammoShow, tossShow, healthShow, goalShow, promptShow, driveShow, flashShown = -1f, gapShown = -1f, crossShown = -1f, scopeShown = -1f, hazeShown = -1f, darkShown = -1f;
+        private int ammoKey = -1, tossKey = -1, healthKey = -1, speedKey = -1, nextHit; private WeaponData gunShown; private IInteractable target; private bool dead, usable;
+        private string promptWas;
+
+        // ---------- 부르는 곳 ----------
+        /// <summary>자막 한 줄. 앞 줄이 끝나면 이어 나온다. 초를 0으로 두면 글 길이에 맞춘다.</summary>
+        public static void Say(string name, string text, float seconds = 0f) { if (I != null && !string.IsNullOrEmpty(text)) i.lines.Enqueue(new Line { name = name, text = text, seconds = seconds > 0f ? seconds : 1.6f + text.Length * 0.09f }); }
+        /// <summary>남은 자막을 모두 지운다(연출을 건너뛸 때).</summary>
+        public static void Hush() { if (i == null) return; i.lines.Clear(); i.lineUntil = 0f; }
+        /// <summary>목표를 바꾼다. 자리를 주면 나침반에도 나온다. 빈 글이면 지운다.</summary>
+        public static void Objective(string text, Vector3? at = null)
+        {
+            if (I == null) return; Goal = text ?? ""; i.goalText.text = Goal; i.goalAt = Goal.Length > 0 ? Time.unscaledTime : -99f; if (Goal.Length > 0 && at.HasValue) i.compass.Set(GoalId, null, at.Value, "목표", true); else i.compass.Remove(GoalId);
+        }
+        /// <summary>지금 목표를 잠시 다시 보여 준다.</summary>
+        public static void ShowObjective() { if (i != null && Goal.Length > 0) i.goalAt = Time.unscaledTime; }
+        /// <summary>오른쪽 알림줄. 같은 글이 이어 오면 한 줄로 센다.</summary>
+        public static void Notice(string text, bool warn = false, float seconds = 4f) { if (I != null && !string.IsNullOrEmpty(text)) i.AddNote(text, warn, seconds); }
+        /// <summary>나침반에 명소를 표시한다.</summary>
+        public static void Mark(string id, Vector3 at, string name, bool goal = false) { if (I != null) i.compass.Set(id, null, at, name, goal); }
+        /// <summary>움직이는 것을 표시한다. 사라지면 표시도 저절로 지워진다.</summary>
+        public static void Mark(string id, Transform follow, string name, bool goal = false) { if (I != null && follow != null) i.compass.Set(id, follow, follow.position, name, goal); }
+        public static void Unmark(string id) { if (i != null) i.compass.Remove(id); }
+        /// <summary>맞은 쪽을 가리킨다. power 0~1.</summary>
+        public static void Hurt(Vector3 from, float power) { if (I == null) return; ref Hit h = ref i.hits[i.nextHit]; h.from = from; h.at = Time.time; h.power = Mathf.Clamp01(power); i.nextHit = (i.nextHit + 1) % i.hits.Length; }
+
+        // ---------- 생기기 ----------
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearStatics() { i = null; Hidden = false; Goal = ""; }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Begin() { if (i == null) Create(); }
+        private static void Create() { var go = new GameObject("Hud"); DontDestroyOnLoad(go); i = go.AddComponent<Hud>(); }
+
+        private void Awake()
+        {
+            i = this; Build(); SceneManager.sceneLoaded += OnScene; GameInput.Changed += OnKeys; UiFocus.Changed += OnFocus;
+        }
+        private void OnDestroy() { SceneManager.sceneLoaded -= OnScene; GameInput.Changed -= OnKeys; UiFocus.Changed -= OnFocus; if (i == this) i = null; }
+
+        private void OnScene(Scene s, LoadSceneMode mode)
+        {
+            if (mode != LoadSceneMode.Single) return; compass.Clear(); lines.Clear(); lineUntil = 0f; Goal = ""; goalAt = -99f; car = null; Hidden = false; player = null; nextLook = 0f; lastHealth = -1f; dead = false; foreach (Note n in notes) n.until = 0f;
+        }
+        private void OnKeys() { promptWas = null; tossKey = -1; WriteKeys(); }
+        private void OnFocus(bool busy) { if (!busy) ShowObjective(); }
+
+        private void Build()
+        {
+            VisualElement root = Ui.Root(gameObject, 0); VisualElement Full(string css) { var e = Ui.Box(root, "full " + css); e.pickingMode = PickingMode.Ignore; return e; }
+            haze = Full("haze"); scope = Full("scope"); Ui.Box(scope, "scope-side"); VisualElement mid = Ui.Box(scope, "scope-mid"); Ui.Box(mid, "scope-side"); Ui.Box(mid, "scope-glass"); Ui.Box(mid, "scope-side"); Ui.Box(scope, "scope-side"); edge = Full("edge");
+            play = Full("");
+            for (int k = 0; k < hits.Length; k++) { hits[k].at = -99f; hits[k].mark = Ui.Box(play, "hurt"); hits[k].mark.style.opacity = 0f; }
+            VisualElement aim = Ui.Box(play, "aim"); dot = Ui.Box(aim, "aim-dot"); for (int k = 0; k < 4; k++) cross[k] = Ui.Box(aim, k < 2 ? "aim-line flat" : "aim-line tall");
+            compass = new Compass(play);
+            goal = Ui.Box(play, "goal"); Ui.Text(goal, "목표", "goal-title"); goalText = Ui.Text(goal, "", "goal-text");
+            prompt = Ui.Box(play, "prompt strip"); promptKey = Ui.Text(prompt, "", "key"); promptText = Ui.Text(prompt, "", "prompt-text");
+            health = Ui.Box(play, "health"); healthText = Ui.Text(health, "", "health-text"); healthFill = Ui.Bar(health);
+            VisualElement corner = Ui.Box(play, "ammo"); ammo = Ui.Box(corner, "col"); gunName = Ui.Text(ammo, "", "ammo-name"); VisualElement row = Ui.Box(ammo, "row end ammo-row"); rounds = Ui.Text(row, "", "ammo-now"); spare = Ui.Text(row, "", "ammo-spare"); toss = Ui.Box(corner, "row end"); tossText = Ui.Text(toss, "", "ammo-name");
+            drive = Ui.Box(play, "drive"); speed = Ui.Text(drive, "", "drive-speed"); driveKeys = Ui.Text(drive, "", "drive-keys");
+            dark = Full("dark");
+            VisualElement side = Ui.Box(Layer("Notes", 40), "notes"); for (int k = 0; k < notes.Length; k++) { var n = new Note { box = Ui.Box(side, "note strip") }; n.label = Ui.Text(n.box, ""); n.box.style.opacity = 0f; Ui.Show(n.box, false); notes[k] = n; } Ignore(side);
+            talk = Ui.Box(Layer("Talk", 28), "talk"); subtitle = Ui.Box(talk, "subtitle strip"); who = Ui.Text(subtitle, "", "subtitle-name"); words = Ui.Text(subtitle, "", "subtitle-text"); Ui.Show(subtitle, false); Ignore(talk);
+            foreach (VisualElement e in new[] { ammo, toss, health, goal, prompt, drive, edge, scope, haze, dark }) e.style.opacity = 0f; Ignore(root); Ui.Show(play, false);
+        }
+        /// <summary>창 위에 뜨는 층. UIDocument 밑에 두면 그 안에 끼워져 순서가 섞이므로 따로 둔다.</summary>
+        private static VisualElement Layer(string name, int order) { var go = new GameObject(name); DontDestroyOnLoad(go); return Ui.Root(go, order); }
+        private static void Ignore(VisualElement e) { e.pickingMode = PickingMode.Ignore; foreach (VisualElement c in e.Children()) Ignore(c); } // HUD는 마우스를 막지 않는다
+
+        // ---------- 프레임마다 ----------
+        private void LateUpdate()
+        {
+            float now = Time.time, real = Time.unscaledTime, dt = Time.unscaledDeltaTime; if (!GameMenu.Open) { talkClock += dt; Talk(talkClock); } Notes(real, dt);
+            if (player == null && real >= nextLook) { nextLook = real + 0.5f; FindPlayer(); }
+            bool on = player != null && eye != null && !Hidden && !UiFocus.Busy; if (on != shown) { shown = on; Ui.Show(play, on); }
+            if (player == null || eye == null) { Fade(edge, ref flashShown, 0f); Fade(dark, ref darkShown, 0f); Fade(scope, ref scopeShown, 0f); Fade(haze, ref hazeShown, 0f); return; }
+            Body(now, dt, on); if (!on) { Fade(scope, ref scopeShown, 0f); return; }
+            VehicleController ride = PlayerState.Riding; if (ride != car) { car = ride; driveAt = now; speedKey = -1; WriteKeys(); }
+            compass.Turn(eye.position, eye.eulerAngles.y); Weapon(real, dt); Hands(real, dt); Driving(now, dt); Ease(goal, ref goalShow, real - goalAt < GoalSeconds, dt);
+        }
+        private bool shown;
+
+        private void FindPlayer()
+        {
+            player = FindFirstObjectByType<FirstPersonController>(); if (player == null) return; arsenal = player.GetComponent<WeaponArsenal>(); hands = player.GetComponent<Interactor>(); cam = player.GetComponentInChildren<Camera>(); eye = cam != null ? cam.transform : null; lastHealth = -1f;
+        }
+
+        private static void Fade(VisualElement e, ref float was, float to) { if (Mathf.Abs(to - was) < 0.004f && (to > 0f || was == 0f)) return; was = to; e.style.opacity = to; }
+        private static void Ease(VisualElement e, ref float t, bool on, float dt) { float to = on ? 1f : 0f; if (t == to) return; t = Mathf.MoveTowards(t, to, dt * (on ? 7f : 2.5f)); e.style.opacity = t; }
+
+        private void Body(float now, float dt, bool on)
+        {
+            PlayerHealth p = PlayerHealth.I; if (p == null) { Fade(edge, ref flashShown, 0f); Fade(dark, ref darkShown, 0f); return; }
+            if (lastHealth < 0f) lastHealth = p.Health; if (p.Health < lastHealth) { flash = Mathf.Clamp01(flash + 0.25f + (lastHealth - p.Health) / p.maxHealth); healthAt = now; } else if (p.Health < p.maxHealth) healthAt = now; lastHealth = p.Health; flash = Mathf.MoveTowards(flash, 0f, Time.deltaTime * 1.6f);
+            if (p.Dead != dead) { dead = p.Dead; diedAt = now; if (!dead) { flash = 0f; for (int k = 0; k < hits.Length; k++) hits[k].at = -99f; } }
+            float low = 1f - p.Health / p.maxHealth; Fade(edge, ref flashShown, Hidden ? 0f : Mathf.Clamp01(flash * 0.8f + Mathf.InverseLerp(0.45f, 1f, low) * (0.65f + 0.2f * Mathf.Sin(now * 5f)))); Fade(dark, ref darkShown, dead ? Mathf.Clamp01((now - diedAt) / (p.respawnSeconds * 0.7f)) : 0f);
+            if (!on) return; int v = Mathf.CeilToInt(p.Health); if (v != healthKey) { healthKey = v; healthText.text = v.ToString(); Ui.Fill(healthFill, 1f - low); health.EnableInClassList("low", low > 0.65f); }
+            Ease(health, ref healthShow, !dead && now - healthAt < HealthSeconds, dt); Vector3 ahead = eye.forward; ahead.y = 0f;
+            for (int k = 0; k < hits.Length; k++)
+            {
+                ref Hit h = ref hits[k]; if (h.power <= 0f) continue; float t = (now - h.at) / HurtSeconds; if (dead || t >= 1f) { h.power = 0f; h.mark.style.opacity = 0f; continue; }
+                Vector3 to = h.from - eye.position; to.y = 0f; h.mark.style.rotate = new Rotate(Vector3.SignedAngle(ahead, to, Vector3.up)); h.mark.style.opacity = h.power * (1f - t);
+            }
+        }
+
+        private void Weapon(float real, float dt)
+        {
+            Gun g = car == null && arsenal != null && arsenal.isActiveAndEnabled ? arsenal.Current : null; float aiming = g != null ? arsenal.View.Aiming : 0f, sight = g != null ? arsenal.View.Scope : 0f;
+            float fog = AreaZones.I != null ? AreaZones.I.Density(eye.position) * 0.9f : 0f; Fade(haze, ref hazeShown, fog); Fade(scope, ref scopeShown, sight);
+            float open = g != null && sight <= 0f ? 1f - Mathf.Clamp01(aiming / 0.6f) : 0f; if (open != crossShown) { crossShown = open; for (int k = 0; k < 4; k++) cross[k].style.opacity = open * 0.8f; }
+            dot.style.opacity = car != null || dead || sight > 0f || aiming > 0.3f ? 0f : target != null ? 1f : g != null ? 0f : 0.55f;
+            if (open > 0f)
+            {
+                float gap = Mathf.Round(Mathf.Tan((g.Spread(aiming) + g.data.pelletSpread) * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * 540f + 4f); // 540 = 판 높이의 절반
+                if (gap != gapShown) { gapShown = gap; cross[0].style.translate = new Translate(-gap - 9f, 0f); cross[1].style.translate = new Translate(gap, 0f); cross[2].style.translate = new Translate(0f, -gap - 9f); cross[3].style.translate = new Translate(0f, gap); }
+            }
+            if (g != null)
+            {
+                int left = arsenal.Ammo(g.data.ammo), key = g.Rounds * 100000 + left * 2 + (g.Reloading ? 1 : 0); bool few = g.Rounds <= Mathf.Max(1, g.data.magazine / 5);
+                if (key != ammoKey || g.data != gunShown) { if (g.data != gunShown) { gunShown = g.data; gunName.text = g.data.displayName; tossAt = real; } ammoKey = key; ammoAt = real; rounds.text = g.Rounds.ToString(); spare.text = g.Reloading ? $"/ {left}  장전 중" : $"/ {left}"; rounds.EnableInClassList("low", few); }
+                if (few || g.Reloading || aiming > 0.5f) ammoAt = real;
+            }
+            Ease(ammo, ref ammoShow, g != null && real - ammoAt < AmmoSeconds, dt); if (arsenal == null || arsenal.Grenade == null) return;
+            int t = arsenal.GrenadeIndex * 1000 + arsenal.GrenadeCount; if (t != tossKey) { tossKey = t; tossAt = real; tossText.text = $"{arsenal.Grenade.displayName} ×{arsenal.GrenadeCount}   [{GameInput.Label("Grenade")}] 던지기  [{GameInput.Label("GrenadeKind")}] 종류"; }
+            Ease(toss, ref tossShow, car == null && real - tossAt < AmmoSeconds, dt);
+        }
+
+        private void Hands(float real, float dt)
+        {
+            IInteractable at = hands != null && hands.isActiveAndEnabled && !dead ? hands.Current : null; if (at is Object o && o == null) at = null;
+            if (at != null && (at != target || real >= nextPrompt)) // 안내 글은 만들 때마다 새 문자열이라 띄엄띄엄 읽는다
+            {
+                nextPrompt = real + 0.15f; string text = at.Prompt; if (text != promptWas) { promptWas = text; promptText.text = text; promptKey.text = GameInput.Label("Interact"); }
+                bool can = at.CanInteract; if (can != usable) { usable = can; prompt.EnableInClassList("off", !can); }
+            }
+            if (at != target) { target = at; dot.EnableInClassList("on", at != null); } Ease(prompt, ref promptShow, at != null, dt);
+        }
+
+        private void Driving(float now, float dt)
+        {
+            Ease(drive, ref driveShow, car != null, dt); if (car == null) return;
+            int v = Mathf.RoundToInt(Mathf.Abs(car.Speed) * 3.6f); if (v != speedKey) { speedKey = v; speed.text = $"{v} km/h"; } bool help = now - driveAt < DriveHelp; if (help != helping) { helping = help; Ui.Show(driveKeys, help); }
+        }
+        private bool helping = true;
+
+        private void WriteKeys()
+        {
+            if (car == null) return; string L(string id) => GameInput.Label(id);
+            driveKeys.text = $"{car.displayName}\n{(GameInput.Pad ? "왼쪽 스틱" : $"{L("Forward")}/{L("Back")} 앞뒤 · {L("Left")}/{L("Right")} 돌기")} · {L("Crab")} 옆걸음 · {L("Brake")} 멈추기 · {L("Lamp")} 전조등 · {L("Ramp")} 램프{(car.arms.Length > 0 ? $" · {L("Arms")} 작업 팔" : "")} · {L("Interact")} 내리기";
+        }
+
+        // ---------- 자막과 알림 ----------
+        private int size = -1; private float talkClock; // 메뉴를 열면 자막도 멎는다
+        private void Talk(float real)
+        {
+            int want = GameSettings.Now.subtitle; if (want != size) { size = want; for (int k = 1; k <= 3; k++) words.EnableInClassList("size-" + k, k == want); }
+            if (lineUntil > 0f && real < lineUntil) return; if (lines.Count == 0) { if (lineUntil >= 0f) { lineUntil = -1f; Ui.Show(subtitle, false); } return; }
+            Line l = lines.Dequeue(); lineUntil = real + l.seconds; who.text = l.name ?? ""; Ui.Show(who, !string.IsNullOrEmpty(l.name)); words.text = l.text; Ui.Show(subtitle, want > 0);
+        }
+
+        private void AddNote(string text, bool warn, float seconds)
+        {
+            Note n = null; foreach (Note x in notes) if (x.until > 0f && x.text == text) n = x; if (n != null) n.times++;
+            else { n = notes[0]; foreach (Note x in notes) if (x.until < n.until) n = x; n.times = 1; n.text = text; n.box.style.opacity = 0f; n.box.BringToFront(); }
+            n.until = Time.unscaledTime + seconds; n.label.text = n.times > 1 ? $"{text} ×{n.times}" : text; n.box.EnableInClassList("warn", warn); Ui.Show(n.box, true);
+        }
+        private void Notes(float real, float dt)
+        {
+            foreach (Note n in notes) { if (n.until <= 0f) continue; float left = n.until - real; if (left <= 0f) { n.until = 0f; Ui.Show(n.box, false); } else n.box.style.opacity = Mathf.Clamp01(left * 2f); }
+        }
+    }
+}

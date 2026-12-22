@@ -15,7 +15,7 @@ namespace RPG.World
         public string Prompt => kind switch
         {
             Kind.Door => ship.DoorMoving ? "하강 램프: 움직이는 중" : ship.WantOpen ? "하강 램프: 올리기" : "하강 램프: 내리기",
-            Kind.Deploy => ship.DeployStarted ? "전개형 거주 모듈: 분리됨" : "비상 정착 프로토콜: 개시",
+            Kind.Deploy => ship.hab != null && ship.hab.Waiting ? "전개형 거주 모듈: 착륙 자리를 비워야 내려앉는다" : ship.DeployStarted ? "전개형 거주 모듈: 분리됨" : "비상 정착 프로토콜: 개시",
             Kind.Test => ship.rig.Testing ? "외부 장비: 점검 중" : "외부 장비 점검: 시작",
             Kind.Lift => lift.Moving ? "승강기: 움직이는 중" : lift.AtTop ? "승강기: 내려가기" : "승강기: 함교로 올라가기",
             Kind.SideHatch => hatch.PadPrompt,

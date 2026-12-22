@@ -1,0 +1,38 @@
+{
+  "speakers": [
+    { "id": "ship", "name": "함선 AI" },
+    { "id": "colony", "name": "개척단 교신" },
+    { "id": "panel", "name": "계기판" },
+    { "id": "crew", "name": "승무원 기록" }
+  ],
+  "talks": [
+    { "id": "opening.wake", "source": "STY-0005", "lines": [
+      { "who": "ship", "text": "선체 손상 경보. 주 추진기 출력 없음. 궤도 복귀 불가.", "sound": "ship_wake_1" },
+      { "who": "ship", "text": "장거리 통신 어레이 손상. 개척단 신호 미확인.", "sound": "ship_wake_2" },
+      { "who": "ship", "text": "생명 유지 장치 정상. 탑승자 의식 회복 확인.", "sound": "ship_wake_3" } ] },
+    { "id": "opening.drive", "source": "STY-0005 피해 내용, 문장은 Claude 제안", "when": ["console.drive"], "lines": [
+      { "who": "panel", "text": "주 추진기: 출력 없음. 이륙 불가." } ] },
+    { "id": "opening.comms", "source": "STY-0005 피해 내용, 문장은 Claude 제안", "when": ["console.comms"], "lines": [
+      { "who": "panel", "text": "장거리 통신 어레이: 손상. 수신 신호 없음." } ] },
+    { "id": "opening.life", "source": "STY-0005 피해 내용, 문장은 Claude 제안", "when": ["console.life"], "lines": [
+      { "who": "panel", "text": "생명 유지 장치: 정상." } ] },
+    { "id": "opening.protocol", "source": "STY-0005", "when": ["opening.inspect|hab.deploying"], "lines": [
+      { "who": "ship", "text": "수리 완료 시점 산출 불가. 비상 정착 프로토콜을 개시합니다. 전개형 거주 모듈 분리를 시작합니다.", "sound": "ship_protocol" } ] },
+    { "id": "opening.settled", "source": "STY-0005", "when": ["hab.landed"], "lines": [
+      { "who": "ship", "text": "모듈 착지 확인. 고정 앵커 전개 완료. 임시 정착지가 활성화되었습니다.", "sound": "ship_settled" } ] }
+  ],
+  "quests": [
+    { "id": "opening", "title": "불시착", "source": "STY-0005", "start": ["opening.awake"], "first": ["panels"], "steps": [
+      { "id": "panels", "text": "계기판의 경고를 확인한다", "hint": "함교 조종대의 화면을 하나씩 바라본다.", "mark": "console.comms",
+        "done": ["console.drive|ship.left|hab.deploying", "console.comms|ship.left|hab.deploying", "console.life|ship.left|hab.deploying"], "next": ["outside"] },
+      { "id": "outside", "text": "문을 열고 밖으로 나간다", "hint": "승강기로 내려간다. 격납고의 하강 램프나 위층의 옆 에어록으로 나갈 수 있다.",
+        "done": ["ship.left"], "next": ["look"] },
+      { "id": "look", "text": "주위를 둘러본다", "hint": "", "mark": "wasteland.seen",
+        "done": ["wasteland.seen|+ship.entered"], "next": ["inspect"] },
+      { "id": "inspect", "text": "함교로 돌아가 우주선을 점검한다", "hint": "함교 조종대에서 외부 장비 점검을 시작한다.", "mark": "console.life",
+        "done": ["ship.tested|hab.deploying"], "next": ["settle"] },
+      { "id": "settle", "text": "거주 모듈이 자리 잡기를 기다린다", "hint": "모듈은 우주선 옆 평지에 내려앉는다.",
+        "done": ["said.opening.settled"] }
+    ] }
+  ]
+}

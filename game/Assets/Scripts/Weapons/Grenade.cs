@@ -22,7 +22,7 @@ namespace RPG.Weapons
         private float born, fireAt, nextLook, doneAt, nextTrail;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Reset() => pool.Clear();
+        private static void ClearStatics() => pool.Clear();
 
         public static Grenade Launch(GrenadeData data, Vector3 at, Quaternion rotation, Vector3 velocity, GameObject source, Collider ignore)
         {
@@ -49,7 +49,7 @@ namespace RPG.Weapons
             else if (data.fuse == Fuse.Impact && v.sqrMagnitude > 1f) body.MoveRotation(Quaternion.LookRotation(v));
             if (data.fuse != Fuse.Impact) return;
             float step = v.magnitude * Time.fixedDeltaTime * 1.1f; // 빠른 탄이 얇은 과녁을 뚫고 지나가지 않게 다음 걸음을 미리 본다
-            if (step > 0.01f && Physics.Raycast(body.position, v, out RaycastHit hit, step, ~0, QueryTriggerInteraction.Ignore) && hit.collider != shape && hit.collider != ignored) Explode(hit.point + hit.normal * 0.05f);
+            if (step > 0.01f && Area.Ray(body.position, v, out RaycastHit hit, step, source) && hit.collider != shape && hit.collider != ignored) Explode(hit.point + hit.normal * 0.05f);
         }
 
         private void OnCollisionEnter(Collision c)

@@ -40,6 +40,8 @@ namespace RPG.World
         public float DoorPhase { get; private set; }
         public bool Moving { get; private set; }
         public bool WantOpen => wantOpen;
+        /// <summary>내릴 자리에 사람이나 차가 있어 그 위에 떠서 기다린다.</summary>
+        public bool Waiting { get; private set; }
 
         /// <summary>부품의 접힌 위치(에디터에서 조립할 때 저장한다).</summary>
         public void CaptureHome() { homeExt0 = ext0.localPosition; homeExt1 = ext1.localPosition; homeAnchors = System.Array.ConvertAll(anchors, a => a.localPosition); }
@@ -70,7 +72,8 @@ namespace RPG.World
             float a = AnchorPhase, r = RampPhase, d = DoorPhase;
             if (State == Stage.Flying)
             {
-                flight += dt;
+                Waiting = flight >= TTravel && flight < TLand && ShipController.Someone(landPosition + landRotation * new Vector3(0f, 1.4f, -0.2f), new Vector3(3.4f, 1.2f, 5.9f), landRotation);
+                if (!Waiting) flight += dt;
                 Vector3 up = Vector3.up, p1 = dockPosition + up * Lift, p3 = landPosition;
                 Vector3 p2 = new Vector3(p3.x, Mathf.Max(p1.y, p3.y + 9f), p3.z);
                 Vector3 pos; Quaternion rot;

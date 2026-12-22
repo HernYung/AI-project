@@ -77,7 +77,7 @@ namespace RPG.EditorTools
             foreach (var w in Weapons) Try(w.id, $"{Arms}/{w.id}/{w.id}.fbx", () => BuildWeapon(w.id, w.name, w.set));
             Try("grenades", $"{Arms}/grenades/grenades.fbx", () => BuildGrenades(missing, failed));
             Try("arms_fp", $"{Gear}/hands/arms_fp/arms_fp.fbx", BuildArms);
-            AssetDatabase.SaveAssets();
+            AssetDatabase.SaveAssets(); HandGripBaker.Bake(); // 만든 총마다 손이 닿는 자리를 다시 굽는다
             Debug.Log($"[Weapon] 만든 것 {made.Count}: {string.Join(", ", made)}\n[Weapon] 모델이 없어 건너뜀 {missing.Count}: {string.Join(", ", missing)}\n[Weapon] 실패 {failed.Count}: {string.Join(", ", failed)}");
 
             void Try(string id, string fbx, Action act)
@@ -233,7 +233,7 @@ namespace RPG.EditorTools
                     s.upperOffset = Quaternion.Inverse(Quaternion.LookRotation(e - a, Vector3.ProjectOnPlane(e - a, h - a))) * s.upper.rotation; s.lowerOffset = Quaternion.Inverse(Quaternion.LookRotation(h - e, thumb)) * s.lower.rotation; s.thumb = Quaternion.Inverse(s.hand.rotation) * thumb; return s;
                 }
                 ArmsRig.Grip Hold(string pose, string sd, string mark) { Strike(pose); Transform h = by["Hand" + sd]; return new ArmsRig.Grip { hand = back * h.rotation, wrist = back * (h.position - by[mark].position), fingers = Fingers(sd).Select(t => t.localRotation).ToArray() }; }
-                var rig = root.AddComponent<ArmsRig>(); rig.right = Limb("_R"); rig.pistol = Hold("GripPistol", "_R", "P_Weapon_R"); rig.rifle = Hold("GripRifleR", "_R", "P_Weapon_R"); rig.support = Hold("GripRifleL", "_L", "P_Support_L"); rig.left = Limb("_L");
+                var rig = root.AddComponent<ArmsRig>(); rig.right = Limb("_R"); rig.pistol = Hold("GripPistol", "_R", "P_Weapon_R"); rig.rifle = Hold("GripRifleR", "_R", "P_Weapon_R"); rig.support = Hold("GripRifleL", "_L", "P_Support_L"); rig.left = Limb("_L"); HandGripBaker.Shapes(rig, Strike);
                 if (rig.right.upperLength + rig.right.lowerLength < .3f || rig.right.upperLength + rig.right.lowerLength > .9f) throw new InvalidOperationException($"팔 길이가 {rig.right.upperLength + rig.right.lowerLength:F2}m다. 가져온 크기를 확인한다");
                 Paint(inst, dir, "arms_fp"); inst.transform.SetParent(root.transform, true); foreach (var s in inst.GetComponentsInChildren<SkinnedMeshRenderer>()) { s.updateWhenOffscreen = true; s.shadowCastingMode = ShadowCastingMode.Off; }
                 PrefabUtility.SaveAsPrefabAsset(root, ArmsPrefab); Debug.Log($"[Weapon] 팔: 길이 {rig.right.upperLength + rig.right.lowerLength:F2}m, 손가락 뼈 {rig.right.fingers.Length}, 손목 자리 {rig.rifle.wrist:F3}");

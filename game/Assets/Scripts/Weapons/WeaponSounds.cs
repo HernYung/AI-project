@@ -12,6 +12,6 @@ namespace RPG.Weapons
         public static void Play(SoundCue cue, Vector3 at, float loudness = 1f, ScriptableObject from = null) => Played?.Invoke(cue, at, loudness, from);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Reset() => Played = null;
+        private static void ClearStatics() => Played = null;
     }
 }

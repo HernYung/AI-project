@@ -20,6 +20,7 @@ namespace RPG.World
         public const float ExtTravel = 3.75f, DoorSeconds = 5f, InteriorDistance = 160f;
 
         private bool wantOpen;
+        private static readonly Collider[] hits = new Collider[64];
         public float DoorPhase { get; private set; }
         public bool DoorMoving { get; private set; }
         public bool WantOpen => wantOpen;
@@ -45,10 +46,24 @@ namespace RPG.World
         {
             float d = Mathf.MoveTowards(DoorPhase, wantOpen ? 1f : 0f, dt / DoorSeconds);
             DoorMoving = d != DoorPhase;
-            if (DoorMoving) SetPose(d);
+            if (DoorMoving && !(d > DoorPhase && UnderRamp())) SetPose(d); // 내려가는 램프 밑에 누가 있으면 비킬 때까지 멈춘다
             if (!driveAll) return;
             if (hab != null && hab.State != HabModule.Stage.Docked) hab.Tick(dt);
             if (rig != null) rig.Tick(dt);
+        }
+
+        private bool UnderRamp()
+        {
+            float length = 8.4f + ExtTravel * Ease(0.65f, 1f, DoorPhase);
+            return Someone(ramp.TransformPoint(new Vector3(0f, -0.6f, length * 0.5f + 0.2f)), new Vector3(2f, 0.42f, length * 0.5f), ramp.rotation);
+        }
+
+        /// <summary>상자 안에 사람이나 차가 있는가. 무거운 것이 내려올 자리를 볼 때 쓴다.</summary>
+        internal static bool Someone(Vector3 center, Vector3 half, Quaternion turn)
+        {
+            int n = Physics.OverlapBoxNonAlloc(center, half, hits, turn, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++) if (hits[i] is CharacterController || hits[i].attachedRigidbody != null && hits[i].attachedRigidbody.TryGetComponent(out VehicleController _)) return true;
+            return false;
         }
 
         private static float Ease(float a, float b, float t) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, t));

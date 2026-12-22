@@ -6,6 +6,7 @@ namespace RPG.Creatures
     /// <summary>생물의 공격: 고르기, 예비 동작, 맞는 순간, 쉬는 시간. Creature가 공격 상태일 때 프레임마다 Tick을 부른다. 할당하지 않는다.</summary>
     public sealed class CreatureAttacker
     {
+        private const float WallPower = 5f;
         private readonly Creature self;
         private readonly CreatureData d;
         private readonly float[] ready;
@@ -14,11 +15,14 @@ namespace RPG.Creatures
         private float clock, length, nextAny, closeAt;
         private bool struck, loosed;
         private Vector3 rush;
+        private Collider wall;
 
         /// <summary>가까이 가야 하는 공격의 닿는 거리. 없으면 가장 먼 공격의 거리.</summary>
         public float Reach { get; }
         /// <summary>몸으로 덤비는 공격이 있는가(없으면 거리를 두고 쏘기만 한다).</summary>
         public bool Close { get; }
+        /// <summary>멀리서 다치게 할 수 있는가.</summary>
+        public bool Far { get; }
         public bool Bursts => burst >= 0;
         public bool Diving => index >= 0 && loosed && d.flies && d.attacks[index].kind == AttackKind.Charge;
 
@@ -27,7 +31,7 @@ namespace RPG.Creatures
             self = c; d = c.data; ready = new float[d.attacks.Length]; float near = float.PositiveInfinity, far = 1f;
             for (int i = 0; i < d.attacks.Length; i++)
             {
-                CreatureAttack a = d.attacks[i]; if (a.kind == AttackKind.Burst) burst = i; if (a.kind != AttackKind.Call) far = Mathf.Max(far, a.range); if (a.Ranged) continue;
+                CreatureAttack a = d.attacks[i]; if (a.kind == AttackKind.Burst) burst = i; if (a.kind == AttackKind.Shoot || a.kind == AttackKind.Spit) Far = true; if (a.kind != AttackKind.Call) far = Mathf.Max(far, a.range); if (a.Ranged) continue;
                 Close = true; if (a.minRange <= 0f) near = Mathf.Min(near, a.range);
             }
             Reach = near < float.PositiveInfinity ? near : far;
@@ -36,8 +40,8 @@ namespace RPG.Creatures
         /// <summary>지금 할 수 있는 공격을 하나 골라 시작한다. mayClose = 몸으로 덤벼도 되는 차례.</summary>
         public bool TryStart(float now, float gap, bool seen, bool mayClose = true)
         {
-            PlayerHealth p = PlayerHealth.I; if (now < nextAny || p == null || !seen && gap > 1.5f) return false;
-            Vector3 to = p.transform.position - self.transform.position; to.y = 0f; float off = to.sqrMagnitude > 0.04f ? Vector3.Angle(self.Mover.Heading, to) : 0f, score = 0f; int best = -1;
+            ICreatureTarget p = self.Target; if (now < nextAny || p == null || !seen && gap > 1.5f) return false;
+            Vector3 to = p.Feet - self.transform.position; to.y = 0f; float off = to.sqrMagnitude > 0.04f ? Vector3.Angle(self.Mover.Heading, to) : 0f, score = 0f; int best = -1;
             for (int i = 0; i < ready.Length; i++)
             {
                 CreatureAttack a = d.attacks[i]; if (now < ready[i] || gap < a.minRange || gap > a.range || a.clip == CreatureClip.Emerge || !a.Ranged && !mayClose || !seen && a.kind != AttackKind.Melee) continue;
@@ -52,8 +56,22 @@ namespace RPG.Creatures
 
         private void Begin(int i)
         {
-            index = i; fired = 0; clock = closeAt = 0f; struck = loosed = false; CreatureAttack a = d.attacks[i]; float hit = d.HitTime(a); length = Mathf.Max(self.body.Play(a.clip), hit + 0.25f);
+            index = i; wall = null; fired = 0; clock = closeAt = 0f; struck = loosed = false; CreatureAttack a = d.attacks[i]; float hit = d.HitTime(a); length = Mathf.Max(self.body.Play(a.clip), hit + 0.25f);
             if (a.kind == AttackKind.Shoot || a.kind == AttackKind.Spit) length = Mathf.Max(length, hit + (a.shots - 1) * a.interval + 0.3f); self.AttackBegun();
+            if (a.kind == AttackKind.Shoot && d.covers && WeaponFx.I != null) { WeaponFx.I.Flash(self.body.Muzzle, 0.35f, hit, CreatureShots.Tint(a.type)); WeaponFx.I.Glow(self.body.Muzzle, 4f, 2f, hit, CreatureShots.Tint(a.type)); } // 쏘기 전에 총구가 밝아진다
+        }
+
+        /// <summary>길을 막은 벽을 가장 센 근접 공격으로 부순다.</summary>
+        public bool Breach(Collider c, float now)
+        {
+            if (now < nextAny) return false; int best = -1; for (int i = 0; i < ready.Length; i++) if (d.attacks[i].kind == AttackKind.Melee && d.attacks[i].clip != CreatureClip.Emerge && (best < 0 || d.attacks[i].damage > d.attacks[best].damage)) best = i;
+            if (best < 0) return false; Begin(best); wall = c; return true;
+        }
+
+        private void Smash(Collider c, float damage)
+        {
+            IDamageable t = c.GetComponentInParent<IDamageable>(); if (t == null) return; Vector3 at = c.ClosestPoint(self.body.Chest), dir = self.Mover.Heading; t.TakeDamage(new DamageInfo { amount = damage, type = DamageType.Blast, point = at, direction = dir, source = self.gameObject });
+            CreaturePaths.Touch(at, 4f); if (WeaponFx.I != null) for (int i = 0; i < 6; i++) WeaponFx.I.Puff(at, Random.onUnitSphere * 1.5f - dir, 1f, 1.2f, WeaponFx.Dust);
         }
 
         /// <summary>하던 공격을 그만두고 쉬는 시간에 들어간다.</summary>
@@ -63,13 +81,14 @@ namespace RPG.Creatures
         }
         private void End() { Cancel(); self.AttackDone(); }
 
-        public void Tick(float dt, PlayerHealth p)
+        public void Tick(float dt, ICreatureTarget p)
         {
             if (index < 0) { self.AttackDone(); return; }
-            CreatureAttack a = d.attacks[index]; clock += dt; float hit = d.HitTime(a); bool live = p != null && !p.Dead; Vector3 at = self.transform.position, to = live ? p.transform.position - at : self.Mover.Heading; float gap = live ? self.Mover.Gap(p.transform.position) : float.PositiveInfinity;
+            CreatureAttack a = d.attacks[index]; clock += dt; float hit = d.HitTime(a); bool live = p != null && !p.Dead; Vector3 at = self.transform.position, to = live ? p.Feet - at : self.Mover.Heading; float gap = live ? self.Mover.Gap(p) : float.PositiveInfinity;
             switch (a.kind)
             {
                 case AttackKind.Melee: // 때리기 전까지 한 발 다가선다
+                    if (wall != null) { self.Stay(dt, self.Mover.Heading); if (!struck && clock >= hit) { struck = true; Smash(wall, a.damage * WallPower); } break; }
                     if (!struck && gap > a.range * 0.4f && gap < a.range * 1.5f && a.clip != CreatureClip.Emerge) self.Travel(dt, at + to, d.walkSpeed, false, 0.1f); else self.Stay(dt, struck ? Vector3.zero : to);
                     if (live && a.clip == CreatureClip.Emerge && gap < 1f) { Vector3 off = new Vector3(to.x, 0f, to.z); p.Push((off.sqrMagnitude > 0.01f ? off.normalized : self.Mover.Heading) * (30f * dt)); } // 솟는 동안 옆으로 밀어낸다
                     if (!struck && clock >= hit) { struck = true; if (a.radius > 0f) Slam(a); else Strike(a, a.range + 0.5f, 75f); } break;
@@ -77,7 +96,7 @@ namespace RPG.Creatures
                 case AttackKind.Leap: Pounce(a, dt, hit, gap, to, live ? p.Velocity : Vector3.zero); return;
                 case AttackKind.Spit: case AttackKind.Shoot: self.Stay(dt, to); while (live && fired < a.shots && clock >= hit + fired * a.interval) { fired++; Loose(a, p); } break;
                 case AttackKind.Burst: self.Stay(dt, to); if (clock >= hit) { index = -1; self.Explode(); return; } break;
-                case AttackKind.Call: self.Stay(dt, to); if (!struck && clock >= hit) { struck = true; Call(a, live ? p.transform.position : at); } break;
+                case AttackKind.Call: self.Stay(dt, to); if (!struck && clock >= hit) { struck = true; Call(a, live ? p.Feet : at); } break;
             }
             if (clock >= length) End();
         }
@@ -102,8 +121,8 @@ namespace RPG.Creatures
             if (!loosed) { loosed = true; rush = to.sqrMagnitude > 0.01f ? to.normalized : self.Mover.Heading; self.body.Release(); }
             if (!struck && gap > 2f && clock < hit + 0.6f) rush = Vector3.RotateTowards(rush, to.normalized, 0.9f * dt, 0f); self.Travel(dt, self.transform.position + rush * 10f, a.speed, false, 0.1f, true);
             if (!struck && gap < 0.6f) { struck = Strike(a, 1f, 70f); if (struck) closeAt = clock + 0.5f; }
-            bool wall = self.Mover.Blocked && clock > hit + 0.4f; if (wall) self.Stagger(1.3f);
-            if (wall || struck && clock >= closeAt || clock > hit + (a.range + 6f) / Mathf.Max(1f, a.speed) + 0.4f) End();
+            bool stop = self.Mover.Blocked && clock > hit + 0.4f; if (stop && d.breaks && self.Mover.Wall != null && CreaturePaths.CanBreak(self.Mover.Wall)) Smash(self.Mover.Wall, a.damage * WallPower); else if (stop) self.Stagger(1.3f);
+            if (stop || struck && clock >= closeAt || clock > hit + (a.range + 6f) / Mathf.Max(1f, a.speed) + 0.4f) End();
         }
 
         /// <summary>급강하: 플레이어를 스치고 지나가 다시 떠오른다.</summary>
@@ -122,11 +141,11 @@ namespace RPG.Creatures
         /// <summary>닿는 거리와 각 안에 있고 사이에 벽이 없으면 때린다.</summary>
         private bool Strike(CreatureAttack a, float reach, float angle)
         {
-            PlayerHealth p = PlayerHealth.I; if (p == null || p.Dead) return false; float gap = self.Mover.Gap(p.transform.position); if (gap > reach) return false;
+            ICreatureTarget p = self.Target; if (p == null || p.Dead) return false; float gap = self.Mover.Gap(p); if (gap > reach) return false;
             Vector3 chest = self.body.Chest, to = p.Center - chest, flat = p.Center - self.transform.position; flat.y = 0f; if (!d.Rooted && gap > 0.3f && Vector3.Angle(self.Mover.Heading, flat) > angle) return false;
-            if (Physics.Linecast(chest, p.Center, out RaycastHit wall, CreatureWorld.Solid, QueryTriggerInteraction.Ignore) && wall.collider != p.Body && !wall.collider.transform.IsChildOf(self.transform)) return false;
+            if (Physics.Linecast(chest, p.Center, out RaycastHit wall, CreatureWorld.Solid, QueryTriggerInteraction.Ignore) && !wall.collider.transform.IsChildOf(p.Thing.transform) && !wall.collider.transform.IsChildOf(self.transform)) return false;
             to = to.sqrMagnitude > 0.01f ? to.normalized : self.Mover.Heading; p.TakeDamage(new DamageInfo { amount = a.damage, type = a.type, point = p.Center - to * 0.3f, direction = to, source = self.gameObject });
-            if (!p.Dead) StatusEffects.Apply(p, a.status, a.statusSeconds, a.statusPerSecond, self.gameObject); if (a.push > 0f && !p.Dead) p.Push((flat.sqrMagnitude > 0.01f ? flat.normalized : self.Mover.Heading) * a.push); return true;
+            if (!p.Dead) StatusEffects.Apply((Component)p, a.status, a.statusSeconds, a.statusPerSecond, self.gameObject); if (a.push > 0f && !p.Dead) p.Push((flat.sqrMagnitude > 0.01f ? flat.normalized : self.Mover.Heading) * a.push); return true;
         }
 
         /// <summary>땅을 내리쳐 둘레를 다치게 한다.</summary>
@@ -137,11 +156,11 @@ namespace RPG.Creatures
         }
 
         /// <summary>한 발. 움직이는 사람은 조금 앞을 겨눈다.</summary>
-        private void Loose(CreatureAttack a, PlayerHealth p)
+        private void Loose(CreatureAttack a, ICreatureTarget p)
         {
-            bool lob = a.kind == AttackKind.Spit; Vector3 from = self.body.Muzzle, aim = lob ? p.transform.position : p.Center + Vector3.up * 0.2f, lead = p.Velocity; lead.y = 0f; aim += lead * (Vector3.Distance(from, aim) / Mathf.Max(1f, a.speed) * 0.6f);
+            bool lob = a.kind == AttackKind.Spit; Vector3 from = self.body.Muzzle, aim = lob ? p.Feet : p.Center + Vector3.up * 0.2f, lead = p.Velocity; lead.y = 0f; aim += lead * (Vector3.Distance(from, aim) / Mathf.Max(1f, a.speed) * 0.6f);
             Vector3 v = lob ? CreatureShots.Lob(from, aim, a.speed) : (aim - from).normalized * a.speed; Vector2 off = Random.insideUnitCircle * a.spread;
-            CreatureShots.Fire(a, from, Quaternion.AngleAxis(off.x, Vector3.up) * Quaternion.AngleAxis(off.y, Vector3.Cross(Vector3.up, v).normalized) * v, self.gameObject);
+            CreatureShots.Fire(a, from, Quaternion.AngleAxis(off.x, Vector3.up) * Quaternion.AngleAxis(off.y, Vector3.Cross(Vector3.up, v).normalized) * v, self.gameObject, p as Creature);
         }
 
         private void Call(CreatureAttack a, Vector3 at)

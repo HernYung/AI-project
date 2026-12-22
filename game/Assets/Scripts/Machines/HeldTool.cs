@@ -1,0 +1,164 @@
+using System;
+using RPG.Creatures;
+using RPG.Interaction;
+using RPG.Weapons;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace RPG.Machines
+{
+    /// <summary>
+    /// 주워서 손에 드는 도구. 바라보고 E로 들면 WeaponArsenal이 무기를 넣고 1인칭 손에 붙인다. 왼쪽 클릭 쓰기, Q 내려놓기(무기를 고르면 내려놓고 그 무기를 든다).
+    /// Work가 있는 도구는 누르고 있는 동안 돌고, Use만 있으면 한 번씩 쓴다. 뿌리는 앞 +Z, 원점 = 손잡이. 손 모양은 Handholds가 있으면 그것을 쓴다.
+    /// </summary>
+    public class HeldTool : MonoBehaviour, IInteractable
+    {
+        public enum Kind { Other, Miner, Melee, Medic, Extinguisher, Lamp, Welder, Scanner, Binocular, Hacker }
+
+        public string title = "도구";
+        public Kind kind;
+        public PartMotion motion;
+        [Tooltip("일하는 끝")] public Transform tip;
+        public Light lamp;
+        public Collider[] solids = Array.Empty<Collider>();
+        public float reach = 2.6f, power = 20f;
+        [Tooltip("쓸 수 있는 횟수. 0이면 끝이 없다")] public int charges;
+        [Tooltip("내려놓을 때 바닥에서 원점까지")] public float rest = 0.1f;
+
+        /// <summary>광석에 드릴이 닿은 자리. 캐기 규칙은 아직 없고 여기에 붙는다.</summary>
+        public static event Action<Collider, Vector3> Mined;
+        /// <summary>소화기가 뿜은 자리와 반경. 불바다(AreaZones)가 여기에 붙으면 꺼진다.</summary>
+        public static event Action<Vector3, float> Doused;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearStatics() { Mined = null; Doused = null; InHand = null; }
+
+        public static HeldTool InHand { get; private set; }
+        public bool Held => InHand == this;
+        public bool Scripted { get; set; }
+        public bool ScriptUse { get; set; }
+        public int Left { get; private set; }
+        public int Uses { get; private set; }
+        public bool Lit => lamp != null && lamp.enabled;
+
+        private const float WorkEvery = 0.15f, HealAmount = 45f;
+        private Transform eye, home;
+        private WeaponArsenal arsenal;
+        private ViewModel view;
+        private CharacterController body;
+        private InputAction use, drop;
+        private float nextWork, hitAt;
+        private int back;
+        private bool working, due, ready;
+        private string sayTake;
+
+        private void Awake() { Left = charges; sayTake = title + ": 들기"; if (lamp != null) lamp.enabled = false; }
+
+        public string Prompt => sayTake;
+        public bool CanInteract => !Held;
+
+        public void Interact(Interactor interactor)
+        {
+            if (Held) return; Camera cam = interactor.GetComponentInChildren<Camera>(); if (cam == null) return; arsenal = interactor.GetComponent<WeaponArsenal>(); back = InHand != null ? InHand.back : arsenal != null ? arsenal.Index : -1; if (InHand != null) InHand.Drop();
+            InHand = this; home = transform.parent; eye = cam.transform; body = interactor.GetComponent<CharacterController>(); ready = leaving = false; foreach (Collider c in solids) c.enabled = false;
+            if (motion != null) { motion.Play("Idle", PartMotion.Base); motion.Play("Deploy", PartMotion.Hold); }
+            use = new InputAction("ToolUse", InputActionType.Button, "<Mouse>/leftButton"); use.AddBinding("<Gamepad>/rightTrigger"); drop = new InputAction("ToolDrop", InputActionType.Button, "<Keyboard>/q"); drop.AddBinding("<Gamepad>/buttonEast"); use.Enable(); drop.Enable();
+            if (arsenal == null) { transform.SetParent(eye, false); transform.SetLocalPositionAndRotation(new Vector3(0.16f, -0.2f, 0.4f), Quaternion.identity); return; }
+            view = arsenal.View; view.Beat += OnBeat; arsenal.EquipItem(gameObject); if (!Mounted) Show(false); // 무기를 다 넣으면 손에 붙는다. 그때까지 모습만 감춘다
+        }
+
+        /// <summary>발 앞 바닥에 내려놓고 무기를 다시 든다.</summary>
+        public void Drop() => PutDown(true);
+        private void PutDown(bool rearm)
+        {
+            if (!Held) return; if (zoomed) { zoomed = false; eye.GetComponent<Camera>().fieldOfView = wide; } Release(); working = due = false; if (motion != null) { motion.Stop(PartMotion.Base); motion.Stop(PartMotion.Action); }
+            Vector3 ahead = eye.forward; ahead.y = 0f; ahead = ahead.sqrMagnitude > 0.01f ? ahead.normalized : body != null ? body.transform.forward : Vector3.forward; Vector3 from = eye.position, at = from + ahead * 0.8f;
+            if (Physics.Raycast(from, ahead, out RaycastHit wall, 1f, CreatureWorld.Solid, QueryTriggerInteraction.Ignore)) at = from + ahead * Mathf.Max(0f, wall.distance - 0.3f);
+            if (CreatureWorld.Ground(at, 0f, 6f, out RaycastHit g)) at = g.point + Vector3.up * rest; transform.SetParent(home, true); transform.SetPositionAndRotation(at, Quaternion.LookRotation(Vector3.Cross(Vector3.up, ahead)));
+            if (!shown) Show(true); foreach (Collider c in solids) c.enabled = true; if (rearm && arsenal != null) { arsenal.EquipBare(); arsenal.Equip(back); } gameObject.SetActive(true);
+        }
+
+        /// <summary>다른 무기를 골랐다: WeaponArsenal이 도구를 내리고 고른 무기를 들 때(이 물체를 끈다)까지 기다렸다가 발 앞에 놓는다. 꺼져도 돌게 WeaponArsenal에 얹는다.</summary>
+        private System.Collections.IEnumerator GiveWay()
+        {
+            while (this != null && Held && arsenal.Index < 0) yield return null; if (this != null && Held) PutDown(false);
+        }
+
+        private bool Mounted => transform.parent == view.Mount;
+        private void Show(bool on) { foreach (Renderer r in GetComponentsInChildren<Renderer>()) r.enabled = on; shown = on; }
+
+        /// <summary>손에 붙기 전에 무기를 다시 골랐다: 줍지 않은 것으로 하고 놓인 자리에 그대로 둔다.</summary>
+        private void Cancel() { Release(); Show(true); foreach (Collider c in solids) c.enabled = true; if (motion != null) { motion.Stop(PartMotion.Base); motion.Stop(PartMotion.Hold); } }
+
+        private void Release() { InHand = null; use.Dispose(); drop.Dispose(); if (view != null) view.Beat -= OnBeat; }
+        private void OnDestroy() { if (!Held) return; Release(); if (arsenal != null) { arsenal.EquipBare(); arsenal.Equip(back); } }
+
+        /// <summary>휘두르는 도구는 손동작이 닿는 순간에 때린다.</summary>
+        private void OnBeat(string beat) { if (beat == "Hit" && kind == Kind.Melee) { due = true; hitAt = 0f; } }
+
+        // ---------- 쓰기 ----------
+        private void LateUpdate()
+        {
+            if (!Held) return; if (arsenal != null && !Mounted) { if (!arsenal.Switching || arsenal.Index >= 0 && arsenal.Index != back) Cancel(); return; }
+            if (!shown) Show(true); if (arsenal == null || !arsenal.Switching) ready = true; else if (ready) { if (!leaving) { leaving = true; working = due = false; view.StopAct(); arsenal.StartCoroutine(GiveWay()); } return; } bool live = ready && !Scripted && Cursor.lockState == CursorLockMode.Locked;
+            bool hold = Scripted ? ScriptUse && ready : live && use.IsPressed(), press = Scripted ? ScriptUse && ready && !working : live && use.WasPressedThisFrame();
+            bool steady = motion != null && motion.Has("Work") && kind != Kind.Lamp && kind != Kind.Medic && kind != Kind.Scanner && kind != Kind.Melee;
+            if (steady || kind == Kind.Extinguisher || kind == Kind.Miner || kind == Kind.Welder)
+            {
+                if (hold != working) { working = hold; if (motion != null) { if (hold) { if (!motion.Play("Work", PartMotion.Action)) motion.Play("Use", PartMotion.Action); } else motion.Stop(PartMotion.Action, 0.4f); } if (view != null) { if (hold) view.Act("Work"); else view.StopAct(); } }
+                if (working && motion != null && !motion.Playing(PartMotion.Action)) motion.Play("Use", PartMotion.Action); if (working && Time.time >= nextWork) { nextWork = Time.time + WorkEvery; Uses++; Act(WorkEvery); }
+            }
+            else
+            {
+                working = hold; bool busy = due || view != null && view.Acting != null || motion != null && motion.Busy(PartMotion.Action);
+                if (press && !busy && (charges == 0 || Left > 0)) { float length = motion != null ? motion.Length("Use") : 0f; if (length > 0f) motion.Play("Use", PartMotion.Action); bool swing = view != null && view.Act(kind == Kind.Medic ? "Inject" : kind == Kind.Melee ? "Primary" : "Press"); due = true; hitAt = Time.time + (swing && kind == Kind.Melee ? 1.5f : length > 0f ? length * 0.45f : 0.12f); }
+                if (due && Time.time >= hitAt) { due = false; Uses++; if (charges > 0) Left--; Act(1f); }
+            }
+            if (live && drop.WasPressedThisFrame()) Drop();
+        }
+
+        private void Act(float seconds)
+        {
+            WeaponFx fx = WeaponFx.I; Vector3 at = tip != null ? tip.position : transform.position, dir = eye.forward; float far = kind == Kind.Extinguisher ? 6f : reach; bool hit = Area.Ray(eye.position, dir, out RaycastHit h, far, body != null ? body.gameObject : null);
+            switch (kind)
+            {
+                case Kind.Miner:
+                    if (!hit) break; bool ore = Ore(h.collider); if (fx != null) { fx.Sparks(h.point, h.normal, ore ? 5 : 2, 4f, WeaponFx.Hot); fx.Puff(h.point, h.normal * 0.6f, 0.18f, 0.7f, WeaponFx.Dust); if (ore) fx.Flash(h.point, 0.15f, 0.05f, WeaponFx.Coil); }
+                    if (ore) Mined?.Invoke(h.collider, h.point); else Hurt(h, dir, power * seconds, DamageType.Pierce); break;
+                case Kind.Melee: if (!hit) break; if (fx != null) fx.Impact(h.point, h.normal, power); WeaponSounds.Play(SoundCue.Bounce, h.point, 0.15f); Hurt(h, dir, power, DamageType.Pierce); break;
+                case Kind.Medic: if (PlayerHealth.I != null) PlayerHealth.I.Heal(HealAmount); if (fx != null) fx.Puff(at, eye.up * 0.3f, 0.06f, 0.4f, WeaponFx.Screen); WeaponSounds.Play(SoundCue.Hiss, at, 0.05f); break;
+                case Kind.Extinguisher: Douse(at, dir, hit ? h.distance : far); break;
+                case Kind.Lamp: if (lamp != null) lamp.enabled = !lamp.enabled; WeaponSounds.Play(SoundCue.Bolt, at, 0.03f); break;
+                case Kind.Welder:
+                    if (!hit) break; if (fx != null) { fx.Flash(h.point, 0.2f, 0.06f, WeaponFx.Coil); fx.Sparks(h.point, h.normal, 4, 3.5f, WeaponFx.Hot); fx.Glow(h.point, 3f, 3f, 0.12f, WeaponFx.Coil); }
+                    Machine m = h.collider.GetComponentInParent<Machine>(); if (m != null) m.Repair(power * 3f * seconds); else Hurt(h, dir, power * seconds, DamageType.Fire); break;
+                case Kind.Binocular: { Camera cam = eye.GetComponent<Camera>(); zoomed = !zoomed; if (zoomed) wide = cam.fieldOfView; cam.fieldOfView = zoomed ? 14f : wide; break; }
+                case Kind.Hacker: // 앞의 기계를 켜고 끄거나 잠긴 문을 연다
+                    if (!hit) break; if (fx != null) fx.Flash(h.point, 0.15f, 0.1f, WeaponFx.Coil); Machine box = h.collider.GetComponentInParent<Machine>(); if (box != null) box.Use(); break;
+                case Kind.Scanner:
+                    if (fx != null) { fx.Flash(at, 0.12f, 0.12f, WeaponFx.Coil); var all = CreatureWorld.All; for (int i = 0; i < all.Count; i++) if (!all[i].Dead && (all[i].transform.position - eye.position).sqrMagnitude < 1600f) { fx.Flash(all[i].body.Chest, 0.8f, 1.2f, WeaponFx.Red); } }
+                    WeaponSounds.Play(SoundCue.MineArmed, at, 0.02f); break;
+            }
+        }
+
+        private void Hurt(in RaycastHit h, Vector3 dir, float amount, DamageType type) => h.collider.GetComponentInParent<IDamageable>()?.TakeDamage(new DamageInfo { amount = amount, type = type, point = h.point, direction = dir, source = body != null ? body.gameObject : gameObject });
+
+        /// <summary>광석 모형(Ore_로 시작하는 프리팹)인가.</summary>
+        private bool Ore(Collider c)
+        {
+            if (c == lastHit) return lastOre; lastHit = c; lastOre = false;
+            for (Transform t = c.transform; t != null && !lastOre; t = t.parent) lastOre = t.name.StartsWith("Ore_", StringComparison.Ordinal); return lastOre;
+        }
+        private float wide;
+        private bool zoomed, leaving, shown = true;
+        private Collider lastHit;
+        private bool lastOre;
+
+        /// <summary>앞의 불붙은 것을 끈다.</summary>
+        private void Douse(Vector3 at, Vector3 dir, float far)
+        {
+            if (WeaponFx.I != null) for (int i = 0; i < 3; i++) WeaponFx.I.Puff(at, (dir + UnityEngine.Random.insideUnitSphere * 0.12f) * UnityEngine.Random.Range(6f, 10f), 0.45f, 0.8f, WeaponFx.Screen);
+            Vector3 end = eye.position + dir * (far * 0.8f); Doused?.Invoke(end, 1.6f); var near = Area.Gather(end, 1.8f); for (int i = 0; i < near.Count; i++) if (near[i].body.TryGetComponent(out StatusEffects s) && s.Has(StatusKind.Burning)) s.Clear();
+            if (body != null && body.TryGetComponent(out StatusEffects mine) && dir.y < -0.6f && mine.Has(StatusKind.Burning)) mine.Clear(); // 발밑에 뿌리면 제 몸의 불
+        }
+    }
+}

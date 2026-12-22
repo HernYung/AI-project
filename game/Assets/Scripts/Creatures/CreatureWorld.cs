@@ -12,13 +12,19 @@ namespace RPG.Creatures
     {
         public const int Solid = Physics.DefaultRaycastLayers, Layer = 2;
         public static readonly List<Creature> All = new List<Creature>(128);
+        /// <summary>아직 먹을 것이 남은 시체.</summary>
+        public static readonly List<Creature> Corpses = new List<Creature>(32);
+        /// <summary>읽을 수 있는 예비 신호. 소리와 화면이 듣는다: 옆으로 돌기, 지휘, 지휘를 잃음, 매복이 덮치기 직전, 사냥 시작, 벽 부수기.</summary>
+        public enum Sign { Flank, Order, Shaken, Ambush, Hunt, Breach }
+        public static event System.Action<Creature, Sign> Signed;
+        internal static void Tell(Creature c, Sign s) => Signed?.Invoke(c, s);
         /// <summary>밤인가. 낮밤이 생기면 여기에 넣는다. 서식지가 읽는다.</summary>
         public static bool Night { get; set; }
         private static int packs;
         public static int NewPack() => ++packs;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ClearStatics() { All.Clear(); Night = false; packs = 0; }
+        private static void ClearStatics() { All.Clear(); Corpses.Clear(); Signed = null; Night = false; packs = 0; }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Listen() { WeaponSounds.Played -= Heard; WeaponSounds.Played += Heard; }
 
@@ -34,7 +40,7 @@ namespace RPG.Creatures
             for (int i = All.Count - 1; i >= 0; i--)
             {
                 Creature c = All[i]; if (c == caller || c.data.faction != caller.data.faction || c.data.faction == Faction.Wild && c.data != caller.data) continue;
-                if ((c.transform.position - here).sqrMagnitude < radius * radius && c.Rally(at)) n++;
+                if ((c.transform.position - here).sqrMagnitude < radius * radius && c.Rally(at, caller.Rival)) n++;
             }
             return n;
         }

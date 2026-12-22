@@ -8,6 +8,9 @@ namespace RPG.Creatures
     /// <summary>서식지: 반경 안에 정한 종을 정한 수만큼 채운다. 플레이어 눈앞에서는 내보내지 않고, 플레이어가 아주 멀어지면 거둔다. 죽은 만큼은 시간이 지나 다시 찬다.</summary>
     public class CreatureHabitat : MonoBehaviour
     {
+        private static bool Now(Hours h) => h == Hours.Any || h == Hours.Night == CreatureWorld.Night;
+        /// <summary>자리에 정한 때가 없으면 종의 때를 따른다.</summary>
+        private static Hours Of(Entry e) => e.hours != Hours.Any ? e.hours : e.data.hours;
         public enum Hours { Any, Day, Night }
         [Serializable] public class Entry { public CreatureData data; public int count = 3; public Hours hours; [NonSerialized] public int alive; [NonSerialized] public float nextAt; }
 
@@ -24,9 +27,10 @@ namespace RPG.Creatures
         {
             if (Time.time < nextLook) return; nextLook = Time.time + 0.5f; PlayerHealth p = PlayerHealth.I; if (p == null) return; Vector3 player = p.transform.position;
             if ((player - transform.position).magnitude - radius > maxPlayerDistance) { Clear(); return; }
+            Retire(player);
             foreach (Entry e in entries) // 한 번에 한 무리만
             {
-                if (e.data == null || Time.time < e.nextAt || e.alive >= e.count || e.hours != Hours.Any && e.hours == Hours.Night != CreatureWorld.Night) continue;
+                if (e.data == null || Time.time < e.nextAt || e.alive >= e.count || !Now(Of(e))) continue;
                 if (!Spot(player, out Vector3 at)) continue; int n = Mathf.Min(e.count - e.alive, Random.Range(e.data.pack.x, e.data.pack.y + 1)), pack = n > 1 ? CreatureWorld.NewPack() : 0;
                 for (int i = 0; i < n; i++)
                 {
@@ -37,13 +41,23 @@ namespace RPG.Creatures
             }
         }
 
+        /// <summary>때가 지난 종은 플레이어가 멀고 싸우지 않을 때 하나씩 물러난다.</summary>
+        private void Retire(Vector3 player)
+        {
+            for (int i = mine.Count - 1; i >= 0; i--)
+            {
+                Creature c = mine[i]; if (c.Busy || (c.transform.position - player).sqrMagnitude < minPlayerDistance * minPlayerDistance) continue;
+                foreach (Entry e in entries) if (e.data == c.data && !Now(Of(e))) { c.Died -= Lost; mine.RemoveAt(i); e.alive--; Destroy(c.gameObject); return; }
+            }
+        }
+
         /// <summary>너무 가파르지 않고 플레이어와 먼 자리.</summary>
         private bool Spot(Vector3 player, out Vector3 at)
         {
             at = default;
             for (int i = 0; i < 8; i++)
             {
-                Vector2 r = Random.insideUnitCircle * radius; Vector3 p = transform.position + new Vector3(r.x, 0f, r.y); if ((p - player).sqrMagnitude < minPlayerDistance * minPlayerDistance) continue;
+                Vector2 r = Random.insideUnitCircle * radius; Vector3 p = transform.position + new Vector3(r.x, 0f, r.y); if ((p - player).sqrMagnitude < minPlayerDistance * minPlayerDistance || CreatureLand.Deep(p) || CreatureLand.Safe(p)) continue;
                 if (CreatureWorld.Ground(p, 60f, 200f, out RaycastHit g) && g.normal.y > 0.8f) { at = g.point; return true; }
             }
             return false;

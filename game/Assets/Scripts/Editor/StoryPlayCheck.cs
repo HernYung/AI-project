@@ -1,0 +1,155 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using RPG.Core;
+using RPG.Creatures;
+using RPG.Interaction;
+using RPG.Player;
+using RPG.Story;
+using RPG.World;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+
+namespace RPG.EditorTools
+{
+    /// <summary>
+    /// 이야기와 저장을 실제 플레이로 검사한다: 불시착 → 깨어남 → 계기판 → 밖 → 점검 → 모듈 전개 → 첫 저장, 그리고 저장·불러오기, 백업, 옛 파일 올리기, 교신, 갈래 목표, 건너뛰기.
+    /// 평평한 땅에 개척함 프리팹을 세운 작은 장면을 스스로 만들고 끝나면 지운다. RPG_SHOTS가 있으면 사진을 찍는다.
+    /// 명령줄(-quit 없이): -executeMethod RPG.EditorTools.StoryPlayCheck.Run
+    /// </summary>
+    [InitializeOnLoad]
+    public static class StoryPlayCheck
+    {
+        private const string Key = "RPG.StoryPlayCheck", ScenePath = "Assets/Scenes/_StoryCheck.unity";
+        private static IEnumerator script; private static bool failed; private static int errors; private static string firstError;
+        private static readonly List<string> said = new List<string>();
+        private static ShipController ship; private static FirstPersonController player; private static Transform eye; private static Opening opening;
+
+        static StoryPlayCheck()
+        {
+            if (!SessionState.GetBool(Key, false)) return;
+            EditorApplication.update += Tick; Application.logMessageReceived += Listen;
+        }
+
+        public static void Run()
+        {
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var sun = new GameObject("Sun").AddComponent<Light>(); sun.type = LightType.Directional; sun.transform.rotation = Quaternion.Euler(40f, 30f, 0f); RenderSettings.sun = sun; RenderSettings.fog = true; RenderSettings.fogDensity = 0.001f; RenderSettings.fogMode = FogMode.ExponentialSquared;
+            var ground = GameObject.CreatePrimitive(PrimitiveType.Cube); ground.name = "Ground"; ground.transform.position = Vector3.down * 0.5f; ground.transform.localScale = new Vector3(600f, 1f, 600f);
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"{ShipAssembler.Dir}/Ship.prefab")); ship = go.GetComponent<ShipController>(); ship.hab.landPosition = new Vector3(34f, 0f, 0f); VehicleAssembler.Park(ship); PrefabUtility.RecordPrefabInstancePropertyModifications(ship.hab);
+            var p = new GameObject("Player"); p.transform.SetPositionAndRotation(go.transform.TransformPoint(ShipAssembler.Local(0f, 18.68f, ShipAssembler.BridgeFloor + 0.08f)), Quaternion.Euler(0f, 180f, 0f)); p.AddComponent<Interactor>();
+            var c = p.AddComponent<CharacterController>(); c.height = 1.8f; c.radius = 0.35f; c.center = new Vector3(0f, 0.9f, 0f); c.stepOffset = 0.35f; var pivot = new GameObject("CameraPivot") { tag = "MainCamera" }; pivot.transform.SetParent(p.transform, false); pivot.transform.localPosition = new Vector3(0f, 1.65f, 0f); var cam = pivot.AddComponent<Camera>(); cam.nearClipPlane = 0.08f; cam.farClipPlane = 2000f; cam.fieldOfView = 70f; pivot.AddComponent<AudioListener>();
+            p.AddComponent<FirstPersonController>(); p.AddComponent<PlayerHealth>();
+            var junk = new GameObject("Breakable"); junk.AddComponent<SaveId>(); // 부서지는 물체
+            StorySetup.Place(ship, new Vector3(150f, 0f, 150f), new Vector3(0f, 25f, -290f)); SaveSetup.Bake(scene);
+            EditorSceneManager.SaveScene(scene, ScenePath); SessionState.SetBool(Key, true); EditorApplication.EnterPlaymode();
+        }
+
+        private static void Listen(string text, string trace, LogType type) { if (type == LogType.Exception || type == LogType.Error || type == LogType.Assert) { errors++; firstError ??= $"{text} {trace}"; } }
+
+        private static void Tick()
+        {
+            if (!EditorApplication.isPlaying) return; script ??= Script();
+            try { if (script.MoveNext()) return; } catch (Exception e) { Debug.LogException(e); Report("검사가 끝까지 돈다", false, e.Message); }
+            Finish();
+        }
+
+        private static void Find() { ship = Object.FindFirstObjectByType<ShipController>(); player = Object.FindFirstObjectByType<FirstPersonController>(); eye = player.GetComponentInChildren<Camera>().transform; opening = Object.FindFirstObjectByType<Opening>(); }
+        private static void Report(string what, bool ok, string note = "") { failed |= !ok; Debug.Log($"[StoryCheck] {(ok ? "통과" : "실패")}: {what} {note}"); }
+        private static bool At(string step) => Objectives.I.All.Any(a => a.step.id == step);
+        private static Vector3 S(float x, float y, float z) => ship.transform.TransformPoint(ShipAssembler.Local(x, y, z));
+        /// <summary>조건이 찰 때까지(최대 seconds초) 기다린다.</summary>
+        private static IEnumerable Wait(Func<bool> until, float seconds) { float end = Time.time + seconds; while (!until() && Time.time < end) yield return null; }
+        private static IEnumerable Wait(float seconds) => Wait(() => false, seconds);
+        private static void Move(Vector3 at) { var c = player.GetComponent<CharacterController>(); c.enabled = false; player.transform.position = at; c.enabled = true; Physics.SyncTransforms(); }
+        private static void Look(Vector3 at) => eye.rotation = Quaternion.LookRotation(at - eye.position);
+
+        private static IEnumerator Script()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "RPG_StoryCheck"); if (Directory.Exists(dir)) Directory.Delete(dir, true); SaveDisk.Folder = dir;
+            Save.OpenScene = path => EditorSceneManager.LoadSceneInPlayMode(path, new LoadSceneParameters(LoadSceneMode.Single)); Dialogue.Said += s => said.Add(s.text); int written = 0; Save.Written += (slot, ok) => { if (ok) written++; };
+            yield return null; yield return null; Find(); Vector3 home = eye.localPosition; float fog = 0.001f;
+
+            // ---------- 오프닝 ----------
+            Report("불시착으로 시작한다", opening.Now == Opening.Stage.Crash, opening.Now.ToString());
+            Report("연출 동안 저장이 막힌다", Save.WhyNot != null && !Save.Write("slot1")); Report("연출 동안 조작이 멎는다", PlayerFeel.Move == 0f && PlayerFeel.Look == 0f && !player.GetComponent<Interactor>().enabled);
+            foreach (var _ in Wait(4.4f)) yield return null; Shot("1_crash_air"); Vector3 a = eye.localPosition; yield return null; yield return null;
+            Report("눈이 좌석에서 흔들린다", (eye.position - opening.seat.position).magnitude < 0.6f && eye.localPosition != a); Report("창밖이 가려진다", RenderSettings.fogDensity > 0.05f);
+            foreach (var _ in Wait(5.2f)) yield return null; Shot("2_crash_ground");
+            foreach (var _ in Wait(() => opening.Now == Opening.Stage.Wake, 12f)) yield return null; Report("암전 뒤 깨어난다", opening.Now == Opening.Stage.Wake); Report("창밖이 돌아온다", Mathf.Approximately(RenderSettings.fogDensity, fog));
+            foreach (var _ in Wait(4.8f)) yield return null; Shot("3_wake"); Report("바닥에서 일어난다", eye.localPosition.y < 1.2f, $"눈높이 {eye.localPosition.y:F2}m");
+            foreach (var _ in Wait(() => opening.Now == Opening.Stage.Steady, 8f)) yield return null; foreach (var _ in Wait(3f)) yield return null; Report("조작이 천천히 돌아온다", PlayerFeel.Move > 0f && PlayerFeel.Move < 1f && PlayerFeel.Look > 0f, $"걸음 {PlayerFeel.Move:F2} 시선 {PlayerFeel.Look:F2}");
+            foreach (var _ in Wait(() => opening.Now == Opening.Stage.Done, 10f)) yield return null; Report("몸이 다 돌아온다", PlayerFeel.Move == 1f && PlayerFeel.Look == 1f && (eye.localPosition - home).magnitude < 0.001f && Save.WhyNot == null); Shot("4_bridge");
+            Time.timeScale = 3f; foreach (var _ in Wait(() => StoryEvents.Has("said.opening.wake"), 25f)) yield return null;
+            Report("함선 AI가 정사 대사를 그대로 말한다", said.Contains("선체 손상 경보. 주 추진기 출력 없음. 궤도 복귀 불가.") && said.Contains("장거리 통신 어레이 손상. 개척단 신호 미확인.") && said.Contains("생명 유지 장치 정상. 탑승자 의식 회복 확인."));
+            Report("첫 목표는 계기판", At("panels"), Objectives.I.Current?.step.text);
+
+            player.enabled = false; Move(S(0f, 18.9f, ShipAssembler.BridgeFloor + 0.1f)); // 이제 자리와 눈을 검사가 정한다
+            foreach (float x in new[] { -0.66f, 0.12f, 0.78f }) { float until = Time.time + 1.4f; while (Time.time < until) { Look(S(x, 20.12f, ShipAssembler.BridgeFloor + 0.92f)); yield return null; } }
+            foreach (var _ in Wait(0.5f)) yield return null; Report("세 화면을 바라보면 다음 목표로", At("outside") && StoryEvents.Has("console.drive") && StoryEvents.Has("console.comms") && StoryEvents.Has("console.life"));
+            Move(S(0f, 45f, 0.1f)); foreach (var _ in Wait(1f)) yield return null; Report("밖으로 나간 것을 안다", At("look"));
+            { float until = Time.time + 2.5f; while (Time.time < until) { Look(new Vector3(0f, 25f, -290f)); yield return null; } } Shot("5_outside"); Report("황무지를 보면 점검 목표로", At("inspect"));
+            Move(S(0f, 18.9f, ShipAssembler.BridgeFloor + 0.1f)); foreach (var _ in Wait(1f)) yield return null; ship.rig.StartTest();
+            foreach (var _ in Wait(() => ship.hab.State == HabModule.Stage.Flying, 40f)) yield return null; Report("점검 뒤 AI가 알리고 모듈이 분리된다", ship.hab.State == HabModule.Stage.Flying && said.Any(t => t.StartsWith("수리 완료 시점 산출 불가.")));
+            foreach (var _ in Wait(() => StoryEvents.Has("opening.done") && written > 0, 45f)) yield return null; Report("착지 뒤 첫 자동 저장", ship.hab.State == HabModule.Stage.Landed && said.Any(t => t.StartsWith("모듈 착지 확인.")) && SaveDisk.List().Any(i => i.auto), $"저장 {written}번");
+            foreach (var _ in Wait(0.5f)) yield return null; Report("첫날 목표가 이어진다", At("hab"), Objectives.I.Current?.step.text);
+
+            // ---------- 갈래 목표 ----------
+            StoryEvents.Raise("creature.near"); foreach (var _ in Wait(0.3f)) yield return null; bool both = At("fight") && At("avoid"); StoryEvents.Raise("creature.avoided"); foreach (var _ in Wait(0.3f)) yield return null;
+            Report("한 갈래를 마치면 다른 갈래가 닫힌다", both && !At("fight") && !At("avoid") && StoryEvents.Has("firstcreature.done"));
+            StoryEvents.Raise("hab.entered"); StoryEvents.Raise("ore.mined", 3); foreach (var _ in Wait(0.4f)) yield return null; string count = Objectives.I.All.Where(x => x.step.id == "ore").Select(Objectives.TextOf).FirstOrDefault(); Report("모은 수가 보인다", count != null && count.EndsWith("(3/5)"), count);
+
+            // ---------- 교신 ----------
+            Move(S(0f, 45f, 0.1f)); yield return null; float low = Comms.I.Quality; Move(S(0f, 45f, 80f)); yield return null; float high = Comms.I.Quality; Comms.Storm = 1f; float storm = Comms.I.Quality; Comms.Storm = 0f; StoryEvents.Raise("comms.repaired"); float fixedUp = Comms.I.Quality; Move(S(0f, 45f, 0.1f));
+            Report("교신은 높은 곳과 수리에서 좋아지고 폭풍에 나빠진다", high > low && storm < high && fixedUp > high, $"땅 {low:F2}, 높은 곳 {high:F2}, 폭풍 {storm:F2}, 수리 {fixedUp:F2}");
+            string known = null, line = "들립니까. 여기는 개척단 통신실."; string weak = Garble.Break(line, 0.35f, 7, ref known, out float heard), clear = null; string full = Garble.Break(line, 1f, 7, ref clear, out float all); Report("약한 신호는 깨지고 좋은 신호는 온전하다", weak != line && heard < 0.8f && full == line && all == 1f, weak);
+            Message m = Comms.Next(); int tries = 0; while (!StoryEvents.Has("comms." + m.id) && tries < 12) { Comms.I.Receive(m, 0.45f); tries++; } Report("여러 번 들으면 조각이 맞춰진다", StoryEvents.Has("comms." + m.id) && tries > 1, $"{tries}번: {Comms.I.Log().First().text.Replace('\n', '/')}");
+
+            // ---------- 저장과 불러오기 ----------
+            Time.timeScale = 1f; foreach (var _ in Wait(() => !Dialogue.I.Busy, 120f)) { Dialogue.Skip(); yield return null; }
+            var log = Object.FindObjectsByType<LogPickup>(FindObjectsSortMode.None).First(l => l.logId == "log.mess"); log.Interact(null); Object.Destroy(GameObject.Find("Breakable")); ship.ToggleDoor(); ship.hab.ToggleDoor(); var door = Doors()[3]; door.Set(ShipDoor.Mode.Locked);
+            var car = Cars().FirstOrDefault(); if (car != null) car.transform.position = new Vector3(-60f, 1.5f, 20f); var lift = ship.GetComponentInChildren<ShipLift>(); lift.Call(true); Move(new Vector3(20f, 0.05f, -40f)); player.transform.rotation = Quaternion.Euler(0f, 77f, 0f);
+            foreach (var _ in Wait(9f)) yield return null; Vector3 at = player.transform.position; float ramp = ship.DoorPhase, liftY = lift.transform.localPosition.y; int ore = StoryEvents.Count("ore.mined"); string doorId = door.GetComponent<SaveId>().id;
+            Report("칸에 저장한다", Save.Write("slot1")); foreach (var _ in Wait(() => File.Exists(SaveDisk.PathOf("slot1")), 5f)) yield return null; var file = new FileInfo(SaveDisk.PathOf("slot1")); Report("파일이 생긴다", file.Exists, file.Exists ? $"{file.Length / 1024}KB" : "");
+            ship.ToggleDoor(); door.Set(ShipDoor.Mode.Auto); Move(Vector3.one * 5f); StoryEvents.Raise("ore.mined", 50); Report("불러온다", Save.Load("slot1")); yield return null; foreach (var _ in Wait(() => !Save.Restoring, 20f)) yield return null; foreach (var _ in Wait(0.3f)) yield return null; Find(); player.enabled = false;
+            Report("플레이어 자리와 시선", (player.transform.position - at).magnitude < 0.3f && Mathf.Abs(Mathf.DeltaAngle(player.transform.eulerAngles.y, 77f)) < 1f, $"{player.transform.position} / {at}");
+            Report("램프, 모듈, 승강기", Mathf.Approximately(ship.DoorPhase, ramp) && ship.WantOpen && ship.hab.State == HabModule.Stage.Landed && ship.hab.DoorPhase > 0.9f && Mathf.Abs(ship.GetComponentInChildren<ShipLift>().transform.localPosition.y - liftY) < 0.01f, $"램프 {ship.DoorPhase:F2} 모듈 {ship.hab.State} 문 {ship.hab.DoorPhase:F2}");
+            Report("잠근 문", Doors().First(d => d.GetComponent<SaveId>().id == doorId).State == ShipDoor.Mode.Locked && Doors().Count(d => d.State == ShipDoor.Mode.Locked) == 1, doorId);
+            if (car != null || Cars().Length > 0) Report("옮긴 차", Cars().Any(v => (v.transform.position - new Vector3(-60f, 1.5f, 20f)).magnitude < 2.5f)); else Debug.Log("[StoryCheck] 건너뜀: 차가 없다");
+            Report("이야기와 목표", StoryEvents.Count("ore.mined") == ore && At("ore") && StoryEvents.Has("firstcreature.done")); Report("오프닝이 다시 나오지 않는다", opening.Now == Opening.Stage.Idle && PlayerFeel.Move == 1f);
+            Report("주운 기록과 부서진 물체는 돌아오지 않는다", GameObject.Find("Breakable") == null && Journal.I.Found.Contains("log.mess") && Object.FindObjectsByType<LogPickup>(FindObjectsSortMode.None).All(l => l.logId != "log.mess"));
+
+            // ---------- 파일 지키기 ----------
+            Save.Write("slot1"); foreach (var _ in Wait(1f)) yield return null; string path = SaveDisk.PathOf("slot1"), good = File.ReadAllText(path); File.WriteAllText(path, good.Substring(0, good.Length / 2));
+            Report("반만 쓰인 파일이면 백업을 읽는다", SaveDisk.Read("slot1", out string why) != null && File.Exists(path + ".bad"), why); Report("목록에도 남아 있다", SaveDisk.List().Any(i => i.slot == "slot1"));
+            File.WriteAllText(path, good); SaveDisk.Upgrades.Add(d => d.Rename(doorId + ":ShipDoor", "new:ShipDoor")); var up = SaveDisk.Read("slot1", out why); Report("옛 파일을 올린다", up != null && up.version == SaveDisk.Version && up.Find("new:ShipDoor") != null, why); SaveDisk.Upgrades.RemoveAt(SaveDisk.Upgrades.Count - 1);
+            File.WriteAllText(path, good.Replace($"\"version\":{SaveDisk.Version}", "\"version\":99")); Report("더 새로운 판은 읽지 않고 알린다", SaveDisk.Read("slot1", out why) == null && why != null, why);
+
+            // ---------- 새 게임, 건너뛰기 ----------
+            Save.NewGame(ScenePath); yield return null; foreach (var _ in Wait(1f)) yield return null; Find(); Report("새 게임은 오프닝부터", opening.Now == Opening.Stage.Crash && StoryEvents.Count("ore.mined") == 0); opening.Skip(); foreach (var _ in Wait(0.5f)) yield return null;
+            Report("건너뛰면 바로 움직인다", opening.Now == Opening.Stage.Done && PlayerFeel.Move == 1f && At("panels") && Mathf.Approximately(RenderSettings.fogDensity, fog) && player.GetComponent<Interactor>().enabled);
+        }
+
+        private static ShipDoor[] Doors() => ship.GetComponentsInChildren<ShipDoor>(true);
+        private static VehicleController[] Cars() => Object.FindObjectsByType<VehicleController>(FindObjectsSortMode.InstanceID);
+
+        private static void Shot(string name)
+        {
+            string dir = Environment.GetEnvironmentVariable("RPG_SHOTS"); if (string.IsNullOrEmpty(dir)) return; Directory.CreateDirectory(dir); Camera cam = eye.GetComponent<Camera>();
+            var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); cam.targetTexture = rt; cam.Render(); cam.targetTexture = null; var old = RenderTexture.active; RenderTexture.active = rt; var t = new Texture2D(1280, 720, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); RenderTexture.active = old;
+            File.WriteAllBytes($"{dir}/story_{name}.jpg", t.EncodeToJPG(90)); Object.Destroy(t); Object.Destroy(rt);
+        }
+
+        private static void Finish()
+        {
+            Report("도는 동안 오류 기록 없음", errors == 0, errors == 0 ? "" : $"{errors}건, 처음: {firstError}"); Debug.Log($"[StoryCheck] 끝: {(failed ? "실패한 항목이 있다" : "모두 통과")}");
+            EditorApplication.update -= Tick; Application.logMessageReceived -= Listen; SessionState.SetBool(Key, false); Time.timeScale = 1f; AssetDatabase.DeleteAsset(ScenePath);
+            if (Application.isBatchMode) EditorApplication.Exit(failed ? 3 : 0); else EditorApplication.ExitPlaymode();
+        }
+    }
+}
