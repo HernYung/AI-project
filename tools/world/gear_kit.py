@@ -15,6 +15,8 @@ sk.PAL.update(gun=((62, 65, 64), .42, .45, .9, .9), shell=((92, 97, 82), .5, .06
 sk.EMIT.update(EmitCoil=((150, 214, 255), 9))
 
 
+WEAR0 = {k: (v[3], v[4]) for k, v in sk.PAL.items()}                                  # 원래 벗겨짐·때 값. finish()를 여러 번 불러도 겹쳐 곱해지지 않게 따로 둔다
+
 def start():
     bpy.ops.wm.read_factory_settings(use_empty=True); sk.OBJ = []
 def cut(o, cutters):
@@ -74,7 +76,7 @@ def mark(x, z, w, h=.03, s=-1, y=.2): box((x, s * y, z), (w, .006, h), .002, m="
 
 # ---------- 굽고 내보내기 ----------
 def _bake(main, name, out, size):
-    S = bpy.context.scene; S.render.engine = "CYCLES"; pf = bpy.context.preferences.addons["cycles"].preferences; pf.compute_device_type = "OPTIX"; pf.get_devices(); [setattr(d, "use", d.type != "CPU") for d in pf.devices]; S.cycles.device = "GPU"; S.cycles.samples = 32; S.render.bake.margin = 8
+    S = bpy.context.scene; S.render.engine = "CYCLES"; pf = bpy.context.preferences.addons["cycles"].preferences; pf.compute_device_type = "OPTIX"; pf.get_devices(); [setattr(d, "use", d.type != "CPU") for d in pf.devices]; S.cycles.device = "GPU"; S.cycles.samples = 32; S.render.bake.margin = max(2, round(size * .0012))   # 섬 사이 틈보다 넓으면 이웃을 덮어 얼룩이 진다
     rest, only = [], []
     for o in main:
         if not o.data.uv_layers: o.data.uv_layers.new(name="UVMap")
@@ -85,9 +87,8 @@ def _bake(main, name, out, size):
             r = [x for x in bpy.context.selected_objects if x != o][0]; r.hide_render = True; sk.pick(r); bpy.ops.object.material_slot_remove_unused(); rest.append((o, r))
         sk.pick(o); bpy.ops.object.material_slot_remove_unused()
     L = [o for o in main if o not in only]; sk.pick(L); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.0015); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(rotate=True, margin=.0015); bpy.ops.object.mode_set(mode="OBJECT")
-    if not S.get("gear_base"): S["gear_base"] = {k: [v[3], v[4]] for k, v in sk.PAL.items()}
     wear, dirt = S["gear_wear"]                                                       # 보급받은 제식 장비다: 녹과 기름때를 줄여 고철처럼 보이지 않게 한다
-    for k, v in S["gear_base"].items(): sk.PAL[k] = (*sk.PAL[k][:3], v[0] * wear, v[1] * dirt)
+    for k, v in WEAR0.items(): sk.PAL[k] = (*sk.PAL[k][:3], v[0] * wear, v[1] * dirt)
     M = {sl.material for o in L for sl in o.material_slots}; use = [sk.paint_shader(m) for m in M]
     for m in M:
         nt = m.node_tree; bv = next(n for n in nt.nodes if n.type == "BEVEL"); bp = next(n for n in nt.nodes if n.type == "BUMP"); nt.links.new(bv.outputs[0], bp.inputs["Normal"])

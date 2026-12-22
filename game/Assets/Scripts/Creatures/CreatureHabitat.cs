@@ -1,0 +1,65 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Random = UnityEngine.Random;
+
+namespace RPG.Creatures
+{
+    /// <summary>서식지: 반경 안에 정한 종을 정한 수만큼 채운다. 플레이어 눈앞에서는 내보내지 않고, 플레이어가 아주 멀어지면 거둔다. 죽은 만큼은 시간이 지나 다시 찬다.</summary>
+    public class CreatureHabitat : MonoBehaviour
+    {
+        public enum Hours { Any, Day, Night }
+        [Serializable] public class Entry { public CreatureData data; public int count = 3; public Hours hours; [NonSerialized] public int alive; [NonSerialized] public float nextAt; }
+
+        public float radius = 60f;
+        public Entry[] entries = Array.Empty<Entry>();
+        [Tooltip("플레이어가 이보다 가까운 자리에는 내보내지 않는다")] public float minPlayerDistance = 70f;
+        [Tooltip("플레이어가 이보다 멀면 비운다")] public float maxPlayerDistance = 420f;
+        [Tooltip("죽은 뒤 다시 채울 때까지(초)")] public float respawnSeconds = 120f;
+
+        private readonly List<Creature> mine = new List<Creature>(32);
+        private float nextLook;
+
+        private void Update()
+        {
+            if (Time.time < nextLook) return; nextLook = Time.time + 0.5f; PlayerHealth p = PlayerHealth.I; if (p == null) return; Vector3 player = p.transform.position;
+            if ((player - transform.position).magnitude - radius > maxPlayerDistance) { Clear(); return; }
+            foreach (Entry e in entries) // 한 번에 한 무리만
+            {
+                if (e.data == null || Time.time < e.nextAt || e.alive >= e.count || e.hours != Hours.Any && e.hours == Hours.Night != CreatureWorld.Night) continue;
+                if (!Spot(player, out Vector3 at)) continue; int n = Mathf.Min(e.count - e.alive, Random.Range(e.data.pack.x, e.data.pack.y + 1)), pack = n > 1 ? CreatureWorld.NewPack() : 0;
+                for (int i = 0; i < n; i++)
+                {
+                    Vector2 r = i == 0 ? Vector2.zero : Random.insideUnitCircle * (2f + e.data.radius * 2f * n); Creature c = CreatureWorld.Spawn(e.data, at + new Vector3(r.x, 0f, r.y), Random.Range(0f, 360f), pack); if (c == null) break;
+                    c.Died += Lost; mine.Add(c); e.alive++;
+                }
+                return;
+            }
+        }
+
+        /// <summary>너무 가파르지 않고 플레이어와 먼 자리.</summary>
+        private bool Spot(Vector3 player, out Vector3 at)
+        {
+            at = default;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector2 r = Random.insideUnitCircle * radius; Vector3 p = transform.position + new Vector3(r.x, 0f, r.y); if ((p - player).sqrMagnitude < minPlayerDistance * minPlayerDistance) continue;
+                if (CreatureWorld.Ground(p, 60f, 200f, out RaycastHit g) && g.normal.y > 0.8f) { at = g.point; return true; }
+            }
+            return false;
+        }
+
+        private void Lost(Creature c)
+        {
+            c.Died -= Lost; mine.Remove(c); foreach (Entry e in entries) if (e.data == c.data) { e.alive--; e.nextAt = Time.time + respawnSeconds; return; }
+        }
+
+        private void Clear()
+        {
+            if (mine.Count == 0) return; for (int i = mine.Count - 1; i >= 0; i--) if (mine[i] != null) { mine[i].Died -= Lost; Destroy(mine[i].gameObject); }
+            mine.Clear(); foreach (Entry e in entries) { e.alive = 0; e.nextAt = 0f; }
+        }
+
+        private void OnDrawGizmosSelected() { Gizmos.color = new Color(1f, 0.4f, 0.2f); Gizmos.DrawWireSphere(transform.position, radius); }
+    }
+}

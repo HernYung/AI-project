@@ -1,0 +1,110 @@
+using System;
+using RPG.Weapons;
+using UnityEngine;
+
+namespace RPG.Creatures
+{
+    /// <summary>갈래: 야생, 군체. 같은 갈래끼리는 다치지 않는다.</summary>
+    public enum Faction { Wild, Hive }
+    /// <summary>성격: 순함(건드리거나 너무 다가오면 화낸다), 영역(경고한 뒤 덤빈다), 사냥, 무리(에워싼다), 매복, 붙박이.</summary>
+    public enum Temper { Docile, Territorial, Hunter, Pack, Ambush, Rooted }
+    /// <summary>숨는 법: 없음, 가만히 있기, 땅속, 투명.</summary>
+    public enum Stealth { None, Still, Burrow, Cloak }
+    /// <summary>공격 방식: 근접, 돌진(나는 것은 급강하), 도약, 뱉기(곡사), 쏘기(직사), 폭발(자기도 죽는다), 부르기.</summary>
+    public enum AttackKind { Melee, Charge, Leap, Spit, Shoot, Burst, Call }
+    /// <summary>모델에 든 동작 이름. 테이크 이름 "이름|Idle"의 뒷부분과 같다.</summary>
+    public enum CreatureClip { Idle, Walk, Run, Attack1, Attack2, Hit, Death, Roar, Fly, Dive, Emerge, Hide }
+
+    [Serializable]
+    public class CreatureAttack
+    {
+        public AttackKind kind;
+        public CreatureClip clip = CreatureClip.Attack1;
+        public DamageType type;
+        public float damage = 10f;
+        [Tooltip("몸 겉에서 잰 거리(m). 이 사이에 있을 때 쓴다.")]
+        public float minRange;
+        public float range = 1.2f;
+        public float cooldown = 1.5f;
+        [Tooltip("동작을 시작하고 맞는 순간까지(초). 음수면 모델 json의 값")]
+        public float hitAt = -1f;
+        [Tooltip("돌진, 도약, 탄의 속도(m/s)")]
+        public float speed = 10f;
+        [Tooltip("터지는 반경. 0이면 맞은 것만 다친다.")]
+        public float radius;
+        [Tooltip("쏘기·뱉기: 한 번에 나가는 수, 사이(초), 퍼짐(도)")]
+        public int shots = 1;
+        public float interval = 0.12f, spread = 1.5f;
+        [Tooltip("맞은 사람을 미는 속도(m/s)")]
+        public float push;
+        [Tooltip("여러 공격이 가능할 때 고르는 비중")]
+        public float weight = 1f;
+
+        [Header("걸리는 효과와 남는 구역")]
+        public StatusKind status;
+        public float statusSeconds, statusPerSecond;
+        public GrenadeData zone;
+
+        public bool Ranged => kind == AttackKind.Spit || kind == AttackKind.Shoot || kind == AttackKind.Call;
+    }
+
+    /// <summary>생물 하나의 수치. CreatureAssembler가 처음 한 번 CreatureCatalog의 기본값으로 만들고, 그 뒤에는 고친 값을 지킨다(맨 아래 "모델에서 잰 값"만 새로 쓴다).</summary>
+    [CreateAssetMenu(menuName = "RPG/생물 데이터")]
+    public class CreatureData : ScriptableObject
+    {
+        [Header("이름")]
+        public string id;
+        public string displayName;
+        public Faction faction;
+        public GameObject prefab;
+
+        [Header("몸")]
+        public float health = 100f;
+        [Tooltip("받는 피해 배율")]
+        public float pierce = 1f, blast = 1f, fire = 1f, poison = 1f, shock = 1f;
+        [Tooltip("머리(P_Head)를 총으로 맞혔을 때")]
+        public float headMultiplier = 2f;
+        [Tooltip("앞에서 온 피해를 줄이는 비율(0~1)과 앞으로 치는 각(도, 한쪽)")]
+        public float frontArmor, frontAngle = 50f;
+        public Color32 blood = new Color32(96, 18, 20, 170);
+
+        [Header("움직임")]
+        public float walkSpeed = 1.5f;
+        public float runSpeed = 6f;
+        public float acceleration = 12f;
+        [Tooltip("도/초")] public float turnSpeed = 200f;
+        [Tooltip("오를 수 있는 경사(도)")] public float maxSlope = 42f;
+        [Tooltip("몸을 땅 기울기에 맞추는 정도. 두 발로 서면 작게. 나는 것은 위아래로 기우는 정도")] public float tilt = 1f;
+        public bool flies;
+        [Tooltip("나는 높이(m)")] public float altitude = 8f;
+
+        [Header("감각")]
+        public float sight = 45f;
+        [Tooltip("보이는 각(도, 전체)")] public float sightAngle = 150f;
+        [Tooltip("보통 총소리(크기 1)가 들리는 거리")] public float hearing = 90f;
+        [Tooltip("보지 않아도 알아채는 거리")] public float smell = 5f;
+
+        [Header("성격")]
+        public Temper temper = Temper.Hunter;
+        public Stealth stealth;
+        [Tooltip("경고하거나(순함·영역), 덮치기 시작하거나(매복·붙박이), 놀라 달아나는 거리")] public float territory = 12f;
+        [Tooltip("경고하고 덤비기까지(초)")] public float warnSeconds = 3f;
+        [Tooltip("집에서 이만큼 멀어지면 쫓기를 그만둔다")] public float leash = 90f;
+        [Tooltip("놓친 뒤 기억하는 시간(초)")] public float memory = 8f;
+        [Tooltip("체력이 이 비율보다 낮으면 달아난다. 1이면 언제나 싸우지 않고 달아난다.")] public float fleeBelow;
+        [Tooltip("0보다 크면 이 거리에서 에워싸고 돈다")] public float ring;
+        [Tooltip("에워싼 무리에서 한꺼번에 덤비는 수. 0이면 거리를 지키며 쏘고, 코앞에 온 것만 때린다")] public int attackers = 2;
+        [Tooltip("발견하면 이 거리 안의 동료를 부른다")] public float callRadius = 25f;
+        public Vector2Int pack = Vector2Int.one;
+        public CreatureAttack[] attacks = Array.Empty<CreatureAttack>();
+
+        [Header("모델에서 잰 값(조립할 때마다 새로 쓴다)")]
+        public float height = 1f;
+        public float length = 1f, radius = 0.4f, clipWalk = 1.5f, clipRun = 6f, hit1 = 0.4f, hit2 = 0.5f;
+        [Tooltip("원점이 땅이 아니라 몸 가운데")] public bool centered;
+
+        public float Against(DamageType type) => type switch { DamageType.Pierce => pierce, DamageType.Blast => blast, DamageType.Fire => fire, DamageType.Poison => poison, _ => shock };
+        public float HitTime(CreatureAttack a) => a.hitAt >= 0f ? a.hitAt : a.clip == CreatureClip.Attack2 ? hit2 : a.clip == CreatureClip.Attack1 ? hit1 : 0.4f;
+        public bool Rooted => temper == Temper.Rooted;
+    }
+}

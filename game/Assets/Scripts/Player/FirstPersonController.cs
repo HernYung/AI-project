@@ -53,6 +53,8 @@ namespace RPG.Player
         private float lastGroundedTime = float.NegativeInfinity;
         private float lastJumpPressedTime = float.NegativeInfinity;
 
+        /// <summary>시점 감도 배율. 조준경으로 확대할 때 줄인다.</summary>
+        public float LookScale { get; set; } = 1f;
         public bool IsGrounded => controller != null && controller.isGrounded;
         public Vector3 Velocity => horizontalVelocity + Vector3.up * verticalVelocity;
 
@@ -164,8 +166,8 @@ namespace RPG.Player
         {
             if (cameraPivot == null) return;
 
-            Vector2 mouse = mouseLookAction.ReadValue<Vector2>() * mouseSensitivity;
-            Vector2 stick = stickLookAction.ReadValue<Vector2>() * (gamepadLookSpeed * Time.deltaTime);
+            Vector2 mouse = mouseLookAction.ReadValue<Vector2>() * (mouseSensitivity * LookScale);
+            Vector2 stick = stickLookAction.ReadValue<Vector2>() * (gamepadLookSpeed * LookScale * Time.deltaTime);
             Vector2 delta = mouse + stick;
 
             transform.Rotate(0f, delta.x, 0f, Space.Self);

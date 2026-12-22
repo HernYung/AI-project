@@ -78,7 +78,7 @@ namespace RPG.EditorTools
         {
             foreach (string path in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/World" }).Select(AssetDatabase.GUIDToAssetPath))
             {
-                if (path.StartsWith(ShipAssembler.Dir) || path.Contains("/Reflection_") || !(AssetImporter.GetAtPath(path) is TextureImporter ti)) continue; // 개척함 텍스처는 ShipAssembler가 4K로 다룬다
+                if (path.StartsWith(ShipAssembler.Dir) || path.StartsWith(WeaponAssembler.Gear) || path.Contains("/Reflection_") || !(AssetImporter.GetAtPath(path) is TextureImporter ti)) continue; // 개척함과 장비 텍스처는 ShipAssembler, WeaponAssembler가 다룬다
                 if (path.EndsWith(".hdr"))
                 {
                     if (ti.maxTextureSize == 4096 && ti.isReadable) continue;
@@ -107,6 +107,20 @@ namespace RPG.EditorTools
             var t = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
             if (t == null) throw new FileNotFoundException(path);
             return t;
+        }
+
+        /// <summary>지형에 뿌리는 바위. 가까이는 구운 모델, 멀리는 면을 줄인 것(tools/world/rock_lod.py). fit = 크기 1일 때의 배율.</summary>
+        private static GameObject RockPrefab(string name, float fit)
+        {
+            string dir = WeaponAssembler.Gear + "/field/rocks"; var root = new GameObject("Rock_" + name); var lods = new List<LOD>();
+            foreach (var (file, at) in new[] { ("rocks", .14f), ("rocks_far", .008f) })
+            {
+                GameObject all = WeaponAssembler.Spawn($"{dir}/{file}.fbx"); WeaponAssembler.Paint(all, dir, "rocks"); Transform t = all.GetComponentsInChildren<Transform>().First(c => c.name == root.name);
+                t.position = Vector3.zero; t.localScale *= fit; t.SetParent(root.transform, true); t.name = "LOD" + lods.Count; lods.Add(new LOD(at, t.GetComponentsInChildren<Renderer>())); UnityEngine.Object.DestroyImmediate(all);
+            }
+            var group = root.AddComponent<LODGroup>(); group.SetLODs(lods.ToArray()); group.RecalculateBounds(); Bounds b = WeaponAssembler.BoundsOf(root.transform.GetChild(0), null);
+            var c = root.AddComponent<CapsuleCollider>(); c.radius = Mathf.Min(b.extents.x, b.extents.z) * .85f; c.height = b.size.y; c.center = b.center;
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{dir}/prefabs/Scatter_{name}.prefab"); UnityEngine.Object.DestroyImmediate(root); return prefab;
         }
 
         private static GameObject PropPrefab(string name, float[] lod, bool doubleSided, Action<GameObject, Bounds> addCollider)
@@ -237,19 +251,19 @@ namespace RPG.EditorTools
 
             // 나무와 바위
             var firA = FirPrefab("a"); var firC = FirPrefab("c");
-            var rock = PropPrefab("boulder", new[] { 0.25f, 0.08f, 0.008f }, false, (go, b) =>
-            { var c = go.AddComponent<CapsuleCollider>(); c.radius = b.extents.x * 0.8f; c.height = b.size.y; c.center = b.center; });
-            data.treePrototypes = new[] { new TreePrototype { prefab = firA }, new TreePrototype { prefab = rock }, new TreePrototype { prefab = firC } };
+            GameObject[] mid = new[] { "MidA", "MidC", "MidD", "MidB" }.Select(n => RockPrefab(n, .85f)).ToArray(), large = new[] { "LargeA", "LargeB", "LargeC" }.Select(n => RockPrefab(n, .42f)).ToArray(); // 크기 1에 너비 1.8m쯤
+            data.treePrototypes = new[] { new TreePrototype { prefab = firA }, new TreePrototype { prefab = mid[0] }, new TreePrototype { prefab = firC } };
             var protos = data.treePrototypes.ToList();
             foreach (string plant in new[] { "quiver", "deadtrunk" }) protos.Add(new TreePrototype { prefab = PlantPrefab(plant) });
             protos.Add(new TreePrototype { prefab = PlantPrefab("quiver", "alien", new Color(0.66f, 0.54f, 0.88f)) }); // 문 쪽 지평선의 외계 정글: 크게 키우고 보랏빛으로 물들인 나무
-            data.treePrototypes = protos.ToArray();
+            int more = protos.Count; protos.AddRange(mid.Skip(1).Concat(large).Select(p => new TreePrototype { prefab = p })); data.treePrototypes = protos.ToArray();
+            int Rock(int i, float size) => size > 1.9f ? more + mid.Length - 1 + i % large.Length : i % mid.Length == 0 ? 1 : more + i % mid.Length - 1; // 큰 자리에는 큰 바위 모양
             var inst = new List<TreeInstance>();
             foreach (var (file, proto) in new[] { ("trees", 0), ("rocks", 1), ("quiver", 3), ("dead", 4), ("alien", 5) })
             {
                 float[] f = Floats(file);
                 for (int i = 0; i < f.Length; i += 4)
-                    inst.Add(new TreeInstance { prototypeIndex = proto == 0 && (i / 4) % 9 > 3 ? 2 : proto, position = new Vector3(f[i] / info.size, 0, f[i + 1] / info.size), widthScale = f[i + 2], heightScale = f[i + 2], rotation = f[i + 3] * Mathf.Deg2Rad, color = Color.white, lightmapColor = Color.white });
+                    inst.Add(new TreeInstance { prototypeIndex = proto == 1 ? Rock(i / 4, f[i + 2]) : proto == 0 && (i / 4) % 9 > 3 ? 2 : proto, position = new Vector3(f[i] / info.size, 0, f[i + 1] / info.size), widthScale = f[i + 2], heightScale = f[i + 2], rotation = f[i + 3] * Mathf.Deg2Rad, color = Color.white, lightmapColor = Color.white });
             }
             data.SetTreeInstances(inst.ToArray(), true);
 
@@ -470,7 +484,14 @@ namespace RPG.EditorTools
             Vector3 hr = habInScene.landPosition + habInScene.landRotation * habInScene.ramp.localPosition, ht = hr + turnTo * Vector3.back * 3.9f; habInScene.rampAngle = Mathf.Asin(Mathf.Clamp((hr.y - Ground(ht.x, ht.z)) / HabModule.RampReach, 0.15f, 0.7f)) * Mathf.Rad2Deg;
             Debug.Log($"[Region] 램프 각 {shipInScene.rampAngle:F1}도, 거주 모듈 기울기 {Vector3.Angle(n, Vector3.up):F1}도, 발판 각 {habInScene.rampAngle:F1}도");
             VehicleAssembler.Park(shipInScene); foreach (Component c in new Component[] { shipInScene, hatch, habInScene }) PrefabUtility.RecordPrefabInstancePropertyModifications(c); // 프리팹을 새로 저장하면 적어 두지 않은 값이 씬에서 빠진다
-            for (int i = 0; i < 6; i++) Put($"DebrisPanel{i % 3}", b0 - ahead * R(-20, 30) + door * R(20f, 34f) * (i % 2 * 2 - 1), R(0, 360), R(-14, 14), R(-14, 14), 0.03f);
+            // 추락 잔해: 배 양옆에 흩어 놓는다. 탈출 캡슐과 큰 조각은 문 반대쪽
+            var wrecks = new[] { "HullA", "Pipes", "FrameA", "Seat", "Cowl", "HullC", "Pod", "Console", "HullB", "Crate", "FrameB", "Door" };
+            for (int i = 0; i < wrecks.Length; i++)
+            {
+                float along = -26f + 60f * (i + .5f) / wrecks.Length; Vector3 at = b0 - ahead * (along + R(-2, 2)) + door * R(23f, 38f) * (i % 2 * 2 - 1); at.y = Ground(at.x, at.z);
+                var p = (GameObject)PrefabUtility.InstantiatePrefab(GearCatalog.Piece("field/wreckage", "Wreck_" + wrecks[i])); 
+                Vector3 e = new Vector3(Ground(at.x + 1.5f, at.z) - Ground(at.x - 1.5f, at.z), 0, Ground(at.x, at.z + 1.5f) - Ground(at.x, at.z - 1.5f)) / 3f; p.transform.SetPositionAndRotation(at + Vector3.down * .15f, Quaternion.FromToRotation(Vector3.up, new Vector3(-e.x, 1, -e.z)) * Quaternion.Euler(0, R(0, 360), 0));
+            }
             Vector3 side = turnTo * Vector3.right, back = turnTo * Vector3.forward;
             foreach (var (a, s2, r) in new[] { (9f, 3f, 20f), (10.4f, 4.6f, 64f), (-9f, -2f, 130f) }) Put("crate", h + side * a + back * s2, r, R(-4, 4), R(-4, 4), 0.06f);
             foreach (var (a, s2) in new[] { (-8f, 6f), (-9.5f, 7.2f) }) Put("tank", h + side * a + back * s2, 0, 0, 0, 0.05f);
@@ -509,7 +530,7 @@ namespace RPG.EditorTools
             var c = player.AddComponent<CharacterController>(); c.height = 1.8f; c.radius = 0.35f; c.center = new Vector3(0, 0.9f, 0); c.stepOffset = 0.35f; c.slopeLimit = 48f;
             var pivot = new GameObject("CameraPivot") { tag = "MainCamera" }; pivot.transform.SetParent(player.transform, false); pivot.transform.localPosition = new Vector3(0, 1.65f, 0);
             SetupCamera(pivot.AddComponent<Camera>()); pivot.AddComponent<AudioListener>();
-            var so = new SerializedObject(player.AddComponent<FirstPersonController>()); so.FindProperty("cameraPivot").objectReferenceValue = pivot.transform; so.ApplyModifiedPropertiesWithoutUndo();
+            var so = new SerializedObject(player.AddComponent<FirstPersonController>()); so.FindProperty("cameraPivot").objectReferenceValue = pivot.transform; so.ApplyModifiedPropertiesWithoutUndo(); player.AddComponent<RPG.Creatures.PlayerHealth>();
         }
 
         private static void SetupCamera(Camera cam)
@@ -613,6 +634,10 @@ namespace RPG.EditorTools
             {
                 Shot("d_jungle", info.At("jungle").x - info.door[0] * 160, info.At("jungle").z - info.door[1] * 160, 1.65f, jungle); Follow("e_valley", 1, 0.5f); Shot("f_tower", relay.x + 13, relay.z - 17, 1.65f, relay + Vector3.up * 16);
                 Shot("g_lake", wreck.x, wreck.z, 1.65f, new Vector3((info.lake[0] + info.lake[2]) / 2, info.water + 10, info.lake[3])); Shot("h_aerial", b0.x - info.door[0] * 140 + info.crash[0] * 70, b0.z - info.door[1] * 140 + info.crash[1] * 70, 80f, b0);
+            }
+            if (Want("wreck")) // 추락 잔해가 놓인 양옆
+            {
+                Free("w1_left", OnGround(S(-20f, 30f, 0)), S(-32f, -10f, 1f)); Free("w2_right", OnGround(S(20f, 30f, 0)), S(32f, -10f, 1f)); Free("w3_back", OnGround(S(-42f, -34f, 0)), S(-26f, 4f, 2f)); Follow("w4_road", 1, .3f); Follow("w5_road", 0, .5f);
             }
             if (Want("video")) Walkthrough(cam, dir, S, jungle);
             UnityEngine.Object.DestroyImmediate(cam.gameObject);

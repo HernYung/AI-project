@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da043aebe819f4845b467c7c05e6debe, type: 3}
+  m_Name: W_launcher_rocket
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Weapons.WeaponData
+  id: launcher_rocket
+  displayName: "\uB85C\uCF13 \uBC1C\uC0AC\uAE30"
+  slot: 5
+  prefab: {fileID: 4827860142518788898, guid: f87684c49bc182146b5268f7b95a6c18, type: 3}
+  mode: 0
+  shot: 1
+  damageType: 1
+  damage: 0
+  pellets: 1
+  rpm: 40
+  burstCount: 3
+  burstPause: 0.25
+  chargeTime: 0.6
+  speed: 90
+  range: 400
+  pierce: 0
+  projectile: {fileID: 11400000, guid: e6b0154fc8a951b4cb73c768b0e8b566, type: 2}
+  status: 0
+  statusSeconds: 0
+  statusPerSecond: 0
+  spreadHip: 1.6
+  spreadAim: 0.2
+  pelletSpread: 0
+  spreadPerShot: 0.3
+  spreadMax: 3
+  recoilUp: 4
+  recoilSide: 0.8
+  kickBack: 0.08
+  ammo: 5
+  magazine: 1
+  reloadTime: 3.4
+  singleLoad: 0
+  zoom: 1.8
+  scope: 0
+  aimTime: 0.35
+  hip: {x: 0.17, y: -0.13, z: 0.22}
+  loudness: 1
