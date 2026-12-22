@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace RPG.World
 {
-    /// <summary>한 시각의 빛과 하늘. 색은 모두 선형값이다. 하늘 물들이기(horizon, zenith)는 하늘 사진에 곱하는 값이라 한낮이 1.131이다.</summary>
+    /// <summary>한 시각의 빛과 하늘. 색은 모두 선형값이다. 하늘 물들이기(horizon, zenith)는 하늘 사진에 곱하는 값이라 한낮이 1.338이다(처음 하늘 재질의 노출 1.15는 [Gamma]라 1.15^2.2=1.360, 거기에 물들이기 0.983).</summary>
     [Serializable]
     public struct SkyKey
     {
@@ -88,8 +88,8 @@ namespace RPG.World
             new SkyKey(5.4f, new Vector3(1, .45f, .2f), 0, 0, new Vector3(.085f, .092f, .125f), new Vector3(.08f, .075f, .086f), new Vector3(.036f, .036f, .044f), new Vector3(.085f, .08f, .095f), new Vector3(.2f, .19f, .24f), new Vector3(.075f, .095f, .17f), new Vector3(.55f, .26f, .13f), new Vector3(.1f, .05f, .02f), .35f, 1.5f), // 먼동
             new SkyKey(6.1f, new Vector3(1, .5f, .24f), .12f, 0, new Vector3(.17f, .165f, .19f), new Vector3(.19f, .155f, .145f), new Vector3(.075f, .066f, .066f), new Vector3(.22f, .165f, .135f), new Vector3(.42f, .33f, .31f), new Vector3(.22f, .24f, .34f), new Vector3(.95f, .42f, .16f), new Vector3(.45f, .24f, .1f), .04f, 1.4f), // 해돋이
             new SkyKey(7.4f, new Vector3(1, .72f, .48f), .95f, 0, new Vector3(.33f, .315f, .32f), new Vector3(.34f, .295f, .26f), new Vector3(.19f, .16f, .14f), new Vector3(.4f, .31f, .23f), new Vector3(.86f, .77f, .7f), new Vector3(.66f, .67f, .75f), new Vector3(.45f, .24f, .08f), new Vector3(.85f, .66f, .45f), 0, 1.3f), // 아침
-            new SkyKey(9.5f, new Vector3(1, 0.8900f, 0.7293f), 1.7f, 0, new Vector3(.52f, .51f, .5f), new Vector3(.48f, .45f, .41f), new Vector3(.34f, .3f, .26f), new Vector3(0.5071f, 0.4200f, 0.3185f), new Vector3(1.131f, 1.131f, 1.131f), new Vector3(1.131f, 1.131f, 1.131f), new Vector3(0, 0, 0), new Vector3(1, 1, 1), 0, 1.24f), // 한낮 시작(처음 고른 화면 값)
-            new SkyKey(14.5f, new Vector3(1, 0.8900f, 0.7293f), 1.7f, 0, new Vector3(.52f, .51f, .5f), new Vector3(.48f, .45f, .41f), new Vector3(.34f, .3f, .26f), new Vector3(0.5071f, 0.4200f, 0.3185f), new Vector3(1.131f, 1.131f, 1.131f), new Vector3(1.131f, 1.131f, 1.131f), new Vector3(0, 0, 0), new Vector3(1, 1, 1), 0, 1.24f), // 한낮 끝
+            new SkyKey(9.5f, new Vector3(1, 0.8900f, 0.7293f), 1.7f, 0, new Vector3(.52f, .51f, .5f), new Vector3(.48f, .45f, .41f), new Vector3(.34f, .3f, .26f), new Vector3(0.5071f, 0.4200f, 0.3185f), new Vector3(1.338f, 1.338f, 1.338f), new Vector3(1.338f, 1.338f, 1.338f), new Vector3(0, 0, 0), new Vector3(1, 1, 1), 0, 1.24f), // 한낮 시작(처음 고른 화면 값)
+            new SkyKey(14.5f, new Vector3(1, 0.8900f, 0.7293f), 1.7f, 0, new Vector3(.52f, .51f, .5f), new Vector3(.48f, .45f, .41f), new Vector3(.34f, .3f, .26f), new Vector3(0.5071f, 0.4200f, 0.3185f), new Vector3(1.338f, 1.338f, 1.338f), new Vector3(1.338f, 1.338f, 1.338f), new Vector3(0, 0, 0), new Vector3(1, 1, 1), 0, 1.24f), // 한낮 끝
             new SkyKey(16.5f, new Vector3(1, .76f, .5f), 1.05f, 0, new Vector3(.37f, .345f, .325f), new Vector3(.38f, .32f, .265f), new Vector3(.22f, .18f, .15f), new Vector3(.45f, .335f, .23f), new Vector3(.96f, .82f, .68f), new Vector3(.76f, .73f, .74f), new Vector3(.45f, .21f, .05f), new Vector3(.95f, .7f, .42f), 0, 1.3f), // 늦은 오후
             new SkyKey(17.8f, new Vector3(1, .42f, .16f), .22f, 0, new Vector3(.185f, .165f, .185f), new Vector3(.225f, .155f, .125f), new Vector3(.085f, .068f, .062f), new Vector3(.27f, .165f, .105f), new Vector3(.52f, .33f, .25f), new Vector3(.26f, .24f, .33f), new Vector3(1.25f, .43f, .1f), new Vector3(.6f, .25f, .07f), .03f, 1.4f), // 노을
             new SkyKey(18.6f, new Vector3(1, .38f, .14f), 0, 0, new Vector3(.092f, .09f, .122f), new Vector3(.092f, .076f, .082f), new Vector3(.04f, .037f, .042f), new Vector3(.1f, .078f, .082f), new Vector3(.22f, .18f, .21f), new Vector3(.085f, .095f, .17f), new Vector3(.65f, .22f, .07f), new Vector3(.12f, .04f, .01f), .35f, 1.5f), // 땅거미

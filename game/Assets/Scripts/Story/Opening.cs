@@ -4,6 +4,7 @@ using RPG.Creatures;
 using RPG.Interaction;
 using RPG.Player;
 using RPG.UI;
+using RPG.Weapons;
 using RPG.World;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -40,7 +41,7 @@ namespace RPG.Story
         private static readonly AnimationCurve Nod = Curve(0, 8, 3.6f, 4, 5.2f, 38, 6.4f, 30, 8f, 0, 9f, 0);
 
         private float clock, held, kick, sway; private int nextHit;
-        private Transform eye; private Vector3 eyeHome; private Interactor hands; private Camera cam; private InputAction skip;
+        private Transform eye; private Vector3 eyeHome; private Interactor hands; private WeaponArsenal arms; private Camera cam; private InputAction skip;
         private AudioSource rumble, alarm, once; private Volume blur; private float[] lampPower;
         private VisualElement top, bottom, skipBar, skipBox;
         private bool fog, dressed; private FogMode fogMode; private float fogDensity; private Color fogColor; private CameraClearFlags clear; private Color back;
@@ -66,24 +67,26 @@ namespace RPG.Story
         {
             Save.Hold(this); cam = player.GetComponentInChildren<Camera>(); eye = cam.transform; eyeHome = eye.localPosition; hands = player.GetComponent<Interactor>(); if (hands != null) hands.enabled = false;
             if (PlayerHealth.I != null) PlayerHealth.I.Invulnerable = true;
+            arms = player.GetComponent<WeaponArsenal>(); if (arms != null) arms.Show(false); // 좌석과 바닥에서는 손이 어색하다. 몸이 다 돌아오면 보인다
             PlayerFeel.Move = PlayerFeel.Look = 0f; lampPower = Array.ConvertAll(lamps, l => l.intensity);
             skip = new InputAction("SkipOpening", InputActionType.Button, "<Keyboard>/space"); skip.AddBinding("<Gamepad>/buttonEast"); skip.Enable();
             rumble = Sound("rumble", true); alarm = Sound("alarm", true); once = Sound(null, false); rumble.Play();
             MakeBlur(); MakeScreen(); Dress(); if (rush != null) rush.Play(); Now = Stage.Crash; clock = 0f; nextHit = 0; Cover(0f);
         }
 
-        private AudioSource Sound(string clip, bool loop) { var a = gameObject.AddComponent<AudioSource>(); a.playOnAwake = false; a.loop = loop; a.spatialBlend = 0f; a.volume = loop ? 0f : 1f; if (clip != null) a.clip = StorySounds.Clip(clip); return a; }
+        private static float Loud => GameSettings.Volume(SoundGroup.Effects);
+        private AudioSource Sound(string clip, bool loop) { var a = gameObject.AddComponent<AudioSource>(); a.playOnAwake = false; a.loop = loop; a.spatialBlend = 0f; a.volume = loop ? 0f : Loud; if (clip != null) a.clip = StorySounds.Clip(clip); return a; }
 
         // ---------- 진행 ----------
         private void Update()
         {
             if (Now == Stage.Idle || Now == Stage.Done) return;
             float dt = Time.deltaTime; clock += dt; kick = Mathf.MoveTowards(kick, 0f, dt * (0.6f + kick * 2.2f));
-            if (Now != Stage.Steady) { held = skip.IsPressed() ? held + Time.unscaledDeltaTime : 0f; if (skipBar != null) Ui.Fill(skipBar, held / SkipSeconds); if (held >= SkipSeconds) { Skip(); return; } }
+            if (Now != Stage.Steady) { held = skip.IsPressed() && !UiFocus.Busy ? held + Time.unscaledDeltaTime : 0f; if (skipBar != null) Ui.Fill(skipBar, held / SkipSeconds); if (held >= SkipSeconds) { Skip(); return; } }
             switch (Now)
             {
                 case Stage.Crash:
-                    rumble.volume = Shake() * 0.75f; alarm.volume = Mathf.MoveTowards(alarm.volume, clock > 2f ? 0.22f : 0f, dt); if (clock > 2f && !alarm.isPlaying) alarm.Play();
+                    once.volume = Loud; rumble.volume = Shake() * 0.75f * Loud; alarm.volume = Mathf.MoveTowards(alarm.volume, clock > 2f ? 0.22f * Loud : 0f, dt); if (clock > 2f && !alarm.isPlaying) alarm.Play();
                     while (nextHit < Hits.Length && clock >= Hits[nextHit].at) Hit(Hits[nextHit++].power);
                     float dim = Mathf.Clamp01(kick) * 0.9f; for (int i = 0; i < lamps.Length; i++) lamps[i].intensity = lampPower[i] * (1f - dim * (Mathf.PerlinNoise(clock * 17f, i * 7f) > 0.42f ? 1f : 0.2f));
                     float glow = Mathf.PerlinNoise(clock * 6f, 3f); Color sky = clock < Contact ? Color.Lerp(new Color(0.95f, 0.42f, 0.14f), new Color(1f, 0.72f, 0.4f), glow) : Color.Lerp(new Color(0.42f, 0.32f, 0.23f), new Color(0.6f, 0.48f, 0.35f), glow); // 달아오른 공기 → 흙먼지
@@ -104,7 +107,7 @@ namespace RPG.Story
         }
 
         private void Go(Stage next) { Now = next; clock = 0f; }
-        private void Settle(float dt) { if (alarm.isPlaying) { alarm.volume = Mathf.MoveTowards(alarm.volume, StoryEvents.Has("said.opening.wake") ? 0f : 0.07f, dt * 0.1f); if (alarm.volume <= 0f && StoryEvents.Has("said.opening.wake")) alarm.Stop(); } } // 말이 들리게 경보를 낮춘다
+        private void Settle(float dt) { if (alarm.isPlaying) { alarm.volume = Mathf.MoveTowards(alarm.volume, StoryEvents.Has("said.opening.wake") ? 0f : 0.07f * Loud, dt * 0.1f); if (alarm.volume <= 0f && StoryEvents.Has("said.opening.wake")) alarm.Stop(); } } // 말이 들리게 경보를 낮춘다
 
         private void Hit(float power)
         {
@@ -126,7 +129,7 @@ namespace RPG.Story
         {
             Now = Stage.Done; PlayerFeel.Move = PlayerFeel.Look = 1f; if (eye.parent == player.transform) { eye.localPosition = eyeHome; Vector3 e = eye.localEulerAngles; eye.localRotation = Quaternion.Euler(e.x, 0f, 0f); }
             for (int i = 0; i < lamps.Length; i++) lamps[i].intensity = lampPower[i];
-            if (PlayerHealth.I != null) PlayerHealth.I.Invulnerable = false;
+            if (PlayerHealth.I != null) PlayerHealth.I.Invulnerable = false; if (arms != null) arms.Show(true);
             if (blur != null) blur.gameObject.SetActive(false); if (top != null) { Ui.Show(top, false); Ui.Show(bottom, false); } ShowSkip(false); skip.Disable(); alarm.Stop(); Save.Release(this);
         }
 

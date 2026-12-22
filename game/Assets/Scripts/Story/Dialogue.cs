@@ -57,7 +57,7 @@ namespace RPG.Story
             if (look) { look = false; foreach (Talk t in StoryData.AutoTalks) if (!StoryEvents.Has("said." + t.id) && Condition.All(t.whenMet)) Play(t.id); }
             if (speaking)
             {
-                left -= Time.deltaTime; if (left > 0f) return; speaking = false; string id = ends; ends = null;
+                voice.volume = RPG.Core.GameSettings.Volume(RPG.Core.SoundGroup.Voice); left -= Time.deltaTime; if (left > 0f) return; speaking = false; string id = ends; ends = null;
                 if (id != null) { waiting.Remove(id); StoryEvents.Raise("said." + id); }
                 if (queue.Count == 0) { Quiet?.Invoke(); return; }
             }

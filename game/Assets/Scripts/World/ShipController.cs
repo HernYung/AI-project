@@ -1,3 +1,4 @@
+using RPG.Core;
 using UnityEngine;
 
 namespace RPG.World
@@ -8,7 +9,7 @@ namespace RPG.World
     /// - 비상 정착: 거주 모듈이 등에서 떠올라 옆 평지로 날아가 앉는다(HabModule).
     /// 다리·추진기·포탑·레이더의 움직임은 ShipRig에 있다. 치수는 tools/world/ship_build.py와 같다(Unity 로컬 = Blender (-x, z, -y)).
     /// </summary>
-    public class ShipController : MonoBehaviour
+    public class ShipController : MonoBehaviour, ISaved
     {
         public Transform ramp, rampExt;
         public HabModule hab;
@@ -31,6 +32,10 @@ namespace RPG.World
 
         public void ToggleDoor() => wantOpen = !wantOpen;
         public void StartDeploy() { if (hab != null) hab.Deploy(); }
+
+        [System.Serializable] private struct Saved { public bool open; public float phase; }
+        public string Capture() => JsonUtility.ToJson(new Saved { open = wantOpen, phase = DoorPhase });
+        public void Restore(string state) { var s = JsonUtility.FromJson<Saved>(state); wantOpen = s.open; SetPose(s.phase); }
 
         private void Update()
         {

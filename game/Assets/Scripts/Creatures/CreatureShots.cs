@@ -1,4 +1,5 @@
 using RPG.Weapons;
+using RPG.Effects;
 using UnityEngine;
 
 namespace RPG.Creatures
@@ -41,8 +42,7 @@ namespace RPG.Creatures
             bool lob = s.attack.kind == AttackKind.Spit; if (lob) s.velocity.y -= Gravity * dt; float step = s.velocity.magnitude * dt; if (step <= 0f) return true;
             if (Physics.Raycast(s.at, s.velocity, out RaycastHit hit, step, CreatureWorld.Solid, QueryTriggerInteraction.Ignore)) { Land(s, hit); return false; }
             if (s.foe != null && !s.foe.Dead && Meets(s, step)) { Creature f = s.foe; Vector3 dir = s.velocity.normalized; if (s.attack.radius > 0f) Area.Explode(f.Center, s.attack.radius, s.attack.damage, s.attack.type, s.attack.status, s.attack.statusSeconds, s.attack.statusPerSecond, s.source); else { f.TakeDamage(new DamageInfo { amount = s.attack.damage, type = s.attack.type, point = f.Center, direction = dir, source = s.source }); StatusEffects.Apply(f, s.attack.status, s.attack.statusSeconds, s.attack.statusPerSecond, s.source); } return false; } // 생물끼리 쏜 것은 노린 몸에만 맞는다
-            s.at += s.velocity * dt; float now = Time.time; WeaponFx fx = WeaponFx.I;
-            if (fx != null) { Color32 c = Tint(s.attack.type); fx.Flash(s.at, lob ? 0.42f : 0.2f, 0.04f, c); if (now >= s.nextFx) { s.nextFx = now + 0.03f; c.a = 110; if (lob) fx.Puff(s.at, s.velocity * 0.08f, 0.35f, 0.5f, c); else fx.Sparks(s.at, -s.velocity.normalized, 1, 1.5f, c); } }
+            s.at += s.velocity * dt; float now = Time.time; bool trail = now >= s.nextFx; if (trail) s.nextFx = now + 0.03f; Fx.ShotFlight(s.at, s.velocity, s.attack.type, lob, trail);
             return now - s.born < Life;
         }
 
@@ -53,15 +53,15 @@ namespace RPG.Creatures
 
         private static void Land(in Shot s, in RaycastHit hit)
         {
-            CreatureAttack a = s.attack; Vector3 dir = s.velocity.normalized, at = hit.point + hit.normal * 0.1f; WeaponFx fx = WeaponFx.I; Color32 c = Tint(a.type);
+            CreatureAttack a = s.attack; Vector3 dir = s.velocity.normalized, at = hit.point + hit.normal * 0.1f;
             if (a.radius > 0f) Area.Explode(at, a.radius, a.damage, a.type, a.status, a.statusSeconds, a.statusPerSecond, s.source);
             else
             {
                 IDamageable target = hit.collider.GetComponentInParent<IDamageable>();
                 if (target != null) { target.TakeDamage(new DamageInfo { amount = a.damage, type = a.type, point = hit.point, direction = dir, source = s.source }); StatusEffects.Apply((Component)target, a.status, a.statusSeconds, a.statusPerSecond, s.source); }
             }
-            if (a.zone != null && AreaZones.I != null) AreaZones.I.Add(a.zone, at, s.source); if (fx == null) return;
-            fx.Sparks(at, hit.normal, a.radius > 0f ? 18 : 5, 5f, c); fx.Flash(at, 0.3f + a.radius * 0.4f, 0.08f, c); c.a = 130; for (int i = 0; i < (a.radius > 0f ? 8 : 1); i++) fx.Puff(at, (hit.normal + Random.insideUnitSphere) * (0.5f + a.radius * 0.6f), 0.25f + a.radius * 0.3f, 1f, c);
+            if (a.zone != null && AreaZones.I != null) AreaZones.I.Add(a.zone, at, s.source);
+            bool lob = a.kind == AttackKind.Spit; Fx.ShotLand(hit.point, hit.normal, a.type, a.radius, lob, hit.collider.attachedRigidbody != null ? hit.collider.transform : null);
         }
     }
 }

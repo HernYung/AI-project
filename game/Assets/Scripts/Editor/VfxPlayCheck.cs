@@ -124,6 +124,7 @@ namespace RPG.EditorTools
             Add("crystal", new Vector3(0.8f, 1.5f, -2.8f), chest, () => { Prop(PrimitiveType.Cube, chest, new Vector3(0.5f, 1.4f, 0.5f), new Color(0.2f, 0.35f, 0.45f), 0f).transform.rotation = Quaternion.Euler(12f, 30f, 8f); SurfaceFx.Dress(prop.GetComponentsInChildren<Renderer>(), SurfaceFx.Look.Crystal); }, null, 0.1f, 0.6f, 1.2f, 1.8f);
             Add("hive_skin", new Vector3(0.8f, 1.5f, -2.4f), chest, () => { Prop(PrimitiveType.Sphere, chest, new Vector3(1.2f, 1f, 1.4f), new Color(0.12f, 0.03f, 0.04f), 0f); SurfaceFx.Dress(prop.GetComponentsInChildren<Renderer>(), SurfaceFx.Look.Hive); }, null, 0.1f, 0.6f, 1.2f, 1.8f);
             Add("corpse_rot", new Vector3(0.8f, 1.5f, -2.6f), new Vector3(0f, 0.4f, 0f), () => { Prop(PrimitiveType.Sphere, new Vector3(0f, 0.35f, 0f), new Vector3(1.4f, 0.8f, 0.9f), new Color(0.32f, 0.20f, 0.17f), 0f); Fx.BloodPool(Spot, 0.9f, Fx.Blood); }, t => SurfaceFx.On(prop).Rot(t / 4f, Fx.Blood), 0.6f, 1.8f, 2.9f, 3.7f);
+            Add("burnt_body", new Vector3(0.8f, 1.5f, -2.6f), chest, () => { Prop(PrimitiveType.Sphere, chest, new Vector3(1.2f, 1f, 1.4f), new Color(0.5f, 0.42f, 0.32f), 0f); SurfaceFx.On(prop).Burn(0.5f); }, null, 0.1f, 0.4f, 0.7f, 1f); // 몸만 본다(핏자국·빛 없음)
             Add("acid_spit", new Vector3(1.4f, 1.7f, -4f), new Vector3(0f, 0.6f, 0f), null, t => { float k = t / 0.7f; Vector3 p = Vector3.Lerp(new Vector3(-3f, 1.6f, 0f), Spot, k) + Vector3.up * (k * (1f - k) * 3f); if (k < 1f) Fx.ShotFlight(p, new Vector3(4.3f, 3f - k * 7f, 0f), DamageType.Poison, true, Time.frameCount % 2 == 0); else if (k - Time.deltaTime / 0.7f < 1f) Fx.ShotLand(Spot, Vector3.up, DamageType.Poison, 1.5f, true); }, 0.4f, 0.75f, 1.1f, 2.4f);
             Add("bio_bolt", new Vector3(3f, 1.7f, -2f), new Vector3(3f, 1.1f, 1f), null, t => { float k = t / 0.4f; Vector3 v = new Vector3(0f, 0f, 14f); if (k < 1f) Fx.ShotFlight(plate + back * (5.6f * (1f - k)), v, DamageType.Shock, false, true); else if (k - Time.deltaTime / 0.4f < 1f) Fx.ShotLand(plate, back, DamageType.Shock, 0f, false); }, 0.25f, 0.42f, 0.55f, 1f);
             Add("spores", mid, chest, () => Fx.Spores(new Vector3(0f, 1f, 0f), 2f), null, 0.15f, 0.7f, 1.8f, 3.5f);
@@ -174,7 +175,7 @@ namespace RPG.EditorTools
         private static void Finish()
         {
             done = true; Report("도는 동안 오류 기록 없음", errors == 0, errors == 0 ? "" : $"{errors}건, 처음: {firstError}"); Debug.Log($"[VfxCheck] 끝: {(failed ? "실패한 항목이 있다" : "모두 통과")}, 사진 {dir}"); Time.captureDeltaTime = 0f;
-            EditorApplication.update -= Tick; Application.logMessageReceived -= Listen; SessionState.SetBool(Key, false); if (Application.isBatchMode) EditorApplication.Exit(failed ? 3 : 0); else EditorApplication.ExitPlaymode();
+            EditorApplication.update -= Tick; Application.logMessageReceived -= Listen; SessionState.SetBool(Key, false); if (Application.isBatchMode) RunMany.Exit(failed ? 3 : 0); else EditorApplication.ExitPlaymode();
         }
     }
 }

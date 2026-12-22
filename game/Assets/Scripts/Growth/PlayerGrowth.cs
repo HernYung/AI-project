@@ -15,19 +15,19 @@ namespace RPG.Growth
         public List<string> wares = new List<string>(), worn = new List<string>();
         public List<string> skills = new List<string>();
         public string start = "";
-        /// <summary>인벤토리가 이어지지 않았을 때 쓰는 재료.</summary>
+        /// <summary>물건으로 들고 있지 않은 재료(처음 가진 에너지, 광석을 풀고 남은 몫).</summary>
         public List<CostLine> stock = new List<CostLine>();
     }
 
     /// <summary>
     /// 플레이어의 성장: 신체 강화 단계, 단 사이버웨어, 배운 기술. 전체 레벨과 경험치는 없다(SYS-0005). 플레이어 오브젝트에 붙이면 능력과 감각이 함께 붙는다.
-    /// Block…은 못 하는 까닭을 말해 준다(null이면 된다). 재료는 Count와 Take를 이으면 인벤토리에서, 아니면 State.stock에서 나간다.
+    /// Block…은 못 하는 까닭을 말해 준다(null이면 된다). 재료는 State.stock에서 먼저, 모자라면 소지품(GrowthStock)에서 나간다. Count와 Take를 넣으면 그것이 대신한다.
     /// </summary>
     [RequireComponent(typeof(PlayerHealth), typeof(AbilityUser), typeof(GrowthSenses))]
     public class PlayerGrowth : MonoBehaviour
     {
         public static PlayerGrowth I { get; private set; }
-        /// <summary>인벤토리가 잇는 자리: 가진 수, 쓰기. 둘을 함께 넣는다.</summary>
+        /// <summary>재료를 다른 곳에서 낼 때: 가진 수, 쓰기. 둘을 함께 넣는다.</summary>
         public static Func<string, int> Count;
         public static Func<string, int, bool> Take;
 
@@ -62,20 +62,21 @@ namespace RPG.Growth
         /// <summary>적어 둔 성장으로 바꾼다.</summary>
         public void Load(GrowthState state)
         {
-            StatSheet sheet = StatSheet.Player; State = state ?? new GrowthState();
+            StatSheet sheet = StatSheet.Player; float hp = health.Health; State = state ?? new GrowthState();
             foreach (BodyDef b in data.body) { int n = LevelOf(b); sheet.Set(b.source, n > 0 ? b.levels[n - 1].mods : null); }
             foreach (WareDef w in data.wares) sheet.Set(w.source, Worn(w) ? w.mods : null);
-            foreach (SkillDef s in data.skills) sheet.Set(s.source, Learned(s) ? s.mods : null); Tell();
+            foreach (SkillDef s in data.skills) sheet.Set(s.source, Learned(s) ? s.mods : null);
+            if (!health.Dead) health.SetHealth(Mathf.Min(hp, health.maxHealth)); Tell(); // 최대 체력이 늘며 찬 몫은 되돌린다
         }
 
         private void Tell() { if (!quiet) Changed?.Invoke(); }
 
         // ---------- 재료 ----------
         private CostLine Own(string id) { CostLine c = State.stock.Find(x => x.id == id); if (c == null) State.stock.Add(c = new CostLine { id = id }); return c; }
-        public int Stock(string id) => Count != null ? Count(id) : Own(id).amount;
+        public int Stock(string id) => Count != null ? Count(id) : Own(id).amount + GrowthStock.InBag(id);
         public void AddStock(string id, int n) { Own(id).amount += n; Tell(); }
         public bool CanPay(CostLine[] cost) { if (cost != null) foreach (CostLine c in cost) if (Stock(c.id) < c.amount) return false; return true; }
-        private void Pay(CostLine[] cost) { if (cost != null) foreach (CostLine c in cost) if (Take != null) Take(c.id, c.amount); else Own(c.id).amount -= c.amount; }
+        private void Pay(CostLine[] cost) { if (cost != null) foreach (CostLine c in cost) if (Take != null) Take(c.id, c.amount); else { CostLine own = Own(c.id); own.amount -= c.amount; if (own.amount < 0) own.amount += GrowthStock.Pull(c.id, -own.amount); } } // 광석은 덩이째 풀리므로 남는 몫은 재고에 둔다
 
         /// <summary>"신체 항목:단계"를 나눈다.</summary>
         private BodyDef Split(string id, out int level) { int cut = id.IndexOf(':'); level = 0; return cut > 0 && int.TryParse(id.Substring(cut + 1), out level) ? data.Body(id.Substring(0, cut)) : null; }

@@ -36,7 +36,7 @@ namespace RPG.EditorTools
                 foreach (WeaponData w in WeaponAssembler.AllWeapons()) Weapon(w); Bare(); foreach (string t in new[] { "tool_axe", "tool_miner", "tool_scanner", "tool_flashlight", "tool_cutter", "tool_welder" }) Tool("supply", t); More();
                 Debug.Log($"[Hands] 사진 {made}장: {dir}");
             }
-            catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+            catch (Exception e) { Debug.LogException(e); RunMany.Exit(1); }
         }
 
         private static bool Wants(string name) => only.Length == 0 || only.Any(name.Contains);

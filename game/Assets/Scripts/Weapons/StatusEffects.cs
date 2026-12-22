@@ -1,3 +1,4 @@
+using RPG.Effects;
 using UnityEngine;
 
 namespace RPG.Weapons
@@ -40,11 +41,11 @@ namespace RPG.Weapons
                 if (burn) Hurt(StatusKind.Burning, DamageType.Fire);
                 if (poison) Hurt(StatusKind.Poisoned, DamageType.Poison);
             }
-            if (Time.time < nextFx || body == null || WeaponFx.I == null) return;
-            nextFx = Time.time + 0.06f; Bounds b = body.bounds; Vector3 at = b.center + Vector3.Scale(Random.insideUnitSphere, b.extents);
-            if (burn) WeaponFx.I.Flame(at, Vector3.up * 1.2f, 0.35f, 0.45f);
-            if (poison && Random.value < 0.3f) WeaponFx.I.Puff(at, Vector3.up * 0.4f, 0.35f, 1f, WeaponFx.Gas);
-            if (stun) WeaponFx.I.Sparks(at, Vector3.up, 2, 2f, WeaponFx.Coil);
+            if (Time.time < nextFx || body == null) return;
+            nextFx = Time.time + 0.06f; Bounds b = body.bounds;
+            if (burn) Fx.BodyFire(b);
+            if (poison) Fx.BodyPoison(b);
+            if (stun) Fx.BodyShock(b);
         }
 
         private void Hurt(StatusKind kind, DamageType type)

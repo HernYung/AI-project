@@ -100,7 +100,7 @@ namespace RPG.UI
             for (int k = 0; k < hits.Length; k++) { hits[k].at = -99f; hits[k].mark = Ui.Box(play, "hurt"); hits[k].mark.style.opacity = 0f; }
             VisualElement aim = Ui.Box(play, "aim"); dot = Ui.Box(aim, "aim-dot"); for (int k = 0; k < 4; k++) cross[k] = Ui.Box(aim, k < 2 ? "aim-line flat" : "aim-line tall");
             compass = new Compass(play);
-            goal = Ui.Box(play, "goal"); Ui.Text(goal, "목표", "goal-title"); goalText = Ui.Text(goal, "", "goal-text");
+            goal = Ui.Box(play, "goal-line"); Ui.Text(goal, "목표", "goal-title"); goalText = Ui.Text(goal, "", "goal-text");
             prompt = Ui.Box(play, "prompt strip"); promptKey = Ui.Text(prompt, "", "key"); promptText = Ui.Text(prompt, "", "prompt-text");
             health = Ui.Box(play, "health"); healthText = Ui.Text(health, "", "health-text"); healthFill = Ui.Bar(health);
             VisualElement corner = Ui.Box(play, "ammo"); ammo = Ui.Box(corner, "col"); gunName = Ui.Text(ammo, "", "ammo-name"); VisualElement row = Ui.Box(ammo, "row end ammo-row"); rounds = Ui.Text(row, "", "ammo-now"); spare = Ui.Text(row, "", "ammo-spare"); toss = Ui.Box(corner, "row end"); tossText = Ui.Text(toss, "", "ammo-name");

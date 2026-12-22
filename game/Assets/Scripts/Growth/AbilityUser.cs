@@ -54,7 +54,7 @@ namespace RPG.Growth
         {
             int n = GrowthData.I.abilities.Length; readyAt = new float[n]; wait = new float[n]; power = new float[n]; coolFactor = new float[n]; buffEnd = new float[n];
             health = GetComponent<PlayerHealth>(); body = GetComponent<CharacterController>(); look = GetComponent<FirstPersonController>(); Camera cam = GetComponentInChildren<Camera>(); eye = cam != null ? cam.transform : transform;
-            use = new InputAction("Ability", InputActionType.Button, "<Keyboard>/x"); use.AddBinding("<Gamepad>/leftShoulder"); next = new InputAction("NextAbility", InputActionType.Button, "<Keyboard>/z"); next.AddBinding("<Gamepad>/dpad/right");
+            use = RPG.Core.GameInput.Make("Ability"); next = RPG.Core.GameInput.Make("NextAbility");
         }
 
         private void Start() { growth = GetComponent<PlayerGrowth>(); growth.Changed += Gather; Gather(); }
@@ -88,7 +88,7 @@ namespace RPG.Growth
             float now = Time.time;
             for (int i = 0; i < buffEnd.Length; i++) if (buffEnd[i] > 0f && (now >= buffEnd[i] || health.Dead)) { buffEnd[i] = 0f; StatSheet.Player.Remove(GrowthData.I.abilities[i].source); }
             if (dash != null) Rush(now); if (prey != null) TickCast(now);
-            if (health.Dead || UiFocus.Busy || look != null && !look.enabled || UnityEngine.Cursor.lockState != CursorLockMode.Locked) return;
+            if (!PlayerState.CanAct || look != null && !look.enabled || UnityEngine.Cursor.lockState != CursorLockMode.Locked) return;
             if (next.WasPressedThisFrame()) Select(at + 1); if (use.WasPressedThisFrame() && Current != null) Use(Current);
         }
 

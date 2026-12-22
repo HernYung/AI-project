@@ -84,18 +84,26 @@ class Hull:
         L = s.i if inner else s.o; g = lambda j, e: V((s.x[j], *L[j][e % s.n])); a, b, c, d = g(i, k), g(i + 1, k), g(i + 1, k + 1), g(i, k + 1); f = lambda p, r: a.lerp(b, p).lerp(d.lerp(c, p), r); return [f(u[0], v[0]), f(u[1], v[0]), f(u[1], v[1]), f(u[0], v[1])]
     def out(s, i, k): P = s.q(i, k); c = sum(P, V((0, 0, 0))) / 4; L = s.o[i]; z = sum(q[1] for q in L) / s.n; return V((0, c.y, c.z - z))
     def build(s, m="shell", mi="dark", skip=(), lo=0, hi=None):
-        hi = len(s.x) - 1 if hi is None else hi; bm = bmesh.new(); A = [[bm.verts.new((x, *p)) for p in L] for x, L in zip(s.x, s.o)]; B = [[bm.verts.new((x, *p)) for p in L] for x, L in zip(s.x, s.i)]; on = lambda i, k: lo <= i < hi and (i, k % s.n) not in skip; mat = []; n = s.n
-        def f(*v, m=0): bm.faces.new(v); mat.append(m)
+        hi = len(s.x) - 1 if hi is None else hi; bm = bmesh.new(); A = [[bm.verts.new((x, *p)) for p in L] for x, L in zip(s.x, s.o)]; B = [[bm.verts.new((x, *p)) for p in L] for x, L in zip(s.x, s.i)]; on = lambda i, k: lo <= i < hi and (i, k % s.n) not in skip; mat = []; rim = set(); n = s.n
+        def f(*v, m=0, e=0): bm.faces.new(v); rim.add(len(mat)) if e else None; mat.append(m)
         for i in range(lo, hi):
             for k in range(n):
                 if not on(i, k): continue
                 j = (k + 1) % n; f(A[i][k], A[i + 1][k], A[i + 1][j], A[i][j]); f(B[i][j], B[i + 1][j], B[i + 1][k], B[i][k], m=1)
-                if not on(i, k - 1): f(A[i + 1][k], A[i][k], B[i][k], B[i + 1][k], m=1)
-                if not on(i, k + 1): f(A[i][j], A[i + 1][j], B[i + 1][j], B[i][j], m=1)
-                if not on(i - 1, k): f(A[i][k], A[i][j], B[i][j], B[i][k], m=1)
-                if not on(i + 1, k): f(A[i + 1][j], A[i + 1][k], B[i + 1][k], B[i + 1][j], m=1)
+                if not on(i, k - 1): f(A[i + 1][k], A[i][k], B[i][k], B[i + 1][k], m=1, e=1)
+                if not on(i, k + 1): f(A[i][j], A[i + 1][j], B[i + 1][j], B[i][j], m=1, e=1)
+                if not on(i - 1, k): f(A[i][k], A[i][j], B[i][j], B[i][k], m=1, e=1)
+                if not on(i + 1, k): f(A[i + 1][j], A[i + 1][k], B[i + 1][k], B[i + 1][j], m=1, e=1)
         if REAL: [bm.verts.remove(v) for v in list(bm.verts) if not v.link_faces]
-        o = _mesh(bm, 0, m); o.data.materials.append(bpy.data.materials.get(mi) or bpy.data.materials.new(mi)); o.data.polygons.foreach_set("material_index", mat); return o
+        o = _mesh(bm, 0, m); o.data.materials.append(bpy.data.materials.get(mi) or bpy.data.materials.new(mi)); o.data.polygons.foreach_set("material_index", mat)
+        if REAL:                                                                             # 겉은 바깥, 안은 안쪽을 보게 못박는다
+            bad = 0
+            for p in o.data.polygons:
+                if p.index in rim: continue
+                i = max(j for j, x in enumerate(s.x[:-1]) if x < p.center.x + 1e-5); L = s.o[i]; w = p.normal.y * p.center.y + p.normal.z * (p.center.z - sum(q[1] for q in L) / n)
+                if (w > 0) == bool(mat[p.index]): p.flip(); bad += 1
+            if bad: print("G 뒤집힌 면을 바로잡음", bad); o.data.update()
+        return o
     def skin(s, i, k, m="shell", t=.03, g=.03, c=.05, u=(0, 1), v=(0, 1), bolts=0, both=True, b=.010, inset=.07, lift=0.0):
         """면 위에 덧댄 장갑판. both면 반대편에도."""
         for kk in ({k % s.n, (s.n - 2 - k) % s.n} if both else {k % s.n}): pan(chop(pull(s.q(i, kk, u, v if kk == k % s.n else (1 - v[1], 1 - v[0])), g), c), t, m, b, s.out(i, kk), bolts, inset, lift)
@@ -119,6 +127,7 @@ def cull(o):
     from mathutils.bvhtree import BVHTree
     bm = bmesh.new(); bm.from_mesh(o.data); bm.faces.ensure_lookup_table(); T = BVHTree.FromBMesh(bm); D = [V((math.cos(a) * r, math.sin(a) * r, z)) for z in (.12, .4, .72, .95) for r in (math.sqrt(1 - z * z),) for a in (2 * pi * (k + z) / 6 for k in range(6))]; dead = []
     for f in bm.faces:
+        if f.calc_area() > .25: continue                                                     # 큰 면은 몇 개 안 되니 그냥 둔다
         n = f.normal; q = Z.rotation_difference(n); c = f.calc_center_median(); seen = False
         for p in [c] + [c.lerp(v.co, .92) for v in f.verts]:
             p = p + n * .0006
@@ -499,7 +508,7 @@ def dropship():
     pv, pa, parts = {}, {}, []; FL = .95                                                  # 짐칸 바닥 높이
     S = [(-4.35, [(1.15, .62), (1.62, .98), (1.72, 2.45), (1.14, 3.36)]), (-2.10, [(1.12, .56), (1.66, .95), (1.76, 2.42), (1.16, 3.44)]), (.20, [(1.12, .56), (1.66, .95), (1.76, 2.42), (1.16, 3.46)]), (2.30, [(1.06, .58), (1.60, .97), (1.70, 2.38), (1.10, 3.46)]), (3.10, [(.96, .64), (1.46, 1.02), (1.56, 2.30), (1.00, 3.42)]),
          (4.20, [(.84, .78), (1.26, 1.10), (1.34, 2.10), (.86, 3.20)]), (5.40, [(.58, .94), (.92, 1.18), (.98, 1.78), (.66, 2.28)]), (6.55, [(.24, 1.10), (.42, 1.22), (.44, 1.46), (.30, 1.60)])]
-    h = Hull(S, .13, FL); glass = {(5, 2), (5, 3), (5, 4), (4, 2), (4, 4)}; h.build("shell", "dark", glass); pan([(6.54, y, z) for y, z in h.o[7]], .06, "dark", .014, X)
+    h = Hull(S, .13, FL); glass = {(5, 2), (5, 3), (5, 4), (4, 2), (4, 4)}; h.build("shell", "paint2", glass); pan([(6.54, y, z) for y, z in h.o[7]], .06, "dark", .014, X)
     # 덧댄 장갑: 칸마다 크기와 겹침이 다르다
     for i, k, m, u, v, bo in ((0, 1, "paint2", (.04, .46), (.06, .60), .020), (0, 1, "shell", (.50, .97), (.06, .92), 0), (1, 1, "shell", (.03, .62), (.05, .55), 0), (1, 1, "paint2", (.66, .97), (.05, .93), .020), (2, 1, "shell", (.03, .55), (.04, .60), 0), (2, 1, "paint2", (.58, .97), (.06, .92), .020), (3, 1, "shell", (.10, .92), (.06, .94), 0), (4, 1, "paint2", (.05, .95), (.08, .66), .018), (5, 1, "shell", (.06, .72), (.10, .92), 0), (6, 1, "paint2", (.04, .60), (.08, .92), 0), (0, 2, "shell", (.05, .95), (.30, .95), 0), (1, 2, "paint2", (.05, .50), (.42, .95), .020), (2, 2, "shell", (.30, .95), (.42, .95), 0), (3, 2, "paint2", (.06, .94), (.20, .92), .018)): h.skin(i, k, m, .045, .02, .10, u, v, bo)
     for i, u, m in ((0, (.05, .95), "paint2"), (1, (.05, .48), "shell"), (1, (.52, .95), "paint2"), (2, (.05, .95), "shell"), (3, (.08, .92), "paint2")): h.skin(i, 3, m, .04, .05, .14, u, (.06, .94))
@@ -518,7 +527,7 @@ def dropship():
     for s in S1:
         loft([(-4.45, .14, .14, .05, s * 1.98, 2.88), (-4.10, .24, .27, .09, s * 2.02, 2.86), (-2.6, .27, .30, .10, s * 2.05, 2.84), (1.9, .25, .28, .10, s * 2.02, 2.72), (3.05, .20, .22, .08, s * 1.90, 2.60), (3.55, .10, .10, .04, s * 1.76, 2.56)], "shell", .022, "x")
         for x0, x1, m in ((-2.35, -.95, "paint2"), (-.80, .85, "shell"), (1.0, 1.75, "paint2")): slab((0, s * 2.30, 0), X * -s, Z, [(a * -s, b) for a, b in chop2(((x0, 2.62), (x1, 2.60), (x1, 2.96), (x0, 2.98)), .07)], .045, m, .012, bolts=.018, inset=.06)
-        for x, w in ((-3.35, .42), (-1.2, .20), (.6, .20), (2.45, .36)): taper((x, s * 1.45, 2.78), (x, s * 1.95, 2.80), [(0, w, .26, .08), (1, w * .9, .22, .07)], "dark", X, .016)
+        for x, w in ((-3.35, .42), (-1.2, .20), (.6, .20), (2.45, .36)): taper((x, s * 1.53, 2.78), (x, s * 1.95, 2.80), [(0, w, .26, .08), (1, w * .9, .22, .07)], "dark", X, .016)
         lamp((.05, s * 2.35, 2.79), .60, .045, "EmitCoil", Y * s); lamp((3.56, s * 1.77, 2.57), .10, .07, "EmitGreen" if s < 0 else "EmitRed", X); [box((x, s * 2.02, 2.60), (.34, .30, .12), .02, m="gun") for x in (1.35, -2.55)]
         # 자세 잡는 작은 분사구
         for x, z in ((5.05, 1.42), (-4.1, 1.30)): y = 1.02 if x > 0 else 1.70; box((x, s * y, z), (.34, .16, .30), .03, m="dark"); [cyl((x + e * .08, s * (y + .06), z), (x + e * .08, s * (y + .12), z), .05, 14, r2=.065, m="gun") for e in (-1, 1)]
@@ -591,7 +600,7 @@ def dropship():
             Break=dict(length=4, loop=False, tracks=merge(rolling(4, 90, body(bP, bQ), c0, {}), dict(Gear_FR=K((0, O0), (.6, O0), (1.1, (-26, 34, 0)), (4, (-26, 34, 0))), Gear_RR=K((0, O0), (.6, O0), (1.1, (-20, -20, 0)), (4, (-20, -20, 0))), Gear_FL=K((0, O0), (.6, O0), (1.1, (-7, 3, 0)), (4, (-7, 3, 0))), Gear_RL=K((0, O0), (.6, O0), (1.1, (-7, 2, 0)), (4, (-7, 2, 0))), Pod_FR=K((0, O0), (.18, (0, 26, 0)), (1.1, (0, 34, 0)), (1.35, (0, 26, 0)), (1.6, (0, 29, 0)), (4, (0, 29, 0))), Pod_RL=RY((0, 0), (.2, -30), (1.1, -10), (1.4, -22), (1.8, -18)), Pod_RR=RY((0, 0), (.3, 8), (1.1, -12), (1.5, -9)), Ramp=RY((0, 0), (.7, 0), (1.2, -34), (1.5, -24), (1.9, -30)))), events=[(.02, "flash", "Fx"), (.10, "spark"), (1.1, "thud"), (1.4, "steam", "Fx"), (1.6, "thud"), (2.2, "steam", "Fx2"), (2.8, "spark")]))
         rams(M, [("RamA_RampL", "RamB_RampL"), ("RamA_RampR", "RamB_RampR")], 50); return M
     def fit(): man("pilot", seat_=(4.02, .50, CF + .47), feet=[(4.62, .64, CF + .02), (4.62, .36, CF + .02)], hands=[(4.46, .68, 2.05), (4.46, .32, 2.05)], lean=3); man("hold", stand=(-1.0, 0, FL + .05)); man("side", seat_=(-.21, -1.26, 1.455), feet=[(.0, -.95, FL + .03), (-.35, -.95, FL + .03)], yaw=90); man("by", stand=(4.6, 2.9, 0), yaw=-90); man("rear", stand=(-7.0, .4, 0))
-    return dict(parts=parts, pivots=pv, parent=pa, points=dict(Fx=(-3.35, 3.22, 1.4), Fx2=(2.45, -3.02, 1.4), Seat=(4.02, .50, CF + .47), Eye=(4.12, .50, CF + 1.27), HandL=(4.46, .68, 2.03), HandR=(4.46, .32, 2.03), Exit=(-7.2, 0, 0), Ramp=(-4.9, 0, .8), Cabin=(-1.0, 0, FL + .05), Seat2=(4.02, -.50, CF + .47), **{"Seat_" + n_: (-2.45 + 1.12 * k, s * 1.26, 1.455) for s, e in LR for k, n_ in enumerate((e + "1", e + "2", e + "3"))}, **{"Wheel_" + k: (pv["Gear_" + k].x + (.2 if k[0] == "F" else -.2), pv["Gear_" + k].y * 1.127, 0) for k in PD}), move=dict(HandL="YokeL", HandR="YokeL"), motion=motion, info=dict(hover=3.0, landed=True, seats=8, rampAngle=21, interiorHeight=2.2), size=4096), fit
+    return dict(parts=parts, pivots=pv, parent=pa, points=dict(Fx=(-3.35, 3.22, 1.4), Fx2=(2.45, -3.02, 1.4), Seat=(4.02, .50, CF + .47), Eye=(4.12, .50, CF + 1.27), HandL=(4.46, .68, 2.03), HandR=(4.46, .32, 2.03), Exit=(-7.2, 0, 0), Ramp=(-4.9, 0, .8), Light1=(-2.4, 0, 3.1), Light2=(.4, 0, 3.1), Light3=(3.75, 0, 2.95), Cabin=(-1.0, 0, FL + .05), Seat2=(4.02, -.50, CF + .47), **{"Seat_" + n_: (-2.45 + 1.12 * k, s * 1.26, 1.455) for s, e in LR for k, n_ in enumerate((e + "1", e + "2", e + "3"))}, **{"Wheel_" + k: (pv["Gear_" + k].x + (.2 if k[0] == "F" else -.2), pv["Gear_" + k].y * 1.127, 0) for k in PD}), move=dict(HandL="YokeL", HandR="YokeL"), motion=motion, info=dict(hover=3.0, landed=True, seats=8, rampAngle=21, interiorHeight=2.2), size=4096), fit
 #</dropship>
 
 #<crawler_base>
@@ -600,7 +609,7 @@ def crawler_base():
     pv, pa, parts = {}, {}, []; FL = 1.78; r = .56; TY = 1.98; TX = 3.72
     C = [(1.45, 1.44), (2.14, 1.72), (2.20, 3.70), (1.52, 4.42)]
     S = [(-5.30, [(1.10, 1.62), (1.72, 1.84), (1.76, 3.50), (1.20, 4.10)]), (-4.60, C), (-2.40, C), (-1.00, C), (0.05, C), (1.40, C), (3.30, C), (4.70, [(1.20, 1.52), (1.84, 1.76), (1.90, 2.92), (1.36, 3.48)]), (5.70, [(.80, 1.72), (1.28, 1.88), (1.32, 2.42), (.96, 2.66)])]
-    h = Hull(S, .12, FL); door = (3, 1); bay = {(2, 5), (3, 5), (4, 5)}; glass = {(6, 2), (6, 3), (6, 4), (7, 2), (7, 3), (7, 4)}; h.build("shell", "dark", {door} | bay | glass)
+    h = Hull(S, .12, FL); door = (3, 1); bay = {(2, 5), (3, 5), (4, 5)}; glass = {(6, 2), (6, 3), (6, 4), (7, 2), (7, 3), (7, 4)}; h.build("shell", "paint2", {door} | bay | glass)
     pan([(-5.29, y, z) for y, z in h.o[0]], .07, "dark", .016, -X); pan([(5.69, y, z) for y, z in h.o[8]], .07, "shell", .018, X)
     # 앞: 두 단으로 꺾인 큰 유리와 턱
     h.pane(6, 3, .06, split=2); h.pane(6, 2, .055); h.pane(7, 3, .055, split=2); h.pane(7, 2, .05); h.skin(7, 1, "paint2", .05, .04, .10, bolts=.022); h.skin(6, 1, "shell", .05, .05, .16, v=(.05, .95)); h.skin(6, 1, "paint2", .04, .18, .12, v=(.05, .62), bolts=.022, lift=.05)
@@ -706,7 +715,7 @@ def crawler_base():
             Break=dict(length=4, loop=False, tracks=merge(rolling(4, 80, body(bP, bQ), c0, PIV, 0, dict(Pod_FR=lambda t: ((0, -.10 * bl(e, t), .01 * bl(e, t)), 7 * bl(e, t)))), jack(lambda k: [(0, 0), (.4, 0), (.9, dict(FL=.06, FR=.30, RL=0, RR=.10)[k])]), dict(Mast_01=K((0, O0), (.9, O0), (1.8, (24, 0, 0)), (2.0, (21, 0, 0))), Mast_02=P3((0, O0), (.9, O0), (1.4, (0, 0, -.5))), Dish=K((0, O0), (.9, (0, 20, 0)), (1.7, (0, 74, 0)), (2.0, (0, 62, 0)), (2.3, (0, 68, 0))), Wing_R_01=RX((0, 0), (.3, 8), (1.0, 52), (1.3, 42), (1.6, 47)), Wing_R_02=RX((0, 0), (.3, -12), (1.1, 26), (1.4, 12), (1.8, 18)), Wing_L_01=RX((0, 0), (.9, -9), (1.4, -6)), Door=K((0, O0), (.8, O0), (1.1, (3, 0, 0))))), events=[(.02, "flash"), (.1, "spark", "Fx"), (.9, "thud"), (1.3, "steam", "Fx"), (1.6, "thud"), (2.2, "steam", "Fx2"), (3.0, "spark", "Fx2")]))
         return M
     def fit(): man("driver", seat_=(3.92, .62, FL + .68), feet=[(4.44, .76, FL + .22), (4.44, .48, FL + .22)], hands=[(4.35, 1.0, 2.84), (4.35, .24, 2.84)], lean=4); man("inside", stand=(.6, .2, FL + .03)); man("bay", stand=(-.5, -2.15, 1.87), yaw=-90); man("by", stand=(-.475, 3.6, 0), yaw=-90)
-    return dict(parts=parts, pivots=pv, parent=pa, points=dict(Fx=(-5.14, .74, 5.3), Fx2=(-5.14, -.74, 5.3), Seat=(3.92, .62, FL + .68), Eye=(4.02, .62, FL + 1.48), HandL=(4.35, 1.0, 2.80), HandR=(4.35, .24, 2.80), Exit=(-.475, 3.2, 0), Door=(-.475, 2.3, 1.8), Cabin=(.6, .2, FL + .03), Bench=(-.5, -2.3, 1.87), Bunk=(-3.46, 1.50, 2.42), Jack=(2.05, 1.62, .1), **{"Wheel_" + k: (pv["Pod_" + k].x, pv["Pod_" + k].y * TY / 1.42, 0) for k in PDS}), move=dict(HandL="StickL", HandR="StickR", Bench="Bay"), motion=motion, info=dict(wheelRadius=r + .085, driveSpeed=.9, seats=2, startsFolded=True, interiorHeight=2.4), size=4096), fit
+    return dict(parts=parts, pivots=pv, parent=pa, points=dict(Fx=(-5.14, .74, 5.3), Fx2=(-5.14, -.74, 5.3), Seat=(3.92, .62, FL + .68), Eye=(4.02, .62, FL + 1.48), HandL=(4.35, 1.0, 2.80), HandR=(4.35, .24, 2.80), Exit=(-.475, 3.2, 0), Door=(-.475, 2.3, 1.8), Cabin=(.6, .2, FL + .03), Light1=(-3.0, 0, 4.1), Light2=(.2, 0, 4.1), Light3=(3.0, 0, 4.1), Bench=(-.5, -2.3, 1.87), Bunk=(-3.46, 1.50, 2.42), Jack=(2.05, 1.62, .1), **{"Wheel_" + k: (pv["Pod_" + k].x, pv["Pod_" + k].y * TY / 1.42, 0) for k in PDS}), move=dict(HandL="StickL", HandR="StickR", Bench="Bay"), motion=motion, info=dict(wheelRadius=r + .085, driveSpeed=.9, seats=2, startsFolded=True, interiorHeight=2.4), size=4096), fit
 #</crawler_base>
 
 ALL = "hover_bike hauler excavator dropship crawler_base".split()
@@ -743,7 +752,9 @@ def lod1(name, out, ratio=.36, tiny=.085):
     sk.pick([o for o in bpy.data.objects if o.type in ("MESH", "EMPTY")]); bpy.ops.export_scene.fbx(filepath=f"{out}/{name}_LOD1.fbx", use_selection=True, mesh_smooth_type="FACE", use_tspace=True, path_mode="STRIP", bake_anim=False); print("G LOD1", name, "삼각형", n)
 def snap(out, name, tag, p, d, lens=17, res=(1000, 700)):
     """눈 자리에서 본 그림."""
-    s = bpy.context.scene; c = bpy.data.objects.new("e", bpy.data.cameras.new("e")); s.collection.objects.link(c); s.camera = c; c.data.lens = lens; c.data.clip_start = .03; c.location = p; c.rotation_euler = V(d).to_track_quat("-Z", "Y").to_euler(); s.render.resolution_x, s.render.resolution_y = res; l = bpy.data.objects.new("el", bpy.data.lights.new("el", "POINT")); l.data.energy = 60; l.data.shadow_soft_size = .3; s.collection.objects.link(l); l.location = V(p) + V((-.2, 0, .1)); s.render.filepath = f"{out}/{name}_{tag}.jpg"; bpy.ops.render.render(write_still=True)
+    s = bpy.context.scene; c = bpy.data.objects.new("e", bpy.data.cameras.new("e")); s.collection.objects.link(c); s.camera = c; c.data.lens = lens; c.data.clip_start = .03; c.location = p; c.rotation_euler = V(d).to_track_quat("-Z", "Y").to_euler(); s.render.resolution_x, s.render.resolution_y = res; l = bpy.data.objects.new("el", bpy.data.lights.new("el", "POINT")); l.data.energy = 60; l.data.shadow_soft_size = .3; s.collection.objects.link(l); l.location = V(p) + V((-.2, 0, .1)); 
+    for e in [e for e in bpy.data.objects if e.name.startswith("P_Light")]: k = bpy.data.objects.new("rl", bpy.data.lights.new("rl", "POINT")); k.data.energy = 90; k.data.shadow_soft_size = .3; s.collection.objects.link(k); k.location = e.matrix_world.translation
+    s.render.filepath = f"{out}/{name}_{tag}.jpg"; bpy.ops.render.render(write_still=True)
 EYES = dict(hauler=[("eye", (3.45, 0, 2.42), (1, 0, -.2))], excavator=[("eye", (.72, 1.22, 3.33), (1, -.15, -.25))], dropship=[("eye", (4.0, .5, 2.55), (1, -.1, -.2)), ("hold", (-3.9, 0, 2.6), (1, 0, -.1))], crawler_base=[("in1", (-3.5, 0, 3.4), (1, -.1, -.15)), ("in2", (2.8, .3, 3.4), (-1, -.2, -.15))])
 
 def soot_shader(m, org=sk.paint_shader):
@@ -759,7 +770,7 @@ def blast(c, r, seed):
     """찢긴 구멍을 내는 삐죽한 덩어리."""
     rn = random.Random(seed); bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1)
     for v in bm.verts: v.co = V(c) + V((v.co.x * r[0], v.co.y * r[1], v.co.z * r[2])) * rn.choice((.62, .8, 1.0, 1.0, 1.22))
-    me = bpy.data.meshes.new("cut"); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new("cut", me); bpy.context.scene.collection.objects.link(o); return o
+    me = bpy.data.meshes.new("cut"); me.materials.append(bpy.data.materials.get("char") or bpy.data.materials.new("char")); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new("cut", me); bpy.context.scene.collection.objects.link(o); return o
 def torn(hits):
     """묶기 전 조각마다 폭발 구멍을 판다. 다 삼켜진 조각은 버린다."""
     def go():
@@ -778,7 +789,7 @@ def torn(hits):
 WR = dict(hauler=dict(hits=[((1.05, -1.0, 2.7), (.75, .8, .8)), ((-2.6, 1.7, 2.7), (1.0, .7, .75)), ((4.3, .75, 1.9), (.55, .6, .6))], gone=["Ladder", "Door", "Load"], t=3.4,
         put=dict(Wheel_FR=((3.7, -3.1, .30), (82, 0, 25)), Gate=((-6.3, .7, .28), (0, 80, 14))), add=dict(Bed=((0, 0, 0), (0, -9, 0)), Wheel_ML=((0, .10, 0), (-13, 0, 0))), body=((0, 0, -.10), (7.5, 2.5, 0))),
     dropship=dict(hits=[((1.2, -1.6, 2.5), (1.25, .9, 1.0)), ((-3.6, 1.6, 3.2), (.95, .9, .7)), ((5.2, .6, 1.8), (.9, .6, .55))], gone=["YokeR", "RamA_RampR", "RamB_RampR"], t=4,
-        put=dict(Pod_FR=((3.6, -5.6, .56), (6, 8, 38)), Gear_FR=((0.4, -4.1, .22), (84, 10, 60))), add=dict(Pod_RR=((0, 0, -.35), (0, 34, -10)), Pod_FL=((0, 0, 0), (0, 16, 0)), Ramp=((0, 0, 0), (0, -20, 0))), body=((0, 0, -.62), (6, 3.0, 0))))
+        put=dict(Pod_FR=((3.6, -5.6, .56), (6, 8, 38)), Gear_FR=((0.4, -4.1, .22), (84, 10, 60))), add=dict(Pod_RR=((0, 0, -.35), (0, 34, -10)), Pod_FL=((0, 0, 0), (0, 16, 0)), Ramp=((0, 0, 0), (0, -20, 0))), body=((0, 0, -.46), (6, 3.0, 0))))
 def wreck(n, root, size, views):
     """망가진 모습을 한 물체로 굳힌다: 뚫고, 부서진 자세로 놓고, 떨어진 부품을 땅에 두고, 구기고, 그을린다."""
     global WRECK
@@ -800,13 +811,13 @@ def wreck(n, root, size, views):
     for o in parts:                                                                        # 땅 밑으로 꺼진 부품은 끌어 올린다
         z = min(v.co.z for v in o.data.vertices)
         if o.name in W["put"] or o.name.startswith(("Wheel", "Gear")) and z < -.10: o.data.transform(Matrix.Translation((0, 0, -.05 - z)))
-    sk.pick(parts); bpy.ops.object.join(); o = bpy.context.object; o.name = o.data.name = "HullBody"; me = o.data; bm = bmesh.new(); bm.from_mesh(me); gl = [i for i, s in enumerate(o.material_slots) if s.material.name == "Glass"]; bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in gl], context="FACES")
+    sk.pick(parts); bpy.ops.object.join(); o = bpy.context.object; o.name = o.data.name = "HullBody"; me = o.data; bm = bmesh.new(); bm.from_mesh(me); gl = [i for i, s in enumerate(o.material_slots) if s.material and s.material.name == "Glass"]; bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in gl], context="FACES")
     from mathutils import noise
     for v in bm.verts:                                                                     # 전체가 살짝 비틀리고 구겨진다
         q = noise.noise_vector(v.co * .75); f = min(1, max(0, v.co.z / .8)); v.co += q * .07 * f
     bm.to_mesh(me); bm.free(); dk = bpy.data.materials.get("rubber") or bpy.data.materials.new("rubber")
     for s in o.material_slots:
-        if s.material.name in sk.EMIT: s.material = dk
+        if s.material is None or s.material.name in sk.EMIT: s.material = dk
     keep = sk.paint_shader; sk.paint_shader = soot_shader; bpy.context.view_layer.update()
     try: gk.finish(name, [o], out, pivots={}, size=size or 1024, scale=1, points={"Fx": W["hits"][0][0], "Fx2": W["hits"][1][0]}, wear=(1.1, .9))
     finally: sk.paint_shader = keep

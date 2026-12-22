@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 
 namespace RPG.UI
@@ -11,7 +12,7 @@ namespace RPG.UI
         public static VisualElement Root(GameObject host, int order)
         {
             var doc = host.AddComponent<UIDocument>(); doc.panelSettings = Resources.Load<PanelSettings>("UI/Panel"); doc.sortingOrder = order;
-            VisualElement root = doc.rootVisualElement; root.styleSheets.Add(Resources.Load<StyleSheet>("UI/Ui")); root.AddToClassList("root"); root.pickingMode = PickingMode.Ignore; return root;
+            VisualElement root = doc.rootVisualElement; root.styleSheets.Add(Resources.Load<StyleSheet>("UI/Ui")); root.AddToClassList("root"); root.pickingMode = PickingMode.Ignore; RPG.Audio.UiSounds.Listen(root); return root;
         }
         public static VisualElement Box(VisualElement parent, string css) { var e = new VisualElement(); Add(parent, e, css); return e; }
         /// <summary>제목 줄이 있는 창. 돌려주는 것은 내용이 들어갈 자리.</summary>
@@ -37,6 +38,8 @@ namespace RPG.UI
         public static void Pop() { if (open > 0 && --open == 0) Set(false); }
         private static void Set(bool busy) { UnityEngine.Cursor.lockState = busy ? CursorLockMode.None : CursorLockMode.Locked; UnityEngine.Cursor.visible = busy; Changed?.Invoke(busy); }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ClearStatics() { open = 0; Changed = null; }
+        private static void ClearStatics() { open = 0; Changed = null; SceneManager.sceneLoaded -= Clear; SceneManager.sceneLoaded += Clear; }
+        /// <summary>창을 연 채 장면이 바뀌면 센 것이 남는다. 장면을 넘어 사는 창(GameMenu)은 불러온 뒤 스스로 닫거나 다시 연다.</summary>
+        private static void Clear(Scene s, LoadSceneMode mode) { if (mode == LoadSceneMode.Single && open > 0) { open = 0; Set(false); } }
     }
 }

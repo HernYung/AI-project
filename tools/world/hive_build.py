@@ -47,6 +47,19 @@ class Relief2(ck.Relief):
         s.axis = unit(ax); s.org = c / wt
 ck.Relief = Relief2
 CH, OBJ, ITEM, CUR = {}, {}, {}, None; CURSOR = 0.
+def islands(bm, part=.04):
+    """떨어져 나온 부스러기(전체 면의 4%보다 작은 섬)를 지운다."""
+    seen, bad, n = set(), [], len(bm.faces)
+    for f in bm.faces:
+        if f in seen: continue
+        L, st = [], [f]; seen.add(f)
+        while st:
+            x = st.pop(); L.append(x)
+            for e in x.edges:
+                for y in e.link_faces:
+                    if y not in seen: seen.add(y); st.append(y)
+        if len(L) < n * part: bad += L
+    if bad: bmesh.ops.delete(bm, geom=bad, context="FACES")
 class Chunk:
     """한 번 굽는 조각. with Chunk(이름, 삼각형, h, q) as c: c.b.tube(...); 갑각판. q = 살결의 크기(m), bones = 결의 방향 [(점, 점)…], trim = 저해상도에서 지울 면(가운데, 방향) → bool, big = 텍스처 자리 배율."""
     def __init__(s, name, tris=0, h=.01, q=.1, bones=(((0, 0, 0), (0, 0, 1)),), trim=None, big=1.): s.name, s.tris, s.q, s.bones, s.trim, s.big = name, tris, q, bones, trim, big; s.b = Body(h); s.extra = None
@@ -65,14 +78,14 @@ class Chunk:
                 w = lambda k: R.w.get(k, 0.); d = w("flesh") * (q * .17 * R.fiber(q * .55, 12, 3, 2) + q * .10 * R.fbm(q * 2.5, 2, 5)) + w("creep") * (q * .20 * ridge(R) + q * .16 * R.fbm(q * 3, 3, 6)) + w("sac") * (q * .07 * ridge(R) + q * .05 * R.fbm(q * 4, 2, 7)) + w("wet") * q * .12 * R.fiber(q * .8, 5, 2, 4, True)
                 return d + (s.extra(R) if s.extra else 0.)
             hi = s.b.mesh(name="Hi_" + s.name); sculpt(hi, s.b, f, lambda R: dict(fib=sm(-.7, .8, R.fiber(q * .55, 12, 3, 2)), web=ridge(R))); low = lowpoly(hi, s.tris); low.name = "Lo_" + s.name
-            if s.trim: bm = bmesh.new(); bm.from_mesh(low.data); bmesh.ops.delete(bm, geom=[x for x in bm.faces if s.trim(x.calc_center_median(), x.normal)], context="FACES"); bm.to_mesh(low.data); bm.free()
+            if s.trim: bm = bmesh.new(); bm.from_mesh(low.data); bmesh.ops.delete(bm, geom=[x for x in bm.faces if s.trim(x.calc_center_median(), x.normal)], context="FACES"); islands(bm); bm.to_mesh(low.data); bm.free()
             n = list(BONES); p = getP(low); D = np.stack([ck.seg_dist(p, BONES[b][1], BONES[b][2]) for b in n], 1); X = np.eye(len(n), dtype=F32)[D.argmin(1)]; ck.uv_body(low, s.b, X, n); low.vertex_groups.new(name=s.name).add(list(range(len(p))), 1., "REPLACE")
         L = [o for o in (hi, low) if o] + P0; pts = np.concatenate([getP(o) for o in L]); lo, hi_ = pts.min(0), pts.max(0); w = float(hi_[0] - lo[0]); gap = .4 + .2 * float((hi_ - lo).max()); off = V((CURSOR - float(lo[0]) + gap, 0, 0)); CURSOR += w + gap
         for o in L: o.data.transform(Matrix.Translation(off)); o.hide_render = True
         CH[s.name] = dict(off=off, hi=hi, low=low, parts=P0, big=s.big); log("조각", s.name, "살", len(low.data.polygons) if low else 0, "판·뼈", sum(len(tris(o.data)) for o in P0), "크기", (hi_ - lo).round(2)); return False
 
 def S(rows, t=.02, **kw): return ck.shell(rows, CUR, t, **kw)
-PROF = ((0, .62), (.28, 1.), (.62, .88), (.88, .5), (1, .22))
+PROF = ((0, .62), (.28, 1.), (.62, .88), (.88, .48), (1, .09))
 def leaf(p, u, n, L, W, R=None, prof=PROF, bow=.05, curl=.0, side=0., t=None, mat="shell2", **kw):
     """잎 모양 갑각: 뿌리 p에서 u 방향으로 길이 L, 가장 넓은 반폭 W, 바깥 n. bow = 가운데가 부푸는 비율, curl = 끝이 바깥으로 말리는 비율, side = 끝이 옆으로 휘는 비율."""
     p, u, n = V(p), V(u).normalized(), V(n); n = (n - u * n.dot(u)).normalized(); v = n.cross(u); R = R or W * 1.45; rows = []
@@ -207,13 +220,13 @@ def film_(M, clip, only, times, frm, res=(520, 520), zoom=1.):
 #SETS ====================================================== 알주머니 1.2m ======================================================
 def egg():
     materials(1., .5)
-    with Chunk("Foot", 1300, .006, .09, trim=lambda c, n: c.z < -.02) as c:
+    with Chunk("Foot", 1080, .006, .09, trim=lambda c, n: c.z < -.02) as c:
         b = c.b; b.ball((0, 0, .10), (.33, .33, .17), .05, tag="flesh"); b.ball((0, 0, -.02), (.56, .56, .075), .06, tag="creep"); b.cut_ball((0, 0, .36), (.26, .26, .20), .03, tag="wet")
         for k in range(7): a = k * 360 / 7 + (k % 3) * 5; b.tube([pol(.24, a, .13), pol(.42, a + 7, .07), pol(.60, a + 16, .02), pol(.76, a + 21 + 6 * (k % 2), -.03)], (.075, .056, .036, .016), .05, tag="flesh" if k % 2 else "creep")
         for k in range(6): a = k * 60 + 30; leaf(pol(.335, a, .03), pol(.30, a, 1), pol(1, a, 0), .30 + .05 * (k % 2), .14, curl=.22, bow=.02, t=.014, mat="shell", nu=8, nv=5)
     with Chunk("Sac", 560, .006, .10) as c:
         c.b.ball((0, 0, .60), (.265, .265, .40), .03, tag="sac"); [c.b.ball(pol(.13, a, z), (.17, .17, .22), .05, tag="sac") for a, z in ((20, .46), (140, .72), (250, .55))]
-        for a, z in ((10, .62), (75, .44), (130, .78), (190, .5), (245, .70), (310, .58)): spot(pol(.262 * (1 - ((z - .6) / .44) ** 2) ** .5 + .022, a, z), pol(1, a, (z - .6)), .026, "EmitViolet" if a in (75, 245) else "EmitTeal", 8, 1.7)
+        for i in range(15): a, z = 137.5 * i, .40 + .030 * i; spot(pol(.262 * (1 - ((z - .6) / .44) ** 2) ** .5 + .020, a, z), pol(1, a, (z - .6)), .013 - .0004 * i, "EmitTeal", 6, 1.3)       # 감아 오르는 작은 빛점(둘만 보여 눈이 되지 않게)
     for n, w, k, seed in (("PetalA", 1., 1., 1), ("PetalB", .86, .93, 4)):
         with Chunk(n) as c:
             s = lined(along([(.27 * k, .13, .50, .30), (.385 * k, .36, 1., .40), (.375 * k, .66, .98, .39), (.245 * k, .95, .62, .28), (.10 * k, 1.12, .28, .17), (.02 * k, 1.20, .08, .10)], .335 * w, t=.020, mat="shell", inner=True, nu=12, nv=8, keel=.014)); vein(s, -.55, .55, (.40, -.02, .10), .0055, both=True, seed=seed)
@@ -237,31 +250,31 @@ EGG = dict(name="hive_egg", make=egg, move=egg_move, size=2048, ex=.022, marks={
 # ====================================================== 산란 둥지 6m ======================================================
 def nest():
     materials(3.2, 1.6); RB = [(3.05, 0), (3.0, .9), (2.66, 2.1), (2.08, 3.3), (1.50, 4.3), (1.26, 5.1), (1.42, 5.75), (1.74, 6.15)]
-    with Chunk("Rib", 900, .014, .22, [((3, 0, 0), (2.4, 0, 2.8)), ((2.4, 0, 2.8), (1.3, 0, 5.2))]) as c:
+    with Chunk("Rib", 700, .014, .22, [((3, 0, 0), (2.4, 0, 2.8)), ((2.4, 0, 2.8), (1.3, 0, 5.2))]) as c:
         b = c.b; b.tube([V((r - .16, 0, z)) for r, z in [(3.1, -.15)] + RB[1:]], [(.42, .36), (.34, .33), (.31, .30), (.26, .26), (.21, .22), (.16, .17), (.11, .12), (.05, .05)], .1, tag="flesh")
         for e in (-1, 1): b.tube([(2.95, 0, .55), (3.15, .34 * e, .28), (3.42, .66 * e, .06), (3.6, .84 * e, -.12)], (.24, .19, .12, .05), .10, tag="flesh"); b.tube([(2.7, 0, 1.5), (2.55, .34 * e, .9), (2.6, .62 * e, .3), (2.7, .85 * e, -.1)], (.14, .15, .13, .10), .10, tag="flesh"); bone([(3.36, .60 * e, .13), (3.62, .84 * e, .13), (3.84, 1.0 * e, -.05)], (.10, .075, .012), 6, 3)
         bone([V((r + (.13 if 0 < i < 6 else .02), 0, z)) for i, (r, z) in enumerate(RB)] + [(2.0, 0, 6.32)], (.09, .11, .10, .10, .09, .08, .075, .06, .01), 7, 2, ridge=.10)
         for i, (z, L, W) in enumerate([(.62, 1.05, .46), (1.42, 1.22, .52), (2.24, 1.20, .47), (3.02, 1.05, .41), (3.74, .92, .33), (4.42, .82, .26)]):   # 끝이 아래를 보는 기와: 위 판이 아래 판을 덮는다
-            z1, z0 = z + L * .72, max(.12, z - L * .28); r = np.interp([z1, z0], [q[1] for q in RB], [q[0] for q in RB]); p1, p0 = V((r[0] + .12, 0, z1)), V((r[1] + .20, 0, z0)); u = p0 - p1; s = leaf(p1, u, (1, 0, .4), u.length, W, bow=.09, curl=.10, t=.040, mat="shell2", nu=11 if i > 3 else 9, nv=6)
+            z1, z0 = z + L * .72, max(.12, z - L * .28); r = np.interp([z1, z0], [q[1] for q in RB], [q[0] for q in RB]); p1, p0 = V((r[0] + .12, 0, z1)), V((r[1] + .20, 0, z0)); u = p0 - p1; s = leaf(p1, u, (1, 0, .4), u.length, W, bow=.09, curl=.10, t=.040, mat="shell2", nu=9 if i > 3 else 8, nv=5)
             if i in (1, 3): vein(s, -.5, .7, (.36, .05, .06), .016, both=True, seed=i)
     with Chunk("Skirt", 1500, .02, .26, trim=lambda c, n: c.z < -.06) as c:
         c.b.ball((0, 0, -.12), (3.7, 3.6, .34), .3, tag="creep")
         for k in range(12): a = k * 30 + 9 * math.sin(k * 2.4); c.b.tube([pol(2.0, a, .45), pol(2.8, a + 4, .22), pol(3.6, a + 10, .04), pol(4.15 + .25 * math.sin(k * 1.7), a + 15, -.10)], (.28, .22, .14, .06), .2, tag="creep")
-    with Chunk("Mound", 2800, .018, .26, trim=lambda c, n: c.z < -.02) as c:
+    with Chunk("Mound", 2200, .018, .26, trim=lambda c, n: c.z < -.02) as c:
         b = c.b; b.ball((0, 0, 1.0), (2.25, 2.25, 1.75), .3, tag="flesh"); b.tube([(0, 0, 1.6), (0, 0, 2.8), (.03, 0, 3.8), (0, 0, 4.6), (0, 0, 5.0)], (1.75, 1.25, .92, .84, .98), .3, tag="flesh"); b.cut_tube([(0, 0, 3.7), (0, 0, 4.5), (0, 0, 5.4)], (.30, .56, .86), .10, tag="wet")
         for k in range(6): a = k * 60 + 30; b.tube([pol(1.95, a, 1.9), pol(1.36, a + 10, 2.9), pol(1.0, a + 22, 3.8), pol(.93, a + 34, 4.7)], (.22, .19, .15, .10), .07, tag="flesh")         # 굴뚝을 감아 오르는 힘살
         for k in range(6): a = k * 60; spot(pol(.66, a, 4.62), pol(-1, a, .8), .07, "EmitViolet", 8, 1.8)
-    with Chunk("Mouth", 1050, .012, .18, [((1.5, 0, .9), (3, 0, .9))]) as c:
+    with Chunk("Mouth", 850, .012, .18, [((1.5, 0, .9), (3, 0, .9))]) as c:
         b = c.b; A3 = np.linspace(0, TAU, 13); b.ball((2.05, 0, 1.0), (.62, .92, 1.05), .1, tag="flesh"); b.tube([(2.48 - .30 * math.sin(a), .66 * math.cos(a), .98 + .80 * math.sin(a)) for a in A3], [.21 + .03 * math.sin(3 * a) for a in A3], .07, up=(1, 0, 0), tag="flesh"); b.tube([(2.45, -.75, .12), (2.85, 0, .02), (2.45, .75, .12)], (.2, .26, .2), .15, tag="creep")
         b.cut_tube([(1.75, 0, .95), (2.2, 0, .95), (2.8, 0, .95)], [(.34, .44), (.47, .58), (.52, .66)], .10, tag="wet"); spot((1.80, 0, .98), (1, 0, 0), .24, "EmitViolet", 12, 1.35)
         for a, L in ((90, .52), (52, .44), (128, .44), (14, .36), (166, .36), (-24, .32), (204, .32)): ca, sa = math.cos(rad(a)), math.sin(rad(a)); q = V((2.56 - .30 * sa, .60 * ca, .98 + .72 * sa)); bone([q, q + V((.16, -.12 * ca, -.14 * sa)), q + V((.18, -L * .7 * ca, -L * .8 * sa))], (.065, .05, .008), 6, 3)
-        s = lined(leaf((1.72, 0, 2.28), (1, 0, -.42), (.45, 0, 1), 1.32, .72, bow=.13, curl=-.03, t=.05, nu=14, nv=8, keel=.03, inner=True)); vein(s, -.5, .72, (.42, .05, .05), .018, both=True)
+        s = lined(leaf((1.72, 0, 2.28), (1, 0, -.42), (.45, 0, 1), 1.32, .72, bow=.13, curl=-.03, t=.05, nu=14, nv=6, keel=.03, inner=True)); vein(s, -.5, .72, (.42, .05, .05), .018, both=True)
         for e in (-1, 1): leaf((1.98, .98 * e, .30), (.18, .02 * e, 1), (.55, e, .1), 1.45, .34, bow=.10, curl=.02, side=.14 * e, t=.04, nu=9, nv=5)
-    with Chunk("Sac", 950, .014, .28) as c:
+    with Chunk("Sac", 760, .014, .28) as c:
         b = c.b; b.ball((1.95, 0, 1.55), (.92, 1.02, 1.28), .1, (0, -14, 0), tag="sac"); b.ball((2.35, .52, .75), (.52, .55, .62), .12, tag="sac"); b.ball((2.30, -.56, .62), (.46, .48, .52), .12, tag="sac"); b.ball((1.72, .10, 2.65), (.55, .62, .58), .12, tag="sac")
         for y in (-.42, .0, .44): b.cut_tube([(3.1, y * 1.5, .3), (3.05, y * 1.25, 1.5), (2.35, y, 2.8), (1.6, y * .7, 3.3)], (.10, .10, .10, .08), .20, tag="flesh")
         for y, z in ((.24, 1.95), (-.20, 1.45), (.20, 1.05), (-.22, 2.2), (.62, 1.5), (-.62, 1.2)): x = 1.95 + .92 * max(.05, 1 - (y / 1.02) ** 2 - ((z - 1.55) / 1.28) ** 2) ** .5 + (1.55 - z) * .12; spot((x - .02, y, z), (1, y * .8, (z - 1.5) * .6), .055, "EmitTeal", 8, 1.6)
-    with Chunk("CrownLeaf") as c: s = lined(leaf((.80, 0, 4.42), (.34, 0, 1), (1, 0, -.2), 1.42, .46, bow=.07, curl=.20, t=.04, inner=True, nu=14, nv=7, keel=.03)); vein(s, -.35, .7, (.0, .0, .0), .020)
+    with Chunk("CrownLeaf") as c: s = lined(leaf((.80, 0, 4.42), (.34, 0, 1), (1, 0, -.2), 1.42, .46, bow=.07, curl=.20, t=.04, inner=True, nu=12, nv=6, keel=.03)); vein(s, -.35, .7, (.0, .0, .0), .020)
     N = "hive_nest"; put(N, [("Skirt", T())]); put("Mound", [("Mound", T())], (0, 0, 0), N)
     for k in range(6): put(f"Rib_{k + 1}", [("Rib", Rz(60 * k + (2, -3, 1, 3, -2, 0)[k]) @ Sc(1, 1 if k % 2 else -1, (1, .95, 1.03, .97, 1, .93)[k]))], pol(3.05, 60 * k, 0), N); put(f"Crown_{k + 1}", [("CrownLeaf", Rz(30 + 60 * k) @ Sc(1, 1, (1, .9)[k % 2]))], pol(.80, 30 + 60 * k, 4.42), "Mound")
     for k in range(3): put(f"Mouth_{k + 1}", [("Mouth", Rz(30 + 120 * k))], pol(2.0, 30 + 120 * k, .9), "Mound"); put(f"Sac_{k + 1}", [("Sac", Rz(90 + 120 * k) @ Sc(1, (1, -1, 1)[k], (1, .94, 1.05)[k]))], pol(1.55, 90 + 120 * k, .5), N)
@@ -285,7 +298,7 @@ def spire():
         for i, (z, L, W, vn) in enumerate(spec):                                          # 끝이 위를 보는 비늘: 아래 판이 위 판의 뿌리를 덮는다
             p, q = tw(float(np.interp(z, Z, R)) + .30, z), tw(float(np.interp(z + L, Z, R)) + .46, z + L); u = q - p; s = leaf(p, u, pol(1, (z + L / 2) * TW, .15), u.length, W, bow=.05, curl=.07, side=.03, t=.075, mat=mat, nu=11, nv=6, keel=.05)
             if vn: vein(s, -.55, .72, (.34, .06, .08), .034, both=True, seed=i)
-    with Chunk("Leg", 1500, .03, .42, [(tw(4.4, .5), tw(2.3, 3.3)), (tw(2.3, 3.3), tw(1.6, 8.6))], big=1.15) as c:
+    with Chunk("Leg", 1250, .03, .42, [(tw(4.4, .5), tw(2.3, 3.3)), (tw(2.3, 3.3), tw(1.6, 8.6))], big=1.15, trim=lambda c, n: c.z < -.5) as c:
         c.b.tube([tw(r, z) for r, z in LG], [(.40, .34), (.72, .62), (.78, .74), (.66, .68), (.56, .58), (.50, .50), (.42, .42)], .2, tag="flesh")
         for e in (-1, 1): c.b.tube([tw(3.5, 1.5), tw(4.3, .85, 9 * e), tw(5.3, .25, 15 * e), tw(6.0, -.35, 18 * e)], (.40, .36, .24, .12), .2, tag="flesh"); bone([tw(4.9, .50, 13 * e), tw(5.7, .42, 17 * e), tw(6.5, -.25, 19.5 * e)], (.24, .20, .03), 7, 3)
         for e in (-1, 1): c.b.tube([tw(1.9, 5.4), tw(1.95, 3.6, 22 * e), tw(2.0, 1.9, 40 * e), tw(2.1, -.3, 52 * e)], (.24, .28, .30, .34), .25, tag="flesh")      # 다리 사이의 뾰족한 아치
@@ -293,21 +306,21 @@ def spire():
         ribplates(LG, [(.9, 2.3, 1.05, 0), (2.4, 2.6, .98, 1), (4.2, 2.5, .84, 0), (6.0, 2.4, .72, 1)])
     with Chunk("Root", 1500, .035, .45, trim=lambda c, n: c.z < -.1) as c:
         c.b.ball((0, 0, -.25), (4.4, 4.4, .62), .3, tag="creep"); [c.b.tube([pol(3.0, a, .25), pol(4.9, a + 5, .10), pol(6.4 + .6 * math.sin(k * 2.1), a + 11, -.12)], (.42, .30, .12), .4, tag="creep") for k in range(9) for a in [k * 40 + 24]]
-    with Chunk("BaseCore", 1100, .03, .42) as c:
+    with Chunk("BaseCore", 1000, .03, .42, trim=lambda c, n: c.z < -.3) as c:
         c.b.tube([(0, 0, -.2), (0, 0, 2.), (0, 0, 4.5), (0, 0, 7.), (0, 0, 8.7)], (1.95, 1.62, 1.38, 1.28, 1.10), .2, tag="flesh")
-        for k in range(3): a = 60 + 120 * k; c.b.cut_tube([pol(2.3, a, .9), pol(2.05, a + 3, 1.9), pol(1.8, a + 6, 3.0)], (.52, .56, .18), .25, tag="wet"); spot(pol(1.50, a + 3, 1.6), pol(1, a + 3, .1), .30, "EmitViolet", 12, 1.9)
-    with Chunk("Minor", 420, .025, .30, [((1.5, 0, 0), (1.3, 0, 8))]) as c:                # 다리 사이의 가는 기둥
+        for k in range(3): a = 60 + 120 * k; c.b.cut_tube([pol(2.3, a, .9), pol(2.05, a + 3, 1.9), pol(1.8, a + 6, 3.0)], (.52, .56, .18), .25, tag="wet"); spot(pol(1.50, a + 3, 1.6), pol(1, a + 3, .1), .30, "EmitViolet", 16, 1.9)
+    with Chunk("Minor", 330, .025, .30, [((1.5, 0, 0), (1.3, 0, 8))]) as c:                # 다리 사이의 가는 기둥
         c.b.tube([tw(1.62, z) for z in (3.4, 4.6, 6.2, 7.8, 8.9)], (.10, .24, .26, .24, .16), .1, tag="flesh"); bone([tw(1.75, 3.5), tw(1.92, 4.8), tw(1.82, 6.6), tw(1.74, 8.4)], (.05, .13, .13, .05), 6, 3)
-        for z, L, W in ((3.7, 1.7, .40), (5.1, 1.6, .42), (6.5, 1.5, .40)): p, q = tw(1.80, z), tw(1.86, z + L); leaf(p, q - p, pol(1, z * TW + 4, .1), L, W, bow=.06, curl=.08, t=.05, nu=8, nv=5)
-    with Chunk("CollarA") as c: s = lined(leaf((1.50, 0, 7.55), (.62, 0, 1), (1, 0, -.45), 2.35, .74, bow=.06, curl=.13, t=.065, mat="shell3", nu=14, nv=7, keel=.05, inner=True)); vein(s, -.2, .74, (0, 0, 0), .030)
-    with Chunk("CollarB") as c: s = lined(leaf((1.42, 0, 14.0), (.80, 0, 1), (1, 0, -.6), 1.75, .60, bow=.06, curl=.10, t=.055, mat="shell3", nu=13, nv=7, keel=.04, inner=True))
+        for z, L, W in ((3.7, 1.7, .40), (5.1, 1.6, .42), (6.5, 1.5, .40)): p, q = tw(1.80, z), tw(1.86, z + L); leaf(p, q - p, pol(1, z * TW + 4, .1), L, W, bow=.06, curl=.08, t=.05, nu=7, nv=4)
+    with Chunk("CollarA") as c: s = lined(leaf((1.50, 0, 7.55), (.62, 0, 1), (1, 0, -.45), 2.35, .74, bow=.06, curl=.13, t=.065, mat="shell3", nu=12, nv=6, keel=.05, inner=True)); vein(s, -.2, .74, (0, 0, 0), .030)
+    with Chunk("CollarB") as c: s = lined(leaf((1.42, 0, 14.0), (.80, 0, 1), (1, 0, -.6), 1.75, .60, bow=.06, curl=.10, t=.055, mat="shell3", nu=10, nv=6, keel=.04, inner=True))
     with Chunk("MidCore", 900, .03, .36) as c:
         c.b.tube([(0, 0, 7.7), (0, 0, 9.4), (0, 0, 11.4), (0, 0, 13.4), (0, 0, 15.0)], (1.08, 1.0, .84, .86, 1.02), .2, tag="flesh")
         for k in range(3):                                                                # 안에서 새는 세로 틈: 멀리서 보이는 빛
-            for z, L in ((9.7, .85), (11.5, .95), (13.1, .55)): a = 60 + 120 * k + z * TW; r = float(np.interp(z, (7.7, 9.4, 11.4, 13.4), (1.08, 1., .84, .86))); c.b.cut_ball(pol(r + .06, a, z), (.17, .17, L * .72), .12, tag="wet"); spot(pol(r - .06, a, z), pol(1, a, 0), .085, "EmitTeal", 10, L / .085 * .56)
-    with Chunk("MidRib", 520, .026, .32, [(tw(1.5, 7.9), tw(1.2, 14))]) as c:
+            for z, L in ((9.7, .85), (11.5, .95), (13.1, .55)): a = 60 + 120 * k + z * TW; r = float(np.interp(z, (7.7, 9.4, 11.4, 13.4), (1.08, 1., .84, .86))); c.b.cut_ball(pol(r + .06, a, z), (.17, .17, L * .72), .12, tag="wet"); spot(pol(r - .06, a, z), pol(1, a, 0), .085, "EmitTeal", 16, L / .085 * .56)
+    with Chunk("MidRib", 440, .026, .32, [(tw(1.5, 7.9), tw(1.2, 14))]) as c:
         c.b.tube([tw(r - .12, z) for r, z in MD], (.38, .34, .30, .32, .34), .1, tag="flesh"); bone([tw(r + .28, z) for r, z in MD] + [tw(2.15, 16.2)], (.15, .16, .15, .15, .14, .02), 8, 3, ridge=.12); ribplates(MD, [(8.6, 2.1, .60, 0), (10.0, 2.1, .56, 1), (11.5, 2.0, .54, 0), (12.9, 1.9, .56, 1)])
-    with Chunk("TopCore", 1000, .03, .36) as c:
+    with Chunk("TopCore", 850, .03, .36) as c:
         c.b.tube([(0, 0, 14.4), (0, 0, 15.6), (0, 0, 16.8), (0, 0, 18.0), (0, 0, 18.5)], (.95, 1.36, 1.30, .86, .55), .2, tag="flesh"); c.b.cut_ball((0, 0, 18.95), (.66, .66, .62), .15, tag="wet")
         for k in range(3): a = 60 + 120 * k + 16 * TW; c.b.ball(pol(1.02, a, 16.1), (.62, .62, .86), .10, tag="sac"); [spot(pol(1.60 - .10 * abs(j), a + 9 * j, 16.1 + .34 * (abs(j) - .5)), pol(1, a + 9 * j, 0), .075, "EmitTeal", 8, 1.6) for j in (-1, 0, 1)]
     with Chunk("Tine", 520, .022, .28, [(pol(1, 54, 17), pol(3, 54, 20.5)), (pol(3, 54, 20.5), pol(1.9, 54, 24))]) as c:
@@ -318,11 +331,11 @@ def spire():
             if i in (1, 2): vein(s, -.6, .7, (.36, .05, .05), .026, both=True, seed=i)
         for z in np.arange(18.6, 22.9, .62): spot(q(at(z) - .27 + .035 * (z - 18.6), z), pol(-1, A3), .065, "EmitTeal", 8, 1.9)
     with Chunk("Organ", 700, .02, .20) as c:
-        c.b.tube([(0, 0, 18.2), (0, 0, 19.0), (0, 0, 19.8), (0, 0, 20.7), (0, 0, 21.5), (0, 0, 22.2), (0, 0, 23.0)], (.42, .22, .26, .46, .24, .16, .05), .05, tag="flesh"); orb((0, 0, 20.72), .47, "EmitTeal", 16, (1, 1, 1.12))
+        c.b.tube([(0, 0, 18.2), (0, 0, 19.0), (0, 0, 19.8), (0, 0, 20.7), (0, 0, 21.5), (0, 0, 22.2), (0, 0, 23.0)], (.42, .22, .22, .20, .20, .16, .05), .05, tag="flesh"); orb((0, 0, 20.72), .47, "EmitTeal", 16, (1, 1, 1.12))
         for k in range(6): a = 60 * k; bone([pol(.20, a, 19.75), pol(.50, a + 8, 20.3), pol(.56, a + 16, 20.8), pol(.40, a + 24, 21.35), pol(.10, a + 32, 21.8)], (.05, .08, .085, .07, .02), 6, 3)
         bone([(0, 0, 22.0), (0, 0, 22.9), (.04, 0, 23.7)], (.13, .09, .01), 7, 3, ridge=.15)
     with Chunk("RingA") as c: [bone([pol(.62, a + k * 30, 19.62) for k in range(5)], (.10,) * 5, 7, 2) for a in (0, 120, 240)]; [spot(pol(.74, a, 19.62), pol(1, a, 0), .05, "EmitViolet", 6) for a in range(20, 380, 40)]
-    with Chunk("BladeA") as c: s = leaf((.60, 0, 19.62), (1, 0, .30), (-.25, .55, 1), 1.55, .30, bow=.06, curl=.10, side=.22, t=.030, nu=10, nv=5, inner=True); vein(s, -.5, .75, (0, 0, 0), .018)
+    with Chunk("BladeA") as c: s = leaf((.60, 0, 19.62), (1, 0, .30), (-.25, .55, 1), 1.55, .30, bow=.06, curl=.10, side=.22, t=.030, nu=8, nv=4, inner=True); vein(s, -.5, .75, (0, 0, 0), .018)
     with Chunk("BladeB") as c: s = leaf((.36, 0, 21.72), (1, 0, .75), (-.55, -.5, 1), 1.10, .22, bow=.05, curl=-.10, side=-.22, t=.026, nu=9, nv=5, inner=True); vein(s, -.4, .75, (0, 0, 0), .015, "EmitViolet"); bone([(.10, 0, 21.72), (.42, 0, 21.72)], (.07, .06), 6, 2)
     N3 = (0, 120, 240); put("hive_spire", [("Root", T())]); put("Base", [("BaseCore", T())] + [("Leg", Rz(a)) for a in N3] + [("Minor", Rz(a + 60)) for a in N3], (0, 0, 0), "hive_spire")
     put("Mid", [("MidCore", T())] + [("MidRib", Rz(a)) for a in N3] + [("CollarA", Rz(40 * k + 8) @ about((0, 0, 7.55), Sc((1, .86, .86)[k % 3]))) for k in range(9)], (0, 0, 7.9), "hive_spire")
@@ -396,28 +409,29 @@ def creep():
 CREEP = dict(name="hive_creep", make=creep, move=None, size=2048, ex=.05, marks={}, look=[("near", (0, .6, 0), (1, -.4, .45), 1.6), ("top", (0, 3.6, 0), (.05, -.02, 1), 6.)], film=[])
 
 # ====================================================== 갑각 방벽 4m ======================================================
-BLADES = [(k, a, .030 * (k - 2)) for k, a in enumerate((9, 27, 46, 65, 84))]; HY, HZ = 1.34, .16
+BLADES = [(k, a, .030 * (k - 2)) for k, a in enumerate((9, 26, 43, 62, 83))]; HY, HZ = 1.34, .16
 def wall():
-    materials(2.2, .9); FR = [(.30, .08, .80, .62), (.44, .75, 1.02, .74), (.46, 1.5, 1.04, .80), (.38, 2.25, .92, .74), (.27, 2.75, .62, .55), (.20, 3.02, .22, .4)]; BK = [(.28, .15, .8, .6), (.36, .8, 1., .7), (.31, 1.6, .9, .7), (.16, 2.4, .5, .5), (.10, 2.62, .15, .3)]
-    def footing(b, top, w=.26): b.tube([(0, -.56, .12), (.02, -.2, .16), (-.02, .2, .14), (0, .56, .12)], [(.40, .26), (.44, .30), (.42, .29), (.40, .26)], .10, tag="creep"); b.tube([(0, 0, 0), (.02, 0, .9), (.02, 0, top * .62), (.06, 0, top)], [(.44, .30), (.40, w), (.34, w * .8), (.10, .08)], .12, up=(1, 0, 0), tag="flesh")
+    materials(2.2, .9); FR = [(.30, .08, .80, .62), (.44, .75, 1.02, .74), (.46, 1.5, 1.04, .80), (.38, 2.25, .92, .74), (.27, 2.75, .60, .55), (.20, 3.04, .10, .4)]; BK = [(.28, .15, .8, .6), (.36, .8, 1., .7), (.31, 1.6, .9, .7), (.16, 2.4, .5, .5), (.10, 2.62, .15, .3)]
+    under = lambda c, n: c.z < -.06
+    def footing(b, top, w=.26): b.tube([(0, -.56, .12), (.02, -.2, .16), (-.02, .2, .14), (0, .56, .12)], [(.40, .26), (.44, .30), (.42, .29), (.40, .26)], .10, tag="creep"); b.tube([(0, 0, 0), (.02, 0, top * .33), (.02, 0, top * .62), (.06, 0, top)], [(.44, .30), (.40, w), (.34, w * .8), (.10, .08)], .12, up=(1, 0, 0), tag="flesh")
     def foot_plates(e=1): leaf((.56, .05 * e, -.04), (-.06, 0, 1), (1, 0, .1), 1.10, .40, bow=.09, curl=.0, t=.045, nu=9, nv=6); [bone([(.40, y, .22), (.66, y * 1.1, .16), (.86, y * 1.2, -.06)], (.085, .065, .012), 6, 3) for y in (-.40, .42)]
     jag = lambda seed, amp: (lambda r: lambda y: np.interp(y, np.linspace(-.7, .7, 40), r))(np.random.default_rng(seed).uniform(-amp, amp, 40))
-    with Chunk("StaveA", 760, .012, .16, big=1.1) as c:
+    with Chunk("StaveA", 760, .012, .16, trim=under, big=1.1) as c:
         footing(c.b, 2.7); s = along(FR, .54, t=.060, mat="shell3", nu=16, nv=8, keel=.045); vein(s, -.42, .60, (.34, .04, .10), .015, both=True); foot_plates()
         along(BK, .42, 180, .045, "shell2", nu=10, nv=6); bone([(.05, .50, .05), (.20, .50, 1.0), (.16, .50, 2.0), (.30, .50, 2.85), (.52, .50, 3.18)], (.11, .115, .10, .07, .01), 7, 3, ridge=.10); bone([(-.05, .5, .3), (-.30, .5, 1.0), (-.26, .5, 1.9), (0, .5, 2.4)], (.06, .085, .075, .03), 6, 3)
-    with Chunk("StaveB", 700, .012, .16, big=1.1) as c:
+    with Chunk("StaveB", 700, .012, .16, trim=under, big=1.1) as c:
         footing(c.b, 2.25); along([(r - .05, z * .80, w, R) for r, z, w, R in FR], .47, t=.055, mat="shell3", nu=14, nv=8, keel=.04)
         for i, z in enumerate((.28, .98)):
             q = leaf((.52 - .03 * i, 0, z), (-.03, 0, 1), (1, 0, .05), .95, .30 - .05 * i, bow=.09, curl=.07, t=.036, nu=9, nv=5)
             if i: vein(q, -.4, .7, (0, 0, 0), .012)
         for z, L, W in ((.10, 1.05, .40), (.85, 1.0, .36)): leaf((-.34, 0, z), (-.02, 0, 1), (-1, 0, .1), L, W, bow=.08, curl=.06, t=.036, nu=8, nv=5)
         bone([(.05, .50, .05), (.17, .50, .9), (.13, .50, 1.7), (.24, .50, 2.35), (.42, .50, 2.62)], (.10, .10, .09, .06, .01), 7, 3, ridge=.10); bone([(-.05, .5, .3), (-.28, .5, .9), (-.22, .5, 1.6), (0, .5, 2.0)], (.055, .075, .065, .03), 6, 3)
-    with Chunk("Stump", 700, .012, .16) as c:
+    with Chunk("Stump", 700, .012, .16, trim=under) as c:
         j = jag(5, .16); footing(c.b, 1.25); [c.b.tube([(.02, .12 * k, 1.0), (.05 + .05 * k, .20 * k, 1.35), (.14 + .08 * k, .30 * k, 1.42 + .10 * k)], (.10, .055, .012), .05, tag="wet") for k in (-1, .1, 1)]
         snap(along(FR, .54, t=.060, mat="shell3", nu=22, nv=12, keel=.045, inner=True), lambda P: P[:, 2] < 1.55 + .60 * P[:, 1] + j(P[:, 1])); foot_plates(-1)
         snap(along(BK, .42, 180, .045, "shell2", nu=16, nv=9, inner=True), lambda P: P[:, 2] < 1.05 - .4 * P[:, 1] + j(-P[:, 1])); bone([(.05, .50, .05), (.20, .50, .8), (.19, .50, 1.35)], (.11, .115, .06), 7, 3, ridge=.10)
     with Chunk("Shard") as c: j2 = jag(8, .14); snap(along(FR, .54, t=.060, mat="shell3", nu=22, nv=12, keel=.045, inner=True), lambda P: P[:, 2] > 1.75 + .60 * P[:, 1] + j2(P[:, 1]))
-    with Chunk("Post", 900, .012, .17) as c:
+    with Chunk("Post", 900, .012, .17, trim=under) as c:
         c.b.tube([(0, 0, -.1), (0, 0, .9), (0, 0, 2.0), (0, 0, 2.9), (0, 0, 3.15)], (.46, .37, .32, .27, .12), .1, tag="flesh"); [c.b.tube([pol(.35, a, .5), pol(.60, a + 8, .16), pol(.92, a + 14, -.08)], (.18, .15, .07), .12, tag="creep") for a in range(15, 375, 60)]
         for i, (z, L, W, a0) in enumerate(((.05, 1.35, .40, 0), (.95, 1.35, .37, 45), (1.85, 1.45, .33, 0))):
             for k in range(4):
@@ -430,13 +444,13 @@ def wall():
             s = leaf((.27, y, az(y) - .20 + (.03 if not y else 0)), (-.10, y * .16, 1), (1, y * .10, .30), .72 + .20 * (y == 0), .30 + .04 * (y == 0), bow=.10, curl=-.06, t=.038, nu=9, nv=6); leaf((-.27, y, az(y) - .18), (.10, y * .16, 1), (-1, y * .10, .30), .62, .29, bow=.10, curl=-.06, t=.034, nu=8, nv=5)
             if y == 0: vein(s, -.45, .6, (0, 0, 0), .014, "EmitViolet")
     with Chunk("Sill", 420, .014, .16, [((0, -1.5, 0), (0, 1.5, 0))], trim=lambda c, n: c.z < -.05) as c: c.b.ball((0, 0, -.06), (.85, 1.9, .13), .1, tag="creep"); [c.b.ball((0, HY * e, .10), (.30, .30, .26), .15, tag="flesh") for e in (-1, 1)]
-    with Chunk("Blade") as c: s = S([(V((0, 0, z)), (1, 0, 0), w, R) for z, w, R in ((0, .07, .4), (.35, .15, .5), (1.0, .29, .8), (1.75, .39, 1.1), (2.2, .36, 1.1), (2.5, .16, .7))], .034, mat="shell2", nu=15, nv=8, keel=.022, inner=True); vein(s, -.55, .72, (.0, .0, .0), .010)
+    with Chunk("Blade") as c: s = S([(V((0, 0, z)), (1, 0, 0), w, R) for z, w, R in ((0, .07, .4), (.35, .15, .5), (1.0, .29, .8), (1.75, .39, 1.1), (2.2, .40, 1.1), (2.5, .27, .8))], .034, mat="shell2", nu=15, nv=8, keel=.022, inner=True); vein(s, -.55, .72, (.0, .0, .0), .010)
     it = "hive_wall_straight"; put(it, [("StaveA", T(0, -1.5)), ("StaveB", T(0, -.5)), ("StaveA", T(0, .5)), ("StaveB", T(0, 1.5))], item=it)
     it = "hive_wall_corner"; put(it, [("StaveB", T(0, -1.5)), ("StaveA", T(0, -.62) @ Sc(1, .9, 1)), ("Post", Sc(1.08, 1.08, 1)), ("StaveA", Rz(90) @ T(0, .62) @ Sc(1, -.9, 1)), ("StaveB", Rz(90) @ T(0, 1.5) @ Sc(1, -1, 1))], item=it)
-    it = "hive_wall_broken"; put(it, [("StaveA", T(0, -1.5)), ("Stump", T(0, -.5)), ("Stump", T(0, .5) @ Sc(1, -1, .62)), ("StaveB", T(0, 1.5) @ Rot(-5, (1, 0, 0)) @ Rot(-7, (0, 1, 0))), ("Shard", T(1.35, .1, .05) @ Rz(28) @ Rot(97, (0, 1, 0)) @ Sc(.96) @ T(0, 0, -1.7)), ("Shard", T(-1.0, .62, .40) @ Rz(200) @ Rot(118, (0, 1, 0)) @ Sc(.6, -.6, .6) @ T(0, 0, -2.2))], item=it)
+    it = "hive_wall_broken"; put(it, [("StaveA", T(0, -1.5)), ("Stump", T(0, -.5)), ("Stump", T(0, .5) @ Sc(1, -1, .62)), ("StaveB", T(0, 1.5) @ Rot(-5, (1, 0, 0)) @ Rot(-7, (0, 1, 0))), ("Shard", T(1.35, .1, .43) @ Rz(28) @ Rot(97, (0, 1, 0)) @ Sc(.96) @ T(0, 0, -1.7)), ("Shard", T(-1.0, .62, .62) @ Rz(200) @ Rot(118, (0, 1, 0)) @ Sc(.6, -.6, .6) @ T(0, 0, -2.2))], item=it)
     it = "hive_wall_gate"; put(it, [("Post", T(0, -1.62)), ("Post", T(0, 1.62) @ Sc(1, -1, 1)), ("Lintel", T()), ("Sill", T())], item=it)
     for e, s in (("L", 1), ("R", -1)):
-        for k, a, x in BLADES: L = min((HY + .05) / math.sin(rad(a)), 2.62 / math.cos(rad(min(a, 50))) - .12); put(f"Gate_{e}{k + 1}", [("Blade", T(x + (.012 if s < 0 else 0), HY * s, HZ) @ Rot(a * s, (1, 0, 0)) @ Sc(1, 1 if k < 4 else .85, L / 2.5))], (x, HY * s, HZ), it, it)
+        for k, a, x in BLADES: L = min((HY + .10) / math.sin(rad(a)), 2.80 / math.cos(rad(min(a, 50))) - .12); put(f"Gate_{e}{k + 1}", [("Blade", T(x + (.012 if s < 0 else 0), HY * s, HZ) @ Rot(a * s, (1, 0, 0)) @ Sc(1, 1 if k < 4 else .85, L / 2.5))], (x, HY * s, HZ), it, it)
     ITEM.update(hive_wall_straight=(0, 0), hive_wall_corner=(0, 6), hive_wall_broken=(0, 10.5), hive_wall_gate=(0, 16.5))
 def wall_move():
     M = {}; O = 1.9; LR = (("L", 1), ("R", -1))
@@ -449,7 +463,7 @@ WALL = dict(name="hive_wall", make=wall, move=wall_move, size=4096, ex=.05, mark
 # ====================================================== 둥지 안쪽 조각 ======================================================
 def inner():
     materials(2., .9)
-    with Chunk("ArchHalf", 1100, .013, .16, [((0, 1.9, 0), (0, 1.75, 2)), ((0, 1.75, 2), (0, 0, 3.5))]) as c:
+    with Chunk("ArchHalf", 1100, .013, .16, [((0, 1.9, 0), (0, 1.75, 2)), ((0, 1.75, 2), (0, 0, 3.5))], trim=lambda c, n: c.z < -.08) as c:
         AR = [(2.02, -.1), (1.98, .9), (1.84, 1.95), (1.36, 2.86), (.70, 3.36), (-.12, 3.52)]; b = c.b
         def q(i, x=0., d=0.): t = (V((0, *AR[min(i + 1, 5)])) - V((0, *AR[max(i - 1, 0)]))).normalized(); return V((x, AR[i][0] + t.z * d, AR[i][1] - t.y * d))
         b.tube([q(i) for i in range(6)], [(.56, .30), (.46, .25), (.42, .22), (.40, .21), (.38, .20), (.38, .20)], .08, up=(0, 1, .4), tag="flesh"); [b.tube([(x, 1.95, .5), (x * 1.5, 2.0, .15), (x * 2.1, 1.92, -.08)], (.18, .16, .08), .12, tag="creep") for x in (-.4, 0, .4)]
@@ -461,7 +475,7 @@ def inner():
     with Chunk("Keystone") as c: s = leaf((.42, 0, 3.05), (-.05, 0, 1), (1, 0, 0), .95, .30, bow=.10, curl=-.05, t=.040, nu=10, nv=6); vein(s, -.5, .6, (0, 0, 0), .014, "EmitViolet"); leaf((0, 0, 3.80), (1, 0, 0), (0, 0, 1), .62, .34, bow=.05, t=.035, nu=8, nv=5)
     it = "hive_arch"; put(it, [("ArchHalf", T()), ("ArchHalf", Sc(1, -1, 1)), ("Keystone", T()), ("Keystone", Rz(180))], item=it)
     tw = lambda r, z, a=0.: pol(r, a + z * 22, z)
-    with Chunk("PillarCore", 500, .012, .15) as c: c.b.tube([(0, 0, -.1), (0, 0, .4), (0, 0, 1.6), (0, 0, 2.8), (0, 0, 3.45), (0, 0, 3.7)], (.56, .36, .24, .27, .46, .62), .1, tag="flesh")
+    with Chunk("PillarCore", 500, .012, .15, trim=lambda c, n: c.z < -.08) as c: c.b.tube([(0, 0, -.1), (0, 0, .4), (0, 0, 1.6), (0, 0, 2.8), (0, 0, 3.45), (0, 0, 3.7)], (.56, .36, .24, .27, .46, .62), .1, tag="flesh")
     with Chunk("PillarRib", 420, .011, .13, [(tw(.3, 0), tw(.3, 3.6))]) as c:
         z_ = (-.05, .35, 1.1, 1.9, 2.7, 3.3, 3.62); R_ = (.78, .46, .31, .29, .33, .52, .78); c.b.tube([tw(r, z) for r, z in zip(R_, z_)], (.15, .15, .125, .115, .12, .13, .08), .06, tag="flesh"); bone([tw(r + .10, z) for r, z in zip(R_, z_)], (.06, .075, .065, .06, .065, .06, .02), 7, 3, ridge=.12); bone([tw(.74, .10), tw(.95, .13), tw(1.12, -.05)], (.075, .055, .01), 6, 3)
         for i, (z, L, W) in enumerate(((.12, .85, .27), (.80, .85, .22), (1.48, .85, .21), (2.16, .85, .23), (2.80, .85, .30))):
@@ -497,7 +511,7 @@ def inner():
     with Chunk("FanLow") as c: s = leaf((-.62, .22, .30), (-.18, .95, 1), (1, .15, .3), 1.85, .31, bow=.06, curl=.05, side=-.08, t=.045, mat="shell2", nu=15, nv=7, keel=.03, inner=True); vein(s, -.55, .75, (0, .05, 0), .013); bone([(-.45, .55, .15), (-.35, .95, .75), (-.25, 1.25, 1.25), (-.02, 1.38, 1.75)], (.10, .085, .06, .008), 7, 3, ridge=.12)
     with Chunk("Tendril", 260, .008, .07, [((.5, 0, .9), (.4, 0, 1.6))]) as c: c.b.tube([(.50, 0, .90), (.66, 0, 1.15), (.62, 0, 1.48), (.42, 0, 1.72)], (.070, .055, .042, .020), .02, tag="flesh"); bone([(.44, 0, 1.70), (.36, 0, 1.755), (.27, 0, 1.75)], (.024, .018, .003), 6, 3); leaf((.60, 0, 1.0), (.10, 0, 1), (1, 0, 0), .42, .075, bow=.08, curl=-.12, t=.014, mat="shell", nu=8, nv=4)
     with Chunk("Orb", 420, .006, .07) as c:
-        c.b.ball((0, 0, 1.62), (.19, .19, .21), .02, tag="sac"); [c.b.tube([pol(.05, a, 1.86), pol(.185, a + 22, 1.72), pol(.20, a + 44, 1.58), pol(.08, a + 66, 1.40)], (.012, .030, .030, .012), .015, tag="flesh") for a in range(0, 360, 60)]; [spot(pol(.195, a + 4, 1.63), pol(1, a + 4, .03), .030, "EmitViolet", 8, 1.8) for a in range(0, 360, 60)]
+        c.b.ball((0, 0, 1.62), (.19, .19, .21), .02, tag="sac"); [c.b.tube([pol(.05, a, 1.86), pol(.185, a + 22, 1.72), pol(.20, a + 44, 1.58), pol(.08, a + 66, 1.40)], (.012, .030, .030, .012), .015, tag="flesh") for a in range(0, 360, 60)]; [spot(pol(.192 - .012 * abs(j), a + 4 - 22 * j, 1.63 + .062 * j), pol(1, a + 4 - 22 * j, .5 * j), .014 - .003 * abs(j), "EmitViolet", 6, 1.5) for a in range(0, 360, 60) for j in (-1, 0, 1)]
     it = "hive_altar"; m = Sc(1, -1, 1); put(it, [("Dais", T()), ("FanMid", T()), ("FanSide", T()), ("FanSide", m), ("FanLow", T()), ("FanLow", m)], item=it); [put(f"Tendril_{k + 1}", [("Tendril", Rz(60 * k))], pol(.50, 60 * k, .92), it, it) for k in range(6)]; put("Altar_Orb", [("Orb", T())], (0, 0, 1.62), it, it)
     ITEM.update(hive_arch=(0, 0), hive_pillar=(0, 4.4), hive_pod_light=(0, 6.6), hive_store=(0, 9.2), hive_altar=(0, 13.6))
 def inner_move():

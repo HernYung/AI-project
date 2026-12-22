@@ -1,4 +1,5 @@
 using System;
+using RPG.Core;
 using RPG.Player;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -71,12 +72,10 @@ namespace RPG.Weapons
 
         private void CreateActions()
         {
-            fire = Button("Fire", "<Mouse>/leftButton", "<Gamepad>/rightTrigger"); aim = Button("Aim", "<Mouse>/rightButton", "<Gamepad>/leftTrigger"); reload = Button("Reload", "<Keyboard>/r", "<Gamepad>/dpad/down"); next = Button("Next", "<Gamepad>/buttonNorth", null);
-            toss = Button("Grenade", "<Keyboard>/g", "<Gamepad>/rightShoulder"); kind = Button("GrenadeKind", "<Keyboard>/t", "<Gamepad>/dpad/up"); bash = Button("Bash", "<Keyboard>/v", "<Gamepad>/rightStickPress"); inspect = Button("Inspect", "<Keyboard>/b", null); bare = Button("Bare", "<Keyboard>/h", null); cycle = new InputAction("Cycle", InputActionType.Value, "<Mouse>/scroll/y");
-            for (int i = 0; i < slots.Length; i++) slots[i] = Button($"Slot{i + 1}", $"<Keyboard>/{i + 1}", null);
+            fire = GameInput.Make("Fire"); aim = GameInput.Make("Aim"); reload = GameInput.Make("Reload"); next = GameInput.Make("Next"); toss = GameInput.Make("Grenade"); kind = GameInput.Make("GrenadeKind"); bash = GameInput.Make("Bash"); inspect = GameInput.Make("Inspect"); bare = GameInput.Make("Bare"); cycle = new InputAction("Cycle", InputActionType.Value, "<Mouse>/scroll/y");
+            for (int i = 0; i < slots.Length; i++) slots[i] = GameInput.Make($"Slot{i + 1}");
         }
 
-        private static InputAction Button(string label, string key, string pad) { var a = new InputAction(label, InputActionType.Button, key); if (pad != null) a.AddBinding(pad); return a; }
         private void Each(Action<InputAction> act) { act(fire); act(aim); act(reload); act(next); act(toss); act(kind); act(cycle); act(bash); act(inspect); act(bare); foreach (var s in slots) act(s); }
         private void OnEnable() => Each(a => a.Enable());
         private void OnDisable() { Each(a => a.Disable()); if (look != null) look.LookScale = 1f; }
@@ -91,7 +90,10 @@ namespace RPG.Weapons
         /// <summary>저장한 값을 되돌린다: 가진 탄, 수류탄 수, 무기에 든 탄.</summary>
         public void SetAmmo(AmmoType type, int n) => ammo[(int)type] = Mathf.Max(0, n);
         public void SetGrenades(int kind, int n) => carried[kind] = Mathf.Max(0, n);
+        /// <summary>수류탄이 손을 떠났다. 소지품이 하나 줄인다.</summary>
+        public event Action<GrenadeData> Threw;
         public int GrenadesOf(int kind) => carried[kind];
+        public GrenadeData GrenadeAt(int kind) => grenades[kind];
         public void SetRounds(int weapon, int n) => guns[weapon].SetRounds(n);
         public int RoundsOf(int weapon) => guns[weapon].Rounds;
 
@@ -106,17 +108,29 @@ namespace RPG.Weapons
         /// <summary>도구를 집어 손에 다 들 때까지. 이때 무기를 고르면 꺼 둔 도구가 켜지지 않은 채 사라지므로 고르는 단추를 받지 않는다.</summary>
         private bool Taking => wanted < 0 && ownItem != null && (item != ownItem || equip < 1f);
         private int lastGun, throwing;
-        private void Cycle(int step) { if (guns.Length > 0) wanted = wanted < 0 ? 0 : (wanted + step + guns.Length) % guns.Length; }
+        /// <summary>지닌 총만 고르게 거른다. null이면 모두 된다. 소지품을 쓰는 장면에서 Inventory.Owns를 넣는다.</summary>
+        public Func<WeaponData, bool> Allowed { get => allowed; set { allowed = value; if (index >= 0 && !Can(index)) { ownItem = null; wanted = -1; Swap(); } } } // 못 쓰는 총을 들고 시작했으면 보이기 전에 치운다
+        private Func<WeaponData, bool> allowed;
+        /// <summary>운전과 연출 동안 손과 무기를 감추고 조작도 받지 않는다.</summary>
+        public void Show(bool on)
+        {
+            enabled = on; if (!on) { View.Mount.gameObject.SetActive(false); if (View.Arms != null) View.Arms.gameObject.SetActive(false); } /* 켤 때는 View.Pose가 자세를 잡고 켠다. 먼저 켜면 한 프레임 눈앞에 뜬다 */ if (TryGetComponent(out WeaponHud hud)) hud.enabled = on;
+        }
+        private bool Can(int i) => Allowed == null || Allowed(weapons[i]);
+        private void Cycle(int step)
+        {
+            int n = guns.Length, from = wanted < 0 ? (step > 0 ? -1 : 0) : wanted; for (int k = 1; k <= n; k++) { int i = ((from + step * k) % n + n) % n; if (Can(i)) { wanted = i; return; } }
+        }
 
         private void PickInput()
         {
             float wheel = cycle.ReadValue<float>(); if (wheel != 0f) Cycle(wheel > 0f ? -1 : 1); if (next.WasPressedThisFrame()) Cycle(1); for (int i = 0; i < slots.Length; i++) if (slots[i].WasPressedThisFrame()) PickSlot(i + 1);
-            if (bare.WasPressedThisFrame()) { if (wanted >= 0) { lastGun = wanted; EquipBare(); } else if (guns.Length > 0) Equip(lastGun); }
+            if (bare.WasPressedThisFrame()) { if (wanted >= 0) { lastGun = wanted; EquipBare(); } else if (guns.Length > 0 && Can(lastGun)) Equip(lastGun); }
         }
 
         private void PickSlot(int slot)
         {
-            for (int k = 1; k <= guns.Length; k++) { int i = ((wanted >= 0 && weapons[wanted].slot == slot ? wanted : -1) + k + guns.Length) % guns.Length; if (weapons[i].slot == slot) { wanted = i; return; } }
+            for (int k = 1; k <= guns.Length; k++) { int i = ((wanted >= 0 && weapons[wanted].slot == slot ? wanted : -1) + k + guns.Length) % guns.Length; if (weapons[i].slot == slot && Can(i)) { wanted = i; return; } }
         }
 
         private void Swap()
@@ -140,13 +154,13 @@ namespace RPG.Weapons
             if (carried[throwing] <= 0) return; carried[throwing]--; GrenadeData g = grenades[throwing]; Transform eye = View.Eye; Vector3 hand = eye.position + eye.forward * 0.45f - eye.right * 0.18f - eye.up * 0.05f;
             if (Area.Ray(eye.position, hand - eye.position, out _, Vector3.Distance(eye.position, hand), gameObject)) hand = eye.position;
             Vector3 v = eye.forward * g.speed + Vector3.up * (g.speed * 0.12f) + (controller != null ? controller.velocity * 0.6f : Vector3.zero); WeaponSounds.Play(SoundCue.Throw, hand, 0.1f, g);
-            RPG.Weapons.Grenade.Launch(g, hand, eye.rotation, v, gameObject, Body);
+            RPG.Weapons.Grenade.Launch(g, hand, eye.rotation, v, gameObject, Body); Threw?.Invoke(g);
         }
 
         // ---------- 때리기 ----------
         private void OnBeat(string beat)
         {
-            if (beat == "Release") Release(); else if (beat == "Hit") Strike(index >= 0 ? 45f : 28f); else if (Current != null) Current.OnBeat(beat);
+            if (beat == "Release") Release(); else if (beat == "Hit") Strike((index >= 0 ? 45f : 28f) * RPG.Growth.StatSheet.Player[RPG.Growth.Stat.MeleeDamage]); else if (Current != null) Current.OnBeat(beat);
         }
 
         /// <summary>눈앞의 하나를 때린다(개머리판, 주먹). 제 몸은 건너뛴다. 근접 무기는 자기 스크립트가 피해를 정한다.</summary>
@@ -155,7 +169,7 @@ namespace RPG.Weapons
             if (item != null) return; Transform eye = View.Eye; int n = Physics.SphereCastNonAlloc(eye.position, StrikeRadius, eye.forward, strikes, StrikeReach, ~0, QueryTriggerInteraction.Ignore), best = -1;
             for (int i = 0; i < n; i++) if (!Area.Owns(gameObject, strikes[i].collider) && (best < 0 || strikes[i].distance < strikes[best].distance)) best = i; if (best < 0) return;
             RaycastHit hit = strikes[best]; Vector3 at = hit.distance > 0f ? hit.point : eye.position + eye.forward * 0.4f; IDamageable target = hit.collider.GetComponentInParent<IDamageable>(); target?.TakeDamage(new DamageInfo { amount = damage, type = DamageType.Pierce, point = at, direction = eye.forward, source = gameObject });
-            if (hit.rigidbody != null && !hit.rigidbody.isKinematic) hit.rigidbody.AddForceAtPosition(eye.forward * damage * 0.12f, at, ForceMode.Impulse); if (WeaponFx.I != null) WeaponFx.I.Impact(at, hit.distance > 0f ? hit.normal : -eye.forward, damage); View.Jolt(new Vector3(0, 0, -0.5f), new Vector3(-30f, 0, 0));
+            if (hit.rigidbody != null && !hit.rigidbody.isKinematic) hit.rigidbody.AddForceAtPosition(eye.forward * damage * 0.12f, at, ForceMode.Impulse); if (WeaponFx.I != null) WeaponFx.I.Impact(at, hit.distance > 0f ? hit.normal : -eye.forward, damage); RPG.Audio.Impacts.Hit(at, RPG.Effects.Surfaces.Of(hit.collider), damage); View.Jolt(new Vector3(0, 0, -0.5f), new Vector3(-30f, 0, 0));
         }
 
         /// <summary>개머리판(맨손이면 주먹)으로 친다.</summary>
@@ -169,13 +183,14 @@ namespace RPG.Weapons
 
         private void LateUpdate()
         {
-            float dt = Time.deltaTime; bool locked = Cursor.lockState == CursorLockMode.Locked, live = !Scripted && locked && wasLocked; wasLocked = locked; // 커서를 다시 잠그는 클릭으로는 쏘지 않는다
+            float dt = Time.deltaTime; bool locked = Cursor.lockState == CursorLockMode.Locked && PlayerState.CanAct, live = !Scripted && locked && wasLocked; wasLocked = locked; // 커서를 다시 잠그는 클릭으로는 쏘지 않는다
             bool held = Scripted ? ScriptFire : live && fire.IsPressed(), pressed = Scripted ? ScriptFire && !scriptWasFiring : live && fire.WasPressedThisFrame(), aiming = Scripted ? ScriptAim : live && aim.IsPressed(); scriptWasFiring = Scripted && ScriptFire;
             if (live)
             {
                 if (!Taking) PickInput();
                 if (reload.WasPressedThisFrame()) Reload(); if (kind.WasPressedThisFrame()) SelectGrenade(GrenadeIndex + 1); if (toss.WasPressedThisFrame()) Throw(); if (bash.WasPressedThisFrame()) Bash(); if (inspect.WasPressedThisFrame()) Inspect();
             }
+            if (wanted >= 0 && !Can(wanted)) EquipBare(); // 내려놓거나 상자에 넣은 총
             // 내리고(0) 바꿔 들고(1) 올린다
             bool stowing = wanted != index; if (stowing) { equip = Mathf.MoveTowards(equip, 0f, dt / StowSeconds); if (equip <= 0f) { Swap(); stowing = false; } } else equip = Mathf.MoveTowards(equip, 1f, dt / HandClips.Draw(View.Style, false).length);
             bool ready = equip >= 0.95f && !stowing; if (ready && View.Acting == "Inspect" && (held || aiming)) View.StopAct(); ready &= View.Acting == null;
@@ -183,7 +198,7 @@ namespace RPG.Weapons
             View.Look(dt); Gun gun = Current;
             if (gun != null) { bool canAim = aiming && ready && !gun.Reloading; View.Aim(canAim, gun.data, dt); gun.Tick(held && ready, pressed && ready, View.Eye, View.Aiming, dt); }
             else if (item == null) { if (pressed) Bash(); if (aiming && View.Acting == null && equip >= 1f) View.Act("Block"); else if (!aiming && View.Acting == "Block") View.StopAct(); }
-            View.Pose(dt, equip, stowing, controller != null ? controller.velocity : Vector3.zero, controller == null || controller.isGrounded);
+            View.Pose(dt, equip, stowing, controller != null ? controller.velocity : Vector3.zero, look == null || look.IsGrounded);
             if (look != null) look.LookScale = gun != null && View.Aiming > 0.5f ? 1f / gun.data.zoom : 1f; // 확대한 만큼 시점을 느리게
         }
     }

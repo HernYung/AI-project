@@ -102,6 +102,18 @@ def lod(n=8000):
         p = np.array([q.co for q in c]); I.append((np.linalg.norm(p.max(0) - p.min(0)), c))
     bmesh.ops.delete(bm, geom=[v for d, c in I if d < .085 for v in c], context="VERTS"); bm.to_mesh(o.data); bm.free(); thin(o, n); attach(o); log("LOD1", tri(o)); return o
 _load, _pick = ck.load, ck.pick
+def fbx_check(path, name, want, rest):
+    """FBX를 새 장면에 읽어 바인드와 Stand의 모든 뼈 자리를 잰다. 붙는 자리(S_*)의 동작을 뼈대에 잘못 걸었을 때의 값도 함께 적는다(공용 검사의 큰 값이 여기서 오는지 보려고)."""
+    bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; S.render.fps = 30; bpy.ops.import_scene.fbx(filepath=path); r = next(x for x in bpy.data.objects if x.type == "ARMATURE"); W0 = r.matrix_basis.copy()
+    def use(a):
+        r.matrix_basis = W0
+        for b in r.pose.bones: b.matrix_basis = Matrix()
+        r.animation_data.action = a; r.animation_data.action_slot = a.slots[0]
+    def diff(f): S.frame_set(f); bpy.context.view_layer.update(); return max(((r.matrix_world @ r.pose.bones[b].head - q).length * 1000, b) for b, q in want.items())
+    r.animation_data.action = None; bind = max(((r.matrix_world @ r.data.bones[b].matrix_local).translation - q).length * 1000 for b, q in rest.items()); A_ = [a for a in bpy.data.actions if a.name.split("|")[0] == name]; use(A_[0]); st = max(diff(f) for f in range(1, 1 + int(round(A_[0].frame_range[1])))); bad = {}
+    for a in bpy.data.actions:
+        if a.name.startswith("S_") and len(bad) < 3: use(a); bad[a.name] = (round(diff(4)[0]), [round(v, 3) for v in r.matrix_world.translation], [round(v, 3) for v in r.matrix_world.to_scale()])
+    use(A_[0]); r.matrix_basis = W0; log("FBX 검사", name, "없는 뼈", sorted(set(want) - {b.name for b in r.data.bones}), "바인드 차이 mm", round(bind, 3), "| 자기 동작", A_[0].name, "차이 mm", round(st[0], 3), st[1], "| 엉뚱한 S_ 동작을 걸면(mm, 뼈대 자리, 크기)", bad); return bind < 1 and st[0] < 1
 def finishup(name):
     out = f"{OUTR}/{name}"; c = six.CREW[name]
     ck.load = lambda n, o: (_load(n, o), warp(c)); wake(name, out); ck.load = _load
@@ -114,10 +126,11 @@ def finishup(name):
     def pk(L):                                                                             # 내보내기 직전에 이름을 _LOD0, _LOD1로: Unity가 LODGroup을 스스로 단다
         if isinstance(L, list) and L and L[0] == ck.RIG and "Mesh" in bpy.data.objects: o = bpy.data.objects["Mesh"]; o.name = o.data.name = "Mesh_LOD0"
         return _pick(L)
-    pose(D["stand"]); want = {b: ck.RIG.matrix_world @ ck.RIG.pose.bones[b].head for b in BONES}; pose({}); ck.pick = pk; body_h = c["h"]
+    pose(D["stand"]); want = {b: ck.RIG.matrix_world @ ck.RIG.pose.bones[b].head for b in BONES}; pose({}); rest = {b: V(BONES[b][1]) for b in BONES}; ck.pick = pk; body_h = c["h"]
     try: save_human(bodyHeight=body_h, sex=c["sex"], lod1=n1, cloth=[dict(bone=x, leg=x[7]) for x in BONES if x.startswith("Cloth_") and "Cape" not in x and x.endswith("_1")], eye=round(body_h - .13, 2))
     finally: ck.pick = _pick
-    r = next(x for x in bpy.data.objects if x.type == "ARMATURE"); a = next(x for x in bpy.data.actions if x.name.split("|")[0] == name); r.animation_data.action = a; r.animation_data.action_slot = a.slots[0]; bpy.context.scene.frame_set(2); bpy.context.view_layer.update(); log("FBX 다시 읽은 뼈 자리 차이(mm)", round(max((r.matrix_world @ r.pose.bones[b].head - q).length for b, q in want.items()) * 1000, 2))
+    ok = fbx_check(f"{out}/{name}.fbx", name, want, rest)
+    if not ok: os.replace(f"{out}/{name}.fbx", f"{out}/{name}.fbx.hold"); log("보류: 뼈 자리가 어긋나 Unity로 보내지 않는다", name)          # human_to_unity는 .fbx가 없으면 멈춘다
     f = f"{out}/{name}.json"; J = json.load(open(f, encoding="utf8")); J["triangles"] = n0; json.dump(J, open(f, "w", encoding="utf8"), ensure_ascii=False, indent=1); log("끝", name, "LOD0", n0, "LOD1", n1)
 
 os.makedirs(OUTR, exist_ok=True); ck.VIEWS.update(hk.V4); b = None
@@ -129,6 +142,7 @@ def run(names, DO, SIZE):
             if "bake" in DO and not ck.resume(name, out, SIZE): b = base(); HI = dressup(name); bake(HI, b, TRIS, SIZE)
             if "save" in DO: begin(name, out); finishup(name)
             ck.mem(name)
-        except Exception: log("실패", name); traceback.print_exc()
+        except BaseException:
+            log("실패", name); traceback.print_exc(); f = f"{OUTR}/{name}/{name}.fbx"; (os.replace(f, f + ".hold") if "save" in DO and os.path.exists(f) else None)
 
 run(NAMES, DO, SIZE)

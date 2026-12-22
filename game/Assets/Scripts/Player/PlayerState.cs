@@ -15,8 +15,10 @@ namespace RPG.Player
         /// <summary>타고 있는 차. VehicleController가 넣고 뺀다. 차가 없어지면 저절로 null이 된다.</summary>
         public static VehicleController Riding { get; internal set; }
         public static bool Down => PlayerHealth.I != null && PlayerHealth.I.Dead;
-        /// <summary>걷기, 둘러보기, 상호작용, 손에 든 것 쓰기.</summary>
-        public static bool CanAct => Riding == null && !Down && !UiFocus.Busy;
+        /// <summary>걷기와 둘러보기. 연출(깨어나기) 동안의 빠르기는 PlayerFeel이 정한다.</summary>
+        public static bool CanMove => Riding == null && !Down && !UiFocus.Busy;
+        /// <summary>상호작용, 손에 든 것 쓰기, 능력. 연출이 걸음을 막는 동안은 안 된다.</summary>
+        public static bool CanAct => CanMove && !RPG.Core.PlayerFeel.Locked;
         public static bool CanDrive => !Down && !UiFocus.Busy;
 
         /// <summary>이보다 낮으면 세상 밖으로 떨어진 것이다. 땅의 가장 낮은 곳은 0.</summary>

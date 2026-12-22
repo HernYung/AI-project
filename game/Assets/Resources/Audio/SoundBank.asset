@@ -1,0 +1,2562 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cc3433dda1cd7174d8eef134ed9e6466, type: 3}
+  m_Name: SoundBank
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Audio.SoundBank
+  sounds:
+  - key: ability/dash
+    clips:
+    - {fileID: 8300000, guid: d0ee09c8b26980248893e7007ea4b7e9, type: 3}
+    - {fileID: 8300000, guid: 6c688e39ba1af24449090e079a0fee7e, type: 3}
+    - {fileID: 8300000, guid: 5d887036e4a22e74ebe47f2343263f86, type: 3}
+    - {fileID: 8300000, guid: 5c58661a9879f5a4290f515faaeed5de, type: 3}
+    volume: 0.496
+    vary: 0.04
+    near: 3
+    far: 90
+    limit: 2
+    loop: 0
+  - key: ability/push
+    clips:
+    - {fileID: 8300000, guid: c94ba3a6d2c9eda4d8e84f72ea4cabc2, type: 3}
+    - {fileID: 8300000, guid: 333dce6c4200805489b37b46f4c0f190, type: 3}
+    - {fileID: 8300000, guid: bc1273afd05fcbe4982637af84a0c2b5, type: 3}
+    - {fileID: 8300000, guid: 1462db38a5fb5164897c8d06b3e9fe4e, type: 3}
+    volume: 0.643
+    vary: 0.04
+    near: 3
+    far: 90
+    limit: 2
+    loop: 0
+  - key: ability/seize
+    clips:
+    - {fileID: 8300000, guid: 2fdc12ca1bfab244cbb7d203278655de, type: 3}
+    - {fileID: 8300000, guid: 405678b14c7bec040bbbad7f01f34322, type: 3}
+    - {fileID: 8300000, guid: 33fbf4d7636ffcd469b0fbec079a2828, type: 3}
+    volume: 0.775
+    vary: 0.04
+    near: 3
+    far: 90
+    limit: 2
+    loop: 0
+  - key: ability/skin
+    clips:
+    - {fileID: 8300000, guid: 0c1bdae4e4fe8f74ea7b6b72cab24597, type: 3}
+    - {fileID: 8300000, guid: 012a63c8dd1872648a82d96bc6afc7ca, type: 3}
+    - {fileID: 8300000, guid: b05bac1f5e4336247a98fb31127ef384, type: 3}
+    volume: 0.491
+    vary: 0.04
+    near: 3
+    far: 90
+    limit: 2
+    loop: 0
+  - key: ability/slam
+    clips:
+    - {fileID: 8300000, guid: 379f6fd746ce1ef42b87924d90977162, type: 3}
+    - {fileID: 8300000, guid: aac4bf248fc3c764da4aa3f63882b79b, type: 3}
+    - {fileID: 8300000, guid: 155052ef12d3225438fa2da53430bedc, type: 3}
+    - {fileID: 8300000, guid: 742e9e70b79af5b4482cdd98479e7b7b, type: 3}
+    volume: 1
+    vary: 0.04
+    near: 5
+    far: 260
+    limit: 2
+    loop: 0
+  - key: ambience/hab
+    clips:
+    - {fileID: 8300000, guid: 640e425b1c5c1884ab216c0d1603d5d9, type: 3}
+    volume: 0.049
+    vary: 0
+    near: 1
+    far: 0
+    limit: 1
+    loop: 1
+  - key: ambience/jungle_day
+    clips:
+    - {fileID: 8300000, guid: 63189b117f75ba441a9bd3dea65cf911, type: 3}
+    volume: 0.046
+    vary: 0
+    near: 1
+    far: 0
+    limit: 1
+    loop: 1
+  - key: ambience/jungle_night
+    clips:
+    - {fileID: 8300000, guid: 3449d1541cb46a04f932b038e42c5c35, type: 3}
+    volume: 0.047
+    vary: 0
+    near: 1
+    far: 0
+    limit: 1
+    loop: 1
+  - key: ambience/rain
+    clips:
+    - {fileID: 8300000, guid: 0c61ab3df13d54f4ea133a142b2baa5f, type: 3}
+    volume: 0.151
+    vary: 0
+    near: 1
+    far: 0
+    limit: 1
+    loop: 1
+  - key: ambience/sand
+    clips:
+    - {fileID: 8300000, guid: d7071ee1faff7fc4d9044a2284dcbf07, type: 3}
+    volume: 0.119
+    vary: 0
+    near: 1
+    far: 0
+    limit: 1
+    loop: 1
+  - key: ambience/ship
+    clips:
+    - {fileID: 8300000, guid: 4681f5980636ed54fb3361496c4e4290, type: 3}
+    volume: 0.051
+    vary: 0
+    near: 1
+    far: 0
+    limit: 1
+    loop: 1
+  - key: ambience/wasteland_day
+    clips:
+    - {fileID: 8300000, guid: b280e9f5caf9b0941a415a826b50ff8c, type: 3}
+    - {fileID: 8300000, guid: 6efd6945eef2431419cbc21fba720100, type: 3}
+    volume: 0.056
+    vary: 0
+    near: 1
+    far: 0
+    limit: 1
+    loop: 1
+  - key: ambience/wasteland_night
+    clips:
+    - {fileID: 8300000, guid: 599e127ab6f4ec341a9ba3739163053a, type: 3}
+    volume: 0.047
+    vary: 0
+    near: 1
+    far: 0
+    limit: 1
+    loop: 1
+  - key: body/breath
+    clips:
+    - {fileID: 8300000, guid: d5bce18577856314f8784c55866192df, type: 3}
+    - {fileID: 8300000, guid: 6c702b47cd0faa8458fb4b4bb7928a81, type: 3}
+    - {fileID: 8300000, guid: 5ee397b2a1a4a1b4b9d05f163b6cf900, type: 3}
+    volume: 0.177
+    vary: 0.03
+    near: 1.5
+    far: 30
+    limit: 2
+    loop: 0
+  - key: body/capsule_close
+    clips:
+    - {fileID: 8300000, guid: 5d2b95f56c2b65f44b92d69b761ea29e, type: 3}
+    - {fileID: 8300000, guid: c75d0518e7af2644191d307036eb7867, type: 3}
+    volume: 0.322
+    vary: 0.03
+    near: 1.5
+    far: 30
+    limit: 2
+    loop: 0
+  - key: body/capsule_open
+    clips:
+    - {fileID: 8300000, guid: 1e624e316a1c8ba4eac9f34a1a63dac3, type: 3}
+    - {fileID: 8300000, guid: 9a0de806f2a92ca4fb497ada2f872bce, type: 3}
+    volume: 0.338
+    vary: 0.03
+    near: 1.5
+    far: 30
+    limit: 2
+    loop: 0
+  - key: body/drink
+    clips:
+    - {fileID: 8300000, guid: ae37094e030c88f44a6dfd5ae7c5e336, type: 3}
+    - {fileID: 8300000, guid: a4601b6ef2c89414980bab2d1ed23715, type: 3}
+    - {fileID: 8300000, guid: 646582eaca2cb364d8696e636d631894, type: 3}
+    volume: 0.129
+    vary: 0.04
+    near: 1
+    far: 0
+    limit: 1
+    loop: 0
+  - key: body/eat
+    clips:
+    - {fileID: 8300000, guid: 3067e9191924bd7448712f5fff3afbdc, type: 3}
+    - {fileID: 8300000, guid: 0da6e98a00ba7514b9ed670c10576db7, type: 3}
+    - {fileID: 8300000, guid: 5a5403c746304e34299977616161ee81, type: 3}
+    volume: 0.196
+    vary: 0.04
+    near: 1
+    far: 0
+    limit: 1
+    loop: 0
+  - key: body/heart
+    clips:
+    - {fileID: 8300000, guid: 9d65110d46e4b254fb2ed7fbee83d8ad, type: 3}
+    - {fileID: 8300000, guid: a9cafb2a6149d0d44b4331776e4d1e7d, type: 3}
+    - {fileID: 8300000, guid: 23456d9d77055f4489bfc5020ca9a776, type: 3}
+    volume: 0.311
+    vary: 0.02
+    near: 1
+    far: 0
+    limit: 2
+    loop: 0
+  - key: body/surgery
+    clips:
+    - {fileID: 8300000, guid: 01326e96c6b192c4388d8fc65c7fcc51, type: 3}
+    - {fileID: 8300000, guid: 41d3e67a25447af4caa235290b8ab5ba, type: 3}
+    volume: 0.314
+    vary: 0.03
+    near: 1.5
+    far: 30
+    limit: 2
+    loop: 0
+  - key: creature/hive_builder_attack
+    clips:
+    - {fileID: 8300000, guid: 854a2304e50674e41b62af7bbc60a4b6, type: 3}
+    - {fileID: 8300000, guid: eabadde520324ee41b387179d196369f, type: 3}
+    - {fileID: 8300000, guid: b71fa7b4f0d959c4ea5c68e2648db1fa, type: 3}
+    volume: 0.746
+    vary: 0.06
+    near: 2.4
+    far: 128
+    limit: 3
+    loop: 0
+  - key: creature/hive_builder_death
+    clips:
+    - {fileID: 8300000, guid: 599671fe964353447b2c793df6a2c0be, type: 3}
+    - {fileID: 8300000, guid: 881853fa164b34044a037243148d2516, type: 3}
+    - {fileID: 8300000, guid: 48383f7cd4586da438473ba247c9f623, type: 3}
+    volume: 0.306
+    vary: 0.06
+    near: 2.4
+    far: 128
+    limit: 3
+    loop: 0
+  - key: creature/hive_builder_hurt
+    clips:
+    - {fileID: 8300000, guid: 2b6479c9c555b51468063fe4f3bf30a8, type: 3}
+    - {fileID: 8300000, guid: 7b89ec9e46b7e3a4992b0af82921cf79, type: 3}
+    - {fileID: 8300000, guid: 3f6901ce818f4e74e8d5b28472744e3f, type: 3}
+    volume: 0.18
+    vary: 0.06
+    near: 2.1
+    far: 90
+    limit: 3
+    loop: 0
+  - key: creature/hive_builder_idle
+    clips:
+    - {fileID: 8300000, guid: 9c8ae6aa80ab0924999283785b43b3e5, type: 3}
+    - {fileID: 8300000, guid: ce8b92dc9a2d9d64b970b8b80c09f05d, type: 3}
+    - {fileID: 8300000, guid: 9aba583934dee344ab740ad59e06a4d6, type: 3}
+    volume: 0.208
+    vary: 0.06
+    near: 1.1
+    far: 41
+    limit: 3
+    loop: 0
+  - key: creature/hive_builder_threat
+    clips:
+    - {fileID: 8300000, guid: 656b8b003fd3cc84bb7a1e57fa61a290, type: 3}
+    - {fileID: 8300000, guid: 923add1e831321243ab5acba0478f8bc, type: 3}
+    - {fileID: 8300000, guid: bef1add6a67d5b548a352f80cc169e8b, type: 3}
+    volume: 0.448
+    vary: 0.06
+    near: 2.4
+    far: 143
+    limit: 3
+    loop: 0
+  - key: creature/hive_mimic_attack
+    clips:
+    - {fileID: 8300000, guid: 7f4ad31538c7711498191de235f885fe, type: 3}
+    - {fileID: 8300000, guid: 1c03687cd7294ba4c94c698483b91087, type: 3}
+    - {fileID: 8300000, guid: 4b75d892d27767d459de937f9f0c5a07, type: 3}
+    volume: 0.377
+    vary: 0.06
+    near: 2.4
+    far: 128
+    limit: 3
+    loop: 0
+  - key: creature/hive_mimic_death
+    clips:
+    - {fileID: 8300000, guid: 69a2b2cfa5163b643a884c457732296d, type: 3}
+    - {fileID: 8300000, guid: e7e4dc20e31c5c7419ba04de3c02078e, type: 3}
+    - {fileID: 8300000, guid: 4615fb9783f12514e8964263ee84ff52, type: 3}
+    volume: 0.34
+    vary: 0.06
+    near: 2.4
+    far: 128
+    limit: 3
+    loop: 0
+  - key: creature/hive_mimic_hurt
+    clips:
+    - {fileID: 8300000, guid: fced027f25bc9084aa8234e6bd862a27, type: 3}
+    - {fileID: 8300000, guid: b7e9520b15199ac419126ac4303f7711, type: 3}
+    - {fileID: 8300000, guid: 848234ba8fc46444486157beeb9f5827, type: 3}
+    volume: 0.19
+    vary: 0.06
+    near: 2.1
+    far: 90
+    limit: 3
+    loop: 0
+  - key: creature/hive_mimic_idle
+    clips:
+    - {fileID: 8300000, guid: f72f5a028d49a014b9edf89ba7903adf, type: 3}
+    - {fileID: 8300000, guid: a020c8a655d429541a1dba9028628db5, type: 3}
+    - {fileID: 8300000, guid: abfe4fb132e9c7742a0e4ad8a998fd4b, type: 3}
+    volume: 0.091
+    vary: 0.06
+    near: 1.1
+    far: 41
+    limit: 3
+    loop: 0
+  - key: creature/hive_mimic_threat
+    clips:
+    - {fileID: 8300000, guid: b6ff70b622acef84e9e9430f55020a7e, type: 3}
+    - {fileID: 8300000, guid: f5b2acfbd7a33cb40b79cb88a80ca2b9, type: 3}
+    - {fileID: 8300000, guid: e3f57f2efc48f03409bd7163b080f568, type: 3}
+    volume: 0.262
+    vary: 0.06
+    near: 2.4
+    far: 143
+    limit: 3
+    loop: 0
+  - key: creature/hive_overseer_attack
+    clips:
+    - {fileID: 8300000, guid: b0d5eca64db91fc4eacc7ee2cd2dac75, type: 3}
+    - {fileID: 8300000, guid: 2dfcfaa3642c15340848445782709511, type: 3}
+    - {fileID: 8300000, guid: 40b993fc780d01f49bbf0f9776895d1b, type: 3}
+    volume: 0.513
+    vary: 0.06
+    near: 7
+    far: 296
+    limit: 3
+    loop: 0
+  - key: creature/hive_overseer_death
+    clips:
+    - {fileID: 8300000, guid: 9a5287b9232c77a458f054874eced2ab, type: 3}
+    - {fileID: 8300000, guid: a05481c42308e9d47aa6001bd0aae629, type: 3}
+    - {fileID: 8300000, guid: 9e2c0ddc10807514db0f86166437c4e8, type: 3}
+    volume: 0.478
+    vary: 0.06
+    near: 7
+    far: 296
+    limit: 3
+    loop: 0
+  - key: creature/hive_overseer_hurt
+    clips:
+    - {fileID: 8300000, guid: 9ffb905d31251ae4ca11d5c2f8308a21, type: 3}
+    - {fileID: 8300000, guid: 1a9f156bd6ed8d248a41e2c6a51c98d1, type: 3}
+    - {fileID: 8300000, guid: cfcab53c16d036b469303bbcd5696058, type: 3}
+    volume: 0.363
+    vary: 0.06
+    near: 6
+    far: 209
+    limit: 3
+    loop: 0
+  - key: creature/hive_overseer_idle
+    clips:
+    - {fileID: 8300000, guid: d626d9a50e74a714980a1a5d50bf4c75, type: 3}
+    - {fileID: 8300000, guid: df11e060b376e604487d9810ba3f7d42, type: 3}
+    - {fileID: 8300000, guid: 17ff95d2368f56e42b2d2e2c1cb3478e, type: 3}
+    volume: 0.124
+    vary: 0.06
+    near: 3.2
+    far: 96
+    limit: 3
+    loop: 0
+  - key: creature/hive_overseer_threat
+    clips:
+    - {fileID: 8300000, guid: 1a0c367b11f4f694cad44bc75a7c6dfe, type: 3}
+    - {fileID: 8300000, guid: 40e94b7fb3f802147a642d03c027324d, type: 3}
+    - {fileID: 8300000, guid: 2dd007dd107595b4585b0f3cf76b9ab8, type: 3}
+    volume: 0.411
+    vary: 0.06
+    near: 7
+    far: 331
+    limit: 3
+    loop: 0
+  - key: creature/hive_runner_attack
+    clips:
+    - {fileID: 8300000, guid: 34daa519d50aa714aa8fd2cff9179c6e, type: 3}
+    - {fileID: 8300000, guid: a3fb087a9e5178f498e838c7914e72ed, type: 3}
+    - {fileID: 8300000, guid: 7f4c399ca8a486a4596fe58e1eab9570, type: 3}
+    volume: 0.513
+    vary: 0.06
+    near: 3.5
+    far: 170
+    limit: 3
+    loop: 0
+  - key: creature/hive_runner_death
+    clips:
+    - {fileID: 8300000, guid: b3cc2ef344ea1644eabe7a839b1bf972, type: 3}
+    - {fileID: 8300000, guid: a062e42e7dfe86349adfc954d456093a, type: 3}
+    - {fileID: 8300000, guid: aad6ea7cab4374e4ab52feedde63ccb3, type: 3}
+    volume: 0.504
+    vary: 0.06
+    near: 3.5
+    far: 170
+    limit: 3
+    loop: 0
+  - key: creature/hive_runner_hurt
+    clips:
+    - {fileID: 8300000, guid: e404f96689141e94b87ee15a2c5397aa, type: 3}
+    - {fileID: 8300000, guid: 6881be4cbe8435f428fc7428b1f333e1, type: 3}
+    - {fileID: 8300000, guid: 013ae240cbe7b4749a54dd68b3fd52fe, type: 3}
+    volume: 0.374
+    vary: 0.06
+    near: 3
+    far: 120
+    limit: 3
+    loop: 0
+  - key: creature/hive_runner_idle
+    clips:
+    - {fileID: 8300000, guid: 03e26315175aa544eba9fa8bf7eb478e, type: 3}
+    - {fileID: 8300000, guid: 5d905e5c128ef9c4ea6d35babac72bbc, type: 3}
+    - {fileID: 8300000, guid: 98df1bc21fecd4d418a94c46f14eec97, type: 3}
+    volume: 0.303
+    vary: 0.06
+    near: 1.6
+    far: 55
+    limit: 3
+    loop: 0
+  - key: creature/hive_runner_threat
+    clips:
+    - {fileID: 8300000, guid: 475136c7e98dc82408aa0d4c133092c0, type: 3}
+    - {fileID: 8300000, guid: ff0bf689407ae4248b8090fd66583bd7, type: 3}
+    - {fileID: 8300000, guid: c4f0c6841e9517a4f9c01d0369443d25, type: 3}
+    volume: 0.345
+    vary: 0.06
+    near: 3.5
+    far: 190
+    limit: 3
+    loop: 0
+  - key: creature/hive_siege_attack
+    clips:
+    - {fileID: 8300000, guid: c2b7f01778c41ab4e9d417410eedebcf, type: 3}
+    - {fileID: 8300000, guid: 9a6df6cd89f82274a9b32de5316250da, type: 3}
+    - {fileID: 8300000, guid: 73eafd76ff02dea4483290b0601abda7, type: 3}
+    volume: 0.738
+    vary: 0.06
+    near: 11.2
+    far: 431
+    limit: 3
+    loop: 0
+  - key: creature/hive_siege_death
+    clips:
+    - {fileID: 8300000, guid: 85db45cfb18c11e49a98cf118694ddc1, type: 3}
+    - {fileID: 8300000, guid: cdb1d4286f2b18d46a817550a1413ea6, type: 3}
+    - {fileID: 8300000, guid: efe3f2b37a47cfd44a03b04c9edce170, type: 3}
+    volume: 1
+    vary: 0.06
+    near: 11.2
+    far: 431
+    limit: 3
+    loop: 0
+  - key: creature/hive_siege_hurt
+    clips:
+    - {fileID: 8300000, guid: 6039a4c5e6bed294bb23bd0820803b62, type: 3}
+    - {fileID: 8300000, guid: d612cbe3d4073b946b8edd0e7423dc2c, type: 3}
+    - {fileID: 8300000, guid: fde9f3c8b87da1545a3d47cc90e0282d, type: 3}
+    volume: 0.515
+    vary: 0.06
+    near: 9.6
+    far: 304
+    limit: 3
+    loop: 0
+  - key: creature/hive_siege_idle
+    clips:
+    - {fileID: 8300000, guid: 0db23e13d189e814abdaab4b5bc153da, type: 3}
+    - {fileID: 8300000, guid: baeb28feb589f3a4896070e692d64a78, type: 3}
+    - {fileID: 8300000, guid: 79f0ea5542c60344cbd85dac1069c300, type: 3}
+    volume: 0.264
+    vary: 0.06
+    near: 5.1
+    far: 139
+    limit: 3
+    loop: 0
+  - key: creature/hive_siege_threat
+    clips:
+    - {fileID: 8300000, guid: d010a8252b29e224281cb35014bdfee6, type: 3}
+    - {fileID: 8300000, guid: e0c69fdae79e13d498dfd536c42294b1, type: 3}
+    - {fileID: 8300000, guid: 409ff802538d050498209a2030899d53, type: 3}
+    volume: 0.722
+    vary: 0.06
+    near: 11.2
+    far: 482
+    limit: 3
+    loop: 0
+  - key: creature/hive_spitter_attack
+    clips:
+    - {fileID: 8300000, guid: c76a51842add072459278871eff3f372, type: 3}
+    - {fileID: 8300000, guid: 76005d2c019161747b4bac37e7eaffa8, type: 3}
+    - {fileID: 8300000, guid: 22d71ed39fe433f4ab6760884ff23bdc, type: 3}
+    volume: 0.861
+    vary: 0.06
+    near: 5.2
+    far: 235
+    limit: 3
+    loop: 0
+  - key: creature/hive_spitter_death
+    clips:
+    - {fileID: 8300000, guid: f9ef34aac2d2d474e9471b1a0b8136f0, type: 3}
+    - {fileID: 8300000, guid: 5d99e7eed16fb0644b0665d106808b21, type: 3}
+    - {fileID: 8300000, guid: b2f20c3b6daa445498c6be0f3fb72cb0, type: 3}
+    volume: 0.58
+    vary: 0.06
+    near: 5.2
+    far: 235
+    limit: 3
+    loop: 0
+  - key: creature/hive_spitter_hurt
+    clips:
+    - {fileID: 8300000, guid: 5933c814e01079b46adf1f07c37bf9fd, type: 3}
+    - {fileID: 8300000, guid: 30f2ac52cebd6704abd497dd887b4888, type: 3}
+    - {fileID: 8300000, guid: f6d71559aab6a2a429f27319074b7ff2, type: 3}
+    volume: 0.362
+    vary: 0.06
+    near: 4.5
+    far: 166
+    limit: 3
+    loop: 0
+  - key: creature/hive_spitter_idle
+    clips:
+    - {fileID: 8300000, guid: 7a40b1b91bd125342a4c9e4882e6d4a9, type: 3}
+    - {fileID: 8300000, guid: 5899dc1ac3a496f4ebe53b0b7219851c, type: 3}
+    - {fileID: 8300000, guid: 2d620b02d4f19544fb91389103a4a3da, type: 3}
+    volume: 0.271
+    vary: 0.06
+    near: 2.4
+    far: 76
+    limit: 3
+    loop: 0
+  - key: creature/hive_spitter_threat
+    clips:
+    - {fileID: 8300000, guid: 43d559e97479db947b09c7a6ee079564, type: 3}
+    - {fileID: 8300000, guid: a0339b997b102e74eb36e3aac3b5475c, type: 3}
+    - {fileID: 8300000, guid: a4cac36f71444e44c95df13a84e5425c, type: 3}
+    volume: 0.404
+    vary: 0.06
+    near: 5.2
+    far: 263
+    limit: 3
+    loop: 0
+  - key: creature/hive_warrior_attack
+    clips:
+    - {fileID: 8300000, guid: 11c03ddb16da80249a217890cf6acb8d, type: 3}
+    - {fileID: 8300000, guid: 12f44d484d2dfe548aabfc417a186a2a, type: 3}
+    - {fileID: 8300000, guid: 18ed3d846d2f3a64dbb2f5dc16c04a0e, type: 3}
+    volume: 0.412
+    vary: 0.06
+    near: 3.5
+    far: 170
+    limit: 3
+    loop: 0
+  - key: creature/hive_warrior_death
+    clips:
+    - {fileID: 8300000, guid: c180eef8f3e686344823fbcf276891bb, type: 3}
+    - {fileID: 8300000, guid: 4c3c5f8d60550bd4392012ebbc915869, type: 3}
+    - {fileID: 8300000, guid: 27624b26907537c4dab484b94c545115, type: 3}
+    volume: 0.459
+    vary: 0.06
+    near: 3.5
+    far: 170
+    limit: 3
+    loop: 0
+  - key: creature/hive_warrior_hurt
+    clips:
+    - {fileID: 8300000, guid: 3b0aa9df49b9ea5489badcd3a85f7599, type: 3}
+    - {fileID: 8300000, guid: d6a4f2cbf5ca4c14fb5e4516e89ee7b2, type: 3}
+    - {fileID: 8300000, guid: bb51ba34bb46c3c49a4c186c5e63033a, type: 3}
+    volume: 0.349
+    vary: 0.06
+    near: 3
+    far: 120
+    limit: 3
+    loop: 0
+  - key: creature/hive_warrior_idle
+    clips:
+    - {fileID: 8300000, guid: 3b333a7d8b72ce247bc917e6fbc17de6, type: 3}
+    - {fileID: 8300000, guid: 8d660a3ee2e91ea4f96fcb9e232d9cea, type: 3}
+    - {fileID: 8300000, guid: 53003afb830ebda498d157fbe5ac60a5, type: 3}
+    volume: 0.129
+    vary: 0.06
+    near: 1.6
+    far: 55
+    limit: 3
+    loop: 0
+  - key: creature/hive_warrior_threat
+    clips:
+    - {fileID: 8300000, guid: 91383dbd1ebc4bd4089ad32315cd0482, type: 3}
+    - {fileID: 8300000, guid: fcea53f2943c8aa4dbd2c980fd2f5aaf, type: 3}
+    - {fileID: 8300000, guid: e6a3b5ecc3b67e8498e1f9bba7b9f4c1, type: 3}
+    volume: 0.356
+    vary: 0.06
+    near: 3.5
+    far: 190
+    limit: 3
+    loop: 0
+  - key: creature/hive_watcher_attack
+    clips:
+    - {fileID: 8300000, guid: 720779f3cbbb78c4f871e80ae2339583, type: 3}
+    - {fileID: 8300000, guid: d766a85cec42fd14f99a050e23eb572d, type: 3}
+    - {fileID: 8300000, guid: e8908611de1aa024da7acbd240e748ab, type: 3}
+    volume: 0.403
+    vary: 0.06
+    near: 10.5
+    far: 409
+    limit: 3
+    loop: 0
+  - key: creature/hive_watcher_death
+    clips:
+    - {fileID: 8300000, guid: d7e0164aa20aa69419e53a56baabb817, type: 3}
+    - {fileID: 8300000, guid: 8d76c4e733d37184bbe1f1f7ecd70dc7, type: 3}
+    - {fileID: 8300000, guid: 9b4d1aee1eb0aa64e975caefc7f4863a, type: 3}
+    volume: 0.447
+    vary: 0.06
+    near: 10.5
+    far: 409
+    limit: 3
+    loop: 0
+  - key: creature/hive_watcher_hurt
+    clips:
+    - {fileID: 8300000, guid: 52130823eba10ae49aef2fa424fc08f0, type: 3}
+    - {fileID: 8300000, guid: 8dbaa46673333bb4bb572fe756c1b10f, type: 3}
+    - {fileID: 8300000, guid: a6d12ba97da85e94f94468a56df57fb0, type: 3}
+    volume: 0.432
+    vary: 0.06
+    near: 9
+    far: 289
+    limit: 3
+    loop: 0
+  - key: creature/hive_watcher_idle
+    clips:
+    - {fileID: 8300000, guid: 704d2463068115249b6d977d12e0e799, type: 3}
+    - {fileID: 8300000, guid: c3b47fee712fe0041995bf19aa64ab50, type: 3}
+    - {fileID: 8300000, guid: 5ea788ee7789a784081226ff6d3dbb43, type: 3}
+    volume: 0.12
+    vary: 0.06
+    near: 4.8
+    far: 132
+    limit: 3
+    loop: 0
+  - key: creature/hive_watcher_threat
+    clips:
+    - {fileID: 8300000, guid: 98ddf1d6f0db5904fb50d507021d407f, type: 3}
+    - {fileID: 8300000, guid: bbf5b8436fbdcfe498841b61568ea97f, type: 3}
+    - {fileID: 8300000, guid: 56f104acef1c87347aec67b53e8b0d75, type: 3}
+    volume: 0.356
+    vary: 0.06
+    near: 10.5
+    far: 458
+    limit: 3
+    loop: 0
+  - key: creature/wild_apex_attack
+    clips:
+    - {fileID: 8300000, guid: 6d329b06924e1754dadb068684d595af, type: 3}
+    - {fileID: 8300000, guid: 3fca52ced86e78242b04332cab721bc0, type: 3}
+    - {fileID: 8300000, guid: 71bb4d1c97b9e5c4f9b1405ff734966c, type: 3}
+    volume: 0.865
+    vary: 0.06
+    near: 14
+    far: 515
+    limit: 3
+    loop: 0
+  - key: creature/wild_apex_death
+    clips:
+    - {fileID: 8300000, guid: e688ae7507a08af479805748c7d5d535, type: 3}
+    - {fileID: 8300000, guid: d44f0b4ebd1cb4c478d3f805690d6a1e, type: 3}
+    - {fileID: 8300000, guid: ed648f1d7b16e70459603e54906f8102, type: 3}
+    volume: 0.878
+    vary: 0.06
+    near: 14
+    far: 515
+    limit: 3
+    loop: 0
+  - key: creature/wild_apex_hurt
+    clips:
+    - {fileID: 8300000, guid: 098f408266f123e4cb8fd4549e301d8f, type: 3}
+    - {fileID: 8300000, guid: 87c5b65f1ff2fa146b4fe37bafaacbd4, type: 3}
+    - {fileID: 8300000, guid: 85a33976772dea14bab15f04a738dbe9, type: 3}
+    volume: 0.483
+    vary: 0.06
+    near: 12
+    far: 364
+    limit: 3
+    loop: 0
+  - key: creature/wild_apex_idle
+    clips:
+    - {fileID: 8300000, guid: 10d5588424a51ab499b4d6a7b98a1533, type: 3}
+    - {fileID: 8300000, guid: e8ade3165f16b4843b0094ea78ae3ba0, type: 3}
+    - {fileID: 8300000, guid: 27f95a10014ba6d4f982dd2a4a1974bb, type: 3}
+    volume: 0.296
+    vary: 0.06
+    near: 6.4
+    far: 167
+    limit: 3
+    loop: 0
+  - key: creature/wild_apex_threat
+    clips:
+    - {fileID: 8300000, guid: 9c651d8a0e502f6448f4a5c51c37fab3, type: 3}
+    - {fileID: 8300000, guid: 9cf755128d02b584ea461b0736fabac6, type: 3}
+    - {fileID: 8300000, guid: 8232a68061d7fa94789def49796e0ded, type: 3}
+    volume: 0.927
+    vary: 0.06
+    near: 14
+    far: 576
+    limit: 3
+    loop: 0
+  - key: creature/wild_brachiator_attack
+    clips:
+    - {fileID: 8300000, guid: 7f46c3d91d588b847906cc3e8919f03e, type: 3}
+    - {fileID: 8300000, guid: d62d89d8a2d01bb41853695056cf1315, type: 3}
+    - {fileID: 8300000, guid: 91fec0b9e1aba3d46b3f072e67163051, type: 3}
+    volume: 0.429
+    vary: 0.06
+    near: 7
+    far: 296
+    limit: 3
+    loop: 0
+  - key: creature/wild_brachiator_death
+    clips:
+    - {fileID: 8300000, guid: 5e0969635c46db84c92c020c6a1e5a4c, type: 3}
+    - {fileID: 8300000, guid: 5b612a8a7b352974c92405a3e054f706, type: 3}
+    - {fileID: 8300000, guid: 6256d8ef911c71842a6ff6a57cee1643, type: 3}
+    volume: 0.489
+    vary: 0.06
+    near: 7
+    far: 296
+    limit: 3
+    loop: 0
+  - key: creature/wild_brachiator_hurt
+    clips:
+    - {fileID: 8300000, guid: 7db2a3cba3215e2459eee35d7c66a367, type: 3}
+    - {fileID: 8300000, guid: 6422c5aed8b38f4408a58dc059ccbbf1, type: 3}
+    - {fileID: 8300000, guid: 6e95d1ab17512cc408f50778eaa9732a, type: 3}
+    volume: 0.388
+    vary: 0.06
+    near: 6
+    far: 209
+    limit: 3
+    loop: 0
+  - key: creature/wild_brachiator_idle
+    clips:
+    - {fileID: 8300000, guid: e3db97bc10e5c6d4488272abc9b4b636, type: 3}
+    - {fileID: 8300000, guid: 280da0094f42fc242a72656e2f47200b, type: 3}
+    - {fileID: 8300000, guid: 0ae2cd3404c76d248b26905e2012abb4, type: 3}
+    volume: 0.133
+    vary: 0.06
+    near: 3.2
+    far: 96
+    limit: 3
+    loop: 0
+  - key: creature/wild_brachiator_threat
+    clips:
+    - {fileID: 8300000, guid: a28e1a2cb0c79524b861229527a9590b, type: 3}
+    - {fileID: 8300000, guid: 997701055c3bdee41be0a3e938802773, type: 3}
+    - {fileID: 8300000, guid: 4fc492f017ded2d4cbf9dcb9f2e68e73, type: 3}
+    volume: 0.26
+    vary: 0.06
+    near: 7
+    far: 331
+    limit: 3
+    loop: 0
+  - key: creature/wild_burrower_attack
+    clips:
+    - {fileID: 8300000, guid: 4af7b1d16d6c6564086e249076ff1bc5, type: 3}
+    - {fileID: 8300000, guid: 500fe72c3b2afba40a0633c27909ef5c, type: 3}
+    - {fileID: 8300000, guid: 42faa6268cb86184c8af271cc59c9c65, type: 3}
+    volume: 1
+    vary: 0.06
+    near: 5.6
+    far: 248
+    limit: 3
+    loop: 0
+  - key: creature/wild_burrower_death
+    clips:
+    - {fileID: 8300000, guid: d001917db73a575459974d06d7c078c6, type: 3}
+    - {fileID: 8300000, guid: 2889fec904883314ab0421c6c2517ab1, type: 3}
+    - {fileID: 8300000, guid: 10dc3d64e1d56a9408aa5311a69108ba, type: 3}
+    volume: 0.841
+    vary: 0.06
+    near: 5.6
+    far: 248
+    limit: 3
+    loop: 0
+  - key: creature/wild_burrower_hurt
+    clips:
+    - {fileID: 8300000, guid: b6ac173472565264e80ee3900eacb382, type: 3}
+    - {fileID: 8300000, guid: 392c4719e1ae0184992bab1341dde9fa, type: 3}
+    - {fileID: 8300000, guid: ad7b21779053d254398ea6636128683d, type: 3}
+    volume: 0.5
+    vary: 0.06
+    near: 4.8
+    far: 175
+    limit: 3
+    loop: 0
+  - key: creature/wild_burrower_idle
+    clips:
+    - {fileID: 8300000, guid: 6f8d74b003dff5746bf3793fdfc13cb3, type: 3}
+    - {fileID: 8300000, guid: 516e7bdb983d03d4ebfb102e4735b139, type: 3}
+    - {fileID: 8300000, guid: 20e5fe566084b894290723fb499ed6f0, type: 3}
+    volume: 0.224
+    vary: 0.06
+    near: 2.6
+    far: 80
+    limit: 3
+    loop: 0
+  - key: creature/wild_burrower_threat
+    clips:
+    - {fileID: 8300000, guid: 38a3b3b3d33f2c345a0315f8740ddc89, type: 3}
+    - {fileID: 8300000, guid: 02aa0f2ac94ebd141806804585563ded, type: 3}
+    - {fileID: 8300000, guid: b1680df9adae55f4c877ba8180077c31, type: 3}
+    volume: 0.437
+    vary: 0.06
+    near: 5.6
+    far: 277
+    limit: 3
+    loop: 0
+  - key: creature/wild_crystalback_attack
+    clips:
+    - {fileID: 8300000, guid: 987bcaf3339b5db4d97b9fe9520d4eb4, type: 3}
+    - {fileID: 8300000, guid: 6c78b1d7686bbe7469e9391f5373b052, type: 3}
+    - {fileID: 8300000, guid: 07d40a309be47ba4881fceb7eb708dea, type: 3}
+    volume: 1
+    vary: 0.06
+    near: 4.9
+    far: 223
+    limit: 3
+    loop: 0
+  - key: creature/wild_crystalback_death
+    clips:
+    - {fileID: 8300000, guid: 6a0ab013613dd5047b4455103ba79b4d, type: 3}
+    - {fileID: 8300000, guid: acbb4fd7b29f2a34c850c9575f67cbb4, type: 3}
+    - {fileID: 8300000, guid: 762c03237b54d2c43adb9d3f7bebfa46, type: 3}
+    volume: 0.771
+    vary: 0.06
+    near: 4.9
+    far: 223
+    limit: 3
+    loop: 0
+  - key: creature/wild_crystalback_hurt
+    clips:
+    - {fileID: 8300000, guid: 21f1fb7328700604aa6055b27182d7ce, type: 3}
+    - {fileID: 8300000, guid: 58819f4321aba584a8cb68fc71879e53, type: 3}
+    - {fileID: 8300000, guid: 09525bd32dde9dc4793978216293b9e3, type: 3}
+    volume: 0.536
+    vary: 0.06
+    near: 4.2
+    far: 157
+    limit: 3
+    loop: 0
+  - key: creature/wild_crystalback_idle
+    clips:
+    - {fileID: 8300000, guid: d0c2381a0a2b7b041b1a2328c2450bfb, type: 3}
+    - {fileID: 8300000, guid: 32eeadbd990c0bf4c8b642ac9368d545, type: 3}
+    - {fileID: 8300000, guid: cfe6089f502210a4eb8db01f72033057, type: 3}
+    volume: 0.175
+    vary: 0.06
+    near: 2.2
+    far: 72
+    limit: 3
+    loop: 0
+  - key: creature/wild_crystalback_threat
+    clips:
+    - {fileID: 8300000, guid: bfe8b1b6fe3d3384d84ec306ba9d9b5e, type: 3}
+    - {fileID: 8300000, guid: 9096cefd3e5ef5d4890b28d77300afe2, type: 3}
+    - {fileID: 8300000, guid: b7ebdaf5deb30e340ac626391dd816eb, type: 3}
+    volume: 1
+    vary: 0.06
+    near: 4.9
+    far: 249
+    limit: 3
+    loop: 0
+  - key: creature/wild_hulkback_attack
+    clips:
+    - {fileID: 8300000, guid: 140a59810719e1b46b56ce293e306bb3, type: 3}
+    - {fileID: 8300000, guid: 4b494bd733f73d64ba8fa26645d7dc99, type: 3}
+    - {fileID: 8300000, guid: 092fe2c272aa09e4682e9faf9aebfd75, type: 3}
+    volume: 0.682
+    vary: 0.06
+    near: 12.2
+    far: 463
+    limit: 3
+    loop: 0
+  - key: creature/wild_hulkback_death
+    clips:
+    - {fileID: 8300000, guid: d54cc7a6f88b04c4db1dd2f1ca78e762, type: 3}
+    - {fileID: 8300000, guid: 84197a1afbdf5f54cbf57033016b6286, type: 3}
+    - {fileID: 8300000, guid: a289fc6bd2bc77442addb16c2ff66f9c, type: 3}
+    volume: 0.903
+    vary: 0.06
+    near: 12.2
+    far: 463
+    limit: 3
+    loop: 0
+  - key: creature/wild_hulkback_hurt
+    clips:
+    - {fileID: 8300000, guid: 15fe66010385def49b1ca7aa09615db7, type: 3}
+    - {fileID: 8300000, guid: 367136d654a23fe41b3d2bfccc5269f9, type: 3}
+    - {fileID: 8300000, guid: a760d199722265b4c9a9b446675495d5, type: 3}
+    volume: 0.483
+    vary: 0.06
+    near: 10.5
+    far: 327
+    limit: 3
+    loop: 0
+  - key: creature/wild_hulkback_idle
+    clips:
+    - {fileID: 8300000, guid: c4b27afd739040742afa22c0b3130011, type: 3}
+    - {fileID: 8300000, guid: e9990f8ad4d4f2b4fbd437709e1b370d, type: 3}
+    - {fileID: 8300000, guid: f97165f06bd1f8a47b8d5b1c779d4030, type: 3}
+    volume: 0.186
+    vary: 0.06
+    near: 5.6
+    far: 150
+    limit: 3
+    loop: 0
+  - key: creature/wild_hulkback_threat
+    clips:
+    - {fileID: 8300000, guid: c498f5bc6d4cdaa4fb4d7a53b721beae, type: 3}
+    - {fileID: 8300000, guid: 0fc7bde8513d703418451341fb514e95, type: 3}
+    - {fileID: 8300000, guid: 6ae4fee86f6c994488a7719c78338d5c, type: 3}
+    volume: 0.576
+    vary: 0.06
+    near: 12.2
+    far: 518
+    limit: 3
+    loop: 0
+  - key: creature/wild_lurker_attack
+    clips:
+    - {fileID: 8300000, guid: d250696f6df3c9a4ca15907cf485982a, type: 3}
+    - {fileID: 8300000, guid: e0dfa41d46ebfaf488e8db4f86ee2024, type: 3}
+    - {fileID: 8300000, guid: a653863539bab0346a905cf9cdcdfda8, type: 3}
+    volume: 0.814
+    vary: 0.06
+    near: 3.5
+    far: 170
+    limit: 3
+    loop: 0
+  - key: creature/wild_lurker_death
+    clips:
+    - {fileID: 8300000, guid: 7517e9db5ba63ab4abb922ed77a51e49, type: 3}
+    - {fileID: 8300000, guid: 20014e44cabbbe941b95ee958fa56a94, type: 3}
+    - {fileID: 8300000, guid: f2c6c56b6f9832d4eaa99c3fcb877931, type: 3}
+    volume: 0.713
+    vary: 0.06
+    near: 3.5
+    far: 170
+    limit: 3
+    loop: 0
+  - key: creature/wild_lurker_hurt
+    clips:
+    - {fileID: 8300000, guid: bdf87b257b3d8814381a5c00384e18f5, type: 3}
+    - {fileID: 8300000, guid: fa4177ca1ad8c3144adf3d3fe54e6d4c, type: 3}
+    - {fileID: 8300000, guid: 5de77a22f573acc4e916e558e0d23e90, type: 3}
+    volume: 0.654
+    vary: 0.06
+    near: 3
+    far: 120
+    limit: 3
+    loop: 0
+  - key: creature/wild_lurker_idle
+    clips:
+    - {fileID: 8300000, guid: 7d8b059fcfe0ca44ebea5eee34191cbc, type: 3}
+    - {fileID: 8300000, guid: 40cad8b759d96794ca0a15bcc2aaab02, type: 3}
+    - {fileID: 8300000, guid: 82f8e4b63334c0f4ab8d68f3dc2838c5, type: 3}
+    volume: 0.227
+    vary: 0.06
+    near: 1.6
+    far: 55
+    limit: 3
+    loop: 0
+  - key: creature/wild_lurker_threat
+    clips:
+    - {fileID: 8300000, guid: e5a1444ce13fd9a499e5f31d7d055312, type: 3}
+    - {fileID: 8300000, guid: 07c59a7a0719fbb459a17d2a62fa2612, type: 3}
+    - {fileID: 8300000, guid: 713ed47559065164484e7ca3ea8e2996, type: 3}
+    volume: 0.721
+    vary: 0.06
+    near: 3.5
+    far: 190
+    limit: 3
+    loop: 0
+  - key: creature/wild_scuttler_attack
+    clips:
+    - {fileID: 8300000, guid: 47f32d5e340e9454e9773169a02e0803, type: 3}
+    - {fileID: 8300000, guid: d973acd57285a624d8dd80649513f6d0, type: 3}
+    - {fileID: 8300000, guid: 05b99e001021acb48a5ed483f6a407f2, type: 3}
+    volume: 0.477
+    vary: 0.06
+    near: 2.1
+    far: 113
+    limit: 3
+    loop: 0
+  - key: creature/wild_scuttler_death
+    clips:
+    - {fileID: 8300000, guid: 59309e357f2c5dc48ba8343f216492ef, type: 3}
+    - {fileID: 8300000, guid: 55ec322c0cc10ca45b48354135433d14, type: 3}
+    - {fileID: 8300000, guid: 2d65b52fabdc43f4a8d4f72f9f225fa6, type: 3}
+    volume: 0.477
+    vary: 0.06
+    near: 2.1
+    far: 113
+    limit: 3
+    loop: 0
+  - key: creature/wild_scuttler_hurt
+    clips:
+    - {fileID: 8300000, guid: 2aa82176a33c8254fa28a74080372e4c, type: 3}
+    - {fileID: 8300000, guid: a0a1284d0659b094eab305787988f134, type: 3}
+    - {fileID: 8300000, guid: e62ae2acbec8c9641aedc9241b9545cf, type: 3}
+    volume: 0.365
+    vary: 0.06
+    near: 1.8
+    far: 80
+    limit: 3
+    loop: 0
+  - key: creature/wild_scuttler_idle
+    clips:
+    - {fileID: 8300000, guid: 042c134d963941b429bf7f0411d8ac60, type: 3}
+    - {fileID: 8300000, guid: 20046b31753d0ef4d98377f234fe2017, type: 3}
+    - {fileID: 8300000, guid: 6851b95b24a7ce847ac99688033bbf9e, type: 3}
+    volume: 0.249
+    vary: 0.06
+    near: 1
+    far: 37
+    limit: 3
+    loop: 0
+  - key: creature/wild_scuttler_threat
+    clips:
+    - {fileID: 8300000, guid: abcb6c5ccb08fc24bb3cb26d816ec042, type: 3}
+    - {fileID: 8300000, guid: b83daf8ecaa92f748824d159828fe0a0, type: 3}
+    - {fileID: 8300000, guid: 547e05d8d9c605144b9afa26a47ad0ee, type: 3}
+    volume: 0.434
+    vary: 0.06
+    near: 2.1
+    far: 126
+    limit: 3
+    loop: 0
+  - key: creature/wild_skyray_attack
+    clips:
+    - {fileID: 8300000, guid: 2ca7e07fee7eb814aa23dbc2f144bdca, type: 3}
+    - {fileID: 8300000, guid: e4f4e8da423233e49a16a05761d5fd79, type: 3}
+    - {fileID: 8300000, guid: e519306b91616c2429c8048d1fe17ee3, type: 3}
+    volume: 0.371
+    vary: 0.06
+    near: 7
+    far: 296
+    limit: 3
+    loop: 0
+  - key: creature/wild_skyray_death
+    clips:
+    - {fileID: 8300000, guid: 5df421ae482aed844a46fefe80a84469, type: 3}
+    - {fileID: 8300000, guid: be0110bc17a32624d83b2d4deb8318e1, type: 3}
+    - {fileID: 8300000, guid: a3d742a6e667e4e4aa3e63be8d4915f4, type: 3}
+    volume: 0.326
+    vary: 0.06
+    near: 7
+    far: 296
+    limit: 3
+    loop: 0
+  - key: creature/wild_skyray_hurt
+    clips:
+    - {fileID: 8300000, guid: 4a8d68af836cd014daf6e5a04dea07c0, type: 3}
+    - {fileID: 8300000, guid: f84d9c1c365b6644abad3cb0961403da, type: 3}
+    - {fileID: 8300000, guid: 3b64eeaee1d3c2a43be8319bf04de6dc, type: 3}
+    volume: 0.258
+    vary: 0.06
+    near: 6
+    far: 209
+    limit: 3
+    loop: 0
+  - key: creature/wild_skyray_idle
+    clips:
+    - {fileID: 8300000, guid: e5fcdb08b3b3d11498b8257b1df3cd1f, type: 3}
+    - {fileID: 8300000, guid: 2a90d9f0d0aae674a8226367f5882454, type: 3}
+    - {fileID: 8300000, guid: a27991eb426f9b743afdc00e2041951a, type: 3}
+    volume: 0.181
+    vary: 0.06
+    near: 3.2
+    far: 96
+    limit: 3
+    loop: 0
+  - key: creature/wild_skyray_threat
+    clips:
+    - {fileID: 8300000, guid: 09f7a1d17d977a44a97b1248f9edc976, type: 3}
+    - {fileID: 8300000, guid: ac1d87f1250c44646a769f564db59633, type: 3}
+    - {fileID: 8300000, guid: 27f21c874e53b26428d4e5af27f57d98, type: 3}
+    volume: 0.219
+    vary: 0.06
+    near: 7
+    far: 331
+    limit: 3
+    loop: 0
+  - key: creature/wild_sporebag_attack
+    clips:
+    - {fileID: 8300000, guid: 2649d5d92ff892146b28749768c83672, type: 3}
+    - {fileID: 8300000, guid: 1e33a6d65bb9b5b498511904b5cacca8, type: 3}
+    - {fileID: 8300000, guid: c8607fd2090d1cf43a2605ffe7494d1c, type: 3}
+    volume: 0.494
+    vary: 0.06
+    near: 3.5
+    far: 170
+    limit: 3
+    loop: 0
+  - key: creature/wild_sporebag_death
+    clips:
+    - {fileID: 8300000, guid: 300a9c9a70f71ac4794eee77d223b65a, type: 3}
+    - {fileID: 8300000, guid: 77b37341b416145429ffa09d7b07caa3, type: 3}
+    - {fileID: 8300000, guid: ba69f45a81f717e478471cac33983639, type: 3}
+    volume: 0.931
+    vary: 0.06
+    near: 3.5
+    far: 170
+    limit: 3
+    loop: 0
+  - key: creature/wild_sporebag_hurt
+    clips:
+    - {fileID: 8300000, guid: 10648611df3d010448e947c36758bbf2, type: 3}
+    - {fileID: 8300000, guid: 70075549a7bc3674ab01e69c10a52c1f, type: 3}
+    - {fileID: 8300000, guid: 188b9ead379f6344fa0684d7ce0c6eb9, type: 3}
+    volume: 0.5
+    vary: 0.06
+    near: 3
+    far: 120
+    limit: 3
+    loop: 0
+  - key: creature/wild_sporebag_idle
+    clips:
+    - {fileID: 8300000, guid: 1ab43a9c45d6c0c478add114fbdec8b5, type: 3}
+    - {fileID: 8300000, guid: f4f979027c2308c4d8dd59df9a00eccd, type: 3}
+    - {fileID: 8300000, guid: a83ef18ace178d445916bfb5dfe25553, type: 3}
+    volume: 0.127
+    vary: 0.06
+    near: 1.6
+    far: 55
+    limit: 3
+    loop: 0
+  - key: creature/wild_sporebag_threat
+    clips:
+    - {fileID: 8300000, guid: 20d4bf4cf5fc3f448a8b5e5d35f5a080, type: 3}
+    - {fileID: 8300000, guid: 913199169211a5c48b7441febab45287, type: 3}
+    - {fileID: 8300000, guid: d18314ac22fe3764faf2c63c3c44581e, type: 3}
+    volume: 0.422
+    vary: 0.06
+    near: 3.5
+    far: 190
+    limit: 3
+    loop: 0
+  - key: creature/wild_stalker_attack
+    clips:
+    - {fileID: 8300000, guid: b4e19d9dbf8048148b183b3a0420324c, type: 3}
+    - {fileID: 8300000, guid: 39a62f6ae5d26004fadccc9f9cbe94d2, type: 3}
+    - {fileID: 8300000, guid: 5061d2cf548e5224b80d9200e3074254, type: 3}
+    volume: 0.511
+    vary: 0.06
+    near: 3.5
+    far: 170
+    limit: 3
+    loop: 0
+  - key: creature/wild_stalker_death
+    clips:
+    - {fileID: 8300000, guid: f42b4cdb812cc424ab2dc15eb46b4714, type: 3}
+    - {fileID: 8300000, guid: dca48934b355db74891a311b748fa65f, type: 3}
+    - {fileID: 8300000, guid: d40b90b16bceff74cb6f4f3c0b55ab8e, type: 3}
+    volume: 0.339
+    vary: 0.06
+    near: 3.5
+    far: 170
+    limit: 3
+    loop: 0
+  - key: creature/wild_stalker_hurt
+    clips:
+    - {fileID: 8300000, guid: 86f2b720d646141429356b0a79861661, type: 3}
+    - {fileID: 8300000, guid: efcbf17dea745024eb7bfe98a49d9dd7, type: 3}
+    - {fileID: 8300000, guid: 73a087f3bb00a6442ae82e7f39bfa753, type: 3}
+    volume: 0.27
+    vary: 0.06
+    near: 3
+    far: 120
+    limit: 3
+    loop: 0
+  - key: creature/wild_stalker_idle
+    clips:
+    - {fileID: 8300000, guid: 882e916a620004445a32b77edc57136f, type: 3}
+    - {fileID: 8300000, guid: 92393d4d36cd1fc479dbe499608a5f57, type: 3}
+    - {fileID: 8300000, guid: 38830a73cf804044f964dc026b374014, type: 3}
+    volume: 0.19
+    vary: 0.06
+    near: 1.6
+    far: 55
+    limit: 3
+    loop: 0
+  - key: creature/wild_stalker_threat
+    clips:
+    - {fileID: 8300000, guid: 68a8f69d25b544d4ca3e6215772364ec, type: 3}
+    - {fileID: 8300000, guid: 7fea509de2fd5264e8d9997127a164f8, type: 3}
+    - {fileID: 8300000, guid: 59779add87125db48acbd20c4364819a, type: 3}
+    volume: 0.394
+    vary: 0.06
+    near: 3.5
+    far: 190
+    limit: 3
+    loop: 0
+  - key: explosion/blast
+    clips:
+    - {fileID: 8300000, guid: 8b3aa5d6a409d3544a876331e277f8a4, type: 3}
+    - {fileID: 8300000, guid: f7eacae85a549f346b4883a74d95884f, type: 3}
+    - {fileID: 8300000, guid: 0bb8e1f5b898e5b43a56935dbfb59216, type: 3}
+    volume: 1
+    vary: 0.05
+    near: 14
+    far: 1600
+    limit: 4
+    loop: 0
+  - key: explosion/fire
+    clips:
+    - {fileID: 8300000, guid: d7bb08a762765ed42937c9e9c7dd5711, type: 3}
+    - {fileID: 8300000, guid: 28cfdaa1dfe99a64185981f926cfe995, type: 3}
+    - {fileID: 8300000, guid: 43c90b0fb5454b542b3fb54ba7369998, type: 3}
+    volume: 1
+    vary: 0.05
+    near: 14
+    far: 1600
+    limit: 4
+    loop: 0
+  - key: explosion/fire_loop
+    clips:
+    - {fileID: 8300000, guid: 63bd7d6361e3802489d3cfde447830c8, type: 3}
+    - {fileID: 8300000, guid: 6efe8930409d4a54d9c8692c16f5dbb8, type: 3}
+    - {fileID: 8300000, guid: 14c92aacaad064544bc5b273e8cf6cb4, type: 3}
+    volume: 1
+    vary: 0
+    near: 4
+    far: 90
+    limit: 3
+    loop: 1
+  - key: explosion/frag
+    clips:
+    - {fileID: 8300000, guid: ae93e21145119b84997da253b93c4130, type: 3}
+    - {fileID: 8300000, guid: d3ba23c64c6face408e8093b6c5190af, type: 3}
+    - {fileID: 8300000, guid: 87d0d3d6083ca4c4c871361b907d8717, type: 3}
+    volume: 1
+    vary: 0.05
+    near: 14
+    far: 1600
+    limit: 4
+    loop: 0
+  - key: explosion/gas
+    clips:
+    - {fileID: 8300000, guid: b0d1b8082b3be784aa84729e7e1d96d7, type: 3}
+    - {fileID: 8300000, guid: 00e7cf769b8748f43a006b081ab3b941, type: 3}
+    - {fileID: 8300000, guid: 97613f571a9dc8747ae2f1d85673525e, type: 3}
+    volume: 0.675
+    vary: 0.04
+    near: 4
+    far: 120
+    limit: 3
+    loop: 0
+  - key: explosion/gas_loop
+    clips:
+    - {fileID: 8300000, guid: 38d8a3eb40b14bc4f9416dd144b1c5cb, type: 3}
+    - {fileID: 8300000, guid: ae1a368e314f5d643a6da4c027302afb, type: 3}
+    - {fileID: 8300000, guid: 035dd40666ea31647a4c7ee93bf474f9, type: 3}
+    volume: 0.254
+    vary: 0
+    near: 4
+    far: 90
+    limit: 3
+    loop: 1
+  - key: explosion/mine
+    clips:
+    - {fileID: 8300000, guid: 47200fb7fba813442ac2e105742a2b5e, type: 3}
+    - {fileID: 8300000, guid: f1766533b4c506746986d93d665b8c3f, type: 3}
+    - {fileID: 8300000, guid: a2736df5d39dc114c909f36dfaa6281e, type: 3}
+    volume: 1
+    vary: 0.05
+    near: 14
+    far: 1600
+    limit: 4
+    loop: 0
+  - key: explosion/rocket
+    clips:
+    - {fileID: 8300000, guid: d9019b21054a31f49b0d6813bb69a2e3, type: 3}
+    - {fileID: 8300000, guid: c8a62cb325c72c5438fc5fbb9ac14837, type: 3}
+    - {fileID: 8300000, guid: a9b8e23271e2cae44ad1ac6d13084104, type: 3}
+    volume: 1
+    vary: 0.05
+    near: 14
+    far: 1600
+    limit: 4
+    loop: 0
+  - key: explosion/round_40
+    clips:
+    - {fileID: 8300000, guid: e96780276253df54492a5613c4540304, type: 3}
+    - {fileID: 8300000, guid: 3519b3e52dded164380fcbe3e45eb51b, type: 3}
+    - {fileID: 8300000, guid: 95253557384496a4aad9054af09b7e75, type: 3}
+    volume: 1
+    vary: 0.05
+    near: 14
+    far: 1600
+    limit: 4
+    loop: 0
+  - key: explosion/shock
+    clips:
+    - {fileID: 8300000, guid: bac4f240112028748b1b3e72743ab188, type: 3}
+    - {fileID: 8300000, guid: 2da2b8de4dd340440b738aa2b5c0cffd, type: 3}
+    - {fileID: 8300000, guid: 4801d29e942fa4a418e8492899b5c075, type: 3}
+    volume: 1
+    vary: 0.05
+    near: 14
+    far: 1600
+    limit: 4
+    loop: 0
+  - key: explosion/smoke
+    clips:
+    - {fileID: 8300000, guid: 5ec90e8bc5ee6844991b905d50be5a6c, type: 3}
+    - {fileID: 8300000, guid: 41cc553aa7501f24d94b96dda48ba785, type: 3}
+    - {fileID: 8300000, guid: 598e2aa0039f12d46a8bb06208f23275, type: 3}
+    volume: 0.675
+    vary: 0.04
+    near: 4
+    far: 120
+    limit: 3
+    loop: 0
+  - key: explosion/sticky
+    clips:
+    - {fileID: 8300000, guid: 8511e3ca5ae50ad47918edc6b1bae41e, type: 3}
+    - {fileID: 8300000, guid: 9dcf75647f5a83146aecf72cfb902626, type: 3}
+    - {fileID: 8300000, guid: e27a943d50b98424884b41d8c6cda688, type: 3}
+    volume: 1
+    vary: 0.05
+    near: 14
+    far: 1600
+    limit: 4
+    loop: 0
+  - key: grenade/armed
+    clips:
+    - {fileID: 8300000, guid: e1f2434deaab6c64e84991125942f265, type: 3}
+    - {fileID: 8300000, guid: 2171488dd8a48cd459258860b0f14588, type: 3}
+    - {fileID: 8300000, guid: 229ad3c1e068d8044985d3cb11b6c738, type: 3}
+    volume: 0.129
+    vary: 0.01
+    near: 1.5
+    far: 30
+    limit: 3
+    loop: 0
+  - key: grenade/bounce
+    clips:
+    - {fileID: 8300000, guid: 9b1c35d65a8bd074197f66d325410d0e, type: 3}
+    - {fileID: 8300000, guid: 78c1b527caa072d4793cdab2ca4d7e6b, type: 3}
+    - {fileID: 8300000, guid: dced6fe620cd0d64ca2d3c6879d49436, type: 3}
+    - {fileID: 8300000, guid: ed79711f770052a44b9e513862373b29, type: 3}
+    volume: 0.722
+    vary: 0.08
+    near: 1.5
+    far: 35
+    limit: 4
+    loop: 0
+  - key: grenade/throw
+    clips:
+    - {fileID: 8300000, guid: f8f110e307bacec48941b6f2c7ab4102, type: 3}
+    - {fileID: 8300000, guid: 478077f9a98596747803a55e35a8ca13, type: 3}
+    - {fileID: 8300000, guid: 044acc10eb7c6e249a32c48d68a90f71, type: 3}
+    - {fileID: 8300000, guid: 49665d616c6083e4d8577c3849eb70a3, type: 3}
+    volume: 0.193
+    vary: 0.08
+    near: 1.5
+    far: 35
+    limit: 4
+    loop: 0
+  - key: impact/dirt
+    clips:
+    - {fileID: 8300000, guid: b6a218227e1204b4d8577e66a99b665d, type: 3}
+    - {fileID: 8300000, guid: b2a01aaf0b3bc2b44b323b1104248673, type: 3}
+    - {fileID: 8300000, guid: 1efdf904b1cc3be498ae7e599600aef4, type: 3}
+    - {fileID: 8300000, guid: 49ca038ff6c09eb42b4eebf79d59226f, type: 3}
+    - {fileID: 8300000, guid: 34fad37f63b6b094e865e33b74b6f718, type: 3}
+    volume: 0.612
+    vary: 0.08
+    near: 2.5
+    far: 110
+    limit: 8
+    loop: 0
+  - key: impact/flesh
+    clips:
+    - {fileID: 8300000, guid: d8b6398f5def05940bc143a496a639f0, type: 3}
+    - {fileID: 8300000, guid: 7d6738529bc50a6498c983e5ea3a4b3a, type: 3}
+    - {fileID: 8300000, guid: 65b28d9e20ee9fa4e80d77ef197c3286, type: 3}
+    - {fileID: 8300000, guid: b15b6ec7404deb343910a9d46191a7a5, type: 3}
+    - {fileID: 8300000, guid: 8e9210dca71bfdb449675f7beb13ebb7, type: 3}
+    volume: 0.574
+    vary: 0.08
+    near: 2.5
+    far: 110
+    limit: 8
+    loop: 0
+  - key: impact/metal
+    clips:
+    - {fileID: 8300000, guid: 2c1c8742a8561054d89d84b4780bd8c2, type: 3}
+    - {fileID: 8300000, guid: b1e94ca75a9cf1249af56e1356274fab, type: 3}
+    - {fileID: 8300000, guid: 4e9f2fd2c049d69428d6406d6bb31464, type: 3}
+    - {fileID: 8300000, guid: f10dd5764b2156f42b8cf3118f2f2fb9, type: 3}
+    - {fileID: 8300000, guid: 9a8cffcb8cf6b314f9083b3434b16c96, type: 3}
+    volume: 0.699
+    vary: 0.08
+    near: 2.5
+    far: 110
+    limit: 8
+    loop: 0
+  - key: impact/rock
+    clips:
+    - {fileID: 8300000, guid: 71e45e923f4ba3944baea80156b55e3e, type: 3}
+    - {fileID: 8300000, guid: d9bd0ad611835bd4aac58033c4ff5f75, type: 3}
+    - {fileID: 8300000, guid: 23f785cfa1a1a104d91ec7ee8448cc8e, type: 3}
+    - {fileID: 8300000, guid: 4c6fa90fdb627094ab8ee6c58426ba35, type: 3}
+    - {fileID: 8300000, guid: 8ba0a4b996747a94b91c858858a86b01, type: 3}
+    - {fileID: 8300000, guid: b0eded4f1f0ac7046b73e10fecd3bf45, type: 3}
+    volume: 0.614
+    vary: 0.08
+    near: 2.5
+    far: 110
+    limit: 8
+    loop: 0
+  - key: impact/shell
+    clips:
+    - {fileID: 8300000, guid: da40a029637351541bddcfc1eefc3821, type: 3}
+    - {fileID: 8300000, guid: 021c5bcbd44bee24cb8eef8fd81188e2, type: 3}
+    - {fileID: 8300000, guid: 9908b16d64cecae44bfb2b47f5971c1e, type: 3}
+    - {fileID: 8300000, guid: fd83a10ae3992f2499756f2ad2b0e02c, type: 3}
+    - {fileID: 8300000, guid: adb3691742934df47a5b1e56585b97b9, type: 3}
+    volume: 0.734
+    vary: 0.08
+    near: 2.5
+    far: 110
+    limit: 8
+    loop: 0
+  - key: machine/break
+    clips:
+    - {fileID: 8300000, guid: 020a6f05cd9f686489a0e66c837a1803, type: 3}
+    - {fileID: 8300000, guid: 469a44b446d07304cadbf767905d1fcf, type: 3}
+    - {fileID: 8300000, guid: f030393cb56388342b360bde8b7c9b8e, type: 3}
+    volume: 0.545
+    vary: 0.05
+    near: 2.5
+    far: 60
+    limit: 4
+    loop: 0
+  - key: machine/conveyor_loop
+    clips:
+    - {fileID: 8300000, guid: 7393ce4bd07f9e140bcd5b93d306052d, type: 3}
+    - {fileID: 8300000, guid: 5d90a5229dd499846abde533cae10195, type: 3}
+    - {fileID: 8300000, guid: 5f260768e28ca934492fff4b78f64e23, type: 3}
+    volume: 0.089
+    vary: 0.03
+    near: 2.5
+    far: 50
+    limit: 3
+    loop: 1
+  - key: machine/crusher_loop
+    clips:
+    - {fileID: 8300000, guid: 9154397b74c697e4c9371a46f1e15de4, type: 3}
+    - {fileID: 8300000, guid: 6d429b2acccb1d34494769562ebfabe3, type: 3}
+    - {fileID: 8300000, guid: c6fe7d423c6204245b1bfc020b59de64, type: 3}
+    volume: 0.085
+    vary: 0.03
+    near: 2.5
+    far: 50
+    limit: 3
+    loop: 1
+  - key: machine/dish_loop
+    clips:
+    - {fileID: 8300000, guid: bdc976510415f4748946565983ad6bcf, type: 3}
+    - {fileID: 8300000, guid: 726e2bb368d4b074c8093e0e00067cd0, type: 3}
+    - {fileID: 8300000, guid: 952cb9ab12584dc4daff3d825fb10dbc, type: 3}
+    volume: 0.07
+    vary: 0.03
+    near: 2.5
+    far: 50
+    limit: 3
+    loop: 1
+  - key: machine/drill_loop
+    clips:
+    - {fileID: 8300000, guid: 90c737bb8ca6e374ebbfe633f3e75b99, type: 3}
+    - {fileID: 8300000, guid: 7a25c849499c3a24d8dab3870f3f4fdf, type: 3}
+    - {fileID: 8300000, guid: ea754b9da9e0d77409f3a4c8b2184066, type: 3}
+    volume: 0.08
+    vary: 0.03
+    near: 2.5
+    far: 50
+    limit: 3
+    loop: 1
+  - key: machine/electric_loop
+    clips:
+    - {fileID: 8300000, guid: 55c738c53176246459bd1d5cacf40021, type: 3}
+    - {fileID: 8300000, guid: a34d42fa08c203f4596fdfcfd58d5a44, type: 3}
+    - {fileID: 8300000, guid: 84438412852e4c344a031b3f9ca4ad3d, type: 3}
+    volume: 0.068
+    vary: 0.03
+    near: 2.5
+    far: 50
+    limit: 3
+    loop: 1
+  - key: machine/fan_loop
+    clips:
+    - {fileID: 8300000, guid: a88df948a2cb6334c9dffbb89e81ec18, type: 3}
+    - {fileID: 8300000, guid: af87fee1c28a968449816e95d510eda3, type: 3}
+    - {fileID: 8300000, guid: f3f456c488310fd4580b63f840f7b595, type: 3}
+    volume: 0.069
+    vary: 0.03
+    near: 2.5
+    far: 50
+    limit: 3
+    loop: 1
+  - key: machine/generator_loop
+    clips:
+    - {fileID: 8300000, guid: 9139c946c6e504741a88ce0f8715c283, type: 3}
+    - {fileID: 8300000, guid: 6ec3be925ae6efc4082bc4941b3ef4d5, type: 3}
+    - {fileID: 8300000, guid: 63e5fc89b535d7944aefd0447694aa9c, type: 3}
+    volume: 0.074
+    vary: 0.03
+    near: 2.5
+    far: 50
+    limit: 3
+    loop: 1
+  - key: machine/latch
+    clips:
+    - {fileID: 8300000, guid: fcc92b186b6fe96429a6e54db0cdb753, type: 3}
+    - {fileID: 8300000, guid: 58d4eb78b7fb44c419ab876f6c36394e, type: 3}
+    - {fileID: 8300000, guid: b36f4c03d168028459e6ccf999021c7f, type: 3}
+    - {fileID: 8300000, guid: 3f2f351bf624fdd49a89d5a0662e31ad, type: 3}
+    volume: 0.694
+    vary: 0.05
+    near: 2.5
+    far: 60
+    limit: 4
+    loop: 0
+  - key: machine/power_off
+    clips:
+    - {fileID: 8300000, guid: 044c18dc96f1bc54fabb2a1c2f253627, type: 3}
+    - {fileID: 8300000, guid: 43902701ada673e42aee9d3c73a97692, type: 3}
+    - {fileID: 8300000, guid: d215839788bd9454988bfd2079ae1634, type: 3}
+    volume: 0.36
+    vary: 0.05
+    near: 2.5
+    far: 60
+    limit: 4
+    loop: 0
+  - key: machine/power_on
+    clips:
+    - {fileID: 8300000, guid: 6b8dfcd4a33f2e74e88b294f81998f71, type: 3}
+    - {fileID: 8300000, guid: c5b034b9cf42bf34496c08374eaabdf7, type: 3}
+    - {fileID: 8300000, guid: 6ed902b1bbbe9684d958f56d179ae5f9, type: 3}
+    volume: 0.329
+    vary: 0.05
+    near: 2.5
+    far: 60
+    limit: 4
+    loop: 0
+  - key: machine/pump_loop
+    clips:
+    - {fileID: 8300000, guid: 0577f94a57c1c164b9cf750e93fcdba1, type: 3}
+    - {fileID: 8300000, guid: 3832d49074ee9a947baef624b459f6c0, type: 3}
+    - {fileID: 8300000, guid: a8345678c39c76d4fa6f9a2ab3186210, type: 3}
+    volume: 0.086
+    vary: 0.03
+    near: 2.5
+    far: 50
+    limit: 3
+    loop: 1
+  - key: machine/servo_loop
+    clips:
+    - {fileID: 8300000, guid: b9878b1d0886ddd439f6d565747903d1, type: 3}
+    - {fileID: 8300000, guid: e1efb06039c5ee046b3960bc38834ed3, type: 3}
+    - {fileID: 8300000, guid: 2fc10e6baa6d5fe40b1c8f330d6b6c0a, type: 3}
+    volume: 0.045
+    vary: 0.03
+    near: 2.5
+    far: 50
+    limit: 3
+    loop: 1
+  - key: machine/spark
+    clips:
+    - {fileID: 8300000, guid: d5f3ad5af14658f449e91852ad8d1072, type: 3}
+    - {fileID: 8300000, guid: 78dff85acdc53d5498ba3eaf4631e19c, type: 3}
+    - {fileID: 8300000, guid: 96b9f2ac80712314d8ae64d5bbc76075, type: 3}
+    - {fileID: 8300000, guid: 9507903bd8589f74b898fa07b6cbef40, type: 3}
+    volume: 0.684
+    vary: 0.05
+    near: 2.5
+    far: 60
+    limit: 4
+    loop: 0
+  - key: machine/steam
+    clips:
+    - {fileID: 8300000, guid: f8124cdcac0fa364586fcda726a9e205, type: 3}
+    - {fileID: 8300000, guid: e4f1c0bb2eaf97f40aa63f359caf249b, type: 3}
+    - {fileID: 8300000, guid: 31768ea9d757fd14f9e3cd4adb51e89e, type: 3}
+    volume: 0.269
+    vary: 0.05
+    near: 2.5
+    far: 60
+    limit: 4
+    loop: 0
+  - key: reload/canister_bolt
+    clips:
+    - {fileID: 8300000, guid: 3975d2821bda3a04485e7f97b8d3d488, type: 3}
+    - {fileID: 8300000, guid: 8984d1cae36100341939c992fb86e94c, type: 3}
+    - {fileID: 8300000, guid: 357de4abffd212a4ebe24e847c99da22, type: 3}
+    volume: 0.512
+    vary: 0.04
+    near: 1.2
+    far: 25
+    limit: 4
+    loop: 0
+  - key: reload/canister_mag_in
+    clips:
+    - {fileID: 8300000, guid: 5e05c8aacd7bcea42b1df6ba197e63fc, type: 3}
+    - {fileID: 8300000, guid: bec0dab29509cb142a80dda13cf77fa2, type: 3}
+    - {fileID: 8300000, guid: ce553dfb56841234982350f819237c84, type: 3}
+    volume: 0.619
+    vary: 0.04
+    near: 1.2
+    far: 25
+    limit: 4
+    loop: 0
+  - key: reload/canister_mag_out
+    clips:
+    - {fileID: 8300000, guid: 44878b99f63dc51459593d350ff1e8b4, type: 3}
+    - {fileID: 8300000, guid: 294ec2e02ac208c478af78724463673b, type: 3}
+    - {fileID: 8300000, guid: e451553c16bddfb4baf823560f6d1a3c, type: 3}
+    volume: 0.386
+    vary: 0.04
+    near: 1.2
+    far: 25
+    limit: 4
+    loop: 0
+  - key: reload/empty
+    clips:
+    - {fileID: 8300000, guid: 327d89f9bd430fc43b36dd08082ad5b8, type: 3}
+    - {fileID: 8300000, guid: ae4eacc24d62295479dc2f8363c4f4c6, type: 3}
+    - {fileID: 8300000, guid: fe86369787ed02645ad6f9b1e2d5648f, type: 3}
+    - {fileID: 8300000, guid: da29f685aba2ba14aacf547bc299d4da, type: 3}
+    volume: 0.839
+    vary: 0.04
+    near: 1.2
+    far: 25
+    limit: 4
+    loop: 0
+  - key: reload/equip_heavy
+    clips:
+    - {fileID: 8300000, guid: c6edd668c0d364a4ab1889c364d00826, type: 3}
+    - {fileID: 8300000, guid: e4d40f4bb85e75c45a13fb64ef8e3e08, type: 3}
+    - {fileID: 8300000, guid: b31449b6008e8b84eae941e24017c0dc, type: 3}
+    volume: 0.602
+    vary: 0.04
+    near: 1.2
+    far: 25
+    limit: 4
+    loop: 0
+  - key: reload/equip_light
+    clips:
+    - {fileID: 8300000, guid: 49f30ac5160b10d4cabdf789e4522dcc, type: 3}
+    - {fileID: 8300000, guid: 44b9d714d4b596944b032a52fac8f024, type: 3}
+    - {fileID: 8300000, guid: 8543d2f84455ac54ba65f381d38c763c, type: 3}
+    volume: 0.501
+    vary: 0.04
+    near: 1.2
+    far: 25
+    limit: 4
+    loop: 0
+  - key: reload/heavy_bolt
+    clips:
+    - {fileID: 8300000, guid: 8ee39579adbe05e46a29d13d2ab7ecb8, type: 3}
+    - {fileID: 8300000, guid: 48bfa170bf5f1984491b35821d9b5845, type: 3}
+    - {fileID: 8300000, guid: b9aa6c00a61332a4dab06b57a0f4b980, type: 3}
+    volume: 0.516
+    vary: 0.04
+    near: 1.2
+    far: 25
+    limit: 4
+    loop: 0
+  - key: reload/heavy_mag_in
+    clips:
+    - {fileID: 8300000, guid: 20c4501fdedf87c44aaf08f74fda1be3, type: 3}
+    - {fileID: 8300000, guid: 1a060fc8e905a034d82b124d15f26a48, type: 3}
+    - {fileID: 8300000, guid: d609cd983a201f148a945dbc82afb8a2, type: 3}
+    volume: 0.569
+    vary: 0.04
+    near: 1.2
+    far: 25
+    limit: 4
+    loop: 0
+  - key: reload/heavy_mag_out
+    clips:
+    - {fileID: 8300000, guid: 8a22645e85cda704a8730c39f84d7bb8, type: 3}
+    - {fileID: 8300000, guid: f7633b9237ed7174f8c0efeb0391aa08, type: 3}
+    - {fileID: 8300000, guid: aa4c34128c55052448999761a6febb47, type: 3}
+    volume: 0.419
+    vary: 0.04
+    near: 1.2
+    far: 25
+    limit: 4
+    loop: 0
+  - key: reload/light_bolt
+    clips:
+    - {fileID: 8300000, guid: d21888a6bb5281b48b61380b1496f543, type: 3}
+    - {fileID: 8300000, guid: 128801b847a74554c9e6cf5d9bd0e2ab, type: 3}
+    - {fileID: 8300000, guid: 94bbe72adaa5a954ab168c8126d15a0c, type: 3}
+    volume: 0.565
+    vary: 0.04
+    near: 1.2
+    far: 25
+    limit: 4
+    loop: 0
+  - key: reload/light_mag_in
+    clips:
+    - {fileID: 8300000, guid: 780f26d114175364b8e8c783705332ec, type: 3}
+    - {fileID: 8300000, guid: abab70e25db72f944ae47091911d667a, type: 3}
+    - {fileID: 8300000, guid: c858a2f11aecfb04e9a7c837abf74a74, type: 3}
+    volume: 0.761
+    vary: 0.04
+    near: 1.2
+    far: 25
+    limit: 4
+    loop: 0
+  - key: reload/light_mag_out
+    clips:
+    - {fileID: 8300000, guid: 6a50f012c9b0349439b7775acdf483f0, type: 3}
+    - {fileID: 8300000, guid: 0575ad1c1f9ecbc4e980d3438ce87993, type: 3}
+    - {fileID: 8300000, guid: d99bd26c310d56c488fb3a0bd2b34ec7, type: 3}
+    volume: 0.533
+    vary: 0.04
+    near: 1.2
+    far: 25
+    limit: 4
+    loop: 0
+  - key: reload/rifle_bolt
+    clips:
+    - {fileID: 8300000, guid: d28565d899b1f9b4b82df49564448b02, type: 3}
+    - {fileID: 8300000, guid: 26e4de376beb28046a162231a9318808, type: 3}
+    - {fileID: 8300000, guid: 99a99c71d36e05046a4db5c055248b5a, type: 3}
+    volume: 0.51
+    vary: 0.04
+    near: 1.2
+    far: 25
+    limit: 4
+    loop: 0
+  - key: reload/rifle_mag_in
+    clips:
+    - {fileID: 8300000, guid: 4e623a03786684a47b06b99b47e2f267, type: 3}
+    - {fileID: 8300000, guid: 66f6f611a6000dd4ba7375f743c0d753, type: 3}
+    - {fileID: 8300000, guid: b092b897a0e1b9b47b77ce9f7fa52272, type: 3}
+    volume: 0.646
+    vary: 0.04
+    near: 1.2
+    far: 25
+    limit: 4
+    loop: 0
+  - key: reload/rifle_mag_out
+    clips:
+    - {fileID: 8300000, guid: 98cc7addc363123448bfd44fec129b0c, type: 3}
+    - {fileID: 8300000, guid: b57b6e3eb9d40ab49809fa75c8cbf2c4, type: 3}
+    - {fileID: 8300000, guid: bf6284434751a9643a2b84b520302472, type: 3}
+    volume: 0.451
+    vary: 0.04
+    near: 1.2
+    far: 25
+    limit: 4
+    loop: 0
+  - key: reload/tube_bolt
+    clips:
+    - {fileID: 8300000, guid: 4b4353eb8d1b58442bf80791a63cb10b, type: 3}
+    - {fileID: 8300000, guid: 872532c393ec8874e9537873eb3348bf, type: 3}
+    - {fileID: 8300000, guid: a13faf582c16a4649812dcc07daaf5d9, type: 3}
+    volume: 0.498
+    vary: 0.04
+    near: 1.2
+    far: 25
+    limit: 4
+    loop: 0
+  - key: reload/tube_mag_in
+    clips:
+    - {fileID: 8300000, guid: 48fb1e6b9154295488ea36a5a1e63405, type: 3}
+    - {fileID: 8300000, guid: c85eaf06640ee7342a76e76b3a58fec2, type: 3}
+    - {fileID: 8300000, guid: ad7d74e839d0f574b88986cd38698350, type: 3}
+    volume: 0.606
+    vary: 0.04
+    near: 1.2
+    far: 25
+    limit: 4
+    loop: 0
+  - key: reload/tube_mag_out
+    clips:
+    - {fileID: 8300000, guid: 6292e262057917141a24fc7ec6101e21, type: 3}
+    - {fileID: 8300000, guid: cd95c884837444d4c9ead770c53e1ecc, type: 3}
+    - {fileID: 8300000, guid: ecc83668de80d2f48be8cc8063adef05, type: 3}
+    volume: 0.419
+    vary: 0.04
+    near: 1.2
+    far: 25
+    limit: 4
+    loop: 0
+  - key: robot/hover_loop
+    clips:
+    - {fileID: 8300000, guid: d996655356a7fbd48a51935f012c93af, type: 3}
+    - {fileID: 8300000, guid: 0747b6cc25110334190e2b32067ecd5c, type: 3}
+    - {fileID: 8300000, guid: 9773bf8637bb7ff48b5c8bdb40f6b09c, type: 3}
+    volume: 0.056
+    vary: 0.05
+    near: 1.5
+    far: 40
+    limit: 4
+    loop: 1
+  - key: robot/step
+    clips:
+    - {fileID: 8300000, guid: e122f6768419fce4091c3e597f2af468, type: 3}
+    - {fileID: 8300000, guid: 278fe744d3068624ba9c15b53e94c4e6, type: 3}
+    - {fileID: 8300000, guid: e0b0eed76a3969d479036281645a3c05, type: 3}
+    - {fileID: 8300000, guid: ca89f06be4cda9942a5044f5b8b026a2, type: 3}
+    - {fileID: 8300000, guid: 9b4a91265d320524d981bd3ecc29c1e8, type: 3}
+    volume: 0.258
+    vary: 0.05
+    near: 1.5
+    far: 40
+    limit: 4
+    loop: 0
+  - key: ship/alarm_loop
+    clips:
+    - {fileID: 8300000, guid: af1b5809a270b58429d83ddbe496bfd9, type: 3}
+    volume: 0.089
+    vary: 0
+    near: 5
+    far: 120
+    limit: 1
+    loop: 1
+  - key: ship/anchor_loop
+    clips:
+    - {fileID: 8300000, guid: a33cd229100cde74a83cce3dc03496e9, type: 3}
+    - {fileID: 8300000, guid: f2c3e1b3213ce07439859085d566a810, type: 3}
+    - {fileID: 8300000, guid: bf33c573ca802784891f3ef9fc0143b5, type: 3}
+    volume: 0.165
+    vary: 0.04
+    near: 5
+    far: 130
+    limit: 3
+    loop: 1
+  - key: ship/clunk
+    clips:
+    - {fileID: 8300000, guid: 15391fe88591392438b030c66914654c, type: 3}
+    - {fileID: 8300000, guid: 30dd8b00e17f3524793d873e35c213a4, type: 3}
+    - {fileID: 8300000, guid: c162080db2bd3a64a85d4a3800eb1130, type: 3}
+    - {fileID: 8300000, guid: 127706a32c8d4fe41859e3148c82543d, type: 3}
+    volume: 0.512
+    vary: 0.04
+    near: 5
+    far: 130
+    limit: 3
+    loop: 0
+  - key: ship/door_close
+    clips:
+    - {fileID: 8300000, guid: 9b12c7b72b2a78749a803b509a7ac9f8, type: 3}
+    - {fileID: 8300000, guid: dfeea3890d28bf54392c9953ebfec1e3, type: 3}
+    - {fileID: 8300000, guid: 5e77aa08fc69bd7499781ac3652119d7, type: 3}
+    - {fileID: 8300000, guid: d9e24979dfa8dc54bb245c465059b3a5, type: 3}
+    volume: 0.207
+    vary: 0.04
+    near: 2
+    far: 40
+    limit: 4
+    loop: 0
+  - key: ship/door_mode
+    clips:
+    - {fileID: 8300000, guid: 6ac556fbee5cff94eb043a803defcade, type: 3}
+    - {fileID: 8300000, guid: 4c76263ece6cb2645b5847c4e966c7f9, type: 3}
+    - {fileID: 8300000, guid: f3e1123455c069a49b6c4ab0136686b2, type: 3}
+    volume: 0.4
+    vary: 0.04
+    near: 2
+    far: 40
+    limit: 4
+    loop: 0
+  - key: ship/door_open
+    clips:
+    - {fileID: 8300000, guid: 5f7c83b6f4530a840b164debc3a5bcfb, type: 3}
+    - {fileID: 8300000, guid: 9b209539810b71c4bb47942a6d753ca0, type: 3}
+    - {fileID: 8300000, guid: 4432ae8cddf27e543b07990144411128, type: 3}
+    - {fileID: 8300000, guid: 52aa8435cf473a442b89a10556d07e5f, type: 3}
+    volume: 0.162
+    vary: 0.04
+    near: 2
+    far: 40
+    limit: 4
+    loop: 0
+  - key: ship/hab_land
+    clips:
+    - {fileID: 8300000, guid: c106578add6c5964686d74af229e60b5, type: 3}
+    - {fileID: 8300000, guid: 19dfa998810aa124f966e261e115f6f9, type: 3}
+    - {fileID: 8300000, guid: c5366c1666e54264db1e897c4516733a, type: 3}
+    volume: 1
+    vary: 0.03
+    near: 14
+    far: 900
+    limit: 2
+    loop: 0
+  - key: ship/lift_loop
+    clips:
+    - {fileID: 8300000, guid: 8bdd29c6826654e4586b62b87ce3d677, type: 3}
+    - {fileID: 8300000, guid: 1d0b09db90d33054289bf775ad593935, type: 3}
+    - {fileID: 8300000, guid: bb71842e8613c2e448173265e33cc470, type: 3}
+    volume: 0.149
+    vary: 0.04
+    near: 5
+    far: 130
+    limit: 3
+    loop: 1
+  - key: ship/ramp_loop
+    clips:
+    - {fileID: 8300000, guid: cb9c3a1912a9f554ab74a37047372c78, type: 3}
+    - {fileID: 8300000, guid: badb5544b82426747b1d25cfca59385e, type: 3}
+    - {fileID: 8300000, guid: 3bc861e32fd0e4a458a8af84ecd670d1, type: 3}
+    volume: 0.156
+    vary: 0.04
+    near: 5
+    far: 130
+    limit: 3
+    loop: 1
+  - key: ship/thruster_loop
+    clips:
+    - {fileID: 8300000, guid: 65465668fa2635c4988e9a158c65c23e, type: 3}
+    - {fileID: 8300000, guid: 709dfad3bda0eb446911873708209bbc, type: 3}
+    - {fileID: 8300000, guid: 0713316a48c481d449ea73eeaaf02257, type: 3}
+    volume: 0.415
+    vary: 0.03
+    near: 14
+    far: 900
+    limit: 4
+    loop: 1
+  - key: ship/thruster_start
+    clips:
+    - {fileID: 8300000, guid: 5b2eb47fa35d58b4c85d4b795fba1834, type: 3}
+    - {fileID: 8300000, guid: 1f47bb14a7db91848a628ebd7c912857, type: 3}
+    - {fileID: 8300000, guid: d79dfb4677cf8a74dbbdf4a1e8506221, type: 3}
+    volume: 1
+    vary: 0.03
+    near: 14
+    far: 900
+    limit: 2
+    loop: 0
+  - key: ship/winch_loop
+    clips:
+    - {fileID: 8300000, guid: 91bc5b64b95d9ea46b9e4f86649e7dcd, type: 3}
+    - {fileID: 8300000, guid: 97bc7c3c396b2674ca2edb74ddc04d3a, type: 3}
+    - {fileID: 8300000, guid: 89e3a103bf1954d42b703a61b91e91c9, type: 3}
+    volume: 0.157
+    vary: 0.04
+    near: 5
+    far: 130
+    limit: 3
+    loop: 1
+  - key: step/grass_land
+    clips:
+    - {fileID: 8300000, guid: d70e6ae0c68a17c45a2915295829be5e, type: 3}
+    - {fileID: 8300000, guid: 4a5280d43a1469d49abf61ddc5e29d80, type: 3}
+    - {fileID: 8300000, guid: d4b159d0b2874a2479116595b158b595, type: 3}
+    volume: 0.333
+    vary: 0.05
+    near: 1.5
+    far: 40
+    limit: 2
+    loop: 0
+  - key: step/grass_run
+    clips:
+    - {fileID: 8300000, guid: aafdc1bb1a87b6e4abc562a423aa4096, type: 3}
+    - {fileID: 8300000, guid: bf7243b78930fab44abba4fdbfdced3a, type: 3}
+    - {fileID: 8300000, guid: 33338c88628ecd24ca66749f4c405691, type: 3}
+    - {fileID: 8300000, guid: 2b12451e78af61541b957920145fff21, type: 3}
+    - {fileID: 8300000, guid: aea9418c6c563b44bad3b69176a29b57, type: 3}
+    - {fileID: 8300000, guid: 05d639a388dfd00418cfdfe1f55427ad, type: 3}
+    volume: 0.205
+    vary: 0.06
+    near: 1.5
+    far: 35
+    limit: 4
+    loop: 0
+  - key: step/grass_walk
+    clips:
+    - {fileID: 8300000, guid: a3b559437d70e2244a6eb1e0cdfe734c, type: 3}
+    - {fileID: 8300000, guid: 8edd21d0755384c4dab8acda4c6f955b, type: 3}
+    - {fileID: 8300000, guid: 9409b4bf547679144b4fd7eef860c7f4, type: 3}
+    - {fileID: 8300000, guid: 0e956845d8a41f041b14cbfac9f93eb7, type: 3}
+    - {fileID: 8300000, guid: 7afab75e3cb83434da055ae98e228dde, type: 3}
+    - {fileID: 8300000, guid: 3b0a4ae5dccff2045a79dd9faca789b2, type: 3}
+    volume: 0.122
+    vary: 0.06
+    near: 1.2
+    far: 25
+    limit: 4
+    loop: 0
+  - key: step/metal_land
+    clips:
+    - {fileID: 8300000, guid: 3017f2192e37ff34c9aec38a24b0c117, type: 3}
+    - {fileID: 8300000, guid: 894eb18eb906e414f9310ef1fc8e4490, type: 3}
+    - {fileID: 8300000, guid: f67ec2b1af78fbb48a1559883f97b587, type: 3}
+    volume: 0.322
+    vary: 0.05
+    near: 1.5
+    far: 40
+    limit: 2
+    loop: 0
+  - key: step/metal_run
+    clips:
+    - {fileID: 8300000, guid: 574a95a7ff0731849ba7ac77947772fc, type: 3}
+    - {fileID: 8300000, guid: cce2a28fb87ad734cbda4b52319a3f98, type: 3}
+    - {fileID: 8300000, guid: 108430815a6daea4caef5bfdd1d86ba9, type: 3}
+    - {fileID: 8300000, guid: 67baa8c58088ecd49aeeb2178a8fd927, type: 3}
+    - {fileID: 8300000, guid: 5b864180c35b87d448d94a44729bc66e, type: 3}
+    - {fileID: 8300000, guid: 6a740734216757248a0e51f4cf49cfb0, type: 3}
+    volume: 0.247
+    vary: 0.06
+    near: 1.5
+    far: 35
+    limit: 4
+    loop: 0
+  - key: step/metal_walk
+    clips:
+    - {fileID: 8300000, guid: 815aa3549cabeda41a00d80ee5e4a3c0, type: 3}
+    - {fileID: 8300000, guid: 8b2a952c338c0474192d5ad8fa137877, type: 3}
+    - {fileID: 8300000, guid: 43bad7a0f19fa7a42a028b8a19839f32, type: 3}
+    - {fileID: 8300000, guid: 0765b5fa33db3694cbbbe698ef8d33c2, type: 3}
+    - {fileID: 8300000, guid: 54b04022b11cc28419b63b036fe67a77, type: 3}
+    - {fileID: 8300000, guid: 2f8c6a49c10a69543a57e5705c838321, type: 3}
+    volume: 0.16
+    vary: 0.06
+    near: 1.2
+    far: 25
+    limit: 4
+    loop: 0
+  - key: step/rock_land
+    clips:
+    - {fileID: 8300000, guid: 67f9c2b02f403364499963b274c8aaa1, type: 3}
+    - {fileID: 8300000, guid: 93777dd475b126e4e9257cbfed92cb4a, type: 3}
+    - {fileID: 8300000, guid: f5cd9683cb337a94e8a4db1bc60ea141, type: 3}
+    volume: 0.391
+    vary: 0.05
+    near: 1.5
+    far: 40
+    limit: 2
+    loop: 0
+  - key: step/rock_run
+    clips:
+    - {fileID: 8300000, guid: 38144396412d06f47959970c52794244, type: 3}
+    - {fileID: 8300000, guid: 50ed269d4d2f4d347b103709573b3be0, type: 3}
+    - {fileID: 8300000, guid: cab3596a4a83b734d97315c7ded4fa37, type: 3}
+    - {fileID: 8300000, guid: d9a502ce53f1b6345bd40e0deaa8cb21, type: 3}
+    - {fileID: 8300000, guid: 1c3e86e3ab1e4e34e9a978e1ab023a81, type: 3}
+    - {fileID: 8300000, guid: 67606f9f95842474f8c41204ecdaa77b, type: 3}
+    volume: 0.277
+    vary: 0.06
+    near: 1.5
+    far: 35
+    limit: 4
+    loop: 0
+  - key: step/rock_walk
+    clips:
+    - {fileID: 8300000, guid: ca35429a6cee854469a92df0223a9e0d, type: 3}
+    - {fileID: 8300000, guid: a9d6ed9b6db00de4694000aa55d778da, type: 3}
+    - {fileID: 8300000, guid: 2c3b92b623c18a844a01b6752d0ad4e6, type: 3}
+    - {fileID: 8300000, guid: 16bf25f0331ab0043b0a76cafc7460af, type: 3}
+    - {fileID: 8300000, guid: 331ba4f58e6ef1847b78186b6f2cff84, type: 3}
+    - {fileID: 8300000, guid: d774f03ece8ddd74185c61cc0812a878, type: 3}
+    volume: 0.167
+    vary: 0.06
+    near: 1.2
+    far: 25
+    limit: 4
+    loop: 0
+  - key: step/sand_land
+    clips:
+    - {fileID: 8300000, guid: 13d76aac110ff33468f943607ddd4969, type: 3}
+    - {fileID: 8300000, guid: c51518f086a956f429805777dd2594cb, type: 3}
+    - {fileID: 8300000, guid: 08bf2477d1498ac4b95300c1d06347fb, type: 3}
+    volume: 0.373
+    vary: 0.05
+    near: 1.5
+    far: 40
+    limit: 2
+    loop: 0
+  - key: step/sand_run
+    clips:
+    - {fileID: 8300000, guid: 2e1d078aae4907f409bdd07d67e30c85, type: 3}
+    - {fileID: 8300000, guid: 53fdb4467f48c234d8c89ddf6d0581c9, type: 3}
+    - {fileID: 8300000, guid: e0e55f3c7c1f314449095a2ba4713ad7, type: 3}
+    - {fileID: 8300000, guid: 791c7f61da134494b9073728f462acf2, type: 3}
+    - {fileID: 8300000, guid: 5e1e578d7a4b3df44baa8c9a2917f377, type: 3}
+    - {fileID: 8300000, guid: d2acedd5f80d06740b82e7eb1a0bde25, type: 3}
+    volume: 0.251
+    vary: 0.06
+    near: 1.5
+    far: 35
+    limit: 4
+    loop: 0
+  - key: step/sand_walk
+    clips:
+    - {fileID: 8300000, guid: 7b0d487937ad90442aad386c99a060db, type: 3}
+    - {fileID: 8300000, guid: 250ca2defc96461438ed4f496d813b45, type: 3}
+    - {fileID: 8300000, guid: fd46c49580a654e4cbce85a97545b8d6, type: 3}
+    - {fileID: 8300000, guid: 2e9bbcab462e5c7448b33838a694fd04, type: 3}
+    - {fileID: 8300000, guid: 54f303ba823d15b409afaafb873c98c2, type: 3}
+    - {fileID: 8300000, guid: 5ca42fa69e08c6648a6a0995660b7b1a, type: 3}
+    volume: 0.152
+    vary: 0.06
+    near: 1.2
+    far: 25
+    limit: 4
+    loop: 0
+  - key: tool/cutter_loop
+    clips:
+    - {fileID: 8300000, guid: b2144de0b87de3244af337a103583892, type: 3}
+    - {fileID: 8300000, guid: c6f15c497ad395945b55ffd3596e42e4, type: 3}
+    - {fileID: 8300000, guid: 517eddae4c8478e43bd7c56a2befc32c, type: 3}
+    volume: 0.121
+    vary: 0
+    near: 1.5
+    far: 70
+    limit: 2
+    loop: 1
+  - key: tool/drop
+    clips:
+    - {fileID: 8300000, guid: c264f38e60903c445b5c7ef1d7510368, type: 3}
+    - {fileID: 8300000, guid: d45e5626004bf8d40ad71c93734efbc4, type: 3}
+    - {fileID: 8300000, guid: 3b81f9261bd7b764dabaf34f841a1b68, type: 3}
+    volume: 0.498
+    vary: 0.05
+    near: 1.5
+    far: 30
+    limit: 3
+    loop: 0
+  - key: tool/foam_loop
+    clips:
+    - {fileID: 8300000, guid: 3449f49cf9d94724d8aa8bac7482a905, type: 3}
+    - {fileID: 8300000, guid: 891d196281435ba4f95c21c8b023b8e6, type: 3}
+    - {fileID: 8300000, guid: 00152e1c8d3335a44b34e5dd800d95d9, type: 3}
+    volume: 0.122
+    vary: 0
+    near: 1.5
+    far: 70
+    limit: 2
+    loop: 1
+  - key: tool/inject
+    clips:
+    - {fileID: 8300000, guid: fe0fa305ef94e744fb9d285703f0d255, type: 3}
+    - {fileID: 8300000, guid: 5378d7f063db2b7459d394cc49b000f8, type: 3}
+    - {fileID: 8300000, guid: 95472e274819d3d4f92eef73026a210f, type: 3}
+    volume: 0.238
+    vary: 0.05
+    near: 1.5
+    far: 30
+    limit: 3
+    loop: 0
+  - key: tool/miner_loop
+    clips:
+    - {fileID: 8300000, guid: 0bd69d5e03074c742bfcbf8e1cc3a72d, type: 3}
+    - {fileID: 8300000, guid: fb8792bbb19366148b54e1a616684cff, type: 3}
+    - {fileID: 8300000, guid: 3794799ad40cb484b89a0970856e7448, type: 3}
+    volume: 0.187
+    vary: 0
+    near: 1.5
+    far: 70
+    limit: 2
+    loop: 1
+  - key: tool/scan
+    clips:
+    - {fileID: 8300000, guid: eb0f36e6984afae438057c5b9bab5042, type: 3}
+    - {fileID: 8300000, guid: a605f903c4e96c3468af6b292e072b00, type: 3}
+    - {fileID: 8300000, guid: c605417556a71d6419afd892d4658144, type: 3}
+    volume: 0.114
+    vary: 0.05
+    near: 1.5
+    far: 30
+    limit: 3
+    loop: 0
+  - key: tool/swing
+    clips:
+    - {fileID: 8300000, guid: ca78ebac42f8e29449480297dca01910, type: 3}
+    - {fileID: 8300000, guid: 893b11b96d0ea6f4fab3a7e1a7413294, type: 3}
+    - {fileID: 8300000, guid: cb560b3057fdc7f48901df159bab1bb7, type: 3}
+    - {fileID: 8300000, guid: 350e0f504cfee3e47a6e6a072f5c6c25, type: 3}
+    volume: 0.194
+    vary: 0.05
+    near: 1.5
+    far: 30
+    limit: 3
+    loop: 0
+  - key: tool/take
+    clips:
+    - {fileID: 8300000, guid: 1c73d4e6bbff8ab46a2845c7b6301c9b, type: 3}
+    - {fileID: 8300000, guid: 0f2c357ae90860d408c5f08e05f1598d, type: 3}
+    - {fileID: 8300000, guid: ccfd32c6f716948478a377d7f10bf572, type: 3}
+    volume: 0.392
+    vary: 0.05
+    near: 1.5
+    far: 30
+    limit: 3
+    loop: 0
+  - key: tool/welder_loop
+    clips:
+    - {fileID: 8300000, guid: f27620a0374b88f4bb0f06c94529015b, type: 3}
+    - {fileID: 8300000, guid: c8f48ef27db2ed64d9801d0cff6aefe9, type: 3}
+    - {fileID: 8300000, guid: da10ea40e0c0ded479e0662b657e1289, type: 3}
+    volume: 0.177
+    vary: 0
+    near: 1.5
+    far: 70
+    limit: 2
+    loop: 1
+  - key: ui/click
+    clips:
+    - {fileID: 8300000, guid: 45fb148e7aa089b45b1f8061d31227d4, type: 3}
+    - {fileID: 8300000, guid: 58401fdbecb2f404d888e68cd5209190, type: 3}
+    - {fileID: 8300000, guid: 423e8f69f2201b849bdfd33a8378f2d5, type: 3}
+    volume: 0.318
+    vary: 0.02
+    near: 1
+    far: 0
+    limit: 2
+    loop: 0
+  - key: ui/close
+    clips:
+    - {fileID: 8300000, guid: 61110d481b271214385eb5ef24fdba75, type: 3}
+    - {fileID: 8300000, guid: 486136f699bba4e4dbfcac6654ec995c, type: 3}
+    - {fileID: 8300000, guid: 7225433c3743cc84a833413aae7d2c7f, type: 3}
+    volume: 0.232
+    vary: 0.02
+    near: 1
+    far: 0
+    limit: 2
+    loop: 0
+  - key: ui/confirm
+    clips:
+    - {fileID: 8300000, guid: abb87035cf8622548971e4bb7ed8913f, type: 3}
+    - {fileID: 8300000, guid: be7f4508da7eaf742a43aa8c5bf9e5a0, type: 3}
+    - {fileID: 8300000, guid: 1c0ae662cdfb49b4a9ab5c8e2e2df0b4, type: 3}
+    volume: 0.319
+    vary: 0.02
+    near: 1
+    far: 0
+    limit: 2
+    loop: 0
+  - key: ui/deny
+    clips:
+    - {fileID: 8300000, guid: 13821afe85ec9064299c9597cd381c3f, type: 3}
+    - {fileID: 8300000, guid: babe1126822b3904b875ce52a5df2e65, type: 3}
+    - {fileID: 8300000, guid: 33eccb23f6aa3694ca7a7f031baf5dea, type: 3}
+    volume: 0.233
+    vary: 0.02
+    near: 1
+    far: 0
+    limit: 2
+    loop: 0
+  - key: ui/hover
+    clips:
+    - {fileID: 8300000, guid: 565db754fbead9b409d70735dac687e9, type: 3}
+    - {fileID: 8300000, guid: 6dab22163e079ef4485a3e0ccf0f6e8f, type: 3}
+    - {fileID: 8300000, guid: 81ec215e489d7374bab30c89f38e5151, type: 3}
+    volume: 0.183
+    vary: 0.03
+    near: 1
+    far: 0
+    limit: 1
+    loop: 0
+  - key: ui/notice
+    clips:
+    - {fileID: 8300000, guid: 9c00edccb46748f44a3f1516270c96b3, type: 3}
+    - {fileID: 8300000, guid: 071444ab23fa4c544a80a07ea9b5fffd, type: 3}
+    - {fileID: 8300000, guid: dc09338d51525674c8d4a17afefcdc94, type: 3}
+    volume: 0.243
+    vary: 0.02
+    near: 1
+    far: 0
+    limit: 2
+    loop: 0
+  - key: ui/open
+    clips:
+    - {fileID: 8300000, guid: 2dd102dfce4b0b440bf7349fd54562da, type: 3}
+    - {fileID: 8300000, guid: 57d1cfcdedd38664ca5ac8ee82581cc1, type: 3}
+    - {fileID: 8300000, guid: dbbe6e4eb3de8ad4fa58f892a383d676, type: 3}
+    volume: 0.212
+    vary: 0.02
+    near: 1
+    far: 0
+    limit: 2
+    loop: 0
+  - key: ui/pickup
+    clips:
+    - {fileID: 8300000, guid: 513aaf08151878a488867305e0809636, type: 3}
+    - {fileID: 8300000, guid: ff383a522865bd749a47174b8a7b2cd7, type: 3}
+    - {fileID: 8300000, guid: 1d529b4004f44c44fabe46889741b8a1, type: 3}
+    volume: 0.273
+    vary: 0.02
+    near: 1
+    far: 0
+    limit: 2
+    loop: 0
+  - key: vehicle/board
+    clips:
+    - {fileID: 8300000, guid: e3ff021f0052efa41a0da865f243cbcb, type: 3}
+    - {fileID: 8300000, guid: 626b57900f060fb43a3da8cf6fece7ee, type: 3}
+    - {fileID: 8300000, guid: a645624b8c0694543a492f507f97f14e, type: 3}
+    volume: 0.328
+    vary: 0.03
+    near: 2
+    far: 30
+    limit: 1
+    loop: 0
+  - key: vehicle/drive_loop
+    clips:
+    - {fileID: 8300000, guid: a5a1e1f1deb83cf45b7f89a77c4a9eb3, type: 3}
+    - {fileID: 8300000, guid: bc09e3e6e52fa0740be7ab9a8d549926, type: 3}
+    - {fileID: 8300000, guid: 52e96c2bccfd0384babeefa6d68d649d, type: 3}
+    volume: 0.16
+    vary: 0
+    near: 4
+    far: 200
+    limit: 3
+    loop: 1
+  - key: vehicle/idle_loop
+    clips:
+    - {fileID: 8300000, guid: c545d764507f7d1498ff651fc296e88d, type: 3}
+    - {fileID: 8300000, guid: 28daeca78a8984041a1406b62ace3a96, type: 3}
+    - {fileID: 8300000, guid: e5a9472c93f37964d9a46783f8cd6eda, type: 3}
+    volume: 0.19
+    vary: 0
+    near: 4
+    far: 200
+    limit: 3
+    loop: 1
+  - key: vehicle/roll_loop
+    clips:
+    - {fileID: 8300000, guid: 32e9220b883da90419837e9a05030970, type: 3}
+    - {fileID: 8300000, guid: 9aecab54d58759a499fc9c08be4a92da, type: 3}
+    - {fileID: 8300000, guid: add06819b76f5d243aacf286182bb898, type: 3}
+    volume: 0.18
+    vary: 0
+    near: 4
+    far: 200
+    limit: 3
+    loop: 1
+  - key: weapon/arc_charge
+    clips:
+    - {fileID: 8300000, guid: d48aa6d53ce45524d90a570da1f36c96, type: 3}
+    - {fileID: 8300000, guid: a4cf70809abcc7b468fa387cdd5ca707, type: 3}
+    - {fileID: 8300000, guid: 29136ed23623f3c4d92a2768564d662e, type: 3}
+    volume: 0.358
+    vary: 0.02
+    near: 2
+    far: 60
+    limit: 2
+    loop: 0
+  - key: weapon/arc_shot
+    clips:
+    - {fileID: 8300000, guid: c5e47b851aa47ec409a6249b01708e00, type: 3}
+    - {fileID: 8300000, guid: dd09b9a03bfedac489aa8a193a62d749, type: 3}
+    - {fileID: 8300000, guid: 29f968a68d306ff4484ccb88cec8d2b7, type: 3}
+    - {fileID: 8300000, guid: 62448952ac5df144a879dadb63f2c7fb, type: 3}
+    volume: 1
+    vary: 0.035
+    near: 7
+    far: 900
+    limit: 6
+    loop: 0
+  - key: weapon/carbine_shot
+    clips:
+    - {fileID: 8300000, guid: d5e5e412a43f6db459bac935e28485b2, type: 3}
+    - {fileID: 8300000, guid: 8af41a2f33c217b4fbdefc834d6bcdf6, type: 3}
+    - {fileID: 8300000, guid: 79fd2778a5d142e49bdb53f046963c85, type: 3}
+    - {fileID: 8300000, guid: 8246e40084d498640a2a0aea2d5422e4, type: 3}
+    volume: 1
+    vary: 0.035
+    near: 7
+    far: 900
+    limit: 6
+    loop: 0
+  - key: weapon/flame_loop
+    clips:
+    - {fileID: 8300000, guid: b486a0e3d806db94f8a598f789c970e4, type: 3}
+    - {fileID: 8300000, guid: ce7b8fcf5bab2b0469cbaf2ff4b33c96, type: 3}
+    - {fileID: 8300000, guid: 7158b25188d3e8642ae3e05c37660a81, type: 3}
+    volume: 1
+    vary: 0
+    near: 5
+    far: 160
+    limit: 4
+    loop: 1
+  - key: weapon/flame_start
+    clips:
+    - {fileID: 8300000, guid: 473dd64c4a6e17749894cdfb459cabae, type: 3}
+    - {fileID: 8300000, guid: d25bb57e904f7754bb5255b313d20696, type: 3}
+    - {fileID: 8300000, guid: 0ebb64ed1e5c6024984d848aa0f31408, type: 3}
+    volume: 0.588
+    vary: 0.03
+    near: 5
+    far: 160
+    limit: 4
+    loop: 0
+  - key: weapon/flame_stop
+    clips:
+    - {fileID: 8300000, guid: a1011dc39c70aac47bd13bc8ebd67c42, type: 3}
+    - {fileID: 8300000, guid: f6bc5bbc243b4e1428fd4eca118b9313, type: 3}
+    - {fileID: 8300000, guid: 9249196eb2b8c764fa61e73e1ea1c9e3, type: 3}
+    volume: 0.88
+    vary: 0.03
+    near: 5
+    far: 160
+    limit: 4
+    loop: 0
+  - key: weapon/grenade40_shot
+    clips:
+    - {fileID: 8300000, guid: b0b81306252a4b642be845b3ddc7ec27, type: 3}
+    - {fileID: 8300000, guid: b186646db2e83fb4198f5db073f95863, type: 3}
+    - {fileID: 8300000, guid: 33b0c75fdeddc774c84a39eb5245c202, type: 3}
+    - {fileID: 8300000, guid: d93754dc2d162d942ae9b35efb210eaa, type: 3}
+    volume: 1
+    vary: 0.035
+    near: 7
+    far: 900
+    limit: 6
+    loop: 0
+  - key: weapon/lmg_shot
+    clips:
+    - {fileID: 8300000, guid: 7cdcecb012f240049a627d0e226784ee, type: 3}
+    - {fileID: 8300000, guid: 2be7ff230b025df41993854eada0d38e, type: 3}
+    - {fileID: 8300000, guid: dfc2c4d777301744c8104ecb075de1d5, type: 3}
+    - {fileID: 8300000, guid: 8081b88a385a40640959d65a93708d70, type: 3}
+    volume: 1
+    vary: 0.035
+    near: 7
+    far: 900
+    limit: 6
+    loop: 0
+  - key: weapon/marksman_shot
+    clips:
+    - {fileID: 8300000, guid: f641483eae685f44098f576d126996ce, type: 3}
+    - {fileID: 8300000, guid: 10071e55211c15c4f9b0f42078692863, type: 3}
+    - {fileID: 8300000, guid: 35c4242372c5ff949aa4b45ae828b4cf, type: 3}
+    - {fileID: 8300000, guid: b51fd1fce2466cf408fe7b0cd6fe83ff, type: 3}
+    volume: 1
+    vary: 0.03
+    near: 9
+    far: 1300
+    limit: 3
+    loop: 0
+  - key: weapon/pistol_shot
+    clips:
+    - {fileID: 8300000, guid: 3b1380086b9135846985d18e569bf5e8, type: 3}
+    - {fileID: 8300000, guid: d5a0e069625b83a478d50b7c520852bd, type: 3}
+    - {fileID: 8300000, guid: 697a9eb76c1b7f440894fb5f13dc504b, type: 3}
+    - {fileID: 8300000, guid: ca3da82bb273a8443a27178a98c8a496, type: 3}
+    volume: 1
+    vary: 0.035
+    near: 7
+    far: 900
+    limit: 6
+    loop: 0
+  - key: weapon/rail_charge
+    clips:
+    - {fileID: 8300000, guid: 5d118fbb8222941469933864f9e9c1d1, type: 3}
+    - {fileID: 8300000, guid: 262379d0311579b44967b73978a6e601, type: 3}
+    - {fileID: 8300000, guid: 1133fa9d656a6d448979f2e077af624a, type: 3}
+    volume: 0.343
+    vary: 0.02
+    near: 2
+    far: 60
+    limit: 2
+    loop: 0
+  - key: weapon/rail_shot
+    clips:
+    - {fileID: 8300000, guid: 8d8594f9da94ba84cb925d1f7a4e8576, type: 3}
+    - {fileID: 8300000, guid: a5fe5ce96a107ca4da2060b0e1a1cbd9, type: 3}
+    - {fileID: 8300000, guid: c009edade5d0e704ea9c4d5699d98af6, type: 3}
+    volume: 1
+    vary: 0.03
+    near: 9
+    far: 1300
+    limit: 3
+    loop: 0
+  - key: weapon/rifle_shot
+    clips:
+    - {fileID: 8300000, guid: 1565750bfc8a8de4b9bd0b3077b52bed, type: 3}
+    - {fileID: 8300000, guid: a51c3f4fda07fbf4bbf236172dec7e80, type: 3}
+    - {fileID: 8300000, guid: 3545a750c8c27ca4bad7ad8200a1a932, type: 3}
+    - {fileID: 8300000, guid: 284e9fb1be65f0f4782f392be5c2a8a5, type: 3}
+    volume: 1
+    vary: 0.035
+    near: 7
+    far: 900
+    limit: 6
+    loop: 0
+  - key: weapon/rocket_shot
+    clips:
+    - {fileID: 8300000, guid: ab76a1d79485bfb4ba158db5e24b19ee, type: 3}
+    - {fileID: 8300000, guid: 49fcd253f9c226c47b1971fbccd38605, type: 3}
+    - {fileID: 8300000, guid: 4372576548387744f80606a3bb68f235, type: 3}
+    volume: 1
+    vary: 0.03
+    near: 9
+    far: 1300
+    limit: 3
+    loop: 0
+  - key: weapon/shotgun_shot
+    clips:
+    - {fileID: 8300000, guid: f1fd6f185b11d51449160a3e9b3db63c, type: 3}
+    - {fileID: 8300000, guid: f96d25855956ba6429c00a35cc7e82ff, type: 3}
+    - {fileID: 8300000, guid: ce57b8fdfb6c55c46a968253e13893fe, type: 3}
+    - {fileID: 8300000, guid: c94f211053d781946a6442bcecfa3b34, type: 3}
+    volume: 1
+    vary: 0.035
+    near: 7
+    far: 900
+    limit: 6
+    loop: 0
+  - key: weapon/silent_shot
+    clips:
+    - {fileID: 8300000, guid: 4f03119041d7233468f3dcfc3289cd27, type: 3}
+    - {fileID: 8300000, guid: 9074c8cfddcd1ea42b38bce5492eae12, type: 3}
+    - {fileID: 8300000, guid: 9f8525f3850eeef4590ee88c63990650, type: 3}
+    - {fileID: 8300000, guid: b4e2127837a71d849860a475e2af3ccd, type: 3}
+    volume: 0.529
+    vary: 0.04
+    near: 2
+    far: 90
+    limit: 4
+    loop: 0
+  - key: weapon/smg_shot
+    clips:
+    - {fileID: 8300000, guid: 0737a61ddff583448a4cc6541c7ea822, type: 3}
+    - {fileID: 8300000, guid: 9a1201d8f714d9e43916c68d5dd82c95, type: 3}
+    - {fileID: 8300000, guid: 43a44cc724535e643a3c7dc7ca9dfb9e, type: 3}
+    - {fileID: 8300000, guid: 77c720da80c58f84e969b8550c449b56, type: 3}
+    volume: 1
+    vary: 0.035
+    near: 7
+    far: 900
+    limit: 6
+    loop: 0
+  - key: weather/thunder
+    clips:
+    - {fileID: 8300000, guid: 5217e7f6028fbe841967d6726390b62b, type: 3}
+    - {fileID: 8300000, guid: 5a190fbe9826f05438b9a4216acbf7e7, type: 3}
+    - {fileID: 8300000, guid: 6aaf688b5565d7a42977c75752fe3779, type: 3}
+    volume: 0.837
+    vary: 0.06
+    near: 60
+    far: 3000
+    limit: 2
+    loop: 0

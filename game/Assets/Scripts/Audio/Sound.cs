@@ -48,7 +48,7 @@ namespace RPG.Audio
         {
             var b = Resources.Load<SoundBank>("Audio/SoundBank"); if (b == null) return;
             var go = new GameObject("Sound"); DontDestroyOnLoad(go); i = go.AddComponent<Sound>(); i.bank = b;
-            go.AddComponent<WeaponAudio>(); go.AddComponent<Footsteps>(); go.AddComponent<AmbienceMixer>(); go.AddComponent<CreatureVoice>(); go.AddComponent<WorldAudio>(); go.AddComponent<UiSounds>();
+            go.AddComponent<WeaponAudio>(); go.AddComponent<Footsteps>(); go.AddComponent<AmbienceMixer>(); go.AddComponent<CreatureVoice>(); go.AddComponent<WorldAudio>(); go.AddComponent<UiSounds>(); go.AddComponent<GrowthAudio>();
         }
 
         private void Awake()

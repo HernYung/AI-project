@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using RPG.Interaction;
 using RPG.Machines;
 using UnityEngine;
@@ -6,7 +7,7 @@ using UnityEngine;
 namespace RPG.Items
 {
     /// <summary>상자와 창고. 바라보고 E로 열면 창이 뜬다. 뚜껑이 움직이는 상자(Machine)면 함께 여닫는다.</summary>
-    public class Storage : MonoBehaviour, IInteractable
+    public class Storage : MonoBehaviour, IInteractable, RPG.Core.ISaved
     {
         public string title = "상자";
         [Tooltip("담을 수 있는 무게(kg). 0이면 끝이 없다")] public float limit = 400f;
@@ -21,6 +22,10 @@ namespace RPG.Items
         public static event Action<Storage, Inventory> Opened;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ClearStatics() => Opened = null;
+
+        [Serializable] private class Saved { public List<SavedStack> items; }
+        public string Capture() => JsonUtility.ToJson(new Saved { items = SavedStack.All(Store) });
+        public void Restore(string state) => SavedStack.Fill(Store, JsonUtility.FromJson<Saved>(state).items);
 
         public string Prompt => say ??= title + ": 열기";
         public bool CanInteract => true;

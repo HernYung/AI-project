@@ -26,7 +26,9 @@
       { "id": "listen", "text": "개척단의 신호를 기다린다", "hint": "정비반에서 직접 불러 볼 수도 있다. 높은 곳에서 더 잘 들린다.", "mark": "array",
         "done": ["comms.first"], "next": ["relay"] },
       { "id": "relay", "text": "언덕의 중계탑까지 간다", "hint": "", "mark": "relay.reached",
-        "done": ["relay.reached"] }
+        "done": ["relay.reached"], "next": ["restore"] },
+      { "id": "restore", "text": "중계탑을 다시 연결한다", "hint": "탑 밑동을 바라보고 연결한다.", "mark": "relay.reached",
+        "done": ["relay.restored"] }
     ] },
     { "id": "firstcreature", "title": "낯선 생물", "source": "Claude 제안", "start": ["creature.near", "opening.done"], "first": ["fight", "avoid"], "steps": [
       { "id": "fight", "text": "생물을 물리친다", "hint": "", "done": ["+creature.killed"], "closes": ["avoid"] },

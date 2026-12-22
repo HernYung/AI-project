@@ -1,3 +1,4 @@
+using RPG.Core;
 using RPG.Interaction;
 using UnityEngine;
 
@@ -7,7 +8,7 @@ namespace RPG.World
     /// 옆 에어록 문 겸 승강판. 외판 한 장이 아래 경첩으로 접혀 나와 바닥판이 되고, 줄에 매달려 땅까지 내려간다.
     /// 문 옆 조작판: 펼치기 / 접기 / 부르기. 바닥판 위나 땅에서 판을 바라보고 E: 내리기 / 올리기.
     /// </summary>
-    public class ShipSideHatch : MonoBehaviour, IInteractable
+    public class ShipSideHatch : MonoBehaviour, IInteractable, ISaved
     {
         public Transform gate, plate;
         [Tooltip("줄과 두 끝: 선체 쪽(이 물체 기준), 바닥판 쪽(판 기준)")] public Transform[] cables;
@@ -53,6 +54,10 @@ namespace RPG.World
             for (int i = 0; i < n; i++) if (hits[i] is CharacterController c) return c;
             return null;
         }
+
+        [System.Serializable] private struct Saved { public bool open, low; public float fold, depth; }
+        public string Capture() => JsonUtility.ToJson(new Saved { open = wantOpen, low = wantLow, fold = Fold, depth = Depth });
+        public void Restore(string state) { var s = JsonUtility.FromJson<Saved>(state); wantOpen = s.open; wantLow = s.low; Fold = s.fold; Depth = s.depth; Apply(); }
 
         private void Update()
         {

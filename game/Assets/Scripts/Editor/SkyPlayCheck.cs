@@ -40,7 +40,7 @@ namespace RPG.EditorTools
         }
 
         public static void Run() { SessionState.SetBool(RegionKey, false); BuildScene(); Begin(); }
-        public static void RunRegion() { SessionState.SetBool(RegionKey, true); EditorSceneManager.OpenScene("Assets/Scenes/Region01.unity"); if (Object.FindFirstObjectByType<DayCycle>() == null) SkySetup.Apply(); Begin(); }
+        public static void RunRegion() { SessionState.SetBool(RegionKey, true); EditorSceneManager.OpenScene("Assets/Scenes/Region01.unity"); foreach (var o in Object.FindObjectsByType<RPG.Story.Opening>(FindObjectsSortMode.None)) o.play = false; if (Object.FindFirstObjectByType<DayCycle>() == null) SkySetup.Apply(); Begin(); }
         private static void Begin() { SessionState.SetBool(Key, true); EditorApplication.EnterPlaymode(); }
 
         private static void Listen(string text, string trace, LogType type)
@@ -186,7 +186,7 @@ namespace RPG.EditorTools
         private static void Finish()
         {
             Report("도는 동안 오류 기록 없음", errors == 0, errors == 0 ? "" : $"{errors}건, 처음: {firstError}"); Debug.Log($"[SkyCheck] 끝: {(failed ? "실패한 항목이 있다" : "모두 통과")}");
-            EditorApplication.update -= Tick; Application.logMessageReceived -= Listen; SessionState.SetBool(Key, false); if (Application.isBatchMode) EditorApplication.Exit(failed ? 3 : 0); else EditorApplication.ExitPlaymode();
+            EditorApplication.update -= Tick; Application.logMessageReceived -= Listen; SessionState.SetBool(Key, false); if (Application.isBatchMode) RunMany.Exit(failed ? 3 : 0); else EditorApplication.ExitPlaymode();
         }
     }
 }

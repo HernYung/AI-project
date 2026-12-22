@@ -31,14 +31,14 @@ namespace RPG.EditorTools
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return; // 아이콘을 찍느라 빈 장면을 연다
             foreach (string d in new[] { Res + "/World", Res + "/Held", Dir + "/Data", Dir + "/Icons" }) Directory.CreateDirectory(d); AssetDatabase.Refresh();
             var twice = ItemTable.Rows.GroupBy(r => r.id).Where(g => g.Count() > 1).Select(g => g.Key).ToList(); if (twice.Count > 0) throw new InvalidOperationException("id가 겹친다: " + string.Join(", ", twice));
-            var models = new Dictionary<ItemRow, GameObject>(); var missing = new List<string>(); foreach (ItemRow r in ItemTable.Rows) { GameObject m = null; try { m = Model(r.model); } catch (Exception e) { Debug.LogError($"[Item] {r.id} 모델: {e.Message}"); } models[r] = m; if (m == null) missing.Add(r.id); }
+            var models = new Dictionary<ItemRow, string>(); loads = 0; var missing = new List<string>(); foreach (ItemRow r in ItemTable.Rows) { GameObject m = null; try { m = Model(r.model); } catch (Exception e) { Debug.LogError($"[Item] {r.id} 모델: {e.Message}"); } models[r] = m != null ? AssetDatabase.GetAssetPath(m) : null; if (m == null) missing.Add(r.id); Spare(); }
 
             var items = new List<ItemData>(); var icons = Icons(models);
             foreach (ItemRow r in ItemTable.Rows)
             {
                 ItemData d = Load<ItemData>($"{Dir}/Data/{r.id}.asset"); d.id = r.id; d.displayName = r.name; d.description = r.text; d.kind = r.kind; d.weight = r.kg; d.stack = r.stack; d.icon = icons.TryGetValue(r.id, out Texture2D icon) ? icon : null;
                 d.use = ItemUse.None; d.weaponId = ""; d.ammo = default; d.rounds = 0; d.heal = 0f; d.wear = WearSlot.None; d.carryBonus = 0f; d.mod = ModSlot.None; d.effects = Array.Empty<ModEffect>(); r.set?.Invoke(d);
-                if (d.Carried) World(d, models[r]); else if (models[r] != null) d.size = WeaponAssembler.BoundsOf(models[r].transform, null).size; if (d.use == ItemUse.Hold) Held(d, models[r]); EditorUtility.SetDirty(d); items.Add(d);
+                items.Add(d); GameObject model = At(models[r]); if (d.Carried) World(d, model); else if (model != null) d.size = WeaponAssembler.BoundsOf(model.transform, null).size; if (d.use == ItemUse.Hold) Held(d, model); EditorUtility.SetDirty(d); Spare();
             }
             ItemDatabase db = Load<ItemDatabase>(Res + "/ItemDatabase.asset"); db.items = items.ToArray(); db.mounts = Mounts(items.ToDictionary(i => i.id)); EditorUtility.SetDirty(db); AssetDatabase.SaveAssets();
             ItemBook.ClearStatics(); Recipes(items); RecipeTable.ClearStatics(); Stations();
@@ -47,7 +47,7 @@ namespace RPG.EditorTools
 
         public static void BuildFromCommandLine()
         {
-            try { Build(); if (Application.isBatchMode) EditorApplication.Exit(0); } catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+            try { Build(); if (Application.isBatchMode) RunMany.Exit(0); } catch (Exception e) { Debug.LogException(e); RunMany.Exit(1); }
         }
 
         private static T Load<T>(string path) where T : ScriptableObject
@@ -56,6 +56,11 @@ namespace RPG.EditorTools
         }
 
         // ---------- 모델 찾기 ----------
+        // 모델을 모두 쥐고 있으면 딸린 텍스처가 10GB를 넘는다. 경로만 들고 있다가 그때그때 읽고, 몇 개마다 비운다.
+        private static int loads;
+        private static GameObject At(string path) => path == null ? null : AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        private static void Spare() { if (++loads % 8 != 0) return; AssetDatabase.SaveAssets(); EditorUtility.UnloadUnusedAssetsImmediate(); }
+
         /// <summary>"세트:조각"이나 "폴더"의 프리팹. 갈래는 가리지 않는다. 프리팹이 없고 FBX가 다 들어와 있으면 MachineCatalog로 만든다. 없으면 null.</summary>
         private static GameObject Model(string spec)
         {
@@ -186,18 +191,18 @@ namespace RPG.EditorTools
 
         // ---------- 아이콘 ----------
         /// <summary>흰 바탕과 검은 바탕으로 두 번 찍어 그 차이로 투명한 자리를 구한다(투명 재질과 빛도 맞다).</summary>
-        private static Dictionary<string, Texture2D> Icons(Dictionary<ItemRow, GameObject> models)
+        private static Dictionary<string, Texture2D> Icons(Dictionary<ItemRow, string> models)
         {
             var made = new List<string>(); EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); WeaponRangeBuilder.Light(); DynamicGI.UpdateEnvironment();
             var cam = new GameObject("IconCam").AddComponent<Camera>(); cam.orthographic = true; cam.clearFlags = CameraClearFlags.SolidColor; cam.allowHDR = false; cam.nearClipPlane = .01f; cam.GetUniversalAdditionalCameraData().renderPostProcessing = false; var fill = new GameObject("Fill").AddComponent<Light>(); fill.type = LightType.Directional; fill.intensity = .7f; fill.transform.SetParent(cam.transform, false); fill.transform.localRotation = Quaternion.Euler(25, 20, 0);
-            var rt = new RenderTexture(IconSize * 2, IconSize * 2, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); var small = new RenderTexture(IconSize, IconSize, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); var image = new Texture2D(IconSize, IconSize, TextureFormat.RGBA32, false);
+            var rt = new RenderTexture(IconSize * 2, IconSize * 2, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); var small = new RenderTexture(IconSize, IconSize, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); var image = new Texture2D(IconSize, IconSize, TextureFormat.RGBA32, false); rt.hideFlags = small.hideFlags = image.hideFlags = HideFlags.HideAndDontSave; // Spare가 지우지 않게
             Color[] Snap(Color back) { cam.backgroundColor = back; cam.targetTexture = rt; cam.Render(); Graphics.Blit(rt, small); RenderTexture.active = small; image.ReadPixels(new Rect(0, 0, IconSize, IconSize), 0, 0); RenderTexture.active = null; return image.GetPixels(); }
             foreach (var pair in models)
             {
                 if (pair.Value == null) continue; ItemRow r = pair.Key; var holder = new GameObject("Shot");
                 try
                 {
-                    Transform shape = Shape(pair.Value.transform, holder.transform, "Model"); shape.localPosition = Vector3.zero; if (r.id == "toolbox") Lid(shape); bool side = r.kind == ItemKind.Weapon || r.kind == ItemKind.Mod || r.kind == ItemKind.Tool || r.kind == ItemKind.Melee; Vector3 from = (side ? new Vector3(1f, .35f, .45f) : new Vector3(.75f, .6f, 1f)).normalized;
+                    Transform shape = Shape(At(pair.Value).transform, holder.transform, "Model"); shape.localPosition = Vector3.zero; if (r.id == "toolbox") Lid(shape); bool side = r.kind == ItemKind.Weapon || r.kind == ItemKind.Mod || r.kind == ItemKind.Tool || r.kind == ItemKind.Melee; Vector3 from = (side ? new Vector3(1f, .35f, .45f) : new Vector3(.75f, .6f, 1f)).normalized;
                     Bounds b = WeaponAssembler.BoundsOf(shape, null); cam.transform.position = b.center + from * (b.size.magnitude + 1f); cam.transform.LookAt(b.center); cam.farClipPlane = b.size.magnitude * 2f + 3f; Vector2 lo = Vector2.one * 1e9f, hi = -lo;
                     for (int i = 0; i < 8; i++) { Vector3 p = cam.transform.InverseTransformPoint(b.center + Vector3.Scale(b.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1))); lo = Vector2.Min(lo, p); hi = Vector2.Max(hi, p); }
                     cam.orthographicSize = Mathf.Max(hi.x - lo.x, hi.y - lo.y) * .5f * 1.02f; Snap(Color.black); Color[] dark = Snap(Color.black), light = Snap(Color.white);
@@ -205,7 +210,7 @@ namespace RPG.EditorTools
                     image.SetPixels(dark); image.Apply(); File.WriteAllBytes($"{Dir}/Icons/{r.id}.png", image.EncodeToPNG()); made.Add(r.id);
                 }
                 catch (Exception e) { Debug.LogError($"[Item] {r.id} 아이콘: {e.Message}"); }
-                finally { Object.DestroyImmediate(holder); }
+                finally { Object.DestroyImmediate(holder); Spare(); }
             }
             cam.targetTexture = null; Object.DestroyImmediate(rt); Object.DestroyImmediate(small); AssetDatabase.Refresh(); var icons = new Dictionary<string, Texture2D>();
             foreach (string id in made)
@@ -213,7 +218,7 @@ namespace RPG.EditorTools
                 string path = $"{Dir}/Icons/{id}.png"; var ti = (TextureImporter)AssetImporter.GetAtPath(path); if (ti.mipmapEnabled || !ti.alphaIsTransparency || ti.maxTextureSize != 256) { ti.textureType = TextureImporterType.Default; ti.npotScale = TextureImporterNPOTScale.None; ti.mipmapEnabled = false; ti.alphaIsTransparency = true; ti.wrapMode = TextureWrapMode.Clamp; ti.maxTextureSize = 256; ti.textureCompression = TextureImporterCompression.CompressedHQ; ti.SaveAndReimport(); }
                 icons[id] = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
             }
-            Sheet(made); Object.DestroyImmediate(image); return icons;
+            Sheet(made); Object.DestroyImmediate(image); if (icons.Count < models.Values.Count(m => m != null)) throw new InvalidOperationException($"아이콘을 찍지 못한 물건이 있다: {icons.Count}장"); return icons;
         }
 
         /// <summary>RPG_SHOTS에 아이콘을 모은 그림 한 장.</summary>

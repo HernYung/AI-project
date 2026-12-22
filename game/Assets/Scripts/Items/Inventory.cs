@@ -20,6 +20,7 @@ namespace RPG.Items
 
         [Tooltip("맨몸으로 들 수 있는 무게(kg)")] [SerializeField] private float carry = 40f;
         [Tooltip("빠른 칸 단추. 1~6은 WeaponArsenal이 쓰고 있어 7부터 쓴다")] [SerializeField] private string[] quickKeys = { "7", "8", "9", "0" };
+        [Tooltip("주운 총만 들 수 있다. 끄면 WeaponArsenal의 총이 모두 나온다(사격장)")] [SerializeField] private bool ownedOnly;
         [SerializeField] private ItemAmount[] startsWith = Array.Empty<ItemAmount>();
 
         public ItemStore Store { get; } = new ItemStore();
@@ -33,8 +34,12 @@ namespace RPG.Items
         /// <summary>주웠다, 내려놓았다, 썼다.</summary>
         public static event Action<ItemData, int> Taken, Dropped;
         public static event Action<ItemData> Used;
-        /// <summary>먹기·마시기·숨쉬기·설치 규칙이 생기면 여기에 넣는다. true를 돌려주면 하나 줄어든다.</summary>
+        /// <summary>숨쉬기·설치 규칙이 생기면 여기에 넣는다. true를 돌려주면 하나 줄어든다.</summary>
         public static Func<ItemData, bool> Consume { get; set; }
+        /// <summary>손에 들고 쓰는 동작이 맡는다(ItemHands). true면 동작이 끝날 때 Use를 부른다.</summary>
+        public static Func<Stack, bool> Perform { get; set; }
+        /// <summary>플레이어가 쓰라고 했다: 동작이 있으면 동작으로, 없으면 바로.</summary>
+        public bool Ask(Stack s) => Perform != null && Perform(s) || Use(s);
         /// <summary>입은 것이나 빠른 칸이 바뀌었다.</summary>
         public event Action GearChanged;
         /// <summary>화면에 짧게 띄울 말.</summary>
@@ -52,19 +57,29 @@ namespace RPG.Items
         private bool refit;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ClearStatics() { I = null; Taken = Dropped = null; Used = null; Consume = null; Said = null; }
+        private static void ClearStatics() { I = null; Taken = Dropped = null; Used = null; Consume = null; Perform = null; Said = null; }
 
         private void Awake()
         {
             I = this; arsenal = GetComponent<WeaponArsenal>(); hands = GetComponent<Interactor>(); body = GetComponent<CharacterController>(); Camera cam = GetComponentInChildren<Camera>(); eye = cam != null ? cam.transform : transform;
-            Quick = new ItemData[quickKeys.Length]; keys = new InputAction[quickKeys.Length]; for (int i = 0; i < keys.Length; i++) keys[i] = new InputAction("Quick" + i, InputActionType.Button, "<Keyboard>/" + quickKeys[i]);
+            Quick = new ItemData[quickKeys.Length]; keys = new InputAction[quickKeys.Length]; for (int i = 0; i < keys.Length; i++) keys[i] = i < 4 ? RPG.Core.GameInput.Make("Quick" + i) : new InputAction("Quick" + i, InputActionType.Button, "<Keyboard>/" + quickKeys[i]);
             Store.limit = carry; Store.Changed += OnStore; foreach (ItemAmount a in startsWith) if (a.item != null) Store.Add(a.item, a.count);
         }
+        private void Start() { if (!ownedOnly) return; OwnedOnly(); if (arsenal != null) foreach (AmmoType t in Enum.GetValues(typeof(AmmoType))) arsenal.SetAmmo(t, 0); } // 예비 탄도 주워서 모은다
         private void OnEnable() { foreach (InputAction k in keys) k.Enable(); }
         private void OnDisable() { foreach (InputAction k in keys) k.Disable(); }
         private void OnDestroy() { foreach (InputAction k in keys) k.Dispose(); if (I == this) I = null; }
 
-        private void OnStore() { refit = true; if (tool != null && !Store.stacks.Contains(toolStack)) Stow(); }
+        private ItemData[] bombs = Array.Empty<ItemData>(); // 수류탄 종류 번호 → 물건
+        /// <summary>지닌 총만 들고, 수류탄 수를 소지품과 맞춘다. 총과 수류탄을 주워서 쓰는 장면에서 켠다(사격장은 켜지 않는다).</summary>
+        public void OwnedOnly()
+        {
+            if (arsenal == null || ItemBook.Data == null || bombs.Length > 0) return; bombs = new ItemData[arsenal.GrenadeKinds];
+            for (int i = 0; i < bombs.Length; i++) bombs[i] = ItemBook.Find("grenade_" + arsenal.GrenadeAt(i).id);
+            arsenal.Allowed = Owns; arsenal.Threw += g => { ItemData d = ItemBook.Find("grenade_" + g.id); if (d != null) Store.Remove(d, 1); }; OnStore();
+        }
+
+        private void OnStore() { refit = true; for (int i = 0; i < bombs.Length; i++) if (bombs[i] != null) arsenal.SetGrenades(i, Store.Count(bombs[i])); if (tool != null && !Store.stacks.Contains(toolStack)) Stow(); }
         private static void Say(string text) => Said?.Invoke(text);
 
         // ---------- 줍기와 내려놓기 ----------
@@ -109,7 +124,7 @@ namespace RPG.Items
         public bool UseQuick(int i)
         {
             ItemData item = Quick[i]; if (item == null) return false; Stack s = Store.Find(item); if (s == null) { Say(item.displayName + ": 남은 것이 없다"); return false; }
-            if (tool != null && toolStack.item == item) { Stow(); return true; } return Use(s);
+            if (tool != null && toolStack.item == item) { Stow(); return true; } return Ask(s);
         }
 
         /// <summary>물건을 쓴다. 쓰였으면 true.</summary>
@@ -122,9 +137,9 @@ namespace RPG.Items
                 case ItemUse.Hold: done = Hold(s); break;
                 case ItemUse.Throw: done = Throw(item); if (done) Store.Remove(item, 1); break;
                 case ItemUse.Load: if (Loads(item)) { arsenal.AddAmmo(item.ammo, item.rounds); Store.Remove(item, 1); done = true; } break;
-                case ItemUse.Heal: PlayerHealth hp = PlayerHealth.I; if (hp == null || hp.Dead || hp.Health >= hp.maxHealth) { Say("다친 곳이 없다"); return false; } hp.Heal(item.heal); Store.Remove(item, 1); done = true; break;
+                case ItemUse.Eat: case ItemUse.Drink: case ItemUse.Heal: PlayerHealth hp = PlayerHealth.I; if (hp == null || hp.Dead || hp.Health >= hp.maxHealth) { Say(item.use == ItemUse.Heal ? "다친 곳이 없다" : "지금은 필요 없다"); return false; } hp.Heal(item.heal); Store.Remove(item, 1); done = true; break;
                 case ItemUse.Wear: done = Wear(s); break;
-                case ItemUse.Eat: case ItemUse.Drink: case ItemUse.Breathe: case ItemUse.Place: if (Consume != null && Consume(item)) { Store.Remove(item, 1); done = true; } break;
+                case ItemUse.Breathe: case ItemUse.Place: if (Consume != null && Consume(item)) { done = true; if (item.rounds > 1 && ++s.used < item.rounds) { Say($"{item.displayName}: {item.rounds - s.used}발 남음"); break; } s.used = 0; Store.Remove(item, 1); } break; // 여러 번 쓰는 것은 다 쓰면 하나가 준다
             }
             if (done) Used?.Invoke(item); else Say(item.displayName + ": 지금은 쓸 수 없다"); return done;
         }
@@ -141,6 +156,8 @@ namespace RPG.Items
             tool = Instantiate(prefab, eye.position, eye.rotation).GetComponent<HeldTool>(); source.charges = full; toolFull = full; tool.name = s.item.id; toolStack = s; tool.Interact(hands); if (tool.Held) return true; Destroy(tool.gameObject); tool = null; toolStack = null; return false;
         }
         private int toolFull;
+        /// <summary>들고 있는 도구의 쓴 횟수를 칸에 적는다. 저장하기 직전에 부른다.</summary>
+        public void CountTool() { if (tool != null && toolFull > 0) toolStack.used = toolFull - tool.Left; }
 
         /// <summary>손에 든 도구를 넣는다.</summary>
         public void Stow()

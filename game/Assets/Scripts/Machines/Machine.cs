@@ -1,4 +1,5 @@
 using System;
+using RPG.Core;
 using RPG.Interaction;
 using RPG.Weapons;
 using UnityEngine;
@@ -10,7 +11,7 @@ namespace RPG.Machines
     /// 바라보고 E로 쓴다. 닫히다 사람이 끼면 PartMotion이 멈추고, 잠시 뒤 여기서 다시 연다. 부서지면(Break) 연기를 내고, 용접기로 고친다.
     /// </summary>
     [RequireComponent(typeof(PartMotion))]
-    public class Machine : MonoBehaviour, IInteractable, IDamageable
+    public class Machine : MonoBehaviour, IInteractable, IDamageable, ISaved
     {
         public enum State { Off, Starting, On, Working, Stopping, Broken }
 
@@ -54,6 +55,7 @@ namespace RPG.Machines
 
         private void Start()
         {
+            RPG.Audio.WorldAudio.Track(this);
             if (startsOpen && opens) { Opened = true; motion.Snap(openClip, PartMotion.Hold, 1f); }
             if (startsFolded && folds) { Folded = true; motion.Snap("Deploy", PartMotion.Hold, 0f); }
             if (powered && !startsOn) motion.Snap("Stop", PartMotion.Action, 1f); // 꺼진 모습
@@ -131,6 +133,17 @@ namespace RPG.Machines
         }
 
         private Vector3 Spot => motion.points.Length > 0 ? motion.points[0].position : transform.position + transform.up * 0.5f;
+
+        // ---------- 저장 ----------
+        [Serializable] private struct Saved { public State now; public bool opened, folded; public float health; }
+        /// <summary>켜지거나 꺼지는 도중이면 끝난 상태로 적는다.</summary>
+        public string Capture() => JsonUtility.ToJson(new Saved { now = Now == State.Starting ? State.On : Now == State.Stopping ? State.Off : Now, opened = Opened, folded = Folded, health = Health });
+        public void Restore(string state)
+        {
+            var s = JsonUtility.FromJson<Saved>(state); Prepare(); Health = Mathf.Min(s.health, maxHealth); Now = s.now; Opened = opens && s.opened; Folded = folds && s.folded; squeezed = 0f; for (int i = PartMotion.Base; i <= PartMotion.Last; i++) motion.Stop(i, 0f);
+            if (Opened) motion.Snap(openClip, PartMotion.Hold, 1f); else if (Folded) motion.Snap("Deploy", PartMotion.Hold, 0f); if (Now == State.Broken) { motion.Snap("Break", PartMotion.Last, 1f); Glow(false); return; }
+            if (powered && Now == State.Off) { motion.Snap("Stop", PartMotion.Action, 1f); Glow(false); return; } motion.Play(Now == State.Working || runs && works ? "Work" : "Idle", PartMotion.Base); Glow(true);
+        }
 
         // ---------- 부서지기 ----------
         public void TakeDamage(in DamageInfo hit)

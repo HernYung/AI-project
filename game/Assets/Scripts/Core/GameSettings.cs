@@ -30,6 +30,8 @@ namespace RPG.Core
             [Tooltip("0 끔, 1 작게, 2 보통, 3 크게")] public int subtitle = 2;
             public ColorAid color = ColorAid.Off;
             [Tooltip("화면 흔들림 0~1")] public float shake = 1f;
+            [Tooltip("투구 안쪽 테두리를 보인다")] public bool visor = true;
+            [Tooltip("투구 유리의 김·물방울·먼지·금 0~1")] public float glass = 1f;
             [Tooltip("바꾼 조작 키")] public List<Key> keys = new List<Key>();
         }
         [Serializable] public class Key { public string id, path; }
@@ -74,7 +76,7 @@ namespace RPG.Core
 
         private static Data Check(Data d) // 손으로 고친 파일이나 옛 파일
         {
-            d.quality = Mathf.Clamp(d.quality, 0, 3); d.fov = Mathf.Clamp(d.fov, MinFov, MaxFov); d.mouse = Mathf.Clamp(d.mouse, 0.1f, 5f); d.stick = Mathf.Clamp(d.stick, 0.1f, 5f); d.subtitle = Mathf.Clamp(d.subtitle, 0, 3); d.shake = Mathf.Clamp01(d.shake); d.color = (ColorAid)Mathf.Clamp((int)d.color, 0, 3); d.keys ??= new List<Key>();
+            d.quality = Mathf.Clamp(d.quality, 0, 3); d.fov = Mathf.Clamp(d.fov, MinFov, MaxFov); d.mouse = Mathf.Clamp(d.mouse, 0.1f, 5f); d.stick = Mathf.Clamp(d.stick, 0.1f, 5f); d.subtitle = Mathf.Clamp(d.subtitle, 0, 3); d.shake = Mathf.Clamp01(d.shake); d.glass = Mathf.Clamp01(d.glass); d.color = (ColorAid)Mathf.Clamp((int)d.color, 0, 3); d.keys ??= new List<Key>();
             if (d.volume == null || d.volume.Length != 4) d.volume = new Data().volume; for (int i = 0; i < 4; i++) d.volume[i] = Mathf.Clamp01(d.volume[i]); return d;
         }
 

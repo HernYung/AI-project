@@ -1,7 +1,9 @@
 using System;
 using RPG.Creatures;
 using RPG.Interaction;
+using RPG.Player;
 using RPG.Weapons;
+using RPG.Effects;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -11,7 +13,7 @@ namespace RPG.Machines
     /// 주워서 손에 드는 도구. 바라보고 E로 들면 WeaponArsenal이 무기를 넣고 1인칭 손에 붙인다. 왼쪽 클릭 쓰기, Q 내려놓기(무기를 고르면 내려놓고 그 무기를 든다).
     /// Work가 있는 도구는 누르고 있는 동안 돌고, Use만 있으면 한 번씩 쓴다. 뿌리는 앞 +Z, 원점 = 손잡이. 손 모양은 Handholds가 있으면 그것을 쓴다.
     /// </summary>
-    public class HeldTool : MonoBehaviour, IInteractable
+    public class HeldTool : MonoBehaviour, IInteractable, RPG.Core.ISaved
     {
         public enum Kind { Other, Miner, Melee, Medic, Extinguisher, Lamp, Welder, Scanner, Binocular, Hacker }
 
@@ -51,6 +53,14 @@ namespace RPG.Machines
         private bool working, due, ready;
         private string sayTake;
 
+        [Serializable] private struct Saved { public int left; public Vector3 at; public Quaternion turn; }
+        /// <summary>남은 횟수와 놓인 자리. 들고 있으면 발 앞에 놓은 것으로 적는다(소지품에서 꺼낸 도구는 소지품이 저장한다).</summary>
+        public string Capture()
+        {
+            Transform b = Held && body != null ? body.transform : null; return JsonUtility.ToJson(new Saved { left = Left, at = b != null ? b.position + b.forward * 0.6f + Vector3.up * rest : transform.position, turn = b != null ? Quaternion.LookRotation(b.right) : transform.rotation });
+        }
+        public void Restore(string state) { var s = JsonUtility.FromJson<Saved>(state); Left = s.left; if (!Held) transform.SetPositionAndRotation(s.at, s.turn); }
+
         private void Awake() { Left = charges; sayTake = title + ": 들기"; if (lamp != null) lamp.enabled = false; }
 
         public string Prompt => sayTake;
@@ -61,7 +71,7 @@ namespace RPG.Machines
             if (Held) return; Camera cam = interactor.GetComponentInChildren<Camera>(); if (cam == null) return; arsenal = interactor.GetComponent<WeaponArsenal>(); back = InHand != null ? InHand.back : arsenal != null ? arsenal.Index : -1; if (InHand != null) InHand.Drop();
             InHand = this; home = transform.parent; eye = cam.transform; body = interactor.GetComponent<CharacterController>(); ready = leaving = false; foreach (Collider c in solids) c.enabled = false;
             if (motion != null) { motion.Play("Idle", PartMotion.Base); motion.Play("Deploy", PartMotion.Hold); }
-            use = new InputAction("ToolUse", InputActionType.Button, "<Mouse>/leftButton"); use.AddBinding("<Gamepad>/rightTrigger"); drop = new InputAction("ToolDrop", InputActionType.Button, "<Keyboard>/q"); drop.AddBinding("<Gamepad>/buttonEast"); use.Enable(); drop.Enable();
+            use = RPG.Core.GameInput.Make("Fire"); drop = RPG.Core.GameInput.Make("ToolDrop"); use.Enable(); drop.Enable();
             if (arsenal == null) { transform.SetParent(eye, false); transform.SetLocalPositionAndRotation(new Vector3(0.16f, -0.2f, 0.4f), Quaternion.identity); return; }
             view = arsenal.View; view.Beat += OnBeat; arsenal.EquipItem(gameObject); if (!Mounted) Show(false); // 무기를 다 넣으면 손에 붙는다. 그때까지 모습만 감춘다
         }
@@ -99,7 +109,7 @@ namespace RPG.Machines
         private void LateUpdate()
         {
             if (!Held) return; if (arsenal != null && !Mounted) { if (!arsenal.Switching || arsenal.Index >= 0 && arsenal.Index != back) Cancel(); return; }
-            if (!shown) Show(true); if (arsenal == null || !arsenal.Switching) ready = true; else if (ready) { if (!leaving) { leaving = true; working = due = false; view.StopAct(); arsenal.StartCoroutine(GiveWay()); } return; } bool live = ready && !Scripted && Cursor.lockState == CursorLockMode.Locked;
+            if (!shown) Show(true); if (arsenal == null || !arsenal.Switching) ready = true; else if (ready) { if (!leaving) { leaving = true; working = due = false; view.StopAct(); arsenal.StartCoroutine(GiveWay()); } return; } bool live = ready && !Scripted && Cursor.lockState == CursorLockMode.Locked && PlayerState.CanAct;
             bool hold = Scripted ? ScriptUse && ready : live && use.IsPressed(), press = Scripted ? ScriptUse && ready && !working : live && use.WasPressedThisFrame();
             bool steady = motion != null && motion.Has("Work") && kind != Kind.Lamp && kind != Kind.Medic && kind != Kind.Scanner && kind != Kind.Melee;
             if (steady || kind == Kind.Extinguisher || kind == Kind.Miner || kind == Kind.Welder)
@@ -122,14 +132,14 @@ namespace RPG.Machines
             switch (kind)
             {
                 case Kind.Miner:
-                    if (!hit) break; bool ore = Ore(h.collider); if (fx != null) { fx.Sparks(h.point, h.normal, ore ? 5 : 2, 4f, WeaponFx.Hot); fx.Puff(h.point, h.normal * 0.6f, 0.18f, 0.7f, WeaponFx.Dust); if (ore) fx.Flash(h.point, 0.15f, 0.05f, WeaponFx.Coil); }
+                    if (!hit) break; bool ore = Ore(h.collider); Fx.Mine(h.point, h.normal, ore);
                     if (ore) Mined?.Invoke(h.collider, h.point); else Hurt(h, dir, power * seconds, DamageType.Pierce); break;
                 case Kind.Melee: if (!hit) break; if (fx != null) fx.Impact(h.point, h.normal, power); WeaponSounds.Play(SoundCue.Bounce, h.point, 0.15f); Hurt(h, dir, power, DamageType.Pierce); break;
                 case Kind.Medic: if (PlayerHealth.I != null) PlayerHealth.I.Heal(HealAmount); if (fx != null) fx.Puff(at, eye.up * 0.3f, 0.06f, 0.4f, WeaponFx.Screen); WeaponSounds.Play(SoundCue.Hiss, at, 0.05f); break;
                 case Kind.Extinguisher: Douse(at, dir, hit ? h.distance : far); break;
                 case Kind.Lamp: if (lamp != null) lamp.enabled = !lamp.enabled; WeaponSounds.Play(SoundCue.Bolt, at, 0.03f); break;
                 case Kind.Welder:
-                    if (!hit) break; if (fx != null) { fx.Flash(h.point, 0.2f, 0.06f, WeaponFx.Coil); fx.Sparks(h.point, h.normal, 4, 3.5f, WeaponFx.Hot); fx.Glow(h.point, 3f, 3f, 0.12f, WeaponFx.Coil); }
+                    if (!hit) break; Fx.Weld(h.point, h.normal, h.collider.GetComponentInParent<Machine>() == null); // 기계가 아니면 자르는 불똥
                     Machine m = h.collider.GetComponentInParent<Machine>(); if (m != null) m.Repair(power * 3f * seconds); else Hurt(h, dir, power * seconds, DamageType.Fire); break;
                 case Kind.Binocular: { Camera cam = eye.GetComponent<Camera>(); zoomed = !zoomed; if (zoomed) wide = cam.fieldOfView; cam.fieldOfView = zoomed ? 14f : wide; break; }
                 case Kind.Hacker: // 앞의 기계를 켜고 끄거나 잠긴 문을 연다

@@ -33,7 +33,7 @@ namespace RPG.EditorTools
 
         public static void Run()
         {
-            EditorSceneManager.OpenScene("Assets/Scenes/Region01.unity");
+            EditorSceneManager.OpenScene("Assets/Scenes/Region01.unity"); foreach (var o in Object.FindObjectsByType<RPG.Story.Opening>(FindObjectsSortMode.None)) o.play = false; // 오프닝은 StoryPlayCheck가 본다
             SessionState.SetBool(Key, true);
             EditorApplication.EnterPlaymode();
         }
@@ -162,7 +162,7 @@ namespace RPG.EditorTools
             else if (step == 29)
             {
                 top = Mathf.Max(top, player.Velocity.y); if (Waited < 0.4f) return;
-                Report("창이 열려 있으면 뛰지도 누르지도 못한다", !PlayerState.CanAct && !PlayerState.CanDrive && Hands.Current == null && top <= 0f, ""); UiFocus.Pop(); arsenal = player.gameObject.AddComponent<WeaponArsenal>(); Next();
+                Report("창이 열려 있으면 뛰지도 누르지도 못한다", !PlayerState.CanAct && !PlayerState.CanDrive && Hands.Current == null && top <= 0f, ""); UiFocus.Pop(); arsenal = player.GetComponent<WeaponArsenal>(); Next();
             }
             else if (step == 30 && Waited > 0.3f)
             {
@@ -185,9 +185,24 @@ namespace RPG.EditorTools
             else if (step == 33 && PlayerState.Down) Next();
             else if (step == 34 && !PlayerState.Down && Waited > 0.5f)
             {
-                Report("세상 밖으로 떨어지면 함교에서 깨어난다", AtStart() && PlayerState.CanAct, $"자리 {Here}"); Report("떨어진 차는 처음 자리로 돌아온다", car.Parked && (car.transform.position - ship.transform.position).magnitude < 15f, $"자리 {ship.transform.InverseTransformPoint(car.transform.position)}"); Finish();
+                Report("세상 밖으로 떨어지면 함교에서 깨어난다", AtStart() && PlayerState.CanAct, $"자리 {Here}"); Report("떨어진 차는 처음 자리로 돌아온다", car.Parked && (car.transform.position - ship.transform.position).magnitude < 15f, $"자리 {ship.transform.InverseTransformPoint(car.transform.position)}");
+                Vector3 hut = RelayHut(out Vector3 outward); OnGround(hut + outward * 8f); WalkTo(new Vector3(hut.x, body.transform.position.y, hut.z), 200); player.enabled = false; Next(); // 앞으로 걸어 기계실 벽에 막힐 때까지
+            }
+            else if (step == 35 && Waited < 1f) { Transform eye = player.GetComponentInChildren<Camera>().transform; Vector3 hut = RelayHut(out _); eye.rotation = Quaternion.LookRotation(new Vector3(hut.x, eye.position.y - 0.4f, hut.z) - eye.position); }
+            else if (step == 35)
+            {
+                var link = System.Array.Find(Object.FindObjectsByType<RPG.Story.StoryPoint>(FindObjectsSortMode.None), p => p.raise == "relay.restored"); if (link == null) { Report("중계탑에 다시 연결하는 자리가 있다", false, ""); Finish(); return; } bool faced = Hands.Current as Object == link, shut = !link.CanInteract; RPG.Story.StoryEvents.Raise("comms.repaired"); bool open = link.CanInteract; link.Interact(Hands);
+                Report("중계탑에 다가가 바라볼 수 있다", faced, $"기계실 가운데에서 {Vector3.Distance(RelayHut(out _), body.transform.position):F1}m"); Report("중계탑은 통신을 고친 뒤 한 번만 살린다", shut && open && !link.CanInteract && RPG.Story.StoryEvents.Count("relay.restored") == 1, link.Prompt);
+                string pink = StoryPlayCheck.Pink(); Report("깨진 재질이 없다", pink.Length == 0, pink); Report("맨손으로 시작한다", arsenal.Index < 0 && arsenal.Current == null, ""); Finish();
             }
         }
+        /// <summary>중계탑 옆 기계실의 가운데(탑 축에서 7.5m). 탑은 속이 빈 철골이라 가운데에는 볼 것이 없다.</summary>
+        private static Vector3 RelayHut(out Vector3 outward)
+        {
+            Transform mast = GameObject.Find("RelayTower").transform; foreach (float side in new[] { 7.5f, -7.5f }) { Vector3 at = mast.TransformPoint(side, 0f, 0f); if (Physics.Raycast(at + Vector3.up * 8f, Vector3.down, out RaycastHit hit, 7f) && hit.transform.IsChildOf(mast)) { outward = (at - mast.position).normalized; return at; } }
+            throw new System.InvalidOperationException("중계탑 기계실이 없다");
+        }
+
         private static float rise;
         private static bool AtStart() => Mathf.Abs(Here.y - ShipAssembler.BridgeFloor) < 0.3f && new Vector2(Here.x, Here.z + 18.68f).magnitude < 0.5f;
 
@@ -248,7 +263,7 @@ namespace RPG.EditorTools
         {
             EditorApplication.update -= Tick;
             SessionState.SetBool(Key, false);
-            if (Application.isBatchMode) EditorApplication.Exit(failed ? 3 : 0);
+            if (Application.isBatchMode) RunMany.Exit(failed ? 3 : 0);
             else EditorApplication.ExitPlaymode();
         }
     }

@@ -5,9 +5,9 @@ import people_kit as pk
 
 # 몸 좌표: 엉덩관절 높이 = 0, 앞 +X, 위 +Z, 1 = 10cm (키 1.72m 기준). s = 키 배율, crown = 장치 안 머리끝 높이, L·R = (손목 자리, 늘어뜨린 팔인가)
 CREW = dict(
-    A=dict(s=.985, sh=1.04, hip=1.0, belly=1.12, fem=0, flex=24, skin="skinA", bow=9, turn=-7, crown=21.35, L=((.95, 2.12, -.25), 1), R=((1.42, -.62, 1.35), 0), jaw=1.08, nose=1.1),
-    B=dict(s=.930, sh=.86, hip=1.04, belly=.92, fem=1, flex=12, skin="skinB", bow=12, turn=10, crown=20.95, L=((1.36, .50, 2.05), 0), R=((1.46, -.42, 1.55), 0), jaw=.88, nose=.86),
-    C=dict(s=1.020, sh=.96, hip=.94, belly=.90, fem=0, flex=31, skin="skinC", bow=15, turn=3, crown=21.45, L=((.90, 2.05, -.35), 1), R=((.90, -2.05, -.35), 1), jaw=.98, nose=1.0),
+    A=dict(s=.985, sh=1.04, hip=1.0, belly=1.12, fem=0, flex=30, skin="skinA", bow=9, turn=-7, crown=21.35, L=((.95, 2.12, -.25), 1), R=((1.42, -.62, 1.35), 0), jaw=1.08, nose=1.1),
+    B=dict(s=.930, sh=.86, hip=1.04, belly=.92, fem=1, flex=16, skin="skinB", bow=12, turn=10, crown=20.95, L=((1.36, .50, 2.05), 0), R=((1.46, -.42, 1.55), 0), jaw=.88, nose=.86),
+    C=dict(s=1.020, sh=.96, hip=.94, belly=.90, fem=0, flex=38, skin="skinC", bow=15, turn=3, crown=21.45, L=((.90, 2.05, -.35), 1), R=((.90, -2.05, -.35), 1), jaw=.98, nose=1.0),
     D=dict(s=.905, sh=.92, hip=1.12, belly=1.24, fem=1, flex=10, skin="skinD", bow=7, turn=-12, crown=20.70, L=((1.50, .80, 1.05), 0), R=((1.40, -.55, 3.30), 0), jaw=.94, nose=.94))
 def hand_sdf(b, w, d, n, t, curl=1.):
     """맨손에 가까운 손. w 손목, d 손가락 쪽, n 손바닥이 보는 쪽, t 엄지 쪽."""
@@ -34,8 +34,8 @@ def crew(key):
         b.tube([k, k.lerp(a, .3), k.lerp(a, .7), a], [(.54, .54), (.56, .58), (.42, .42), (.33, .35)], .2, up=(1, 0, 0)); b.ball(k.lerp(a, .30) - V((.24, 0, 0)), (.42, .44, .85), .3)
         b.ball(a - V((.22, 0, .22)), (.38, .33, .40), .16); b.tube([a, a.lerp(t, .45), a.lerp(t, .8), t], [(.33, .34), (.40, .28), (.44, .20), (.34, .14)], .14, up=(-d.z, 0, d.x))
         w, far = V(c[q][0]), c[q][1]; S_ = V((-.06, sg * 1.92 * sh, 4.66)); e_ = ik(S_, w, 2.85, 2.50, (-.55, sg * (.55 if far else 1.0), -.25)); WR[q], EL[q] = w, e_; b.tube([S_, S_.lerp(e_, .4), e_, e_.lerp(w, .3), w], [(.52, .52), (.50, .54), (.40, .40), (.42, .42), (.29, .24)], .18)
-    fo = folds(.50, .045, ord(key), (1, 1, 1.7)); body = flesh(b, "suitc", 8600, lambda P, N: fo(P, N) * (P[:, 2] < 5.4)); bv = bvh(body)
-    repaint(body, "suitd", lambda p: (1.12 * hw + .10 * (p.z > 2.2) < abs(p.y) < 1.75 and p.x < .55 and -1.2 < p.z < 4.2) or p.z < -8.45 or (p.x < -.55 and -1.4 < p.z < 5.2))          # 옆과 등, 발은 어두운 천
+    fo = folds(.62, .032, ord(key), (1, 1, 1.7)); body = flesh(b, "suitc", 11500, lambda P, N: fo(P, N) * (P[:, 2] < 5.4)); bv = bvh(body)
+    zb = min(AN["L"].z, AN["R"].z) - .10; cutline(body, ((0, 0, zb), (0, 0, 1)), ((-.35, 0, 0), (1, 0, 0)), ((0, 0, 5.2), (0, 0, 1)), ((0, 0, -1.4), (0, 0, 1))); repaint(body, "suitd", lambda p: p.z < zb or (p.x < -.35 and -1.4 < p.z < 5.2))          # 등과 발은 어두운 천
     # ----- 손
     for q, sg in sides:
         w, d = WR[q], (WR[q] - EL[q]).normalized(); hb = ck.Body(.036)
@@ -112,14 +112,31 @@ def pane(name, m, r=.006, n=24, k=8):
             f = bm.faces.new((G[j][i], G[j][i + 1], G[j + 1][i + 1], G[j + 1][i]))
             for l, (a, b) in zip(f.loops, ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))): l[uv].uv = (a / (n - 1), b / k)
     sk.raw(bm, m); return part(name)
+def ferns(n, N, seed, reach):
+    """유리 가장자리와 쇠 띠에서 안쪽으로 자란 고사리 모양 얼음 결정. 크기 1.04 x 1.72 m 유리의 덮인 정도(0~)."""
+    g = np.random.default_rng(seed); wd, ht = 1.04, 1.72; k = g.random(N); s = g.random(N); x, y, a = np.zeros(N), np.zeros(N), np.zeros(N); L = reach * g.uniform(.25, 1, N) ** 1.6
+    for lo, hi, X, Y, A in ((0, .26, 0 * s, s * ht, 0), (.26, .52, 0 * s + wd, s * ht, pi), (.52, .74, s * wd, 0 * s, pi / 2), (.74, .80, s * wd, 0 * s + ht, -pi / 2), (.80, .85, s * wd, 0 * s + .54, pi / 2), (.85, .90, s * wd, 0 * s + .54, -pi / 2), (.90, .95, s * wd, 0 * s + 1.11, pi / 2), (.95, 1.01, s * wd, 0 * s + 1.11, -pi / 2)): q = (k >= lo) & (k < hi); x[q], y[q], a[q] = X[q], Y[q], A
+    L[k > .74] *= .5; a = a + g.normal(0, .45, N); D = np.zeros((n, n)); S = [(x, y, a, L, np.ones(N))]
+    for m, f in ((12, .42), (7, .40)):                                                                                # 곁가지, 잔가지
+        x, y, a, L, w = S[-1]; t = np.tile((np.arange(m) + .5) / m, (len(x), 1)); sd_ = np.where(np.arange(m) % 2, 1, -1); r = lambda v: np.repeat(v, m).reshape(-1, m); S.append(tuple(v.ravel() for v in (r(x) + np.cos(r(a)) * r(L) * t, r(y) + np.sin(r(a)) * r(L) * t, r(a) + sd_ * 1.0 + g.normal(0, .08, t.shape), r(L) * f * (1.05 - t) * g.uniform(.6, 1.1, t.shape), r(w) * .62)))
+    for x, y, a, L, w in S:
+        m = max(4, int(L.max() / wd * n * .8)); t = np.linspace(0, 1, m)
+        for i in range(0, len(x), 20000):
+            c = slice(i, i + 20000); px = ((x[c, None] + np.cos(a[c, None]) * L[c, None] * t) / wd * n).astype(int); py = ((y[c, None] + np.sin(a[c, None]) * L[c, None] * t) / ht * n).astype(int); W_ = (w[c, None] * (1 - .6 * t) * np.minimum(1, L[c, None] / wd * n / m)); q = (px >= 0) & (px < n) & (py >= 0) & (py < n); np.add.at(D, (n - 1 - py[q], px[q]), W_[q])
+    return D
+def blur(a, r):
+    for ax in (0, 1):
+        for _ in range(2): p = np.pad(a, [(r + 1, r) if i == ax else (0, 0) for i in (0, 1)], "edge"); c = np.cumsum(p, ax); a = (np.take(c, range(2 * r + 1, c.shape[ax]), ax) - np.take(c, range(c.shape[ax] - 2 * r - 1), ax)) / (2 * r + 1)
+    return a
+def frost_maps(n, nz):
+    """서리 두 장의 (이름, 색, 투명도). nz(점, 크기, 씨앗, 겹) = 잡음."""
+    y, x = np.mgrid[0:n, 0:n] / n; v = 1 - y; P = np.stack([x * 1.04, v * 1.72, x * 0], -1).reshape(-1, 3).astype(np.float32); big = nz(P, .32, 1, 4).reshape(n, n); fine = nz(P, .02, 6, 3).reshape(n, n); gr = np.random.default_rng(1).random((n, n)); hole = np.exp(-(((x - .5) / .19) ** 2 + ((v - .80) / .10) ** 2) ** 2)
+    e = np.maximum(np.maximum(np.clip(1 - np.minimum(x, 1 - x) / .22, 0, 1) ** 1.4, np.clip(1 - v / .26, 0, 1)), np.clip(1 - np.min([np.abs(v - (z - .44) / 1.72) for z in (.98, 1.55, 2.14)], 0) / .06, 0, 1) * .7)
+    for nm, N, reach, haze, amt, h, top in (("FrostLight", 420, .20, .05, .30, .65, .74), ("FrostHeavy", 1500, .46, .30, .62, .50, .95)):
+        D = ferns(n, N, 3, reach); f = 1 - np.exp(-(D + .8 * blur(D, 1)) * .55); s = 1 - np.exp(-blur(D, max(3, n // 130)) * .9); a = haze * (1 + .5 * big) + amt * np.clip(e * .9 + big * .45, 0, 1) + .30 * s + .42 * f + .06 * (gr - .5) + .05 * fine; a = np.clip(a * (1 - h * hole), .03, top); c = np.stack([.62 + .30 * f + .05 * fine, .72 + .23 * f + .05 * fine, .79 + .19 * f + .04 * fine], -1).clip(0, 1); yield nm, c, a
 def frost_tex(out, n=1024):
-    """유리에 끼는 서리 두 장(RGBA). 가장자리와 쇠 띠 둘레에서 자라고 가운데 얼굴 높이는 덜 낀다."""
-    y, x = np.mgrid[0:n, 0:n] / n; v = 1 - y; P = np.stack([x * 6, v * 11, x * 0], -1).reshape(-1, 3).astype(np.float32); w = np.stack([fbm(P, .8, 5), fbm(P, .8, 9), P[:, 0] * 0], 1); st = lambda a: P * np.array(a, np.float32)
-    big = fbm(P, 1.6, 1, 4).reshape(n, n); fe = 1 - np.abs(fbm(st([1, .35, 1]) + w * .5, .28, 2, 4)).reshape(n, n) * 2.4; cr = 1 - np.abs(fbm(st([.4, 1, 1]) + w * .6, .16, 7, 3)).reshape(n, n) * 2.6; gr = np.random.default_rng(1).random((n, n))
-    band = np.min([np.abs(v - (z - .44) / 1.72) for z in (.46, .98, 1.55, 2.14)], 0); e = np.maximum(np.maximum(np.abs(x * 2 - 1) ** 2.2, np.clip(1 - v / .30, 0, 1) ** .8), np.clip(1 - band / .085, 0, 1) * .75); hole = np.exp(-(((x - .52) / .17) ** 2 + ((v - .80) / .085) ** 2))
-    for nm, lo, k, h, base in (("FrostLight", .62, .70, .5, .07), ("FrostHeavy", .05, .97, .55, .16)):
-        a = np.clip(np.clip((e + big * .55 + fe * .28 - lo) / .75, 0, 1) - hole * h * (.9 + big), 0, 1); a = np.clip(a * (.55 + .30 * fe + .25 * cr) + .06 * gr * (a > .05), base, k); c = np.stack([.70 + .20 * cr, .80 + .14 * cr, .85 + .11 * cr], -1).clip(0, 1)
-        im = bpy.data.images.new(nm, n, n, alpha=True); im.pixels.foreach_set(np.dstack([c, a])[::-1].astype(np.float32).ravel()); im.filepath_raw = f"{out}/cryo_pod_states_{nm}.png"; im.file_format = "PNG"; im.save()
+    """유리에 끼는 서리 두 장(RGBA). 가장자리와 쇠 띠에서 자라고 얼굴 높이는 덜 낀다."""
+    for nm, c, a in frost_maps(n, fbm): im = bpy.data.images.new(nm, n, n, alpha=True); im.pixels.foreach_set(np.dstack([c, a])[::-1].astype(np.float32).ravel()); im.filepath_raw = f"{out}/cryo_pod_states_{nm}.png"; im.file_format = "PNG"; im.save()
 def sign(name, kind):
     """머리판에 덧대는 표시판. 글자 없이 색과 막대로 읽힌다."""
     y = -.475; box((0, y, 2.31), (.70, .05, .24), .014, m="gun"); box((0, y - .022, 2.31), (.60, .016, .165), .006, m="rubber"); q = y - .032
@@ -135,10 +152,10 @@ def bed():
     x, z = np.meshgrid(np.linspace(-.375, .375, 76), np.linspace(.46, 2.15, 170), indexing="ij")
     def seg(a, b, r): d = (b[0] - a[0], b[1] - a[1]); t = np.clip(((x - a[0]) * d[0] + (z - a[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2), 0, 1); return r - np.hypot(x - a[0] - d[0] * t, z - a[1] - d[1] * t)
     D = np.max([seg(a, b, r) for a, b, r in (((0, 1.93), (0, 1.99), .10), ((-.10, 1.66), (.10, 1.66), .12), ((0, 1.30), (0, 1.60), .16), ((-.02, 1.20), (.02, 1.20), .17), ((-.09, 1.14), (-.115, .60), .075), ((.09, 1.14), (.10, .60), .075), ((-.20, 1.64), (-.27, 1.18), .05), ((.20, 1.64), (.26, 1.16), .05))], 0); im = ck.sm(-.045, .05, D)
-    quilt = np.abs(np.sin(x * pi / .125)) ** .35 * np.abs(np.sin(z * pi / .155)) ** .30; ed = (np.minimum(.375 - np.abs(x), np.minimum(z - .46, 2.15 - z)) / .03).clip(0, 1) ** .5; pq = np.stack([x, z, x * 0], -1).reshape(-1, 3).astype(np.float32); h = .020 + ed * (.038 + .026 * quilt) - .040 * im + .006 * np.abs(fbm(pq, .10, 3)).reshape(x.shape) * im; nx, nz = x.shape
+    quilt = np.abs(np.sin(x * pi / .125)) ** .35 * np.abs(np.sin(z * pi / .155)) ** .30; ed = (np.minimum(.375 - np.abs(x), np.minimum(z - .46, 2.15 - z)) / .03).clip(0, 1) ** .5; pq = np.stack([x, z, x * 0], -1).reshape(-1, 3).astype(np.float32); h = .020 + ed * (.038 + .026 * quilt) - .040 * im + .006 * np.abs(fbm(pq, .10, 3)).reshape(x.shape) * im; pw = ck.sm(.21, .175, np.abs(x)) * ck.sm(1.785, 1.82, z) * ck.sm(2.115, 2.08, z); h = h + .022 * pw; nx, nz = x.shape
     o = ck.obj("bed", np.stack([x, .172 - h, z], -1).reshape(-1, 3), [(i * nz + j, (i + 1) * nz + j, (i + 1) * nz + j + 1, i * nz + j + 1) for i in range(nx - 1) for j in range(nz - 1)], "fabric")
     if sum(p.normal.y for p in o.data.polygons) > 0: o.data.flip_normals()
-    deci(o, 7000); sk.OBJ.append(o); repaint(o, "pillow", lambda c: abs(c.x) < .19 and 1.80 < c.z < 2.10); up = lambda n, a=0: [V((a, -1, 0))] * n
+    deci(o, 7000); sk.OBJ.append(o); cutline(o, ((.195, 0, 0), (1, 0, 0)), ((-.195, 0, 0), (1, 0, 0)), ((0, 0, 1.80), (0, 0, 1)), ((0, 0, 2.10), (0, 0, 1))); repaint(o, "pillow", lambda c: abs(c.x) < .195 and 1.80 < c.z < 2.10); up = lambda n, a=0: [V((a, -1, 0))] * n
     for s in (-1, 1):
         strap([V(p) for p in ((s * .30, .13, 2.05), (s * .16, .085, 1.86), (s * .14, .055, 1.62), (s * .17, .035, 1.40), (s * .15, .03, 1.24))], up(5), .034, .005, "canvas"); box((s * .15, .024, 1.215), (.045, .014, .055), .004, m="steel")
         strap([V(p) for p in ((s * .375, .12, 1.16), (s * .30, .055, 1.10), (s * .235, .02, .98), (s * .215, .02, .83), (s * .20, .03, .70))], up(5, -s * .3), .040, .005, "canvas"); box((s * .198, .028, .675), (.05, .016, .06), .005, m="gun")

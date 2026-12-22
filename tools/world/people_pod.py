@@ -25,6 +25,10 @@ def body(w):
         for u in ([1.12, 1.24], [1.56, 1.88]) if a == -.90 else () if torn else ([1.12, 1.88],): plates(a, b, u, t, m)
         if a != -.12: plates(a, b, [5.12, 5.88], t, m)
     [plates(x - .045, x + .045, list(range(9)), .075, "gun", (0, 0)) for x in (-1.72, -.94, 1.68)]; plates(.90, .96, list(range(9)), .075, "gun", (0, 0)); [H.facet_box(x, u, .05, (.10, .16, .05), "steel", .01) for x in (-1.60, -.55, .55, 1.35) for u in (6.5, .5)]; plates(-.70, -.54, [7.15, 7.42], .055, "orange", (0, 0)); plates(-.70, -.54, [7.58, 7.85], .055, "orange", (0, 0))
+    # ----- 겉을 지나는 관, 손잡이, 접힌 안테나, 배기 틈
+    for u, r, m in ((7.06, .020, "steel"), (6.94, .013, "rubber"), (1.93, .022, "gun")): pipe([H.on(x, u, .115)[0] for x in np.linspace(-1.60, 1.60, 9)], r, m, 26, 8); [H.facet_box(x, u, .075, (.05, .07, .08), "dark", .008) for x in (-1.5, -.8, -.05, .75, 1.5)]
+    for x0, x1, u in ((-1.55, -1.10, 7.75), (1.05, 1.50, 7.5), (-.82, -.30, 6.30)): pipe([H.on(x0, u, .03)[0], H.on(x0 + .02, u, .13)[0], H.on(x1 - .02, u, .13)[0], H.on(x1, u, .03)[0]], .015, "steel", 18, 8)
+    pipe([H.on(-1.50, 7.30, .10)[0], H.on(-.3, 7.30, .11)[0]], .012, "steel", 6, 8, .005); H.facet_box(-1.50, 7.30, .06, (.12, .10, .10), "dark", .012); [H.facet_box(-1.30 + .075 * k, 6.5, .042, (.035, .34, .03), "hole", 0) for k in range(4)]
     # ----- 앞: 탄 방열판. 뒤: 추진기 넷과 낙하산 통
     X = (1, 0, 0); c = (0, 0, -.02); lathe([(1.98, .90), (2.02, 1.02), (2.10, 1.10), (2.18, 1.10), (2.30, .92), (2.40, .62), (2.46, .30), (2.475, .02)], "char", 48, c, X); [hollow("rubber", [(-.03, r - .010), (-.03, r + .010), (.010, r + .008), (.010, r - .008)], (x, 0, -.02), X, 48) for r, x in ((.92, 2.30), (.62, 2.40), (.30, 2.46))]; [cyl((1.80, .92 * cos(t), .90 * sin(t)), (2.12, 1.02 * cos(t), 1.0 * sin(t)), .035, 10, m="steel") for t in np.arange(8) * pi / 4 + .39]
     if not w: cyl((-1.98, 0, .16), (-2.36, 0, .16), .34, 32, .03, m="paint2"); cyl((-2.35, 0, .16), (-2.40, 0, .16), .30, 32, .012, m="orange"); [bo((-2.40, .24 * cos(t), .16 + .24 * sin(t)), (-1, 0, 0), .018) for t in np.arange(6) * pi / 3]
@@ -72,6 +76,7 @@ def pod(w):
                 e = V(o.bound_box[6]) - V(o.bound_box[0]); n = o.data.materials[0].name
                 if max(e) > .5 and n not in ("fabric", "Glass"): split(o, .20, 4)
                 for v in o.data.vertices: v.co = TL @ warp(v.co)
+                if max(e) > .5 and n not in ("fabric", "Glass"): bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.dissolve_limit(bm, angle_limit=rad(2.2), verts=bm.verts, edges=bm.edges, delimit={"MATERIAL"}); bmesh.ops.triangulate(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free()
                 o.data.update()
         P = [part(B)]; piv = {B: (0, 0, 0), "Pod_Door": (.37, -1.08, ZC), "Door_Wheel": (.30, -1.2, ZC - .26), "Pod_Chute": (0, 0, 0)}
         with grp(at):
@@ -94,7 +99,7 @@ def lost(w):
     kw = dict(scale=1, pivots=piv, parent={o.name: ("Pod_Door" if o.name == "Door_Wheel" else B) for o in P[1:]}, apart=dict(Pod_Door=(0, 0 if w else -3, 0), Door_Wheel=(0, -.5 if w else -4, 0)), points=dict(Use=(.37, -1.9, 0), Seat_L=(-.55, .34, ZC - .25), Seat_R=(-.55, -.34, ZC - .25), Fx=(1.4, .9, 1.2) if w else (-2.3, 0, ZC)))
     if not w: mo = dict(Open=dict(length=3.6, tracks=dict(Door_Wheel=dict(rot=[(0, z0), (.15, (0, -12, 0)), (.95, (0, 270, 0)), (1.1, (0, 262, 0))]), Pod_Door=dict(pos=[(0, z0), (1.1, z0), (1.6, (0, -.17, 0)), (1.75, (0, -.16, 0)), (3.15, (-1.10, -.16, 0)), (3.35, (-1.06, -.16, 0)), (3.6, (-1.07, -.16, 0))])), events=[(1.0, "thud"), (1.15, "steam"), (3.15, "thud")]))
     def shots(out):
-        t = ENV["TAG"]; stage(out, name, ground=(120, 96, 72)); q = V((-.3, 0, 1.0)); set_ = lambda s: (mk.pose(mo, "Open", s) if mo else None, bpy.context.view_layer.update()); snap(f"{out}/{t}_a.jpg", q, (.75, -1, .35), 9.5, 50, (1200, 800)); snap(f"{out}/{t}_b.jpg", q, (-.9, .8, .4), 9.5, 50, (1200, 800)); set_(3.6); snap(f"{out}/{t}_c.jpg", (.1, -.2, 1.2), (.15, -1, .12), 4.6, 40, (1200, 800)); snap(f"{out}/{t}_d.jpg", (-.2, -.1, 1.15), (.95, -.35, .25), 1.45, 20, (1200, 800))
+        t = ENV["TAG"]; stage(out, name, ground=(120, 96, 72)); L_ = bpy.data.lights.new("IN", "POINT"); L_.energy = 14; L_.shadow_soft_size = .25; l_ = bpy.data.objects.new("IN", L_); bpy.context.scene.collection.objects.link(l_); l_.location = (.55, 0, 1.75); q = V((-.3, 0, 1.0)); set_ = lambda s: (mk.pose(mo, "Open", s) if mo else None, bpy.context.view_layer.update()); snap(f"{out}/{t}_a.jpg", q, (.75, -1, .35), 9.5, 50, (1200, 800)); snap(f"{out}/{t}_b.jpg", q, (-.9, .8, .4), 9.5, 50, (1200, 800)); set_(3.6); snap(f"{out}/{t}_c.jpg", (.1, -.2, 1.2), (.15, -1, .12), 4.6, 40, (1200, 800)); snap(f"{out}/{t}_d.jpg", (-.2, -.1, 1.15), (.95, -.35, .25), 1.45, 20, (1200, 800))
         if mo: [(set_(s), snap(f"{out}/{t}_open{i}.jpg", (0, -.2, 1.2), (.5, -1, .25), 6.5, 50, (900, 600))) for i, s in enumerate((1.0, 1.7, 2.6))]; mk.pose(mo, None, 0)
     return P, kw, mo, shots
 def lost_pod(): return lost(False)

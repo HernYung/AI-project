@@ -6,8 +6,11 @@ using System.Linq;
 using RPG.Core;
 using RPG.Creatures;
 using RPG.Interaction;
+using RPG.Items;
+using RPG.Machines;
 using RPG.Player;
 using RPG.Story;
+using RPG.Weapons;
 using RPG.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -44,11 +47,15 @@ namespace RPG.EditorTools
             var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"{ShipAssembler.Dir}/Ship.prefab")); ship = go.GetComponent<ShipController>(); ship.hab.landPosition = new Vector3(34f, 0f, 0f); VehicleAssembler.Park(ship); PrefabUtility.RecordPrefabInstancePropertyModifications(ship.hab);
             var p = new GameObject("Player"); p.transform.SetPositionAndRotation(go.transform.TransformPoint(ShipAssembler.Local(0f, 18.68f, ShipAssembler.BridgeFloor + 0.08f)), Quaternion.Euler(0f, 180f, 0f)); p.AddComponent<Interactor>();
             var c = p.AddComponent<CharacterController>(); c.height = 1.8f; c.radius = 0.35f; c.center = new Vector3(0f, 0.9f, 0f); c.stepOffset = 0.35f; var pivot = new GameObject("CameraPivot") { tag = "MainCamera" }; pivot.transform.SetParent(p.transform, false); pivot.transform.localPosition = new Vector3(0f, 1.65f, 0f); var cam = pivot.AddComponent<Camera>(); cam.nearClipPlane = 0.08f; cam.farClipPlane = 2000f; cam.fieldOfView = 70f; pivot.AddComponent<AudioListener>();
-            p.AddComponent<FirstPersonController>(); p.AddComponent<PlayerHealth>();
+            p.AddComponent<FirstPersonController>(); PlayerKit.Add(p, PlayerKit.Arms.Owned); // 맨손으로 시작하는 첫 지역과 같다
             var junk = new GameObject("Breakable"); junk.AddComponent<SaveId>(); // 부서지는 물체
+            var mast = GameObject.CreatePrimitive(PrimitiveType.Cube); mast.name = "RelayTower"; mast.transform.position = new Vector3(150f, 1f, 150f);
+            Prop("base/shield_generator", "shield_generator", new Vector3(120f, 0f, 120f)); Prop("tools/tool_injector", "tool_injector", new Vector3(110f, 0.1f, 110f));
             StorySetup.Place(ship, new Vector3(150f, 0f, 150f), new Vector3(0f, 25f, -290f)); SaveSetup.Bake(scene);
             EditorSceneManager.SaveScene(scene, ScenePath); SessionState.SetBool(Key, true); EditorApplication.EnterPlaymode();
         }
+
+        private static void Prop(string folder, string name, Vector3 at) { var g = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"{WeaponAssembler.Gear}/{folder}/machines/{name}.prefab")); g.transform.position = at; }
 
         private static void Listen(string text, string trace, LogType type) { if (type == LogType.Exception || type == LogType.Error || type == LogType.Assert) { errors++; firstError ??= $"{text} {trace}"; } }
 
@@ -69,22 +76,28 @@ namespace RPG.EditorTools
         private static void Move(Vector3 at) { var c = player.GetComponent<CharacterController>(); c.enabled = false; player.transform.position = at; c.enabled = true; Physics.SyncTransforms(); }
         private static void Look(Vector3 at) => eye.rotation = Quaternion.LookRotation(at - eye.position);
 
+        [Serializable] private struct ToolState { public int left; public Vector3 at; public Quaternion turn; } // HeldTool이 저장하는 모양
+
+        /// <summary>재질이 비었거나 셰이더가 깨져 분홍색으로 보이는 것들의 이름(앞의 여섯).</summary>
+        internal static string Pink() => string.Join(", ", UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None).Where(r => (r is MeshRenderer || r is SkinnedMeshRenderer) && r.enabled && (r.sharedMaterials.Length == 0 || r.sharedMaterials.Any(m => m == null || m.shader == null || !m.shader.isSupported || m.shader.name.Contains("InternalError")))).Select(r => $"{r.name}({string.Join("/", r.sharedMaterials.Select(m => m == null ? "없음" : m.name))})").Distinct().Take(6));
+
         private static IEnumerator Script()
         {
             string dir = Path.Combine(Path.GetTempPath(), "RPG_StoryCheck"); if (Directory.Exists(dir)) Directory.Delete(dir, true); SaveDisk.Folder = dir;
             Save.OpenScene = path => EditorSceneManager.LoadSceneInPlayMode(path, new LoadSceneParameters(LoadSceneMode.Single)); Dialogue.Said += s => said.Add(s.text); int written = 0; Save.Written += (slot, ok) => { if (ok) written++; };
-            yield return null; yield return null; Find(); Vector3 home = eye.localPosition; float fog = 0.001f;
+            yield return null; yield return null; Find(); Vector3 home = new Vector3(0f, 1.65f, 0f); /* 장면을 지을 때 둔 눈 자리. 이때는 이미 좌석에서 흔들리고 있다 */ float fog = 0.001f;
 
             // ---------- 오프닝 ----------
             Report("불시착으로 시작한다", opening.Now == Opening.Stage.Crash, opening.Now.ToString());
             Report("연출 동안 저장이 막힌다", Save.WhyNot != null && !Save.Write("slot1")); Report("연출 동안 조작이 멎는다", PlayerFeel.Move == 0f && PlayerFeel.Look == 0f && !player.GetComponent<Interactor>().enabled);
             foreach (var _ in Wait(4.4f)) yield return null; Shot("1_crash_air"); Vector3 a = eye.localPosition; yield return null; yield return null;
+            var arms = player.GetComponent<WeaponArsenal>(); Report("연출 동안 손이 보이지 않는다", !arms.enabled && !arms.View.Mount.gameObject.activeSelf && !arms.View.Arms.gameObject.activeSelf);
             Report("눈이 좌석에서 흔들린다", (eye.position - opening.seat.position).magnitude < 0.6f && eye.localPosition != a); Report("창밖이 가려진다", RenderSettings.fogDensity > 0.05f);
             foreach (var _ in Wait(5.2f)) yield return null; Shot("2_crash_ground");
             foreach (var _ in Wait(() => opening.Now == Opening.Stage.Wake, 12f)) yield return null; Report("암전 뒤 깨어난다", opening.Now == Opening.Stage.Wake); Report("창밖이 돌아온다", Mathf.Approximately(RenderSettings.fogDensity, fog));
             foreach (var _ in Wait(4.8f)) yield return null; Shot("3_wake"); Report("바닥에서 일어난다", eye.localPosition.y < 1.2f, $"눈높이 {eye.localPosition.y:F2}m");
             foreach (var _ in Wait(() => opening.Now == Opening.Stage.Steady, 8f)) yield return null; foreach (var _ in Wait(3f)) yield return null; Report("조작이 천천히 돌아온다", PlayerFeel.Move > 0f && PlayerFeel.Move < 1f && PlayerFeel.Look > 0f, $"걸음 {PlayerFeel.Move:F2} 시선 {PlayerFeel.Look:F2}");
-            foreach (var _ in Wait(() => opening.Now == Opening.Stage.Done, 10f)) yield return null; Report("몸이 다 돌아온다", PlayerFeel.Move == 1f && PlayerFeel.Look == 1f && (eye.localPosition - home).magnitude < 0.001f && Save.WhyNot == null); Shot("4_bridge");
+            foreach (var _ in Wait(() => opening.Now == Opening.Stage.Done, 10f)) yield return null; Report("몸이 다 돌아온다", PlayerFeel.Move == 1f && PlayerFeel.Look == 1f && (eye.localPosition - home).magnitude < 0.001f && Save.WhyNot == null, $"{opening.Now}, 걸음 {PlayerFeel.Move:F2} 시선 {PlayerFeel.Look:F2}, 눈 {eye.localPosition:F3}, 저장 {Save.WhyNot ?? "된다"}"); Shot("4_bridge"); bool down = true; for (int i = 0; i < 4; i++) { if (arms.View.Arms.gameObject.activeSelf) down &= eye.InverseTransformPoint(arms.View.Arms.left.hand.position).y < -0.3f && eye.InverseTransformPoint(arms.View.Arms.right.hand.position).y < -0.3f; yield return null; } Report("돌아온 손이 눈앞에 뜨지 않는다", down); string pink = Pink(); Report("깨진 재질이 없다", pink.Length == 0, pink); Report("맨손으로 깨어난다", arms.enabled && arms.Index < 0 && arms.View.Arms.gameObject.activeSelf);
             Time.timeScale = 3f; foreach (var _ in Wait(() => StoryEvents.Has("said.opening.wake"), 25f)) yield return null;
             Report("함선 AI가 정사 대사를 그대로 말한다", said.Contains("선체 손상 경보. 주 추진기 출력 없음. 궤도 복귀 불가.") && said.Contains("장거리 통신 어레이 손상. 개척단 신호 미확인.") && said.Contains("생명 유지 장치 정상. 탑승자 의식 회복 확인."));
             Report("첫 목표는 계기판", At("panels"), Objectives.I.Current?.step.text);
@@ -110,14 +123,23 @@ namespace RPG.EditorTools
             string known = null, line = "들립니까. 여기는 개척단 통신실."; string weak = Garble.Break(line, 0.35f, 7, ref known, out float heard), clear = null; string full = Garble.Break(line, 1f, 7, ref clear, out float all); Report("약한 신호는 깨지고 좋은 신호는 온전하다", weak != line && heard < 0.8f && full == line && all == 1f, weak);
             Message m = Comms.Next(); int tries = 0; while (!StoryEvents.Has("comms." + m.id) && tries < 12) { Comms.I.Receive(m, 0.45f); tries++; } Report("여러 번 들으면 조각이 맞춰진다", StoryEvents.Has("comms." + m.id) && tries > 1, $"{tries}번: {Comms.I.Log().First().text.Replace('\n', '/')}");
 
+            var link = GameObject.Find("RelayTower").GetComponent<StoryPoint>(); float before = Comms.I.Quality; bool ready = link.CanInteract; link.Interact(null); link.Interact(null); Report("중계탑을 살리면 교신이 나아진다", ready && StoryEvents.Count("relay.restored") == 1 && Comms.I.Quality > before && !link.CanInteract, link.Prompt);
+
             // ---------- 저장과 불러오기 ----------
             Time.timeScale = 1f; foreach (var _ in Wait(() => !Dialogue.I.Busy, 120f)) { Dialogue.Skip(); yield return null; }
             var log = Object.FindObjectsByType<LogPickup>(FindObjectsSortMode.None).First(l => l.logId == "log.mess"); log.Interact(null); Object.Destroy(GameObject.Find("Breakable")); ship.ToggleDoor(); ship.hab.ToggleDoor(); var door = Doors()[3]; door.Set(ShipDoor.Mode.Locked);
             var car = Cars().FirstOrDefault(); if (car != null) car.transform.position = new Vector3(-60f, 1.5f, 20f); var lift = ship.GetComponentInChildren<ShipLift>(); lift.Call(true); Move(new Vector3(20f, 0.05f, -40f)); player.transform.rotation = Quaternion.Euler(0f, 77f, 0f);
             foreach (var _ in Wait(9f)) yield return null; Vector3 at = player.transform.position; float ramp = ship.DoorPhase, liftY = lift.transform.localPosition.y; int ore = StoryEvents.Count("ore.mined"); string doorId = door.GetComponent<SaveId>().id;
+            Machine box = Object.FindFirstObjectByType<Machine>(); HeldTool tool = Object.FindObjectsByType<HeldTool>(FindObjectsSortMode.None).First(); Inventory bag = Inventory.I; ItemData ration = ItemBook.Find("ration"), water = ItemBook.Find("water");
+            box.TakeDamage(new DamageInfo { amount = 40f, point = box.transform.position, direction = Vector3.down }); box.Power(true); box.Work(true); float health = box.Health; Machine.State state = box.Now; bool folded = box.Folded; tool.Restore(JsonUtility.ToJson(new ToolState { left = 2, at = new Vector3(100f, 0.1f, 100f), turn = Quaternion.identity }));
+            bag.Store.Add(ration, 3); bag.Store.Add(water, 1); Pickup.Spawn(water, 2, new Vector3(30f, 0.3f, -40f), Vector3.zero); foreach (var _ in Wait(1f)) yield return null; Vector3 lay = Pickup.Loose[0].transform.position; CreatureCodex.Load(new[] { "wild_apex:Seen" });
             Report("칸에 저장한다", Save.Write("slot1")); foreach (var _ in Wait(() => File.Exists(SaveDisk.PathOf("slot1")), 5f)) yield return null; var file = new FileInfo(SaveDisk.PathOf("slot1")); Report("파일이 생긴다", file.Exists, file.Exists ? $"{file.Length / 1024}KB" : "");
             ship.ToggleDoor(); door.Set(ShipDoor.Mode.Auto); Move(Vector3.one * 5f); StoryEvents.Raise("ore.mined", 50); Report("불러온다", Save.Load("slot1")); yield return null; foreach (var _ in Wait(() => !Save.Restoring, 20f)) yield return null; foreach (var _ in Wait(0.3f)) yield return null; Find(); player.enabled = false;
             Report("플레이어 자리와 시선", (player.transform.position - at).magnitude < 0.3f && Mathf.Abs(Mathf.DeltaAngle(player.transform.eulerAngles.y, 77f)) < 1f, $"{player.transform.position} / {at}");
+            box = Object.FindFirstObjectByType<Machine>(); Report("기계의 상태와 체력", box.Now == state && box.Folded == folded && Mathf.Abs(box.Health - health) < 0.1f, $"{state} → {box.Now}, 체력 {health:F0} → {box.Health:F0}");
+            tool = Object.FindObjectsByType<HeldTool>(FindObjectsSortMode.None).First(); Report("도구의 남은 횟수와 자리", tool.Left == 2 && (tool.transform.position - new Vector3(100f, 0.1f, 100f)).magnitude < 0.1f, $"{tool.Left}번, {tool.transform.position}");
+            Report("소지품", Inventory.I.Store.Count(ration) == 3 && Inventory.I.Store.Count(water) == 1); Report("떨어진 물건", Pickup.Loose.Count == 1 && Pickup.Loose[0].Stack.item == water && Pickup.Loose[0].Stack.count == 2 && (Pickup.Loose[0].transform.position - lay).magnitude < 0.2f, $"{Pickup.Loose.Count}개"); Report("생물 도감", CreatureCodex.Save().Contains("wild_apex:Seen"));
+            Inventory food = Inventory.I; bool wasted = food.Use(food.Store.Find(ration)); PlayerHealth.I.TakeDamage(new DamageInfo { amount = 30f, point = PlayerHealth.I.Center, direction = Vector3.forward }); float hungry = PlayerHealth.I.Health; bool ate = food.Use(food.Store.Find(ration)); Report("먹으면 낫고 하나 줄어든다. 멀쩡하면 먹지 않는다", !wasted && ate && PlayerHealth.I.Health > hungry && food.Store.Count(ration) == 2, $"{hungry:F0} → {PlayerHealth.I.Health:F0}");
             Report("램프, 모듈, 승강기", Mathf.Approximately(ship.DoorPhase, ramp) && ship.WantOpen && ship.hab.State == HabModule.Stage.Landed && ship.hab.DoorPhase > 0.9f && Mathf.Abs(ship.GetComponentInChildren<ShipLift>().transform.localPosition.y - liftY) < 0.01f, $"램프 {ship.DoorPhase:F2} 모듈 {ship.hab.State} 문 {ship.hab.DoorPhase:F2}");
             Report("잠근 문", Doors().First(d => d.GetComponent<SaveId>().id == doorId).State == ShipDoor.Mode.Locked && Doors().Count(d => d.State == ShipDoor.Mode.Locked) == 1, doorId);
             if (car != null || Cars().Length > 0) Report("옮긴 차", Cars().Any(v => (v.transform.position - new Vector3(-60f, 1.5f, 20f)).magnitude < 2.5f)); else Debug.Log("[StoryCheck] 건너뜀: 차가 없다");
@@ -149,7 +171,7 @@ namespace RPG.EditorTools
         {
             Report("도는 동안 오류 기록 없음", errors == 0, errors == 0 ? "" : $"{errors}건, 처음: {firstError}"); Debug.Log($"[StoryCheck] 끝: {(failed ? "실패한 항목이 있다" : "모두 통과")}");
             EditorApplication.update -= Tick; Application.logMessageReceived -= Listen; SessionState.SetBool(Key, false); Time.timeScale = 1f; AssetDatabase.DeleteAsset(ScenePath);
-            if (Application.isBatchMode) EditorApplication.Exit(failed ? 3 : 0); else EditorApplication.ExitPlaymode();
+            if (Application.isBatchMode) RunMany.Exit(failed ? 3 : 0); else EditorApplication.ExitPlaymode();
         }
     }
 }

@@ -4,6 +4,7 @@ using RPG.Machines;
 using RPG.Player;
 using RPG.UI;
 using RPG.Weapons;
+using RPG.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -16,7 +17,7 @@ namespace RPG.World
     /// 바퀴마다 바닥을 재어 용수철로 받치고, 바퀴 자리의 속도를 바라는 속도에 맞추는 마찰력을 준다. 바퀴가 모두 따로 돌아 좁은 격납고에서도 옆으로 빠져나온다.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
-    public class VehicleController : MonoBehaviour, IInteractable
+    public class VehicleController : MonoBehaviour, IInteractable, ISaved
     {
         [Serializable] public class Wheel { public Transform hub, spin; public Vector3 rest; [NonSerialized] public float steer, angle, lift; [NonSerialized] public bool grounded; }
         [Serializable] public class Arm { public Transform shoulder, elbow; }
@@ -40,16 +41,16 @@ namespace RPG.World
         private Vector3 camHome, homeAt;
         private Quaternion camTurn, homeTurn;
         private InputAction move, mouse, stick, exit, crab, brake, lamp, remote, reach;
-        private float yaw, pitch, still, armPhase, boardedAt, spinRate, noticeUntil;
+        private float yaw, pitch, still, armPhase, boardedAt, spinRate;
         private Vector2 speed;
         private bool armsOut;
-        private string notice, hint;
-        private int hintSpeed = -1, styledFor;
-        private GUIStyle style;
         private readonly RaycastHit[] hits = new RaycastHit[16];
 
         /// <summary>시험과 영상용: 값이 있으면 키 대신 쓴다. x 돌기, y 앞뒤, z 옆걸음.</summary>
         public Vector3? Command { get; set; }
+        /// <summary>운전자가 바라는 것: x 돌기, y 앞뒤, z 옆걸음(-1~1). 조종석이 읽는다.</summary>
+        public Vector3 Wish { get; private set; }
+        public bool Braking { get; private set; }
         public bool Driven => driver != null;
         public bool Parked => body.isKinematic;
         public int GroundedWheels { get; private set; }
@@ -59,17 +60,25 @@ namespace RPG.World
 
         private void Awake()
         {
-            body = GetComponent<Rigidbody>(); body.isKinematic = true; body.interpolation = RigidbodyInterpolation.Interpolate; SetLamps(false); homeAt = transform.position; homeTurn = transform.rotation; useGUILayout = false;
-            move = new InputAction("Move", InputActionType.Value);
-            move.AddCompositeBinding("2DVector").With("Up", "<Keyboard>/w").With("Down", "<Keyboard>/s").With("Left", "<Keyboard>/a").With("Right", "<Keyboard>/d"); move.AddBinding("<Gamepad>/leftStick");
+            body = GetComponent<Rigidbody>(); body.isKinematic = true; body.interpolation = RigidbodyInterpolation.Interpolate; SetLamps(false); homeAt = transform.position; homeTurn = transform.rotation;
+            move = GameInput.MakeMove();
             mouse = new InputAction("Look", InputActionType.Value, "<Mouse>/delta"); stick = new InputAction("LookStick", InputActionType.Value, "<Gamepad>/rightStick");
-            InputAction Key(string name, string key, string pad) { var a = new InputAction(name, InputActionType.Button, $"<Keyboard>/{key}"); a.AddBinding($"<Gamepad>/{pad}"); return a; }
-            exit = Key("Exit", "e", "buttonWest"); crab = Key("Crab", "leftShift", "leftShoulder"); brake = Key("Brake", "space", "buttonSouth");
-            lamp = Key("Lamp", "l", "dpad/up"); remote = Key("Ramp", "f", "buttonNorth"); reach = Key("Arms", "r", "buttonEast");
+            exit = GameInput.Make("Interact"); crab = GameInput.Make("Crab"); brake = GameInput.Make("Brake"); lamp = GameInput.Make("Lamp"); remote = GameInput.Make("Ramp"); reach = GameInput.Make("Arms");
         }
 
         private InputAction[] Keys => new[] { move, mouse, stick, exit, crab, brake, lamp, remote, reach };
         private void OnDestroy() { foreach (var k in Keys) k?.Dispose(); }
+
+        // ---------- 저장 ----------
+        [Serializable] private struct Saved { public Vector3 at; public Quaternion turn; public bool untied, lamps, arms, parked, driven; }
+        public string Capture() => JsonUtility.ToJson(new Saved { at = transform.position, turn = transform.rotation, untied = tie != null && !tie.activeSelf, lamps = lamps.Length > 0 && lamps[0].enabled, arms = armsOut, parked = body.isKinematic, driven = Driven });
+        public void Restore(string state)
+        {
+            var s = JsonUtility.FromJson<Saved>(state); transform.SetPositionAndRotation(s.at, s.turn); body.position = s.at; body.rotation = s.turn;
+            if (tie != null) tie.SetActive(!s.untied); SetLamps(s.lamps); armsOut = s.arms; armPhase = s.arms ? 1f : 0f;
+            if (s.driven && Camera.main != null) { var who = Camera.main.GetComponentInParent<FirstPersonController>(); if (who != null) Board(who, who.GetComponent<Interactor>()); }
+            else if (!s.parked) Wake(); // 움직이던 차는 땅에 다시 자리 잡는다
+        }
 
         // ---------- 타고 내리기 ----------
         public void Interact(Interactor who) => Board(who.GetComponent<FirstPersonController>(), who);
@@ -97,9 +106,7 @@ namespace RPG.World
 
         private void ShowArms(bool on)
         {
-            if (driverArms == null) return;
-            driverArms.enabled = on; driverArms.View.Mount.gameObject.SetActive(on); if (driverArms.View.Arms != null) driverArms.View.Arms.gameObject.SetActive(on);
-            if (driverArms.TryGetComponent(out WeaponHud hud)) hud.enabled = on;
+            if (driverArms != null) driverArms.Show(on);
         }
 
         /// <summary>옆, 뒤, 앞 차례로 설 자리를 찾아 내린다. 설 자리가 없으면 내리지 않는다. force면 지붕 위로라도 내린다(운전하다 쓰러졌을 때).</summary>
@@ -131,7 +138,7 @@ namespace RPG.World
         private void Wake() { still = 0f; foreach (var c in parkedColliders) c.enabled = false; body.isKinematic = false; body.WakeUp(); }
         private void Park() { body.linearVelocity = body.angularVelocity = Vector3.zero; body.isKinematic = true; foreach (var c in parkedColliders) c.enabled = true; speed = Vector2.zero; spinRate = 0f; }
         private void SetLamps(bool on) { foreach (var l in lamps) l.enabled = on; }
-        private void Say(string text) { notice = text; noticeUntil = Time.time + 2f; }
+        private static void Say(string text) => Hud.Notice(text, true, 2.5f);
         private static void Lock(bool on) { if (UiFocus.Busy) return; Cursor.lockState = on ? CursorLockMode.Locked : CursorLockMode.None; Cursor.visible = !on; }
 
         private void Update()
@@ -147,11 +154,10 @@ namespace RPG.World
             if (!Driven) return;
             if (PlayerState.Down) { Leave(true); return; }
             if (!PlayerState.CanDrive) return;
-            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) Lock(false);
-            else if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) Lock(true);
+            if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) Lock(true);
             if (Cursor.lockState == CursorLockMode.Locked)
             {
-                Vector2 look = mouse.ReadValue<Vector2>() * 0.1f + stick.ReadValue<Vector2>() * (150f * Time.deltaTime);
+                Vector2 look = mouse.ReadValue<Vector2>() * (0.1f * GameSettings.Now.mouse) + stick.ReadValue<Vector2>() * (150f * GameSettings.Now.stick * Time.deltaTime); if (GameSettings.Now.invertY) look.y = -look.y;
                 yaw = Mathf.Clamp(yaw + look.x, -150f, 150f); pitch = Mathf.Clamp(pitch - look.y, -60f, 60f); cam.localRotation = Quaternion.Euler(pitch, yaw, 0f);
             }
             if (lamp.WasPressedThisFrame()) SetLamps(lamps.Length > 0 && !lamps[0].enabled);
@@ -184,7 +190,7 @@ namespace RPG.World
                 else if (!PlayerState.CanDrive) stop = true; // 창을 열면 멈춰 선다
                 else { Vector2 m = Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f); bool side = crab.IsPressed(); want = new Vector3(side ? 0f : m.x, m.y, side ? m.x : 0f); stop = brake.IsPressed(); }
             }
-            if (stop) want = Vector3.zero;
+            if (stop) want = Vector3.zero; Wish = want; Braking = stop;
             float go = want.y * (want.y < 0f ? 0.5f : 1f) * topSpeed, rate = acceleration * (stop || Mathf.Abs(go) < Mathf.Abs(speed.y) ? 2.5f : 1f);
             speed.y = Mathf.MoveTowards(speed.y, go, rate * dt); speed.x = Mathf.MoveTowards(speed.x, want.z * topSpeed * 0.3f, rate * dt);
             float turn = want.x * Mathf.Min(turnRate, 6f / Mathf.Max(0.1f, Mathf.Abs(speed.y)));
@@ -225,13 +231,5 @@ namespace RPG.World
             w.steer = Mathf.MoveTowards(w.steer, a, 220f * dt); w.angle = Mathf.Repeat(w.angle + sign * flow.magnitude / radius * Mathf.Rad2Deg * dt, 360f);
         }
 
-        private void OnGUI()
-        {
-            if (!Driven || Event.current.type != EventType.Repaint) return;
-            float s = Screen.height / 1080f; if (styledFor != Screen.height) { styledFor = Screen.height; style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(20 * s), alignment = TextAnchor.LowerCenter }; style.normal.textColor = new Color(1f, 1f, 1f, 0.85f); }
-            int kmh = Mathf.RoundToInt(Mathf.Abs(Speed) * 3.6f); if (kmh != hintSpeed) { hintSpeed = kmh; hint = $"{displayName}   {kmh} km/h\nW/S 앞뒤 · A/D 돌기 · Shift+A/D 옆걸음 · L 전조등 · F 램프{(arms.Length > 0 ? " · R 작업 팔" : "")} · E 내리기"; }
-            GUI.Label(new Rect(0, Screen.height - 90 * s, Screen.width, 75 * s), hint, style);
-            if (Time.time < noticeUntil) GUI.Label(new Rect(0, Screen.height * 0.6f, Screen.width, 40 * s), notice, style);
-        }
     }
 }

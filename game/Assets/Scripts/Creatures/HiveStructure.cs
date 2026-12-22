@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RPG.Effects;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
@@ -23,6 +24,7 @@ namespace RPG.Creatures
         private Creature body;
         private int alive;
         private float nextAt, openAt;
+        private NestMembrane film;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ClearStatics() => spires.Clear();
@@ -33,9 +35,11 @@ namespace RPG.Creatures
         public int Alive => alive;
 
         private void Awake() { body = GetComponent<Creature>(); body.Died += Fallen; nextAt = Time.time + every * 0.5f; }
+        private void Start() { if (work != Work.None) film = NestMembrane.Make(null, transform.position, body.data.radius * (work == Work.Nest ? 4f : 2.4f), work == Work.Egg ? 0.3f : 0.8f); } // 둘레 땅을 덮는 점막
         private void OnEnable() { if (work == Work.Spire) spires.Add(this); }
         private void OnDisable() => spires.Remove(this);
-        private void Fallen(Creature c) { spires.Remove(this); enabled = false; }
+        private void OnDestroy() { if (film != null) film.Wither(4f); }
+        private void Fallen(Creature c) { if (film != null) film.Wither(); spires.Remove(this); enabled = false; }
 
         private void Update()
         {
@@ -43,7 +47,7 @@ namespace RPG.Creatures
             if (work == Work.Egg)
             {
                 if (openAt <= 0f) { if (gap < reach) { openAt = Time.time + 0.7f * body.body.Play(CreatureClip.Emerge, 0.1f, true); nextAt = openAt; } return; }
-                for (int i = 0; i < most; i++) Hatch(); enabled = false; body.Explode(); return; // 빈 껍질은 곧 시들어 가라앉는다
+                for (int i = 0; i < most; i++) Hatch(); Fx.Spores(body.body.Chest, 1.5f); enabled = false; body.Explode(); return; // 빈 껍질은 곧 시들어 가라앉는다
             }
             nextAt = Time.time + every * Random.Range(0.8f, 1.2f); if (gap < reach && alive < most) Hatch();
         }

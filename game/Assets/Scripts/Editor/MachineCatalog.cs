@@ -27,7 +27,7 @@ namespace RPG.EditorTools
         /// <summary>환경 변수 RPG_GEAR로 다른 폴더를 주면(시험용, 텍스처 없이도 만든다) 장면도 그 옆에 둔다.</summary>
         private static readonly string Try = Environment.GetEnvironmentVariable("RPG_GEAR") ?? "", Root = Try != "" ? Try : WeaponAssembler.Gear;
         public static readonly string ScenePath = Try != "" ? Try + "/MachineCatalog.unity" : "Assets/Scenes/MachineCatalog.unity";
-        private static readonly string[] Skip = { "arms", "hands", "data", "fx" }, Old = { "base", "supply", "field" };
+        private static readonly string[] Skip = { "arms", "hands", "data", "fx", "fp" }, Old = { "base", "supply", "field" };
         /// <summary>입거나 끼우는 것: 움직임만 붙이고 쓰임은 붙이지 않는다.</summary>
         private static readonly string[] Worn = { "wear", "mods", "parts" };
         private static readonly string[] Clips = { "Idle", "Work", "Start", "Stop", "Open", "Deploy", "Use", "Fire", "Reload", "Break", "Walk", "Fly", "Turn" };
@@ -36,13 +36,21 @@ namespace RPG.EditorTools
 
         // ---------- 만들기 ----------
         [MenuItem("RPG/기계 프리팹 만들기")]
-        public static List<GameObject> Build()
+        public static void Build()
         {
-            AssetDatabase.Refresh(); var all = new List<GameObject>(); var failed = new List<string>(); string[] only = Only.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+            AssetDatabase.Refresh(); int made = 0, same = 0, sets = 0; var failed = new List<string>(); string[] only = Only.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries); Directory.CreateDirectory(Notes);
             foreach (string dir in Folders().Where(d => only.Length == 0 || only.Any(d.Contains)))
-                try { all.AddRange(BuildSet(dir)); } catch (Exception e) { failed.Add(dir); Debug.LogError($"[Machine] {dir} 실패: {e.Message}\n{e.StackTrace}"); }
-            AssetDatabase.SaveAssets(); Debug.Log($"[Machine] 프리팹 {all.Count}개, 실패 {failed.Count}: {string.Join(", ", failed)}"); return all;
+            {
+                string stamp = Stamp(dir), note = $"{Notes}/{dir.Replace('/', '_').Replace(':', '_')}.txt"; if (File.Exists(note)) { string[] was = File.ReadAllLines(note); if (was[0] == stamp && was.Skip(1).All(File.Exists)) { same++; continue; } }
+                try { var paths = BuildSet(dir).Select(AssetDatabase.GetAssetPath).ToList(); made += paths.Count; File.WriteAllLines(note, paths.Prepend(stamp)); } catch (Exception e) { failed.Add(dir); Debug.LogError($"[Machine] {dir} 실패: {e.Message}\n{e.StackTrace}"); }
+                if (++sets % 4 == 0) { AssetDatabase.SaveAssets(); EditorUtility.UnloadUnusedAssetsImmediate(); } // 다 쥐고 있으면 텍스처가 8GB를 넘는다
+            }
+            AssetDatabase.SaveAssets(); EditorUtility.UnloadUnusedAssetsImmediate(); Debug.Log($"[Machine] 프리팹 {made}개, 바뀌지 않아 건너뜀 {same}세트, 실패 {failed.Count}: {string.Join(", ", failed)}");
         }
+
+        /// <summary>모델 폴더와 만드는 코드가 그대로인지 견주는 표시. 모두 다시 만들려면 Library/MachineCatalog를 지운다.</summary>
+        private const string Notes = "Library/MachineCatalog";
+        private static string Stamp(string dir) => string.Join("|", Directory.GetFiles(dir).Where(f => !f.EndsWith(".meta") && !f.EndsWith(".mat")).Concat(new[] { "MachineCatalog", "WeaponAssembler" }.Select(c => $"Assets/Scripts/Editor/{c}.cs")).OrderBy(f => f, StringComparer.Ordinal).Select(f => $"{Path.GetFileName(f)}:{new FileInfo(f).Length}:{File.GetLastWriteTimeUtc(f).Ticks}"));
 
         private static IEnumerable<string> Folders()
         {
@@ -55,7 +63,8 @@ namespace RPG.EditorTools
         }
 
         /// <summary>만들어 둔 프리팹 전부.</summary>
-        public static List<GameObject> All() => Directory.GetDirectories(Root, "machines", SearchOption.AllDirectories).SelectMany(d => Directory.GetFiles(d, "*.prefab")).Select(p => AssetDatabase.LoadAssetAtPath<GameObject>(p.Replace('\\', '/'))).Where(p => p != null).ToList();
+        internal static IEnumerable<string> Paths() => Directory.GetDirectories(Root, "machines", SearchOption.AllDirectories).Where(d => !Skip.Any(s => d.Replace('\\', '/').StartsWith($"{Root}/{s}/"))).SelectMany(d => Directory.GetFiles(d, "*.prefab")).Select(p => p.Replace('\\', '/'));
+        public static List<GameObject> All() => Paths().Select(AssetDatabase.LoadAssetAtPath<GameObject>).Where(p => p != null).ToList();
         internal static string GroupOf(GameObject p) => AssetDatabase.GetAssetPath(p).Split('/')[4];
 
         internal static List<GameObject> BuildSet(string dir, bool paint = true)
@@ -63,7 +72,7 @@ namespace RPG.EditorTools
             string id = Path.GetFileName(dir), outDir = $"{dir}/machines"; Directory.CreateDirectory(outDir); GameObject inst = WeaponAssembler.Spawn($"{dir}/{id}.fbx"); var made = new List<GameObject>();
             try
             {
-                if (paint && File.Exists($"{dir}/{id}_mask.png")) WeaponAssembler.Paint(inst, dir, id); string json = $"{dir}/{id}.motion.json"; var motion = File.Exists(json) ? (Dictionary<string, object>)Json.Read(File.ReadAllText(json)) : null;
+                if (paint && File.Exists($"{dir}/{id}_mask.png")) WeaponAssembler.Paint(inst, dir, id); string json = $"{dir}/{id}.motion.json"; var motion = File.Exists(json) ? (Dictionary<string, object>)Json.Read(File.ReadAllText(json)) : null; if (motion != null && !motion.ContainsKey("clips")) motion["clips"] = new Dictionary<string, object>(); // 물건 이름만 적힌 세트
                 if (motion != null) { var names = new HashSet<string>(inst.GetComponentsInChildren<Transform>(true).Select(t => t.name)); foreach (var c in (Dictionary<string, object>)motion["clips"]) foreach (string part in ((Dictionary<string, object>)((Dictionary<string, object>)c.Value)["tracks"]).Keys) if (!names.Contains(part)) Debug.LogError($"[Machine] {id}/{c.Key}: 부품 {part}이 FBX에 없다"); }
                 foreach (var (name, tops) in Items(inst.transform, id, motion))
                 {
@@ -92,7 +101,7 @@ namespace RPG.EditorTools
             if ((motion == null || !motion.ContainsKey("items")) && !SetNames.Any(id.StartsWith) && Together(solid)) return new List<(string, List<Transform>)> { (id, tops) };
             var list = new List<(string name, List<Transform> tops)>();
             if (motion != null && motion.TryGetValue("items", out object told)) // 세트가 물건을 적어 두었으면 그대로
-                foreach (var item in (Dictionary<string, object>)told) { var names = ((List<object>)((Dictionary<string, object>)item.Value)["parts"]).Cast<string>().ToList(); var mine = solid.Where(t => names.Contains(t.name)).OrderBy(t => t.name == item.Key ? 0 : 1).ToList(); if (mine.Count > 0) { list.Add((item.Key, mine)); solid = solid.Except(mine).ToList(); } }
+                foreach (var item in (Dictionary<string, object>)told) { var names = item.Value is Dictionary<string, object> say && say.TryGetValue("parts", out object parts) ? ((List<object>)parts).Cast<string>().ToList() : new List<string> { item.Key }; var mine = solid.Where(t => names.Contains(t.name)).OrderBy(t => t.name == item.Key ? 0 : 1).ToList(); if (mine.Count > 0) { list.Add((item.Key, mine)); solid = solid.Except(mine).ToList(); } }
             var taken = list.SelectMany(i => i.tops).ToList();
             foreach (Transform t in solid.OrderBy(t => t.name.Length)) { int at = list.FindIndex(i => t.name.StartsWith(i.name)); if (at >= 0) list[at].tops.Add(t); else list.Add((t.name, new List<Transform> { t })); }
             foreach (Transform p in tops.Except(solid).Except(taken)) { int at = list.FindIndex(i => p.name.Contains(i.name)); if (at < 0) at = list.IndexOf(list.OrderBy(i => (i.tops[0].position - p.position).sqrMagnitude).First()); list[at].tops.Add(p); } // 기준점은 이름이나 가까운 것으로
@@ -105,7 +114,7 @@ namespace RPG.EditorTools
             var model = new GameObject("Model").transform; model.SetParent(root.transform, false); model.localRotation = Quaternion.Euler(0, 90, 0);
             foreach (Transform t in tops) { Vector3 p = t.localPosition - origin, s = t.localScale; Quaternion r = t.localRotation; t.SetParent(model, false); t.localPosition = p; t.localRotation = r; t.localScale = s; } // 부모는 원점에 있는 배율 1의 빈 뿌리였다
             var by = new Dictionary<string, Transform>(); foreach (Transform t in model.GetComponentsInChildren<Transform>(true)) if (t != model) by[t.name] = t;
-            Bounds b = WeaponAssembler.BoundsOf(root.transform, null); if (b.size.magnitude < .02f || b.size.magnitude > 80f) throw new InvalidOperationException($"{name}: 크기가 {b.size}m다");
+            Bounds b = WeaponAssembler.BoundsOf(root.transform, null); if (b.size.magnitude < .02f || b.size.magnitude > (group == "landmarks" ? 500f : 80f)) throw new InvalidOperationException($"{name}: 크기가 {b.size}m다");
 
             MotionData data = Bake(name, model, by, json, $"{outDir}/{name}_motion.asset"); PartMotion motion = null; bool Has(string c) => data != null && data.Find(c) >= 0;
             if (data != null)
@@ -121,6 +130,7 @@ namespace RPG.EditorTools
                 var m = root.AddComponent<Machine>(); m.title = title; m.motion = motion; m.startsOn = turret || data.clips.All(c => c.name == "Idle"); m.runs = low.StartsWith("bld_"); m.maxHealth = turret || Has("Break") ? 250f + b.size.magnitude * 100f : 0f; Glows(root, out m.glows, out m.glowSlots);
             }
             if (turret) MakeTurret(root, name, low, by, motion, outDir, b);
+            bool dome = low.Contains("shield_generator"), holo = by.ContainsKey("Holo"); if ((dome || holo) && root.TryGetComponent(out Machine host)) { var fx = root.AddComponent<MachineFx>(); fx.machine = host; if (dome) { fx.shield = b.size.magnitude * 1.2f; fx.center = Vector3.up * b.extents.y; } if (holo) fx.hologram = by["Holo"].gameObject; }
             Debug.Log($"[Machine] {group}/{name}: 크기 {b.size:F2}m, 부품 {(data == null ? 0 : data.parts.Length)}, 동작 {(data == null ? "없음" : string.Join("·", data.clips.Select(c => c.name)))}, 쓰임 {string.Join("·", root.GetComponents<MonoBehaviour>().Where(c => !(c is PartMotion)).Select(c => c.GetType().Name))}");
         }
 
@@ -135,9 +145,9 @@ namespace RPG.EditorTools
 
         // ---------- 동작 굽기 ----------
         /// <summary>json의 동작 가운데 이 물건의 부품만 골라 굽는다. Yaw·Pitch는 동작이 없어도 넣는다(코드가 돌린다). 넣을 것이 없으면 null.</summary>
-        private static MotionData Bake(string name, Transform model, Dictionary<string, Transform> by, Dictionary<string, object> json, string path)
+        internal static MotionData Bake(string name, Transform model, Dictionary<string, Transform> by, Dictionary<string, object> json, string path)
         {
-            var clips = new List<(string name, Dictionary<string, object> body)>(); var used = new List<string>(); Dictionary<string, object> own = null; if (json != null && json.TryGetValue("items", out object told) && ((Dictionary<string, object>)told).TryGetValue(name, out object item)) own = (Dictionary<string, object>)((Dictionary<string, object>)item)["clips"]; // 세트 안 물건마다 길이와 신호가 다르다
+            var clips = new List<(string name, Dictionary<string, object> body)>(); var used = new List<string>(); Dictionary<string, object> own = null; if (json != null && json.TryGetValue("items", out object told) && ((Dictionary<string, object>)told).TryGetValue(name, out object item) && item is Dictionary<string, object> mineOnly && mineOnly.TryGetValue("clips", out object each)) own = (Dictionary<string, object>)each; // 세트 안 물건마다 길이와 신호가 다르다. 적지 않았으면 함께 쓰는 동작 그대로
             if (json != null) foreach (var c in (Dictionary<string, object>)json["clips"])
             {
                 var body = (Dictionary<string, object>)c.Value; var mine = ((Dictionary<string, object>)body["tracks"]).Keys.Where(by.ContainsKey).ToList(); if (mine.Count == 0) continue;
@@ -282,12 +292,11 @@ namespace RPG.EditorTools
             Player(); EditorSceneManager.SaveScene(scene, ScenePath); string dir = Environment.GetEnvironmentVariable("RPG_SHOTS"); if (string.IsNullOrEmpty(dir)) return; Directory.CreateDirectory(dir); Shots(dir, shots, items); EditorSceneManager.OpenScene(ScenePath);
         }
 
-        private static void Player()
+        internal static void Player()
         {
             var player = new GameObject("Player"); player.transform.position = new Vector3(0, .05f, 0); var c = player.AddComponent<CharacterController>(); c.height = 1.8f; c.radius = .35f; c.center = new Vector3(0, .9f, 0); c.stepOffset = .35f; c.slopeLimit = 48f;
             var cam = new GameObject("CameraPivot").AddComponent<Camera>(); cam.transform.SetParent(player.transform, false); cam.transform.localPosition = new Vector3(0, 1.65f, 0); cam.nearClipPlane = .03f; cam.farClipPlane = 2000f; cam.fieldOfView = 70f; cam.tag = "MainCamera"; var d = cam.GetUniversalAdditionalCameraData(); d.renderPostProcessing = true; d.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing; cam.gameObject.AddComponent<AudioListener>();
-            var so = new SerializedObject(player.AddComponent<FirstPersonController>()); so.FindProperty("cameraPivot").objectReferenceValue = cam.transform; so.ApplyModifiedPropertiesWithoutUndo(); player.AddComponent<Interactor>(); player.AddComponent<ViewModel>().Configure(cam, AssetDatabase.LoadAssetAtPath<GameObject>(WeaponAssembler.ArmsPrefab));
-            player.AddComponent<WeaponArsenal>().Configure(WeaponAssembler.AllWeapons(), WeaponAssembler.AllGrenades()); player.AddComponent<WeaponHud>(); player.AddComponent<PlayerHealth>();
+            var so = new SerializedObject(player.AddComponent<FirstPersonController>()); so.FindProperty("cameraPivot").objectReferenceValue = cam.transform; so.ApplyModifiedPropertiesWithoutUndo(); player.AddComponent<Interactor>(); PlayerKit.Add(player, PlayerKit.Arms.All);
         }
 
         // ---------- 사진 ----------
@@ -325,7 +334,9 @@ namespace RPG.EditorTools
 
         public static void BuildFromCommandLine()
         {
-            try { Build(); Scene(All()); } catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+            int mips = QualitySettings.globalTextureMipmapLimit;
+            try { Build(); QualitySettings.globalTextureMipmapLimit = 2; Scene(All()); } catch (Exception e) { Debug.LogException(e); RunMany.Exit(1); } // 모두 한 장면에 놓을 때는 텍스처를 1/4 크기로
+            finally { if (Application.isBatchMode) { EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); EditorUtility.UnloadUnusedAssetsImmediate(); } QualitySettings.globalTextureMipmapLimit = mips; AssetDatabase.SaveAssets(); }
         }
 
         /// <summary>motion.json을 읽는 작은 해석기(편집기에서만). 사전, 목록, 글, double, bool, null.</summary>

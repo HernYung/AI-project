@@ -40,7 +40,7 @@ namespace RPG.Creatures
         private float Vigor => Mathf.Lerp(0.6f, 1f, Health / data.health * 2f);
         /// <summary>배부른 사냥꾼은 건드리거나 바싹 다가오지 않으면 플레이어를 내버려 둔다.</summary>
         private bool Sated => data.faction == Faction.Wild && Hunger < 0.2f && data.prey.Length > 0;
-        private float Sight => data.sight * (CreatureWorld.Night ? data.nightSight : 1f);
+        private float Sight => data.sight * (CreatureWorld.Night ? data.nightSight : 1f) * RPG.World.Weather.Sight; // 모래폭풍과 비에는 덜 보인다
 
         private Bond Toward(Creature o)
         {

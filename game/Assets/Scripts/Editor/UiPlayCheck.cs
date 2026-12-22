@@ -47,7 +47,7 @@ namespace RPG.EditorTools
             folder = Environment.GetEnvironmentVariable("RPG_SHOTS"); if (string.IsNullOrEmpty(folder)) folder = Path.GetFullPath("Temp/UiShots"); Directory.CreateDirectory(folder);
             GameSettings.File = Path.Combine(Application.temporaryCachePath, "ui_check_settings.json"); File.Delete(GameSettings.File); GameSettings.Load(); GameInput.ReadSaved(); // 사용자 설정을 건드리지 않는다
             InputSettings input = InputSystem.settings; behaviorWas = input.backgroundBehavior; editorWas = input.editorInputBehaviorInPlayMode; input.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; input.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
-            keys = InputSystem.AddDevice<Keyboard>("CheckKeys"); pad = InputSystem.AddDevice<Gamepad>("CheckPad");
+            Unfocused(true); keys = InputSystem.AddDevice<Keyboard>("CheckKeys"); pad = InputSystem.AddDevice<Gamepad>("CheckPad");
             panel = Resources.Load<PanelSettings>("UI/Panel"); player = Object.FindFirstObjectByType<FirstPersonController>(); arsenal = Object.FindFirstObjectByType<WeaponArsenal>(); arsenal.Scripted = true;
             if (PlayerHealth.I == null) player.gameObject.AddComponent<PlayerHealth>(); PlayerHealth health = PlayerHealth.I; health.regenPerSecond = 0f; Size(1920, 1080); yield return 1f;
 
@@ -61,17 +61,17 @@ namespace RPG.EditorTools
             Hud.Say("함선 AI", "선체 손상 경보. 주 추진기 출력 없음. 궤도 복귀 불가.", 4f); Hud.Notice("철광석 ×3"); Hud.Notice("산소 부족", true); Hud.Hurt(at + player.transform.right * 5f, 1f); Hud.Hurt(at - player.transform.forward * 5f, .8f);
             health.TakeDamage(new DamageInfo { amount = 72f, point = at, direction = Vector3.forward, source = null }); arsenal.Reload(); yield return .5f;
             Report("맞으면 체력이 나타난다", hud.Q(className: "health").resolvedStyle.opacity > 0.9f && hud.Q<Label>(className: "health-text").text == "28", hud.Q<Label>(className: "health-text").text); Report("낮으면 경고색", hud.Q(className: "health").ClassListContains("low")); int marks = 0; float turned = 0f; hud.Query(className: "hurt").ForEach(e => { if (e.resolvedStyle.opacity > .2f) { marks++; turned = Mathf.Max(turned, Mathf.Abs(e.resolvedStyle.rotate.angle.value)); } }); Report("맞은 방향", marks >= 2 && turned > 80f, $"{marks}개, {turned:F0}도");
-            Report("탄약이 보인다", hud.Q(className: "ammo").Q(className: "col").resolvedStyle.opacity > .9f && rounds.text == arsenal.Current.Rounds.ToString(), rounds.text); Report("나침반 표시", hud.Query(className: "pin").ToList().Count == 3 && hud.Q<Label>(className: "compass-caption").text.StartsWith("목표"), hud.Q<Label>(className: "compass-caption").text); Report("목표 글", hud.Q(className: "goal").resolvedStyle.opacity > .9f && Hud.Goal.Length > 0);
+            Report("탄약이 보인다", hud.Q(className: "ammo").Q(className: "col").resolvedStyle.opacity > .9f && rounds.text == arsenal.Current.Rounds.ToString(), rounds.text); Report("나침반 표시", hud.Query(className: "pin").ToList().Count == 3 && hud.Q<Label>(className: "compass-caption").text.StartsWith("목표"), hud.Q<Label>(className: "compass-caption").text); Report("목표 글", hud.Q(className: "goal-line").resolvedStyle.opacity > .9f && Hud.Goal.Length > 0);
             Label words = Find<Label>("subtitle-text"); Report("자막", words != null && words.text.StartsWith("선체") && words.resolvedStyle.display == DisplayStyle.Flex); int notes = 0; top.Query(className: "note").ForEach(e => { if (e.resolvedStyle.display == DisplayStyle.Flex) notes++; }); Report("알림줄", notes == 2, $"{notes}줄"); yield return Shoot("hud_1080"); 
             foreach ((int w, int h, string name) in new[] { (2560, 1440, "hud_1440"), (3840, 2160, "hud_2160"), (3440, 1440, "hud_21x9") }) { Size(w, h); Hud.Hurt(at + player.transform.right * 5f, 1f); yield return .3f; Rect r = top.layout; Report($"{w}x{h}: 같은 비율", Near(r.height, 1080f) && Near(r.width, 1080f * w / h), $"{r.width:F0}x{r.height:F0}"); yield return Shoot(name); }
             Size(1920, 1080); int bytes = Allocs(); Report("프레임마다 새로 만드는 것이 없다", bytes == 0, $"{bytes}번"); arsenal.ScriptAim = false; Look(true); yield return .8f;
             Label prompt = hud.Q<Label>(className: "prompt-text"); Report("상호작용 안내", hud.Q(className: "prompt").resolvedStyle.opacity > .9f && prompt.text.Length > 0 && hud.Q<Label>(className: "key").text == GameInput.Label("Interact"), $"[{hud.Q<Label>(className: "key").text}] {prompt.text}"); yield return Shoot("hud_prompt"); Look(false); yield return 6.5f;
-            Report("가만히 있으면 탄약이 사라진다", hud.Q(className: "ammo").Q(className: "col").resolvedStyle.opacity < .1f); health.Heal(100f); yield return 4.5f; Report("다 나으면 체력이 사라진다", hud.Q(className: "health").resolvedStyle.opacity < .1f); Report("목표 글이 물러난다", hud.Q(className: "goal").resolvedStyle.opacity < .1f);
+            Report("가만히 있으면 탄약이 사라진다", hud.Q(className: "ammo").Q(className: "col").resolvedStyle.opacity < .1f); health.Heal(100f); yield return 4.5f; Report("다 나으면 체력이 사라진다", hud.Q(className: "health").resolvedStyle.opacity < .1f); Report("목표 글이 물러난다", hud.Q(className: "goal-line").resolvedStyle.opacity < .1f, $"띄운 지 {Time.unscaledTime - (float)typeof(Hud).GetField("goalAt", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(Object.FindFirstObjectByType<Hud>()):F1}초");
 
             // ---------- 일시정지 ----------
             Press(GamepadButton.Start); yield return .15f; Press(null); yield return .4f; Report("패드 Start로 일시정지", GameMenu.Open && Time.timeScale == 0f && UiFocus.Busy); if (!GameMenu.Open) { GameMenu.Pause(); yield return .3f; }
-            Report("게임패드로 바뀐 것을 안다", GameInput.Pad); Report("HUD가 숨는다", hud.Q(className: "aim").parent.resolvedStyle.display == DisplayStyle.None); Report("첫 항목이 잡힌다", Focused is Button b0 && b0.text == "계속하기", Name(Focused)); yield return Shoot("menu_pause"); Move(NavigationMoveEvent.Direction.Down); yield return .15f; Report("아래로 움직인다", Focused is Button b1 && b1.text == "설정", Name(Focused));
-            Press(GamepadButton.DpadDown); yield return .15f; Press(null); yield return .2f; Report("진짜 패드 신호로도 움직인다", Focused is Button b2 && b2.text != "설정", Name(Focused)); Grab(b => b.text == "설정"); yield return .2f; Submit(); yield return .5f; Report("설정이 열린다", Find<Label>("option-name") != null);
+            Report("게임패드로 바뀐 것을 안다", GameInput.Pad); Report("HUD가 숨는다", hud.Q(className: "aim").parent.resolvedStyle.display == DisplayStyle.None); Report("첫 항목이 잡힌다", Focused is Button b0 && b0.text == "계속하기", Name(Focused)); yield return Shoot("menu_pause"); Move(NavigationMoveEvent.Direction.Down); yield return .15f; List<Button> list = Focused?.panel.visualTree.Query<Button>(className: "wide").ToList(); Report("아래로 움직인다", list != null && list.Count > 2 && Focused == list[1], Name(Focused)); // 저장할 수 있으면 둘째는 저장이다
+            Press(GamepadButton.DpadDown); yield return .15f; Press(null); yield return .2f; Report("진짜 패드 신호로도 움직인다", list != null && list.Count > 2 && Focused == list[2], $"{Name(Focused)}, 창 초점 {Application.isFocused}"); Grab(b => b.text == "설정"); yield return .2f; Submit(); yield return .5f; Report("설정이 열린다", Find<Label>("option-name") != null);
 
             // ---------- 설정 ----------
             yield return Shoot("menu_settings"); VisualElement quality = Row("그래픽 품질"); quality.Focus(); yield return .1f; float scale = Shadow(); Move(NavigationMoveEvent.Direction.Left); yield return .3f; Report("품질을 낮추면 그림자 거리가 준다", GameSettings.Now.quality == 1 && Shadow() < scale && Focused == quality, $"{scale:F0} → {Shadow():F0}m"); Move(NavigationMoveEvent.Direction.Right); yield return .3f; Report("높음은 원래 그대로", Near(Shadow(), scale));
@@ -116,6 +116,14 @@ namespace RPG.EditorTools
         }
 
         /// <summary>작동시킬 수 있는 것을 찾아 바라본다.</summary>
+        /// <summary>창 없이 돌면 초점이 없어 Unity가 UI로 가는 패드 신호를 버린다. 검사 동안만 받게 한다(신호가 가는 길은 놀이와 같다).</summary>
+        private static void Unfocused(bool take)
+        {
+            if (!Application.isBatchMode) return; var gate = typeof(VisualElement).Assembly.GetType("UnityEngine.UIElements.DefaultEventSystem")?.GetField("IsEditorRemoteConnected", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            if (gate == null) { Debug.LogWarning("[UiCheck] 초점 문을 못 찾았다"); return; } if (take) { gateWas = gate.GetValue(null); gate.SetValue(null, (Func<bool>)(() => true)); } else gate.SetValue(null, gateWas);
+        }
+        private static object gateWas;
+
         private static void Look(bool on)
         {
             player.enabled = !on; if (!on) return; foreach (RangeStation s in Object.FindObjectsByType<RangeStation>(FindObjectsSortMode.None))
@@ -155,7 +163,7 @@ namespace RPG.EditorTools
         {
             Report("도는 동안 오류 기록 없음", errors == 0, errors == 0 ? "" : $"{errors}건, 처음: {firstError}"); Debug.Log($"[UiCheck] 끝: {(failed ? "실패한 항목이 있다" : "모두 통과")}, 사진 {folder}");
             if (panel != null) { panel.targetTexture = null; panel.clearColor = false; } if (pad != null) InputSystem.RemoveDevice(pad); if (keys != null) InputSystem.RemoveDevice(keys); InputSystem.settings.backgroundBehavior = behaviorWas; InputSystem.settings.editorInputBehaviorInPlayMode = editorWas; if (GameSettings.File != null) File.Delete(GameSettings.File);
-            EditorApplication.update -= Tick; Application.logMessageReceived -= Listen; SessionState.SetBool(Key, false); if (Application.isBatchMode) EditorApplication.Exit(failed ? 3 : 0); else EditorApplication.ExitPlaymode();
+            Unfocused(false); EditorApplication.update -= Tick; Application.logMessageReceived -= Listen; SessionState.SetBool(Key, false); if (Application.isBatchMode) RunMany.Exit(failed ? 3 : 0); else EditorApplication.ExitPlaymode();
         }
     }
 }

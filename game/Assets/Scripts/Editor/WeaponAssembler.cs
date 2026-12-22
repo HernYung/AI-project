@@ -89,7 +89,7 @@ namespace RPG.EditorTools
 
         public static void BuildFromCommandLine()
         {
-            try { Build(); } catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+            try { Build(); } catch (Exception e) { Debug.LogException(e); RunMany.Exit(1); }
         }
 
         /// <summary>만들어진 무기 데이터(표의 순서).</summary>
@@ -332,7 +332,7 @@ namespace RPG.EditorTools
             var go = new GameObject("WeaponWorld"); var fx = go.AddComponent<WeaponFx>(); go.AddComponent<AreaZones>(); go.AddComponent<Ballistics>();
             Texture2D round = Draw("fx_glow", 128, (x, y) => Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(x * x + y * y)), 2.2f)), line = Draw("fx_beam", 64, (x, y) => Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(y)), 2f)), cloud = Draw("fx_puff", 256, Cloud);
             fx.glow = Particle("Glow", round, true, 2.4f, false); fx.beam = Particle("Beam", line, true, 2f, false); fx.fire = Particle("Fire", cloud, true, 1.5f, true); fx.puff = Particle("Puff", cloud, false, 1f, true);
-            PrefabUtility.SaveAsPrefabAsset(go, WorldPrefab); Object.DestroyImmediate(go);
+            FxBuilder.Build(); PrefabUtility.SaveAsPrefabAsset(go, WorldPrefab); Object.DestroyImmediate(go);
         }
 
         private static float Cloud(float x, float y)

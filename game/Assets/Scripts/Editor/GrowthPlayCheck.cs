@@ -40,7 +40,7 @@ namespace RPG.EditorTools
 
         public static void Run()
         {
-            try { Build(); SessionState.SetBool(Key, true); EditorApplication.EnterPlaymode(); } catch (Exception e) { Debug.LogException(e); if (Application.isBatchMode) EditorApplication.Exit(1); }
+            try { Build(); SessionState.SetBool(Key, true); EditorApplication.EnterPlaymode(); } catch (Exception e) { Debug.LogException(e); if (Application.isBatchMode) RunMany.Exit(1); }
         }
 
         [MenuItem("RPG/성장 시험 방 만들기")]
@@ -187,7 +187,7 @@ namespace RPG.EditorTools
         private static void Finish()
         {
             if (keys != null) InputSystem.RemoveDevice(keys); Report("도는 동안 오류 기록 없음", errors == 0, errors == 0 ? "" : $"{errors}건, 처음: {firstError}"); Debug.Log($"[GrowthCheck] 끝: 통과 {passed}, 실패 {failures}"); EditorApplication.update -= Tick; Application.logMessageReceived -= Listen; SessionState.SetBool(Key, false);
-            if (Application.isBatchMode) EditorApplication.Exit(failures > 0 ? 3 : 0); else EditorApplication.ExitPlaymode();
+            if (Application.isBatchMode) RunMany.Exit(failures > 0 ? 3 : 0); else EditorApplication.ExitPlaymode();
         }
     }
 }

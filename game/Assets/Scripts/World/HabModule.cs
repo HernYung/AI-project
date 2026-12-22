@@ -1,3 +1,4 @@
+using RPG.Core;
 using UnityEngine;
 
 namespace RPG.World
@@ -9,7 +10,7 @@ namespace RPG.World
     /// - 출입: 문 앞 발판이 눕고 연장판이 밀려 나와 땅에 닿은 뒤 → 문이 열린다. 닫을 때는 거꾸로.
     /// 원점은 네 발바닥 가운데, 문은 -Z쪽. 치수는 tools/world/ship_build.py와 같다.
     /// </summary>
-    public class HabModule : MonoBehaviour
+    public class HabModule : MonoBehaviour, ISaved
     {
         public enum Stage { Docked, Flying, Landed }
 
@@ -60,6 +61,15 @@ namespace RPG.World
 
         public void Deploy() { if (State == Stage.Docked) { dockPosition = transform.position; dockRotation = transform.rotation; State = Stage.Flying; flight = 0f; SetJets(true); } }
         public void ToggleDoor() { if (State == Stage.Landed) wantOpen = !wantOpen; }
+
+        [System.Serializable] private struct Saved { public Stage stage; public float flight, ramp, door; public bool open; }
+        public string Capture() => JsonUtility.ToJson(new Saved { stage = State, flight = flight, ramp = RampPhase, door = DoorPhase, open = wantOpen });
+        public void Restore(string state)
+        {
+            var s = JsonUtility.FromJson<Saved>(state); if (s.stage == Stage.Docked) return; // 장면은 늘 실린 채로 열린다
+            if (s.stage == Stage.Flying) { Deploy(); flight = s.flight; return; } // 날던 자리에서 이어 간다
+            ResetState(false); wantOpen = s.open; SetPose(1f, s.ramp, s.door);
+        }
 
         private void Update() { if (State != Stage.Docked) Tick(Time.deltaTime); }
 

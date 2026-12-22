@@ -13,19 +13,27 @@ def tree(HI): ST["t"] = bvh(HI)
 def on(p, n, gap=0., far=2.5, back=.05):
     """살 속의 점 p에서 n 쪽 겉면 + gap."""
     n = V(n).normalized(); h = ST["t"].ray_cast(V(p), n, far)[0]; return (h if h else V(p) + n * back) + n * gap
+_horn = K.horn
+def horn(*a, **k):
+    """도구의 horn은 뿌리가 열려 원점에서 멀면 앞뒤가 뒤집힐 때가 있어 다시 맞춘다."""
+    i = len(PARTS); _horn(*a, **k)
+    for o in PARTS[i:]:
+        P = getP(o); q = P[tris(o.data)] - P.mean(0)
+        if np.einsum("ij,ij->", q[:, 0], np.cross(q[:, 1], q[:, 2])) < 0: o.data.flip_normals()
 def sheet(key, bone, rows, t, nu, nv, **kw):
     """rows = [(살 속의 점, 바깥 방향, 반폭, 휜 반지름, 틈)…]."""
     kw.setdefault("lip", bool(kw.get("lift"))); SH[key] = shell([(tuple(on(p, n, g)), n, w, r) for p, n, w, r, g in rows], bone, t, nu, nv, **kw); return SH[key]
 def limb(key, bone, rows, out, t, nu, nv, fit=1.1, to=None, **kw):
     """뼈를 감싸는 판. rows = [(뼈 위의 자리, 틈, 반폭)…]. 휜 정도는 살의 굵기를 따른다. to = 판이 붙을 뼈(부위 파괴용 갑각 뼈)."""
     a, b = BONES[bone][1], BONES[bone][2]; u = (b - a).normalized(); n = V(out); n = (n - u * n.dot(u)).normalized(); R = []
-    for s, g, w in rows: p = a + (b - a) * s; q = on(p, n, g, (b - a).length); R.append((tuple(q), tuple(n), w, max((q - p).length * fit, w / 2.3)))
+    D = [(on(a + (b - a) * s, n, 0, (b - a).length) - a - (b - a) * s).length for s, _, _ in rows]; md = float(np.median(D))
+    for (s, g, w), d in zip(rows, D): d = min(max(d, .6 * md), 1.22 * md) + g; R.append((tuple(a + (b - a) * s + n * d), tuple(n), w, max(d * fit, w / 2.3)))      # 관절 둘레에서 이웃 살을 맞혀 판이 뜨지 않게 한다
     kw.setdefault("lip", bool(kw.get("lift"))); SH[key] = shell(R, to or bone, t, nu, nv, **kw); return SH[key]
-def toes(B, at, spec, bone, sym=True):
+def toes(B, at, spec, bone, sym=True, nail=1.):
     """spec = [(각도, 길이, 굵기)…]. 발톱은 CL에 모은다."""
     for a, l, r in spec:
         d = V((math.cos(rad(a)), math.sin(rad(a)), 0)); p = V((at[0], at[1], 0)); q = lambda t, z: tuple(p + d * l * t + V((0, 0, z * r))); k = dict(bones=[bone], sym=sym)
-        B.tube([q(.05, 1.75), q(.42, 1.80), q(.78, 1.25), q(1.05, .95)], [r * 1.05, r * .98, r * .92, r * .72], r * .4, **k); B.ball(q(.72, .70), (r * 1.15, r * 1.08, r * .70), r * .3, **k); B.ball(q(.40, 2.15), r * .80, r * .5, **k); CL.append(([q(.86, 1.32), q(1.22, 1.36), q(1.58, .16)], r * .90, bone, sym))
+        B.tube([q(.05, 1.75), q(.42, 1.80), q(.78, 1.25), q(1.05, .95)], [r * 1.05, r * .98, r * .92, r * .72], r * .4, **k); B.ball(q(.72, .70), (r * 1.15, r * 1.08, r * .70), r * .3, **k); B.ball(q(.40, 2.15), r * .80, r * .5, **k); CL.append(([q(.86, 1.32), q(.86 + .36 * nail, 1.36), q(.86 + .72 * nail, .16)], r * .90, bone, sym))
 def claws(sides=6):
     for p, r, bn, sy in CL: horn(p, [r, r * .8, r * .12], bn, "claw", sides, 1, .8, sym=sy)
 def eyes(L_, bone="Head", seg=8):
@@ -52,7 +60,7 @@ def paint(u, dust_z, extra=(), wear=.95, dust=.42):
     K.EMIT["EmitTeal"] = ((60, 225, 200), 1.5); K.EMIT["EmitViolet"] = ((150, 80, 255), 1.8)
     layers("body", [layer("muscle", base=(66, 23, 31), alt=(24, 9, 15), light=(132, 82, 74), rough=.32, u=u), layer("muscle", "sinew", base=(164, 118, 98), alt=(110, 60, 52), light=(196, 164, 132), rough=.26, u=u), *extra, layer("flesh", "wet", base=(92, 24, 40), alt=(44, 9, 20), u=u)], edge=.25)
     layers("shell", [layer("carapace", base=(112, 18, 25), alt=(50, 10, 17), edge=(182, 160, 124), rough=.46, wear=wear, u=u)], dust=((104, 78, 62), dust), dust_z=dust_z, cavity=.5, edge=.12)
-    layers("claw", [layer("horn", base=(120, 100, 76), tip=(44, 34, 28), u=u)], dust=((104, 78, 62), .4), dust_z=(0, dust_z[1] * .3)); layers("horn", [layer("horn", base=(164, 142, 108), tip=(72, 52, 40), u=u)])
+    layers("horn", [layer("horn", base=(104, 40, 34), tip=(206, 186, 150), rough=.42, u=u)], edge=.2); layers("claw", [layer("horn", base=(70, 26, 26), tip=(196, 176, 140), rough=.38, u=u)], edge=.2, dust=((104, 78, 62), .3), dust_z=(0, dust_z[1] * .3)); layers("eye", [layer("eye", iris=(16, 58, 58), pupil=(3, 8, 10), white=(18, 10, 14), slit=.30, u=u)])
 def count(): log("조각 삼각형", {m: sum(len(tris(o.data)) for o in PARTS if o.data.materials[0].name == m) for m in {o.data.materials[0].name for o in PARTS}})
 def turn(d0, n0, d1, n1):
     """방향 d0·앞면 n0을 d1·n1로 보내는 자세 각도(끄덕임, 돌리기, 기울기)."""

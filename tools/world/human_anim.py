@@ -1,5 +1,5 @@
 """사람 동작(human_clips.py)을 뼈대에 굽고 Human.fbx, Human.json과 필름 그림을 낸다.
-사용: blender -b --python human_anim.py -- 출력폴더 [구운 몸 폴더(…/suit_player) | 몸.blend/.fbx | -] [동작,동작|all] [film|nofilm|filmonly]
+사용: blender -b --python human_anim.py -- 출력폴더 [구운 몸 폴더(…/suit_player) | 몸.blend/.fbx | -] [동작,동작|all] [film|nofilm|filmonly|hands(총 쥔 손 가까이)]
 몸이 -이면 출력폴더 옆 ../../human/suit_player를 쓰고, 그것도 없으면 human_kit 치수의 뼈대와 단순한 몸으로 돈다. FBX에는 뼈대와 테이크(Human|<동작>)만 들어간다(그물은 몸 FBX에 있다)."""
 import bpy, sys, os, json, math, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True
@@ -40,7 +40,17 @@ MESH = [o for o in bpy.data.objects if o.type == "MESH" and any(m.type == "ARMAT
 if BODY:
     Q = [o.matrix_world @ v.co for o in MESH for g in [o.vertex_groups.get("Foot_L")] if g for v in o.data.vertices if any(e.group == g.index and e.weight > .5 for e in v.groups)]
     if Q: sole = min(q.z for q in Q); heel = min(q.x for q in Q if q.z < sole + .025) - bones["Foot_L"]["h"][0] + .012
-sk = h.Skel(bones, heel, sole); h.use(sk); json.dump(dict(bones=bones, heel=heel, sole=sole), open(f"{OUT}/skeleton.json", "w"), indent=0); log("발", "뒤꿈치", round(heel, 3), "바닥", round(sole, 4), "발목", round(sk.ank, 3), "팔", sk.arm["L"], "다리", sk.leg["L"])
+surf = {}
+if BODY:                                                                                   # 뼈마다 살 표면에서 가장 튀어나온 점들(누웠을 때 바닥에 앉히는 데 쓴다)
+    k = np.arange(90) + .5; ph = np.arccos(1 - 2 * k / 90); th = np.pi * (1 + 5 ** .5) * k; DR = np.stack([np.cos(th) * np.sin(ph), np.sin(th) * np.sin(ph), np.cos(ph)], 1); got = {}
+    for o in MESH:
+        nm = {g.index: g.name for g in o.vertex_groups}
+        for v in o.data.vertices:
+            if v.groups: g = max(v.groups, key=lambda e: e.weight); got.setdefault(nm[g.group], []).append(tuple(o.matrix_world @ v.co))
+    for b, q in got.items():
+        if b not in keep or b == "Root": continue
+        q = np.array(q); q = q[q[:, 2] < 1.86] if b == "Head" else q; surf[b] = np.unique(q[np.argmax(q @ DR.T, 0)], axis=0).round(4).tolist()
+sk = h.Skel(bones, heel, sole); sk.surf = surf or None; h.use(sk); json.dump(dict(bones=bones, heel=heel, sole=sole, surf=surf), open(f"{OUT}/skeleton.json", "w"), indent=0); log("발", "뒤꿈치", round(heel, 3), "바닥", round(sole, 4), "발목", round(sk.ank, 3), "팔", sk.arm["L"], "다리", sk.leg["L"])
 RIG.animation_data_clear(); RIG.name = "Human"; RIG.data.name = "Human"; RIG.animation_data_create(); PB = RIG.pose.bones
 for b in PB: b.rotation_mode = "QUATERNION"; b.matrix_basis = Matrix()
 REST = {n: np.array((MW @ BN[n].matrix_local).to_3x3().normalized()) for n in keep}; ACT = {}; INFO = {}; Wi = np.array(MW.to_3x3().inverted()); r2 = lambda v: round(float(v), 4)
@@ -58,6 +68,13 @@ def rest():
     RIG.animation_data.action = None
     for b in PB: b.matrix_basis = Matrix()
     bpy.context.view_layer.update()
+GUN = []
+def gun(m, k):
+    """총 든 동작이면 소총을 총 자리에 놓고, 아니면 숨긴다."""
+    if not GUN:
+        before = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../game/Assets/World/Props/gear/arms/carbine_scout/carbine_scout.fbx")); G = [o for o in bpy.data.objects if o not in before]; mt = bpy.data.materials.new("gun"); mt.diffuse_color = (.35, .37, .40, 1); [o.data.materials.clear() or o.data.materials.append(mt) for o in G if o.type == "MESH"]; GUN.append([(o, o.matrix_world.copy()) for o in G if o.parent not in G]); GUN.append([o for o in G if o.type == "MESH"])
+    for o in GUN[1]: o.hide_render = not m
+    if m: X = Matrix.Translation(Vector(m.gun[0][k])) @ Matrix(m.gun[1][k].tolist()).to_4x4(); [setattr(o, "matrix_world", X @ M0) for o, M0 in GUN[0]]
 def film(names, fn, n=8, w=300, hh=330):
     """동작마다 앞옆 모습과 앞모습 두 줄."""
     S.render.engine = "BLENDER_WORKBENCH"; d = S.display.shading; d.light = "STUDIO"; d.color_type = "TEXTURE" if BODY else "OBJECT"; d.show_cavity = True; d.show_shadows = True; S.display.render_aa = "5"; S.render.resolution_x, S.render.resolution_y, S.render.resolution_percentage = w, hh, 100; S.render.image_settings.file_format = "PNG"; S.view_settings.view_transform = "Standard"
@@ -69,24 +86,39 @@ def film(names, fn, n=8, w=300, hh=330):
         for v in (Vector((.45, -1, .22)), Vector((1, .28, .15))):
             row = []; cam.data.ortho_scale = max(wide, 2.15) * (1 if hh >= w else w / hh); cam.location = c + v.normalized() * 6; cam.rotation_euler = (-v).to_track_quat("-Z", "Y").to_euler()
             for i in range(n):
-                S.frame_set(1 + round((m.T - 1) * i / (n - (0 if m.info["loop"] else 1)))); S.render.filepath = f"{OUT}/_f.png"; bpy.ops.render.render(write_still=True); im = bpy.data.images.load(S.render.filepath, check_existing=False); px = np.empty(w * hh * 4, np.float32); im.pixels.foreach_get(px); row.append(px.reshape(hh, w, 4)); bpy.data.images.remove(im)
+                k = round((m.T - 1) * i / (n - (0 if m.info["loop"] else 1))); S.frame_set(1 + k); gun(m if nm.startswith("Rifle") else None, k); S.render.filepath = f"{OUT}/_f.png"; bpy.ops.render.render(write_still=True); im = bpy.data.images.load(S.render.filepath, check_existing=False); px = np.empty(w * hh * 4, np.float32); im.pixels.foreach_get(px); row.append(px.reshape(hh, w, 4)); bpy.data.images.remove(im)
             rows.append(np.concatenate(row, 1))
-    A = np.concatenate(rows[::-1], 0); im = bpy.data.images.new("film", A.shape[1], A.shape[0]); im.pixels.foreach_set(A.ravel()); im.filepath_raw = f"{OUT}/{fn}.jpg"; im.file_format = "JPEG"; im.save(); bpy.data.images.remove(im); os.remove(f"{OUT}/_f.png"); log("그림", fn, names)
+    if not rows: return
+    A = np.concatenate(rows[::-1], 0); A[..., :3] = np.clip(A[..., :3], 0, 1) ** .6; im = bpy.data.images.new("film", A.shape[1], A.shape[0]); im.pixels.foreach_set(A.ravel()); im.filepath_raw = f"{OUT}/{fn}.jpg"; im.file_format = "JPEG"; im.save(); bpy.data.images.remove(im); os.remove(f"{OUT}/_f.png"); log("그림", fn, names)
+def closeup(names, fn, n=4, w=460):
+    """손과 총을 가까이서 본다. 총은 carbine_scout를 총 자리에 놓는다."""
+    film(names[:0], "_"); S.render.resolution_x = S.render.resolution_y = w; cam = S.camera; cam.data.ortho_scale = .8; rows = []
+    for nm in names:
+        m = hc.make(nm); RIG.animation_data.action = ACT[nm]; RIG.animation_data.action_slot = ACT[nm].slots[0]; P = m.fk()
+        for v in (Vector((.5, -1, .25)), Vector((.6, 1, .1))):
+            row = []
+            for i in range(n):
+                k = round((m.T - 1) * i / n); S.frame_set(k + 1); gun(m if m.gun else None, k)
+                c = Vector(((P[k, sk.i["Hand_R"]] + P[k, sk.i["Hand_L"]]) / 2).tolist()); cam.location = c + v.normalized() * 6; cam.rotation_euler = (-v).to_track_quat("-Z", "Y").to_euler(); S.render.filepath = f"{OUT}/_f.png"; bpy.ops.render.render(write_still=True); im = bpy.data.images.load(S.render.filepath, check_existing=False); px = np.empty(w * w * 4, np.float32); im.pixels.foreach_get(px); row.append(px.reshape(w, w, 4)); bpy.data.images.remove(im)
+            rows.append(np.concatenate(row, 1))
+    A = np.concatenate(rows[::-1], 0); im = bpy.data.images.new("film", A.shape[1], A.shape[0]); im.pixels.foreach_set(A.ravel()); im.filepath_raw = f"{OUT}/{fn}.jpg"; im.file_format = "JPEG"; im.save(); log("그림", fn)
+if MODE == "hands": closeup(NAMES, "hands"); log("끝"); sys.exit(0)
 if MODE != "filmonly":
     rest(); ad = RIG.animation_data
     for n, act in ACT.items(): t = ad.nla_tracks.new(); t.name = n; s = t.strips.new(n, 1, act); s.name = n; s.action_slot = act.slots[0]
     J = dict(name="Human", fps=30, rig="Human", forward="+X", inPlace=True, clips={n: {k: v for k, v in i.items() if k != "_check"} for n, i in INFO.items()}, notes=dict(speed="m/s. dir은 (앞, 왼쪽). 제자리 동작이라 몸을 이 속도로 옮기면 발이 미끄러지지 않는다", turn="도/초. 왼쪽이 +", steps="발이 땅에 닿는 때(초)와 발. 발소리용", hit="타격(또는 맞는) 순간(초)", Downed="GetUp의 첫 자세와 같다. 일어난 뒤 두 발 자리가 원점이다", LieCryo="세워 둔 캡슐용", Sit="앉는 면 높이 0.61m, 의자 가운데는 0.38m 뒤"), weapon=dict(about="총을 든 동작에서 Hand_R 기준 총 원점(손잡이 윗면)과 축. arms_fp의 P_Weapon_R과 같은 손 좌표", handAxes={d: dict(finger=[r2(x) for x in sk.tri[d][:, 0]], thumb=[r2(x) for x in sk.tri[d][:, 1]], back=[r2(x) for x in sk.tri[d][:, 2]]) for d in "LR"}, origin=[r2(x) for x in sk.tri["R"] @ (h.GC * .1)], forward=[r2(x) for x in sk.tri["R"] @ h.WX], up=[r2(x) for x in sk.tri["R"] @ h.WZ], supportFromOrigin=[r2(x) for x in h.SUPX]), check={n: i["_check"] for n, i in INFO.items()})
     json.dump(J, open(f"{OUT}/Human.json", "w", encoding="utf8"), ensure_ascii=False, indent=1, default=float); extra = [b for b in BN if b not in keep]; log("동작에 쓰지 않은 뼈", extra)
     bpy.ops.object.select_all(action="DESELECT"); RIG.hide_set(False); RIG.select_set(True); bpy.context.view_layer.objects.active = RIG; S.frame_start = S.frame_end = 1
-    bpy.ops.export_scene.fbx(filepath=f"{OUT}/Human.fbx", use_selection=True, object_types={"ARMATURE"}, add_leaf_bones=False, bake_anim=True, bake_anim_use_all_actions=False, bake_anim_use_nla_strips=True, bake_anim_simplify_factor=0, apply_scale_options="FBX_SCALE_ALL"); log("FBX", round(os.path.getsize(f"{OUT}/Human.fbx") / 1e6, 1), "MB")
+    bpy.ops.export_scene.fbx(filepath=f"{OUT}/Human.fbx", use_selection=True, object_types={"ARMATURE"}, add_leaf_bones=False, bake_anim=True, bake_anim_use_all_actions=False, bake_anim_use_nla_strips=True, bake_anim_simplify_factor=.1, apply_scale_options="FBX_SCALE_ALL"); log("FBX", round(os.path.getsize(f"{OUT}/Human.fbx") / 1e6, 1), "MB")
     [ad.nla_tracks.remove(t) for t in list(ad.nla_tracks)]
 if MODE != "nofilm":
     for i in range(0, len(NAMES), 6): film(NAMES[i:i + 6], f"film_{i // 6 + 1}" if len(NAMES) > 8 else "film_part")
 if MODE != "filmonly":
-    chk = {n: {b: np.array(hc.make(n).fk()[(hc.make(n).T - 1) // 2, sk.i[b]]) for b in ("Head", "Hand_L", "Hand_R", "Toe_L", "Toe_R")} for n in NAMES}; bpy.ops.wm.read_factory_settings(use_empty=True); bpy.context.scene.render.fps = 30; bpy.ops.import_scene.fbx(filepath=f"{OUT}/Human.fbx"); r = next(o for o in bpy.data.objects if o.type == "ARMATURE"); got = []; w = 0
+    chk = {n: {b: hc.make(n).fk()[:, sk.i[b]] for b in ("Head", "Hand_L", "Hand_R", "Index_3_R", "Toe_L", "Toe_R")} for n in NAMES}; bpy.ops.wm.read_factory_settings(use_empty=True); bpy.context.scene.render.fps = 30; bpy.ops.import_scene.fbx(filepath=f"{OUT}/Human.fbx"); r = next(o for o in bpy.data.objects if o.type == "ARMATURE"); got = []; w = 0
     for act in bpy.data.actions:
         n = next((x for x in act.name.split("|") if x in chk), None)
         if not n: continue
-        r.animation_data.action = act; r.animation_data.action_slot = act.slots[0]; bpy.context.scene.frame_set(1 + (hc.make(n).T - 1) // 2); got.append(n); w = max(w, max((r.matrix_world @ r.pose.bones[b].head - Vector(q)).length for b, q in chk[n].items()))
+        r.animation_data.action = act; r.animation_data.action_slot = act.slots[0]; got.append(n)
+        for k in range(0, len(chk[n]["Head"]), 5): bpy.context.scene.frame_set(1 + k); w = max(w, max((r.matrix_world @ r.pose.bones[b].head - Vector(q[k])).length for b, q in chk[n].items()))
     log("다시 불러옴", len(got), "개, 빠진 것", sorted(set(NAMES) - set(got)), "이름 보기", [x.name for x in bpy.data.actions][:2], "가장 큰 차이(mm)", round(w * 1000, 2))
 log("끝")

@@ -13,7 +13,7 @@ F.bolts = _bolts; hulk = sk.hulk
 from mathutils import noise as mn
 import json
 sk.PAL.update(concrete=((118, 114, 102), .88, 0, .25, 1), rock=((104, 88, 72), .95, 0, 0, .6), rubble=((92, 80, 68), .97, 0, 0, .8), burnt=((50, 43, 38), .72, .1, .5, 1), rope=((112, 92, 62), .95, 0, 0, .8), wood=((92, 72, 52), .85, 0, .1, 1), white=((150, 148, 136), .7, 0, .6, .8),
-              moss=((58, 66, 44), .96, 0, 0, .7), leafg=((50, 60, 47), .62, 0, 0, .5), leafp=((74, 54, 68), .6, 0, 0, .5), bark=((64, 50, 47), .92, 0, 0, .8), chrome=((150, 152, 150), .28, .85, .3, .5), soil=((58, 46, 38), .97, 0, 0, .7))
+              moss=((52, 57, 44), .96, 0, 0, .7), leafg=((50, 60, 47), .62, 0, 0, .5), leafp=((74, 54, 68), .6, 0, 0, .5), bark=((64, 50, 47), .92, 0, 0, .8), chrome=((150, 152, 150), .28, .85, .3, .5), soil=((58, 46, 38), .97, 0, 0, .7))
 gk.WEAR0.update({k: (v[3], v[4]) for k, v in sk.PAL.items()})
 rz = lambda d: Matrix.Rotation(math.radians(d), 4, "Z")
 cs, sn = lambda d: math.cos(math.radians(d)), lambda d: math.sin(math.radians(d))
@@ -177,13 +177,13 @@ def rockball(c, r, s=(1, 1, 1), seed=0, m="rock", sub=2, amp=.35):
         for a in range(5): d = Vector((math.sin(seed * 7 + a * 2.4), math.cos(seed * 3 + a * 1.9), math.sin(a * 4.1 + seed))).normalized(); k = q.dot(d) - .82; q -= d * max(0, k) * .9        # 깨진 평면
         v.co = Vector((q.x * s[0], q.y * s[1], q.z * s[2])) * r + Vector(c)
     return raw(bm, m)
-def remesh(n0, vox, amp, scale, seed=0, fade=None, m="rock", inward=False, planes=()):
+def remesh(n0, vox, amp, scale, seed=0, fade=None, m="rock", inward=False, planes=(), strata=0):
     """n0 뒤의 닫힌 덩어리들을 한 바위로 녹이고 울퉁불퉁하게 한다. planes [(점, 바깥 방향)]에서 잘라 열린 면을 만든다."""
     L = sk.OBJ[n0:]; del sk.OBJ[n0:]; sk.pick(L); len(L) > 1 and bpy.ops.object.join(); o = bpy.context.object; q = o.modifiers.new("r", "REMESH"); q.mode = "VOXEL"; q.voxel_size = vox; bpy.ops.object.modifier_apply(modifier="r"); bm = bmesh.new(); bm.from_mesh(o.data)
     for _ in range(2): bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     bm.normal_update(); mv_ = []
     for v in bm.verts:
-        a = amp * (fade(v.co) if fade else 1); mv_.append(v.co + v.normal * a * (_n(v.co, scale, seed) + .5 * abs(_n(v.co, scale * 2.7, seed + 5))))
+        a = amp * (fade(v.co) if fade else 1); mv_.append(v.co + v.normal * a * (_n(v.co, scale, seed) + (.5 if not strata else .3) * abs(_n(v.co, scale * 2.7, seed + 5))) + v.normal * strata * (a / amp) * ((v.co.z * .42 + v.co.y * .05 + .5 * _n(v.co, .12, seed)) % 1))
     for v, c in zip(bm.verts, mv_): v.co = c
     for p, d in planes: bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=p, plane_no=d, clear_outer=True)
     if inward: bmesh.ops.reverse_faces(bm, faces=bm.faces)
@@ -428,7 +428,7 @@ def Wreck_Bow():
     # 코에 묻힌 함교: 비스듬한 깨진 창 띠
     f, a, b, H = frames(K[2], K[3], (2,))[0]; f.pan(trap(a, b, H, .1, H - .1, .1), .22, "gun", .06)
     for k in range(4): z0, z1 = .5 + 1.08 * k, 1.42 + 1.08 * k; q = trap(a, b, H, z0, z1, .55); f.pan(q, .02, "rubber", 0, .22); f.pan([q[0], q[1], ((q[1][0] * .2 + q[2][0] * .8), z1 - .3 * (k % 2)), (q[0][0] * .55, z0 + .35 + .2 * (k % 3))], .03, "Glass", 0, .23); f.strip((-a + .5, z0 - .08), (a - .5, z0 - .08), .16, .12, "paint", .03, .22)
-    rep(n1, [SY]); f, a, b, H = frames(K[1], K[2], (4,))[0]; f.pan(trap(a, b, H, .2, H - .2, .3), .15, "paint", .06); f.rect(-1.2, 1.2, 1.2, 3.6, .25, "gun", .3, .08, .15); f.rect(-.9, .9, 1.5, 3.3, .02, "rubber", .2, 0, .4); [f.rect(-.9, .9, 1.62 + .3 * k, 1.75 + .3 * k, .05, "dark", 0, .01, .42) for k in range(6)]; f = frames(K[2], K[3], (4,))[0]; f[0].pan(trap(*f[1:], .15, f[3] - .15, .15), .14, "paint2", .05); f = frames(K[0], K[1], (4,))[0]; [f[0].rect(*sorted((s * .05, s * 3.0)), .1, 4.6, .1, m, .2, .05) for s, m in ((-1, "paint"), (1, "burnt"))]; f = frames(K[3], K[4], (4,))[0]; f[0].pan(trap(*f[1:], .1, f[3] - .1, .1), .14, "orange", .05)
+    rep(n1, [SX]); f, a, b, H = frames(K[1], K[2], (4,))[0]; f.pan(trap(a, b, H, .2, H - .2, .3), .15, "paint", .06); f.rect(-1.2, 1.2, 1.2, 3.6, .25, "gun", .3, .08, .15); f.rect(-.9, .9, 1.5, 3.3, .02, "rubber", .2, 0, .4); [f.rect(-.9, .9, 1.62 + .3 * k, 1.75 + .3 * k, .05, "dark", 0, .01, .42) for k in range(6)]; f = frames(K[2], K[3], (4,))[0]; f[0].pan(trap(*f[1:], .15, f[3] - .15, .15), .14, "paint2", .05); f = frames(K[0], K[1], (4,))[0]; [f[0].rect(*sorted((s * .05, s * 3.0)), .1, 4.6, .1, m, .2, .05) for s, m in ((-1, "paint"), (1, "burnt"))]; f = frames(K[3], K[4], (4,))[0]; f[0].pan(trap(*f[1:], .1, f[3] - .1, .1), .14, "orange", .05)
     f0 = F((0, 0, 0), X, Y); f0.pan(inset(K[4][1], .12), .25, "gun", .08, 23.5); xf(n0, XY)
     for s in (-1, 1): poly([(12, -1.4), (23.2, .1), (24.6, .5), (24.2, 1.3), (22.6, 1.1), (12, .4)], *sorted((s * 2.2, s * 2.7)), .06, m="dark"); beam((20.5, s * 2.45, .7), (17.5, s * 3.8, 2.4), .22, .3, "gun")
     beam((9.6, 2.2, 7.5), (8.2, 3.4, 11.6), .16, .16, "gun"); beam((8.2, 3.4, 11.6), (9.7, 4.2, 12.4), .1, .1, "burnt"); beam((10.2, -2.4, 7.4), (10.6, -2.6, 9.4), .3, .4, "paint", .04); cyl((10.6, -2.6, 9.4), (11.2, -2.7, 9.9), .5, 14, .03, .7, m="shell")
@@ -451,8 +451,9 @@ def Wreck_Stern():
     skin(K[1], K[2], .16, "paint", .05, (1, 3), .25, .06); skin(K[1], K[2], .12, "paint2", .05, (0, 2), .25, .05); skin(K[0], K[1], .14, "burnt", .05, (0, 2), .2, .05); skin(K[0], K[1], .11, "gun", .05, (1, 3), .2, .05)
     for f, a, b, H in frames(K[1], K[2], (1, 2)): [f.rect(-a * .8, a * .8, .7 + .62 * j, 1.05 + .62 * j, .22, "dark", .04, .03, .12) for j in range(7)]
     for f, a, b, H in frames(K[0], K[1], (2,)): f.rect(-a * .6, a * .6, .8, 2.6, .2, "orange", .2, .05, .14)
-    rep(n1, [SY]); f = frames(K[1], K[2], (4,))[0]; [f[0].rect(*sorted((s * .1, s * 3.0)), .3 + 1.8 * j, 1.9 + 1.8 * j, .2, ("paint", "paint2")[(j + (s > 0)) % 2], .2, .06) for s in (-1, 1) for j in range(3)]; f = frames(K[0], K[1], (4,))[0]; f[0].pan(trap(*f[1:], .1, f[3] - .1, .1), .14, "paint", .06); xf(n0, XY)
+    rep(n1, [SX]); f = frames(K[1], K[2], (4,))[0]; [f[0].rect(*sorted((s * .1, s * 3.0)), .3 + 1.8 * j, 1.9 + 1.8 * j, .2, ("paint", "paint2")[(j + (s > 0)) % 2], .2, .06) for s in (-1, 1) for j in range(3)]; f = frames(K[0], K[1], (4,))[0]; f[0].pan(trap(*f[1:], .1, f[3] - .1, .1), .14, "paint", .06); xf(n0, XY)
     for s in (-1, 1): poly([(-9.5, 7), (-5.4, 7.8), (-6.2, 11.6), (-8.0, 12.6), (-9.0, 12.2)] if s > 0 else [(-9.5, 7), (-5.4, 7.8), (-5.9, 9.6), (-7.2, 9.2), (-7.9, 10.1), (-9.2, 9.4)], *sorted((s * 3.0, s * 3.5)), .08, m="paint" if s > 0 else "burnt")
+    [F((0, s * 3.5 if e == s else s * 3.0, 0), -X * e, Z).pan(inset(ccw([(-e * a, b) for a, b in ([(-9.2, 7.9), (-6.2, 8.2), (-6.7, 11.0), (-8.1, 11.8), (-8.7, 11.4)] if s > 0 else [(-9.1, 7.7), (-6.3, 8.0), (-6.4, 8.9), (-7.4, 8.5), (-8.9, 8.9)])]), .02), .09, "paint2" if s > 0 else "gun", .03) for s in (-1, 1) for e in (-1, 1)]
     for (y, z, n, miss, M) in ((3.7, 1.5, 4, (), I4), (-3.8, 1.3, 4, (3,), rz(5) @ ry(-4)), (0, 5.4, 3, (), ry(-2))): k = mark(); drive(n, miss); shift(k, mv(-10, y, z) @ M)
     [tube([(-9.9, y, 3.4), (-10.6, y * 1.1, 3.6), (-10.9, y * .8, 4.4)], .16, "copper", 8) for y in (-2.0, 2.2)]; hcol(-10, 4, (0, 9)); C(-.2, .5, -7, 7, 0, 7.4); P(); pt("In", (4.6, 0, .4)); pt("Fx", (-10.6, 1, 4.2))
 @item("wrecked_colony_ship")
@@ -472,9 +473,9 @@ def Wreck_PlateA():
 def Wreck_PlateB():
     """찢긴 선체 조각과 갈비."""
     k = mark(); use("ht2", mv(-2.5, -7.5, -2.8)); use("hr3", mv(-2.5, -7.5, -2.8)); Cb((1.0, 0, 0), (1.0, -1.8, 3.6), 3.0, .4); shift(k, mv(0, 0, -.35) @ rz(20) @ rx(12)); P()
-LAY["wrecked_colony_ship"] = lambda: dict(crash=[["Wreck_Mid", 0, 0, 0], ["Wreck_Bow", 33, 9, -.6, 24, 6, 7], ["Wreck_Stern", -38, -9, -.7, -14, -9, -3], ["Wreck_Ring", -22, -19, 0, 40], ["Wreck_Pod", 12, -16, 0, 200], ["Wreck_PlateA", 3, -12.5, 0, 12], ["Wreck_PlateB", -14, -12, 0, -30], ["Wreck_PlateA", 27, -10, 0, 110]])
+LAY["wrecked_colony_ship"] = lambda: dict(crash=[["Wreck_Mid", 0, 0, 0], ["Wreck_Bow", 33, 9, -.6, 24, 6, 7], ["Wreck_Stern", -38, -9, -.7, -14, -9, 12], ["Wreck_Ring", -22, -19, 0, 40], ["Wreck_Pod", 12, -16, 0, 200], ["Wreck_PlateA", 3, -12.5, 0, 12], ["Wreck_PlateB", -14, -12, 0, -30], ["Wreck_PlateA", 27, -10, 0, 110]])
 VIEW["wrecked_colony_ship"] = lambda put, out, kit: (pics(put, out, kit, [("far", "crash", (14, -78, 2.2), (-3, 0, 3), 24), ("air", "crash", (22, -52, 26), (-2, -2, 1), 26), ("bow", "crash", (52, -14, 3), (38, 8, 3.5), 24), ("stern", "crash", (-66, -26, 4), (-42, -9, 3.5), 26), ("mouth", "crash", (-31, -5.5, 1.9), (-18, 0, 3.4), 20), ("break", "crash", (9, -17, 3), (4, 0, 3.6), 24), ("out", "crash", (31, -7, 2), (17, 0, 3.6), 22), ("lod2", "crash", (22, -52, 26), (-2, -2, 1), 26, None, 0, 2), ("col", "crash", (22, -52, 26), (-2, -2, 1), 26, None, 0, 9)], men=[(-23.5, -1.2, 0), (5, -9, 0), (23.5, -3, 0), (45, 1, 0), (-22, -15.5, 0)]),
-    pics(put, out, kit, [("in1", "crash", (-18.8, .3, 2.05), (0, 0, 2.0), 17), ("in2", "crash", (-.5, .6, 2.05), (12, 0, 2.2), 17), ("in3", "crash", (12, .4, 2.6), (24, -1, 2.4), 17)], men=[(-11, .4, .4), (7.5, .5, .5)], lamps=[((x, 0, 3.1), 30, .8) for x in (-16, -6, 10)]))
+    pics(put, out, kit, [("in1", "crash", (-18.8, .3, 2.05), (0, 0, 2.0), 17), ("in2", "crash", (-.5, .6, 2.05), (12, 0, 2.2), 17), ("in3", "crash", (12, .4, 2.6), (24, -1, 2.4), 17)], men=[(-11, .4, .4), (7.5, .5, .5)], lamps=[((x, 0, 3.1), 220, .8) for x in (-16, -6, 10)]))
 
 # ==================== 3. 버려진 개척 광산 ====================
 # 갱도 규격: 폭 5, 높이 4.2. 조각 끝은 모두 같은 단면이고 이음매를 강철 틀이 덮는다. 바닥 z = 0. 선로는 따로 놓는다(Mine_Rail_3m).
@@ -561,8 +562,8 @@ def Mine_Collapse():
 def Mine_Portal():
     """바위 벼랑에 낸 입구. -X에서 들어가 x = 8에서 갱도와 이어진다. 강철 문틀, 반쯤 내려온 문, 무너진 차양."""
     n0 = len(sk.OBJ); [box(c, s, 0, a, m="rock") for c, s, a in (((5.0, 0, 4.0), (6.5, 19, 9.5), (0, .10, 0)), ((4.2, -6.5, 3.0), (7, 7, 8.6), (.1, .2, .3)), ((4.6, 6.6, 4.6), (6.6, 6, 12), (-.1, .16, -.2)), ((5.8, 1.5, 8.2), (5.5, 11, 4.6), (.15, .1, .1)), ((2.4, 7.9, .8), (4.4, 5, 3.6), (.2, .3, .5)), ((2.2, -8.8, .6), (4.5, 4.4, 3.4), (.2, -.2, .7)))]
-    o = remesh(n0, .5, 1.5, .33, 11, lambda c: 1 if abs(c.y) > 3.4 or c.z > 5.2 else .25, "rock", False, [((8, 0, 0), X), ((0, 0, -.6), -Z)]); bpy.context.view_layer.objects.active = o
-    cut(o, [solid([[Vector((x, y * k, z * k - (.3 if z < 0 else 0))) for y, z in TP] for x, k in ((-4, 1.12), (3, 1.12), (12, 1.02))])]); slab(-1.5, 8, -2.7, 2.7, -.4, -.02, "rubble", 0); use("mn_set", mv(4.2, 0, 0), mv(6.2, 0, 0)); use("mn_lag", mv(4.2, 0, 0))
+    o = remesh(n0, .4, 1.5, .2, 11, lambda c: 1 if abs(c.y) > 3.4 or c.z > 5.2 else .25, strata=.9); bpy.context.view_layer.objects.active = o
+    cut(o, [solid([[Vector((x, y * k, z * k - (.3 if z < 0 else 0))) for y, z in TP] for x, k in ((-4, 1.12), (3, 1.12), (12, 1.02))])]); bm = bmesh.new(); bm.from_mesh(o.data); [bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=p, plane_no=d, clear_outer=True) for p, d in (((8, 0, 0), X), ((0, 0, -.6), -Z))]; bm.to_mesh(o.data); bm.free(); slab(-1.5, 8, -2.7, 2.7, -.4, -.02, "rubble", 0); use("mn_set", mv(4.2, 0, 0), mv(6.2, 0, 0)); use("mn_lag", mv(4.2, 0, 0))
     for s in (-1, 1):                                                                    # 문틀 기둥
         k = mark(); prism([(2.55, -.2), (3.75, -.2), (3.75, 4.4), (3.3, 5.3), (2.55, 5.3)], .2, 1.7, "dark", .05); f = F((.2, 3.15, 0), -Y, Z); f.rect(-.52, .52, .2, 2.2, .12, "paint", .12, .05); f.rect(-.52, .52, 2.35, 4.2, .1, "paint2", .12, .05); f.bolts([(a, z) for a in (-.38, .38) for z in (.36, 2.04, 2.5, 4.05)], .12, .045); f.hazard(-.45, .45, .9, 1.25, 5, .122); beam((.1, 3.6, .1), (-1.8, 4.3, .1), .3, .3, "gun", .03); beam((-1.7, 4.25, .0), (.25, 3.6, 3.4), .22, .26, "gun", .03); C(0, 2.2, 2.5, 3.8, 0, 5.3); (s < 0) and shift(k, SY)
     prism([(-3.9, 5.1), (3.9, 5.1), (3.9, 6.0), (3.3, 6.7), (-3.3, 6.7), (-3.9, 6.0)], -.1, 1.8, "dark", .06); f = F((-.1, 0, 5.1), -Y, Z); [f.rect(a, b, .14, 1.42, .14, "paint", .16, .05) for a, b in ((-3.2, -1.1), (1.1, 3.2))]; f.rect(-1.0, 1.0, .1, 1.5, .2, "gun", .2, .05); f.strip((-.6, .4), (0, 1.15), .2, .06, "orange", .03, .2); f.strip((.6, .4), (0, 1.15), .2, .06, "orange", .03, .2); f.strip((-.52, .36), (.52, .36), .16, .06, "orange", .03, .2); f.hazard(-3.7, 3.7, .0, .12, 24, .02)
@@ -640,7 +641,7 @@ def lay_mine():
     return dict(mine=[["Mine_Portal", 0, 0, 0], *T_, *rail, ["Mine_Rail_Curve", 14, 0, 0], ["Mine_Rail_Stop", 33, 0, 0], ["Mine_Cart", -4.5, 0, 0], ["Mine_Cart", 27.4, 0, 0], ["Mine_Headframe", -8, -17, 0, 200], ["Mine_Shaft", -8, -17, 0, 200], ["Mine_Station", -8, -17, -12, 200]], lift=[["Mine_Headframe", 0, 0, 0], ["Mine_Shaft", 0, 0, 0], ["Mine_Station", 0, 0, -12]], cart=[["Mine_Rail_3m", -3, 0, 0], ["Mine_Rail_3m", 0, 0, 0], ["Mine_Cart", 0, 0, 0]])
 LAY["mine_entrance"] = lay_mine
 VIEW["mine_entrance"] = lambda put, out, kit: (pics(put, out, kit, [("far", "mine", (-42, -34, 2.5), (-3, -6, 6), 28), ("portal", "mine", (-14, -5, 2), (2, .5, 3.4), 24), ("head", "lift", (17, -17, 5), (-3, 0, 8.5), 24), ("topdeck", "lift", (6, -7, 18), (0, 0, 16.8), 26, "Work", 4), ("winch", "lift", (-8, -7, 3), (-12.5, 0, 1.6), 28), ("cart", "cart", (2.6, -2.8, 1.8), (0, 0, .8), 32), ("dump", "cart", (2.6, -2.8, 1.8), (0, 0, .8), 32, "Open", 2.6), ("lod2", "mine", (-42, -34, 2.5), (-3, -6, 6), 28, None, 0, 2)], men=[(-6, -2.2, 0), (4.5, 3, 0), (-5, -5, 0)]),
-    pics(put, out, kit, [("t1", "mine", (9, -.8, 1.7), (20, .2, 1.8), 18), ("fork", "mine", (14.6, -1.4, 1.7), (20, 3.4, 1.6), 17), ("room", "mine", (24.5, -.6, 1.8), (32, 1, 2.6), 16), ("coll", "mine", (18.4, 10.5, 1.7), (18.6, 18, 1.9), 18), ("station", "lift", (-5.4, -1.0, -10.3), (1, .3, -9.6), 16, "Work", 9)], men=[(17, -1.2, 0), (29, 1.0, 0), (19.6, 13.4, 0), (-3.2, 1.0, -12)], sun=0, lamps=[((x, y, z), 60, .8) for x, y, z in ((12, 0, 3.4), (18.5, 1, 3.7), (18.5, 11.5, 3.2), (28, -1, 5.2), (34, 0, 4.4), (-3.5, 0, -8.6), (0, 0, -7))]))
+    pics(put, out, kit, [("t1", "mine", (9, -.8, 1.7), (20, .2, 1.8), 18), ("fork", "mine", (14.6, -1.4, 1.7), (20, 3.4, 1.6), 17), ("room", "mine", (24.5, -.6, 1.8), (32, 1, 2.6), 16), ("coll", "mine", (18.4, 10.5, 1.7), (18.6, 18, 1.9), 18), ("station", "lift", (-5.4, -1.0, -10.3), (1, .3, -9.6), 16, "Work", 9)], men=[(17, -1.2, 0), (29, 1.0, 0), (19.6, 13.4, 0), (-3.2, 1.0, -12)], sun=0, lamps=[((x, y, z), 500, .8) for x, y, z in ((12, 0, 3.4), (18.5, 1, 3.7), (18.5, 11.5, 3.2), (28, -1, 5.2), (34, 0, 4.4), (-3.5, 0, -8.6), (0, 0, -7))]))
 
 # ==================== 4. 대기 정화 시설의 폐허 ====================
 # 둑처럼 길게 선 콘크리트 벽에 지름 7.6m 팬이 줄지어 박혔다. 칸 폭 10(X), 앞(공기를 빨아들이는 쪽) = -Y. 벽 y -3~0, 뒤 복도 y 0~6.6, 지붕 윗면 z = 12.6.
@@ -796,7 +797,7 @@ def lay_dam():
     return dict(dam=L + [["Dam_Stack", 27, 10, 0], ["Dam_Pipe", 13, 11, 0], ["Dam_Pipe", 5, 11, 0], ["Dam_Pipe_Down", 18.6, 11, 0], ["Dam_Pipe_Broken", -5, 11, 0, 180], ["Dam_Pipe_Down", -10.6, 11, 0, 180]])
 LAY["dam_filter"] = lay_dam
 VIEW["dam_filter"] = lambda put, out, kit: (pics(put, out, kit, [("far", "dam", (-38, -62, 2.5), (4, 0, 9), 26), ("air", "dam", (-26, -34, 24), (3, 2, 5), 24), ("front", "dam", (-6, -17, 1.9), (1, -2, 6.0), 20), ("back", "dam", (-22, 30, 9), (3, 6, 5), 24), ("stairs", "dam", (24, -13, 3), (17, 0, 6), 22), ("roof", "dam", (12, -1.4, 14.4), (-6, 1, 12.4), 20), ("lod2", "dam", (-26, -34, 24), (3, 2, 5), 24, None, 0, 2), ("col", "dam", (-26, -34, 24), (3, 2, 5), 24, None, 0, 9)], men=[(-3, -8, 0), (16.2, -4.2, 0), (4, -1.8, 12.6), (0, 9, 0), (23, 5, 0)]),
-    pics(put, out, kit, [("gal", "dam", (13.5, 1.6, 1.8), (-6, 3.2, 4.4), 16), ("walk", "dam", (14.4, 2.0, 8.0), (-6, 2.2, 6.2), 17)], men=[(4, 3.4, 0), (5, 2, 6.3)], sun=2.0, sky=.4, lamps=[((x, 2, 11), 200, 2) for x in (0, 10)]))
+    pics(put, out, kit, [("gal", "dam", (13.5, 1.6, 1.8), (-6, 3.2, 4.4), 16), ("walk", "dam", (14.4, 2.0, 8.0), (-6, 2.2, 6.2), 17)], men=[(4, 3.4, 0), (5, 2, 6.3)], sun=2.0, sky=.4, lamps=[((x, 4, 5.6), 260, 1) for x in (0, 10)]))
 
 # ==================== 5. 길과 밧줄 ====================
 def rope(p, q, d=.1, r=.022, n=7, m="rope"): wire(sag(p, q, d, n), r, m, 5)
@@ -884,7 +885,7 @@ def signpost():
     loft([(-.3, octa(.16, .05)), (.12, octa(.16, .05)), (.2, octa(.1, .03))], "concrete"); loft([(.15, octa(.055, .015)), (2.55, octa(.05, .015))], "gun"); [box((0, 0, z), (.125, .125, .05), .01, m="dark") for z in (.5, 1.35, 2.4)]; box((0, 0, .95), (.118, .118, .5), .01, m="orange"); box((.02, 0, 2.62), (.34, .3, .03), .008, (0, .3, 0), m="cell"); box((0, 0, 2.56), (.1, .1, .06), .012, m="dark"); C(-.08, .08, -.08, .08, 0, 2.6)
 def board(shape, m="hazard", z=1.95, w=.4, tilt=0):
     """그림판(앞 = -Y)과 뒤판."""
-    n0 = len(sk.OBJ); f = F((0, -.075, z), X, Z); f.pan(shape, .03, "dark", .008, -.03, True); f.pan(inset(ccw(shape), .035), .012, m, .003); xf(n0, mv(0, 0, z) @ ry(tilt) @ mv(0, 0, -z)); return F((0, -.063, z), X, Z)
+    n0 = len(sk.OBJ); f = F((0, -.075, z), X, Z); f.pan(shape, .03, "dark", .008, -.03, True); f.pan(inset(ccw(shape), .035), .012, m, .003); xf(n0, mv(0, 0, z) @ ry(tilt) @ mv(0, 0, -z)); R = ry(tilt); return F((0, -.086, z), R @ X, R @ Z)
 SQ = cham(-.38, .38, -.38, .38, .08); TR = [(-.46, -.36), (.46, -.36), (.0, .44)]; HX = [(.44 * cs(a), .44 * sn(a)) for a in range(0, 360, 60)]
 def ink(f, pts, m="rubber"): f.pan(pts, .012, m, .002)
 def disk(f, a, b, r, m="rubber", n=14): f.pan([(a + r * cs(360 / n * k), b + r * sn(360 / n * k)) for k in range(n)], .012, m, .002)
@@ -933,11 +934,11 @@ def Path_Anchor():
     """줄을 타고 내려가는 자리: 바위에 박은 고리와 늘어뜨린 밧줄 8m(벽 y = 0, 위가 원점)."""
     box((0, .7, .03), (.5, .5, .06), .015, m="dark"); [hexhead((a * .18, .7 + b * .18, .06), Z, .03) for a in (-1, 1) for b in (-1, 1)]; ring((0, .7, .16), X, .1, .025, 14, "steel"); ring((0, .55, .12), Z, .07, .018, 10, "orange"); wire([(0, .5, .1), (0, .2, .05), (0, -.02, .0), (0, -.1, -.2), (.01, -.12, -2), (-.01, -.1, -5), (0, -.12, -8)], .024, "rope", 6); [knot((0, -.115, -.6 - .8 * k), Z, .035) for k in range(9)]; cyl((0, 0, .06), (0, 0, -.12), .1, 10, m="rubber"); C(-.05, .05, -.17, -.07, -8, 0); P(); pt("Climb0", (0, -.6, -8)); pt("Climb1", (0, 1.4, 0))
 def lay_path():
-    B = [["Path_Bridge_End", -12, 0, 0], ["Path_Bridge_End", 12, 0, 0, 180], ["Path_Bridge_24", 0, 0, 0]]; Q = [["Path_Stakes_4m", x, -5, 0] for x in (-10, -6)] + [["Path_Stake", -4, -5, 0], ["Path_Rail_3m", -1.5, -5, 0], ["Path_Rail_Bent", 1.8, -5, 0]] + [[f"Path_Sign_{n}", -10 + 1.7 * i, -8, 0] for i, n in enumerate(("Danger", "Shelter", "Water", "Tower", "Mine", "Arrow"))] + [["Path_Cairn", 1.2, -8, 0], ["Path_Cairn_S", 2.6, -8.2, 0]]
+    B = [["Path_Bridge_End", -12, 0, 1.4], ["Path_Bridge_End", 12, 0, 1.4, 180], ["Path_Bridge_24", 0, 0, 1.4]]; Q = [["Path_Stakes_4m", x, -5, 0] for x in (-10, -6)] + [["Path_Stake", -4, -5, 0], ["Path_Rail_3m", -1.5, -5, 0], ["Path_Rail_Bent", 1.8, -5, 0]] + [[f"Path_Sign_{n}", -10 + 1.7 * i, -8, 0] for i, n in enumerate(("Danger", "Shelter", "Water", "Tower", "Mine", "Arrow"))] + [["Path_Cairn", 1.2, -8, 0], ["Path_Cairn_S", 2.6, -8.2, 0]]
     W = [["Path_Ledge_2m", 6, -5, 2.0], ["Path_Ledge_Broken", 8, -5, 2.0], ["Path_Ledge_2m", 10, -5, 2.0], ["Path_Ledge_Corner", 12, -5, 2.0], ["Path_Ladder_3m", 5, -5, 0], ["Path_Ladder_6m", 9, -4.9, 0], ["Path_Anchor", 7, -5, 7]] + [["Path_Step", 11 + .3 * (k % 2), -5, .5 + .35 * k] for k in range(4)]
     return dict(bridge=B, kit=Q + W, signs=Q)
 LAY["rope_and_path"] = lay_path
-VIEW["rope_and_path"] = lambda put, out, kit: pics(put, out, kit, [("bridge", "bridge", (-19, -17, 5), (0, 0, .6), 28), ("walk", "bridge", (-13.4, .2, 1.75), (4, 0, .1), 20, "Idle", 1.6), ("sign", "signs", (-5.6, -14.2, 1.7), (-5.4, -7, 1.3), 24), ("path", "signs", (1.8, -12, 1.6), (.4, -6, .7), 24), ("wall", "kit", (10, -13.5, 2.6), (8.7, -5, 2.9), 22), ("lod2", "bridge", (-19, -17, 5), (0, 0, .6), 28, None, 0, 2)], men=[(-2, 0, -.87), (-7, -6.4, 0), (4.0, -8, 0), (10, -5.5, 2.04)], sky=.8)
+VIEW["rope_and_path"] = lambda put, out, kit: pics(put, out, kit, [("bridge", "bridge", (-19, -17, 5), (0, 0, 1.8), 28), ("walk", "bridge", (-13.4, .2, 3.15), (4, 0, 1.3), 20, "Idle", 1.6), ("sign", "signs", (-5.6, -14.2, 1.7), (-5.4, -7, 1.3), 24), ("path", "signs", (1.8, -12, 1.6), (.4, -6, .7), 24), ("wall", "kit", (10, -13.5, 2.6), (8.7, -5, 2.9), 22), ("lod2", "bridge", (-19, -17, 5), (0, 0, 1.8), 28, None, 0, 2)], men=[(-2, 0, .53), (-7, -6.4, 0), (4.0, -8, 0), (10, -5.5, 2.04)], sky=.8)
 
 # ==================== 6. 정글에 삼켜진 전진 기지 ====================
 # 벽은 outpost_kit과 같은 모양·격자(4m, 높이 3m)라 섞어 쓸 수 있다. 풀은 정글 색: 어두운 녹색과 자보라.
@@ -997,7 +998,7 @@ def climbers(x0, x1, y, z1, r, n, face=-1, zmax=3.0):
         while z < h: z += r.uniform(.5, .8); x = min(max(x + r.uniform(-.45, .45), x0), x1); pts.append((x, y + face * (.10 + .05 * r.random()) + (.12 if 1.3 < z < 2.4 else 0) * -face, min(z, zmax)))
         vine(pts, r, r.uniform(.02, .05), (0, face, 0), .3)
 def wallgreen(x0, x1, seed, n=5):
-    r = random.Random(seed); climbers(x0, x1, -.55, 3.0, r, n); climbers(x0, x1, .24, 2.6, r, max(1, n // 2), 1); moss([((r.uniform(x0, x1), r.uniform(-.42, .2), 3.0), Z, .8) for _ in range(int((x1 - x0) * 3))] + [((r.uniform(x0, x1), -.62, r.uniform(.05, .35)), (0, -1, .3), .6) for _ in range(int((x1 - x0) * 2))], r); [sprig((r.uniform(x0, x1), -.62, 2.75), (0, -1, 0), r, 1.1, "lfB") for _ in range(int((x1 - x0) * 3))]; [use("lfC", mv(r.uniform(x0, x1), r.choice((-1.0, -.85, .55)), -.05) @ rz(r.uniform(0, 360)) @ Matrix.Scale(r.uniform(.5, 1.0), 4)) for _ in range(int((x1 - x0) * 1.2))]
+    r = random.Random(seed); climbers(x0, x1, -.55, 3.0, r, n); climbers(x0, x1, .24, 2.6, r, max(1, n // 2), 1); moss([((r.uniform(x0, x1), r.uniform(-.42, .2), 3.0), Z, .5) for _ in range(int((x1 - x0) * 6))] + [((r.uniform(x0, x1), -.62, r.uniform(.05, .35)), (0, -1, .3), .6) for _ in range(int((x1 - x0) * 2))], r); [sprig((r.uniform(x0, x1), -.62, 2.75), (0, -1, 0), r, 1.1, "lfB") for _ in range(int((x1 - x0) * 3))]; [use("lfC", mv(r.uniform(x0, x1), r.choice((-1.0, -.85, .55)), -.05) @ rz(r.uniform(0, 360)) @ Matrix.Scale(r.uniform(.5, 1.0), 4)) for _ in range(int((x1 - x0) * 1.2))]
 @item("jungle_overgrown")
 def Jungle_Wall_4m():
     """덩굴과 이끼가 덮은 벽 4m."""
@@ -1070,7 +1071,8 @@ def Jungle_Tower():
     n0 = len(sk.OBJ); R0 = [(11.1, octa(2.95, .9)), (11.35, octa(2.95, .9)), (12.0, octa(1.0, .3))]; loft(R0, "dark"); skin(R0[1], R0[2], .07, "paint2", .05, (0, 1, 2, 3, 4, 5), 0, .03, bolts=False); skin(R0[1], R0[2], .07, "burnt", .1, (6,), 0, .03, bolts=False); cyl((.3, .2, 11.9), (.5, .3, 14.4), .06, 8, r2=.03, m="steel"); cyl((-.3, -.2, 11.9), (-.3, -.2, 12.5), .25, 10, .03, m="gun"); xf(n0, mv(0, 0, 11) @ rx(6) @ ry(5) @ mv(0, 0, -11)); Cz(octa(2.9, .9), 11.1, 11.4); shift(k, mv(0, 0, -.6) @ TL)
     # 감아 오르는 뿌리: 윗면이 길이다
     T_ = mv(0, 0, -.6) @ TL; H = []; n = 30
-    for j in range(n + 1): t = j / n; a = 60 - 395 * t; z = -.35 + 8.55 * t; R_ = (3.3 - .75 * t if t < .8 else 2.7 + (t - .8) * 1.2) + (2.2 * (1 - t / .12) if t < .12 else 0); c = T_ @ Vector((0, 0, z + .6)); H.append(Vector((c.x + R_ * cs(a), c.y + R_ * sn(a), z)))
+    for j in range(n + 1): t = j / n; a = 60 - 395 * t; z = -.35 + 7.7 * t; R_ = (3.3 - .75 * t if t < .8 else 2.7 + (t - .8) * 1.2) + (2.2 * (1 - t / .12) if t < .12 else 0); c = T_ @ Vector((0, 0, z + .6)); H.append(Vector((c.x + R_ * cs(a), c.y + R_ * sn(a), z)))
+    H.append(Vector((H[-1].x * .66, H[-1].y * .66, 7.05)))
     Q = root(H, r, .78, .62, .30, n=11); step = max(1, len(Q) // 34); W_ = Q[::step] + [Q[-1]]
     for i, (a, b) in enumerate(zip(W_, W_[1:])): rr = .78 * (1 - .30 * i / len(W_)) * .62; u = Z * (rr * .86 - .1); Cb(a + u, b + u + (b - a) * .08, 1.15, .22)
     for s, w in ((25, .3), (-40, .2), (70, .16)): q = [Vector((T_ @ Vector((0, 0, z + .6))).to_tuple()) + Vector(((2.2 + .25 * sn(z * 60) + (1.6 if z < .2 else 0)) * cs(s * 3 + z * 38), (2.2 + (1.6 if z < .2 else 0)) * sn(s * 3 + z * 38), 0)) for z in np.arange(-.3, 9.4, 1.1)]; root(q, r, w, 1, .5, n=7)
@@ -1079,7 +1081,7 @@ def Jungle_Tower():
     for _ in range(46): z = r.uniform(.4, 8.0); a = r.uniform(0, 360); c = T_ @ Vector((1.75 * cs(a), 1.75 * sn(a), z + .6)); sprig(c, (cs(a), sn(a), 0), r, 1.5)
     for i in range(8): p = T_ @ Vector((*O_[i], 8.3)); [vine([p + Vector((r.uniform(-.5, .5), r.uniform(-.5, .5), 0)), p + Vector((.05, .05, -1.2)), p + Vector((-.05, .0, -2.2 - r.random() * 1.5))], r, .022, Vector((p.x, p.y, 0)), .28) for _ in range(2)]
     for i in range(6): q = R0[0][1][i]; p = T_ @ Vector((*q, 11.2)); vine([p, p - Z * .8 + X * .05, p - Z * (1.2 + r.random())], r, .02, Vector((*q, 0)), .25)
-    moss([(T_ @ Vector((r.uniform(-2, 2), r.uniform(-2, 2), 8.6)), Z, .8) for _ in range(12)] + [(T_ @ Vector((r.uniform(-1.6, 1.6), r.uniform(-1.6, 1.6), 11.75)), Z, 1.3) for _ in range(12)], r); [use("lfC", mv(*VT(r.uniform(2.8, 6), r.uniform(0, 360)), -.05) @ rz(r.uniform(0, 360)) @ Matrix.Scale(r.uniform(.7, 1.5), 4)) for _ in range(26)]
+    moss([(T_ @ Vector((r.uniform(-2, 2), r.uniform(-2, 2), 8.6)), Z, .8) for _ in range(12)] + [(lambda a, q: (T_ @ Vector((q * cs(a), q * sn(a), 11.98 - .333 * (q - 1))), Vector((.32 * cs(a) + .15, .32 * sn(a), 1)), .75))(r.uniform(0, 360), r.uniform(1.1, 2.6)) for _ in range(20)], r); [use("lfC", mv(*VT(r.uniform(2.8, 6), r.uniform(0, 360)), -.05) @ rz(r.uniform(0, 360)) @ Matrix.Scale(r.uniform(.7, 1.5), 4)) for _ in range(26)]
     P(); pt("Climb0", H[0] + Z * .4); pt("View", T_ @ Vector((0, 0, 8.6)))
 @item("jungle_overgrown")
 def Jungle_Gate():
@@ -1099,7 +1101,7 @@ def lay_jungle():
     W_ = [["Jungle_Wall_4m", -8, -4, 0], ["Jungle_Wall_4m", -4, -4, 0], ["Jungle_Gate", 0, -4, 0], ["Jungle_Wall_Broken", 4, -4, 0], ["Jungle_Wall_4m", 8, -4, 0], ["Jungle_Wall_4m", -10, 0, 0, -90], ["Jungle_Wall_Half", -10, 3, 0, -90]]
     return dict(base=W_ + [["Jungle_Floor", 0, 0, 0], ["Jungle_Floor", 4, 0, 0, 90], ["Jungle_Greenhouse", -2, 9, 0], ["Jungle_Tower", 14, 5, 0], ["Jungle_Crate", -6, 0, 0, 30]], row=[["Jungle_Wall_4m", -4, 0, 0], ["Jungle_Wall_Broken", 0, 0, 0], ["Jungle_Gate", 4, 0, 0]])
 LAY["jungle_overgrown"] = lay_jungle
-VIEW["jungle_overgrown"] = lambda put, out, kit: pics(put, out, kit, [("far", "base", (-14, -34, 2.2), (3, 2, 4.5), 26), ("air", "base", (-6, -22, 13), (3, 4, 3), 24), ("wall", "row", (-2, -8, 1.8), (0, 0, 1.5), 24), ("tower", "base", (27, -8, 3), (14, 5, 6), 22), ("deck", "base", (19, .5, 12.5), (15, 5, 8.4), 22), ("green", "base", (-12.5, 9.6, 1.8), (0, 9, 2.6), 17), ("lod2", "base", (-6, -22, 13), (3, 4, 3), 24, None, 0, 2), ("col", "base", (-6, -22, 13), (3, 4, 3), 24, None, 0, 9)], men=[(-.3, -5.6, 0), (4, -5.8, 0), (-6, 9, .02), (18.4, 1, 0)], sky=.75)
+VIEW["jungle_overgrown"] = lambda put, out, kit: pics(put, out, kit, [("far", "base", (-14, -34, 2.2), (3, 2, 4.5), 26), ("air", "base", (-6, -22, 13), (3, 4, 3), 24), ("wall", "row", (-2, -8, 1.8), (0, 0, 1.5), 24), ("tower", "base", (27, -8, 3), (14, 5, 6), 22), ("deck", "base", (21, 1.2, 10.4), (14.8, 5, 8.6), 28), ("green", "base", (-12.5, 9.6, 1.8), (0, 9, 2.6), 17), ("lod2", "base", (-6, -22, 13), (3, 4, 3), 24, None, 0, 2), ("col", "base", (-6, -22, 13), (3, 4, 3), 24, None, 0, 9)], men=[(-.3, -5.6, 0), (4, -5.8, 0), (-6, 9, .02), (18.4, 1, 0)], sky=.75)
 for k in (ONLY or list(KIT)):
     try: run(k)
     except Exception: print("G 실패", k); [print("G", l) for l in traceback.format_exc().splitlines()]

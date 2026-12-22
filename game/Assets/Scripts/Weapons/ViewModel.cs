@@ -38,7 +38,8 @@ namespace RPG.Weapons
         private WeaponModel model;
         private Transform root;
         private Vector3 sight, hold, holdTurn;
-        private float baseFov, aimLinear, phase, stride, sprint, air, tired, clock;
+        private float aimLinear, phase, stride, sprint, air, tired, clock;
+        private static float baseFov => RPG.Core.GameSettings.Now.fov;
         private bool wasGrounded = true;
         private float fallSpeed;
         private Vector2 sway, kickTarget, kick; // 도: x 좌우, y 위아래
@@ -47,7 +48,7 @@ namespace RPG.Weapons
         private Vector3 bump, bumpSpeed, tilt, tiltSpeed; // 충격을 받는 용수철: 자리(m)와 각(도)
 
         private HandClip act, shown; // act = 따로 시킨 동작, shown = 이번 프레임에 보인 동작
-        private float actAt, actRate = 1f, shownAt, fade;
+        private float actAt, actRate = 1f, shownAt, fade; private bool posed;
         private readonly Hand right = new Hand(), left = new Hand(), oldRight = new Hand(), oldLeft = new Hand();
         private Vector3 clipPos, oldPos; private Quaternion clipTurn = Quaternion.identity, oldTurn = Quaternion.identity;
         private string propId; private GameObject prop; private Handholds propHolds; private WeaponModel.Part pin; private Vector3 propPos; private Quaternion propTurn = Quaternion.identity;
@@ -57,7 +58,7 @@ namespace RPG.Weapons
 
         public void Prepare()
         {
-            if (Mount != null) return; if (cam == null) cam = GetComponentInChildren<Camera>(); Eye = cam.transform; baseFov = cam.fieldOfView; clean = written = Eye.localRotation; lastView = Eye.rotation;
+            if (Mount != null) return; if (cam == null) cam = GetComponentInChildren<Camera>(); Eye = cam.transform; clean = written = Eye.localRotation; lastView = Eye.rotation;
             Mount = new GameObject("WeaponMount").transform; Mount.SetParent(Eye, false);
             if (armsPrefab != null) { arms = Instantiate(armsPrefab, Eye, false).GetComponent<ArmsRig>(); arms.Prepare(Eye); }
         }
@@ -106,7 +107,7 @@ namespace RPG.Weapons
 
         public void Kick(WeaponData d)
         {
-            float k = Mathf.Lerp(1f, 0.65f, Aiming); kickTarget += new Vector2(Random.Range(-d.recoilSide, d.recoilSide), d.recoilUp * Random.Range(0.85f, 1.15f)) * k; kickTarget.y = Mathf.Min(kickTarget.y, 9f);
+            float k = Mathf.Lerp(1f, 0.65f, Aiming) * RPG.Growth.StatSheet.Player[RPG.Growth.Stat.Recoil]; kickTarget += new Vector2(Random.Range(-d.recoilSide, d.recoilSide), d.recoilUp * Random.Range(0.85f, 1.15f)) * k; kickTarget.y = Mathf.Min(kickTarget.y, 9f);
             pushTarget = Mathf.Min(pushTarget + d.kickBack, 0.09f); twist = Random.Range(-1f, 1f) * d.recoilSide;
         }
 
@@ -133,7 +134,7 @@ namespace RPG.Weapons
         {
             clock += dt; bool busy = act != null || gun != null && gun.Reloading || equip < 1f; Move(dt, velocity, grounded, busy, out Vector3 hip, out Vector3 hipTurn);
             HandClip clip = Choose(dt, equip, stowing, out float t);
-            if (clip != shown) { if (shown != null || clip != null) Freeze(); if (model != null) model.RestParts(); shown = clip; shownAt = 0f; Dress(clip); }
+            if (clip != shown) { if (shown != null || clip != null) Freeze(); if (model != null) model.RestParts(); shown = clip; shownAt = 0f; Dress(clip); } if (!posed) { posed = true; fade = 0f; } // 처음에는 섞어 올 자세가 없다. 섞으면 손이 눈앞에서 나온다
             Beats(clip, shownAt, t); shownAt = t; fade = Mathf.MoveTowards(fade, 0f, dt / FadeSeconds); float keep = fade * fade * (3f - 2f * fade);
 
             Vector3 move = Vector3.zero, spin = Vector3.zero; clip?.Body(t, out move, out spin); if (clip != null && clip.shake > 0f) Shake(clip.shake, ref move, ref spin); clipPos = Vector3.Lerp(move, oldPos, keep); clipTurn = Quaternion.Slerp(Quaternion.Euler(spin), oldTurn, keep);
@@ -157,7 +158,7 @@ namespace RPG.Weapons
             for (float left = Mathf.Min(dt, 0.1f); left > 0f; left -= 0.01f) { float h = Mathf.Min(left, 0.01f); bumpSpeed += (-170f * bump - 17f * bumpSpeed) * h; bump += bumpSpeed * h; tiltSpeed += (-150f * tilt - 15f * tiltSpeed) * h; tilt += tiltSpeed * h; }
 
             float before = phase; stride = Mathf.Lerp(stride, grounded ? Mathf.Clamp01(speed / 4.5f) : 0f, 1f - Mathf.Exp(-8f * dt)); phase = Mathf.Repeat(phase + dt * Mathf.Lerp(6f, 11f, Mathf.InverseLerp(2f, 7.5f, speed)), Mathf.PI * 2f);
-            sprint = Mathf.MoveTowards(sprint, speed > 6f && grounded && Aiming < 0.1f && !busy && (gun == null || gun.Charge <= 0f) ? 1f : 0f, dt * 5f); tired = Mathf.MoveTowards(tired, speed > 6f ? 1f : 0f, dt * (speed > 6f ? 0.15f : 0.10f));
+            sprint = Mathf.MoveTowards(sprint, speed > 6f && grounded && Aiming < 0.1f && !busy && (gun == null || gun.Charge <= 0f) ? 1f : 0f, dt * 5f); tired = Mathf.MoveTowards(tired, speed > 6f ? 1f : 0f, dt * (speed > 6f ? 0.15f * RPG.Growth.StatSheet.Player[RPG.Growth.Stat.Tiring] : 0.10f));
             if (stride > 0.3f && (before < Mathf.PI * 0.5f && phase >= Mathf.PI * 0.5f || before < Mathf.PI * 1.5f && phase >= Mathf.PI * 1.5f)) Jolt(new Vector3(0, -0.05f, 0) * (stride * (1f + sprint) * calm), new Vector3(5f, 0, 0) * (stride * (1f + sprint) * calm)); // 발이 닿을 때마다 살짝 눌린다
             // 걷기: 한 걸음에 좌우 한 번, 위아래 두 번(누운 8자)
             float s = Mathf.Sin(phase), c = Mathf.Abs(Mathf.Cos(phase)), big = stride * calm * (1f + 1.6f * sprint); Vector3 bob = new Vector3(s * 0.009f, -c * 0.010f, 0.004f * s * sprint) * big;
@@ -165,7 +166,7 @@ namespace RPG.Weapons
             Vector3 look = (Quaternion.Inverse(lastView) * Eye.rotation).eulerAngles; lastView = Eye.rotation; var delta = new Vector2(Mathf.DeltaAngle(0f, look.y), Mathf.DeltaAngle(0f, look.x));
             sway = Vector2.ClampMagnitude(Vector2.Lerp(sway - delta * 0.35f, Vector2.zero, 1f - Mathf.Exp(-10f * dt)), 5f);
             // 숨: 들이쉴 때 천천히 올라가고 내쉴 때 조금 빨리 내려간다. 달린 뒤에는 가쁘다
-            float pace = clock * Mathf.Lerp(1.5f, 2.3f, tired), chest = Mathf.Sin(pace + 0.35f * Mathf.Sin(pace)); Vector3 breath = new Vector3((Mathf.PerlinNoise(clock * 0.6f, 0f) - 0.5f) * 0.004f, chest * 0.0028f * (1f + 1.4f * tired), -chest * 0.0012f) * calm;
+            float pace = clock * Mathf.Lerp(1.5f, 2.3f, tired), chest = Mathf.Sin(pace + 0.35f * Mathf.Sin(pace)); Vector3 breath = new Vector3((Mathf.PerlinNoise(clock * 0.6f, 0f) - 0.5f) * 0.004f, chest * 0.0028f * (1f + 1.4f * tired), -chest * 0.0012f) * (calm * RPG.Growth.StatSheet.Player[RPG.Growth.Stat.Sway]);
             bool heavy = hold.z < 0.33f && gun != null;
             hip = hold + bob + breath + new Vector3(sway.x, -sway.y, 0f) * (0.0012f * calm) + Vector3.up * (air * calm) + (Style == "Bare" ? Vector3.zero : new Vector3(-0.03f, heavy ? -0.03f : -0.05f, -0.04f)) * sprint;
             hipTurn = new Vector3(sway.y * calm + (breath.y * 160f) + c * big * 0.6f - air * 120f * calm, sway.x * calm + s * big * 0.8f, -sway.x * 0.6f * calm + twist * 3f - s * big * 1.2f) + (gun == null ? new Vector3(6f, -8f, 0f) : heavy ? new Vector3(12f, -34f, 14f) : new Vector3(14f, -28f, 8f)) * sprint;

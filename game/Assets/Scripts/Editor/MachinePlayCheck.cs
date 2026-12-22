@@ -27,7 +27,7 @@ namespace RPG.EditorTools
     [InitializeOnLoad]
     public static class MachinePlayCheck
     {
-        private const string Key = "RPG.MachinePlayCheck", Temp = "Assets/_MotionAxes";
+        private const string Key = "RPG.MachinePlayCheck", Temp = "Assets/_MotionAxes", ScenePath = "Assets/Scenes/MachineCheck.unity";
         private static readonly string only = Environment.GetEnvironmentVariable("RPG_ONLY") ?? "";
         private static readonly Stack<IEnumerator> stack = new Stack<IEnumerator>();
         private static int passed, failures, errors, lastFrame;
@@ -45,19 +45,30 @@ namespace RPG.EditorTools
             try
             {
                 passed = failures = 0; Axes(); Still(); SessionState.SetInt(Key + ".failed", failures); SessionState.SetInt(Key + ".passed", passed);
-                EditorSceneManager.OpenScene(MachineCatalog.ScenePath); SessionState.SetBool(Key, true); EditorApplication.EnterPlaymode();
+                Room(); SessionState.SetBool(Key, true); EditorApplication.EnterPlaymode();
             }
-            catch (Exception e) { Debug.LogException(e); if (Application.isBatchMode) EditorApplication.Exit(1); }
+            catch (Exception e) { Debug.LogException(e); if (Application.isBatchMode) RunMany.Exit(1); }
         }
 
         public static void AxesFromCommandLine()
         {
             try { passed = failures = 0; Axes(); } catch (Exception e) { Debug.LogException(e); failures++; }
-            if (Application.isBatchMode) EditorApplication.Exit(failures > 0 ? 3 : 0);
+            if (Application.isBatchMode) RunMany.Exit(failures > 0 ? 3 : 0);
         }
 
         private static void Report(string what, bool ok, string note = "") { if (ok) passed++; else failures++; Debug.Log($"[MachineCheck] {(ok ? "통과" : "실패")}: {what} {note}"); }
-        private static List<GameObject> Items() { string[] want = only.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries); return MachineCatalog.All().Where(p => want.Length == 0 || want.Any(AssetDatabase.GetAssetPath(p).Contains)).ToList(); }
+        /// <summary>하나씩 읽고 몇 개마다 비운다. 한꺼번에 쥐면 텍스처가 9GB를 넘는다.</summary>
+        private static IEnumerable<GameObject> Items()
+        {
+            string[] want = only.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries); int n = 0;
+            foreach (string path in MachineCatalog.Paths().Where(p => want.Length == 0 || want.Any(p.Contains)).ToList()) { var item = AssetDatabase.LoadAssetAtPath<GameObject>(path); if (item == null) continue; yield return item; if (++n % 10 == 0) EditorUtility.UnloadUnusedAssetsImmediate(); }
+        }
+        /// <summary>바닥과 플레이어만 있는 장면. 기계는 검사하면서 하나씩 꺼낸다.</summary>
+        private static void Room()
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); EditorUtility.UnloadUnusedAssetsImmediate(); WeaponRangeBuilder.Light(); PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(WeaponAssembler.WorldPrefab));
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Plane); floor.name = "Ground"; floor.transform.localScale = new Vector3(80, 1, 80); MachineCatalog.Player(); EditorSceneManager.SaveScene(scene, ScenePath);
+        }
 
         // ---------- 축 ----------
         /// <summary>시험용 FBX를 잠깐 들여와 Blender가 적은 월드 좌표와 견준다. 축 규칙: Blender (x, y, z) → 뿌리 (-y, z, x).</summary>
@@ -208,7 +219,7 @@ namespace RPG.EditorTools
             if (motion.Has("Deploy")) { float length = motion.Length("Deploy"); m.Fold(true); yield return length + .4f; bool folded = m.Folded && !m.Moving; m.Fold(false); yield return length + .5f; Report($"{n}: 접고 펴기", folded && !m.Folded && Close(motion, "Deploy")); }
             if (!m.runs && motion.Has("Idle") && (motion.Has("Work") || motion.Has("Start")))
             {
-                m.Power(true); yield return motion.Length("Start") + .5f; bool on = m.Now == Machine.State.On; m.Work(true); yield return Mathf.Min(3f, motion.Length("Work") + .3f); bool work = !motion.Has("Work") || m.Now == Machine.State.Working && motion.Playing(PartMotion.Base, "Work");
+                m.Power(true); yield return motion.Length("Start") + .5f; bool on = m.Now == Machine.State.On; m.Work(true); yield return Mathf.Min(3f, motion.Length("Work") + .3f); bool work = !motion.Has("Work") || m.Now == Machine.State.Working && motion.Playing(PartMotion.Base, "Work"); if (m.TryGetComponent(out MachineFx fx)) { if (fx.shield > 0f) Report($"{n}: 일하면 보호막이 선다", fx.Shielded); if (fx.hologram != null) Report($"{n}: 홀로그램 재질", fx.hologram.GetComponentsInChildren<Renderer>().All(r => r.sharedMaterial.shader == RPG.Effects.FxBank.I.holo)); }
                 m.Power(false); yield return motion.Length("Stop") + 1f; bool off = m.Now == Machine.State.Off && (!motion.Has("Work") || motion.Has("Stop") || Close(motion, "Work")); Report($"{n}: 켜기·일하기·끄기", on && work && off, $"{on} {work} {off}");
             }
             if (motion.Has("Use")) { motion.Play("Use", PartMotion.Action); yield return motion.Length("Use") + .4f; Report($"{n}: 쓰기", !motion.Playing(PartMotion.Action) && Close(motion, "Use")); }
@@ -300,8 +311,8 @@ namespace RPG.EditorTools
         private static void Finish()
         {
             if (keys != null) { InputSystem.RemoveDevice(keys); InputSystem.settings.backgroundBehavior = wasFocus; InputSystem.settings.editorInputBehaviorInPlayMode = wasEditor; }
-            Report("도는 동안 오류 기록 없음", errors == 0, errors == 0 ? "" : $"{errors}건, 처음: {firstError}"); Debug.Log($"[MachineCheck] 끝: 통과 {passed}, 실패 {failures}"); EditorApplication.update -= Tick; Application.logMessageReceived -= Listen; SessionState.SetBool(Key, false);
-            if (Application.isBatchMode) EditorApplication.Exit(failures > 0 ? 3 : 0); else EditorApplication.ExitPlaymode();
+            Report("도는 동안 오류 기록 없음", errors == 0, errors == 0 ? "" : $"{errors}건, 처음: {firstError}"); Debug.Log($"[MachineCheck] 끝: 통과 {passed}, 실패 {failures}"); AssetDatabase.DeleteAsset(ScenePath); EditorApplication.update -= Tick; Application.logMessageReceived -= Listen; SessionState.SetBool(Key, false);
+            if (Application.isBatchMode) RunMany.Exit(failures > 0 ? 3 : 0); else EditorApplication.ExitPlaymode();
         }
     }
 }

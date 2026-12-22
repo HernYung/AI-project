@@ -122,6 +122,9 @@ namespace RPG.Creatures
         public float height = 1f;
         public float length = 1f, radius = 0.4f, clipWalk = 1.5f, clipRun = 6f, hit1 = 0.4f, hit2 = 0.5f;
         [Tooltip("원점이 땅이 아니라 몸 가운데")] public bool centered;
+        [Tooltip("Death가 끝난 자세에서 원점이 바닥에서 뜨는 높이(m). 0이면 키로 어림한다")] public float deathLie;
+        [Tooltip("나던 것이 죽은 뒤 이 시간(초)에 바닥에 닿아야 Death와 맞는다. 0이면 그냥 떨어진다")] public float deathFall;
+        public float Lie => deathLie > 0f ? deathLie : centered ? height * 0.25f : 0f;
 
         public float Against(DamageType type) => type switch { DamageType.Pierce => pierce, DamageType.Blast => blast, DamageType.Fire => fire, DamageType.Poison => poison, _ => shock };
         public float HitTime(CreatureAttack a) => a.hitAt >= 0f ? a.hitAt : a.clip == CreatureClip.Attack2 ? hit2 : a.clip == CreatureClip.Attack1 ? hit1 : 0.4f;

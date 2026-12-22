@@ -1,4 +1,5 @@
 using RPG.Weapons;
+using RPG.Effects;
 using UnityEngine;
 
 namespace RPG.Creatures
@@ -151,8 +152,8 @@ namespace RPG.Creatures
         /// <summary>땅을 내리쳐 둘레를 다치게 한다.</summary>
         private void Slam(CreatureAttack a)
         {
-            Strike(a, a.radius, 180f); if (WeaponFx.I == null) return; Vector3 at = self.transform.position + self.Mover.Heading * (d.length * 0.4f) + Vector3.up * 0.4f;
-            for (int i = 0; i < 10; i++) WeaponFx.I.Puff(at, Vector3.ProjectOnPlane(Random.onUnitSphere, Vector3.up) * a.radius + Vector3.up * 0.6f, 0.5f + a.radius * 0.15f, 1.2f, WeaponFx.Dust);
+            Strike(a, a.radius, 180f); Vector3 at = self.transform.position + self.Mover.Heading * (d.length * 0.4f) + Vector3.up * 0.4f;
+            Fx.Slam(at, a.radius);
         }
 
         /// <summary>한 발. 움직이는 사람은 조금 앞을 겨눈다.</summary>

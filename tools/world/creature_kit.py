@@ -10,7 +10,7 @@
   horn / eye / plate / membrane             따로 붙는 단단한 조각(뼈 하나에 고정). plate는 몸에 투사해 휘어진다
   layers("body", [...]), layer(kind, ...)   재질. kind: hide scale chitin flesh horn membrane tooth eye
   look(...)                                 굽지 않고 그림부터 본다. 여기서 3~5번 고친다(한 번에 2~3분)
-  finish(HI, b, 삼각형, 크기, dense, feet, big)   저해상도·무게·UV·굽기 → {이름}_low.blend. 시험은 2048, 마지막만 4096(약 11분)
+  finish(HI, b, 삼각형, 크기, dense, feet, big)   저해상도·무게·UV·굽기 → {이름}_low.blend. 시험은 2048, 마지막은 4096(굽기만 약 3분)
   load(이름, OUT); rig(); add_leg(...); follow(...); mark(...)      구운 몸을 불러 뼈대를 넣는다. 동작만 고칠 때는 여기부터(1분)
   clip(...) / gait(...); film(...); save()   동작, 동작 그림, FBX+json(다시 불러와 확인한다). 설명은 아래 '동작' 구역
 Unity로 옮기기: python creature_to_unity.py <OUT> <이름>
@@ -25,10 +25,12 @@ Unity로 옮기기: python creature_to_unity.py <OUT> <이름>
 군체를 만들 때(creature_warrior.py가 본보기)
   - 갑각은 shell / shell_on으로 만든다. 판 하나가 뼈 하나에 단단히 붙어 늘어나지 않는다. 관절을 덮을 판은 위아래 두 장으로 나눠 겹치고, 관절을 넘어가는 한 장으로 만들지 않는다.
   - 재질: layers("shell", [layer("carapace")])가 진홍 판과 뼈색 가장자리를 함께 만든다. 드러난 살은 layer("muscle")이고 조각의 masks에 fib를 넣어야 결이 보인다. 살을 판보다 어둡게 해야 멀리서 둘이 갈린다.
-  - 발광은 glow_line / glow_dots를 shell 위에 얹는다. EmitTeal·EmitViolet은 굽지 않는 따로 된 재질이라 Unity에서 밝기를 정한다. 그림에서 하얗게 타면 EMIT["EmitTeal"]의 세기를 1.5쯤으로 낮춘다. 점은 판마다 6개 아래로: 많으면 리벳처럼 보인다.
+  - 발광 줄은 glow_vein(갑각 틈으로 새는 빛: 둘레의 어두운 틈과 번짐까지 칠한다), 점은 glow_dots. glow_line은 띠처럼 보이니 쓰지 않는다. EmitTeal·EmitViolet은 굽지 않는 따로 된 재질이라 Unity에서 밝기를 정한다. 그림에서 하얗게 타면 EMIT["EmitTeal"]의 세기를 1.5쯤으로 낮춘다. 점은 판마다 6개 아래로: 많으면 리벳처럼 보인다.
   - 삼각형: 판은 줄이지 않고 그대로 들어간다. 조각이 예산의 3분의 2를 넘으면 살이 각진다. 조각 합계를 clay 때 찍어 보고 nu, nv, lip부터 줄인다(안 보이는 가장자리는 lip=False).
   - 팔이 넷이면 위쪽은 Arm_L/R_, 아래쪽은 Arm_BL/BR_로 쓴다. 손에 든 것은 뼈 하나("Weapon")로 두고 hold(이름, 팔 사슬, "Weapon")로 손을 붙인다. 무기를 움직이면 손이 따라온다. 놓을 때는 자세에 "이름~": (0~1,).
   - hold의 '닿지 못함'은 팔이 짧다는 뜻이다. 쉬는 자세에서 팔꿈치가 충분히 굽어 있게 팔을 잡고, 무기를 몸 쪽으로 당긴다.
+  - 쓰러진 자세는 lie()로 바닥에 붙이고, 기록의 '누운 자세의 바닥 틈'을 본다. 하늘에 걸리는 큰 판은 nu 18~20, 몸에 붙은 작은 판은 nu 5~7에 nv 4.
+  - 굽기는 조각(TILE)으로 나눠 맵마다 저장하고, 죽으면 같은 스크립트로 이어 간다(resume). '메모리(GB)' 기록을 본다: 점 41만 개에서 실제 최대 1.9, 커밋 최대 4.0.
   - 겉날개처럼 큰 판은 무릎, 땅과 부딪치는지 Run과 Death에서 꼭 본다. 키 큰 생물은 세로 그림(900x1200)으로 봐야 잘리지 않는다.
 """
 import bpy, bmesh, sys, os, math, random, re, json, time, gc, zlib, struct, hashlib, ctypes
@@ -119,7 +121,7 @@ class Body:
         P, F = g.convertToQuads(0.0); return arr(lo) + arr(P) * h, np.asarray(F).astype(np.int32)
     def mesh(s, h=None, name="High", smooth=2):
         """살을 그물로. 재질 이름은 body."""
-        P, F = s.grid(h or s.h); o = obj(name, P, F, "body"); o["h"] = h or s.h; E = edges(o); P = relax(P, E, smooth); setP(o, P); log("살", name, "점", len(P)); return o
+        P, F = s.grid(h or s.h); o = obj(name, P, F, "body"); o["h"] = h or s.h; E = edges(o); P = relax(P, E, smooth); setP(o, P); log("살", name, "점", len(P)); mem("살"); return o
     def near(s, P):
         """구역(tag)마다, 뼈 묶음마다의 거리. 재질 구역과 무게에 쓴다."""
         T, B = {}, {}
@@ -157,7 +159,7 @@ def avg(X, E, n):
 def relax(X, E, it, f=.5):
     for _ in range(it): X = X + (avg(X, E, len(X)) - X) * f
     return X
-def bvh(o): return BVHTree.FromPolygons([v.co.copy() for v in o.data.vertices], [tuple(p.vertices) for p in o.data.polygons])
+def bvh(o): return BVHTree.FromObject(o, bpy.context.evaluated_depsgraph_get())
 
 # ====================================================== 조각 ======================================================
 def _hash(I, seed):
@@ -212,7 +214,7 @@ class Relief:
         R = np.exp(-(np.linalg.norm(s.P - arr(c), axis=1) / r) ** 2); return np.maximum(R, np.exp(-(np.linalg.norm(s.P - arr(my(c)), axis=1) / r) ** 2)) if sym else R
 def sculpt(o, body, f, masks=None):
     """f(R) → 바깥으로 밀 거리(m). masks(R) → {이름: 0~1} 색칠에 쓸 구역을 더한다. 끝나면 오목·볼록(cav), 높이(hgt)를 점에 적는다."""
-    R = Relief(o, body); [setA(o, k, v) for k, v in R.w.items()]; [setA(o, k, v) for k, v in (masks(R) if masks else {}).items()]; d = f(R); P = R.P + R.N * d[:, None].astype(F32); setP(o, P); setA(o, "disp", d); E = edges(o); curv(o, P, E); log("조각 끝", "변위(mm)", (np.percentile(d, (1, 50, 99)) * 1000).round(1)); return R
+    R = Relief(o, body); [setA(o, k, v) for k, v in R.w.items()]; [setA(o, k, v) for k, v in (masks(R) if masks else {}).items()]; d = f(R); P = R.P + R.N * d[:, None].astype(F32); setP(o, P); setA(o, "disp", d); E = edges(o); curv(o, P, E); log("조각 끝", "변위(mm)", (np.percentile(d, (1, 50, 99)) * 1000).round(1)); mem("조각"); return R
 def curv(o, P, E):
     N = getN(o.data)
     for n, it in (("cav", 3), ("hgt", 40)): q = ((P - relax(P, E, it)) * N).sum(1); q = relax(q[:, None], E, 1)[:, 0]; setA(o, n, np.clip(q / (np.percentile(np.abs(q), 92) + 1e-9), -1.5, 1.5))
@@ -308,14 +310,18 @@ def _glow(sh, P, N, F, mat):
 def glow_line(sh, pts, w=.004, mat="EmitTeal", n=5, up=.0012):
     """갑각 위의 빛나는 줄. pts = [(a, b)…] 판 위의 자리. 양 끝이 가늘어진다."""
     C = spline([(a, b, 0) for a, b in pts], [0] * len(pts), n)[0]; q = [sh.at(float(a), float(b)) for a, b, _ in C]; P0, N0 = arr([p for p, _ in q]), arr([v for _, v in q]); T = unit(np.gradient(P0, axis=0)); S = unit(np.cross(N0, T)); m = len(C); k = w * np.clip(np.sin(np.pi * (np.arange(m) + .35) / (m - .3)), .15, 1)[:, None] ** .5; P = np.concatenate([P0 + S * k + N0 * up * .5, P0 + N0 * up * 2, P0 - S * k + N0 * up * .5]); F = [f for i in range(m - 1) for c in (0, m) for f in ((c + i, c + i + 1, c + m + i + 1, c + m + i),)]; _glow(sh, P, np.tile(N0, (3, 1)), F, mat)
-def glow_vein(sh, a0, a1, c, w=.0035, mat="EmitTeal", both=False, n=16, up=.0009, seed=1):
+def glow_vein(sh, a0, a1, c, w=.0035, mat="EmitTeal", both=False, n=16, up=.0016, seed=1):
     """갑각 틈으로 새는 빛. 판 위의 곡선 b = c[0] + c[1]a + c[2]a² (a0~a1)를 따라 굵기가 변하고 양 끝이 사라진다. carapace 재질이 그 둘레를 어두운 틈과 옅은 빛 번짐으로 칠한다. both = 가운데 등성이 양쪽에 하나씩. 판 하나에 한 줄(또는 한 쌍)."""
     for o in (sh.o, sh.o2):
         if o: [setA(o, k, v) for k, v in dict(v0=c[0], v1=c[1], v2=c[2], va=a0, vb=a1, vs=float(both), vm=1., vc=float(mat == "EmitViolet")).items()]
     f = lambda a: c[0] + c[1] * a + c[2] * a * a; r = np.random.default_rng(seed); ph = r.random(3) * 6.283
     for sg in ((1, -1) if both else (1,)):
-        u = np.linspace(.04, .96, n + 1); a = a0 + (a1 - a0) * u; q = [sh.at(float(x), float(sg * f(x))) for x in a]; P0, N0 = arr([p for p, _ in q]), arr([v for _, v in q]); P0[1:-1] = P0[1:-1] * .5 + (P0[:-2] + P0[2:]) * .25; T = unit(np.gradient(P0, axis=0)); S = unit(np.cross(N0, T)); k = w * (4 * u * (1 - u)) ** .8 * (.72 + .28 * np.sin(u * 9 + ph[0]) + .20 * np.sin(u * 21 + ph[1])); k = np.maximum(k, w * .06)[:, None]; m = n + 1
-        _glow(sh, np.concatenate([P0 + S * k + N0 * up, P0 - S * k + N0 * up]), np.tile(N0, (2, 1)), [(i, i + 1, m + i + 1, m + i) for i in range(n)], mat)
+        u = np.linspace(.04, .96, 400); a = a0 + (a1 - a0) * u; i = np.searchsorted(sh.A, a, "right") - 1; bb = sg * f(a); j = np.searchsorted(sh.B, bb, "right") - 1; i, j = np.clip(i, 0, len(sh.A) - 2), np.clip(j, 0, len(sh.B) - 2); d = (a - sh.A[i]) / (sh.A[i + 1] - sh.A[i]) >= (bb - sh.B[j]) / (sh.B[j + 1] - sh.B[j]); cr = np.nonzero((np.diff(i) != 0) | (np.diff(j) != 0) | (np.diff(d.astype(int)) != 0))[0]      # 판의 면이 꺾이는 자리마다 점을 둬야 빛줄기가 판 속으로 잠기지 않는다
+        ix = [0]
+        for x in sorted(set(cr.tolist()) | set(np.linspace(0, 399, max(4, n // 2) + 1).astype(int).tolist())):
+            if x - ix[-1] >= 6: ix.append(x)
+        ix[-1] = 399; u, a = u[ix], a[ix]; q = [sh.at(float(x), float(sg * f(x))) for x in a]; P0, N0 = arr([p for p, _ in q]), arr([v for _, v in q]); T = unit(np.gradient(P0, axis=0)); S = unit(np.cross(N0, T)); k = w * (4 * u * (1 - u)) ** .8 * (.72 + .28 * np.sin(u * 9 + ph[0]) + .20 * np.sin(u * 21 + ph[1])); k = np.maximum(k, w * .06)[:, None]; m = len(u)
+        _glow(sh, np.concatenate([P0 + S * k + N0 * up, P0 - S * k + N0 * up]), np.tile(N0, (2, 1)), [(i, i + 1, m + i + 1, m + i) for i in range(m - 1)], mat)
 def glow_dots(sh, pts, r=.006, mat="EmitTeal", up=.0012, k=6):
     """갑각 위의 빛점들. pts = [(a, b) 또는 (a, b, 크기 배율)…]."""
     P, N, F = [], [], []
@@ -384,8 +390,8 @@ def k_carapace(s, base=(128, 20, 26), alt=(66, 10, 18), edge=(196, 174, 136), da
     a, b = s.attr("pu"), s.attr("pv"); ab = lambda v: s.m("ABSOLUTE", v); t = s.m("POWER", s.add(s.m("POWER", ab(a), 5.), s.m("POWER", ab(b), 5.)), .2); big, mid, fine = s.noise(.10 * u, 6, dist=1.), s.noise(.022 * u, 6), s.noise(.0028 * u, 4); tn = s.add(t, s.var(mid, .05), s.var(big, .05)); R_ = s.ramp(tn, rim, rim + .035); G_ = s.ramp(ab(s.m("SUBTRACT", tn, rim - .035)), .035, .008); inn = s.inv(R_)
     rb = s.m("SINE", s.add(s.mul(b, math.pi * ribs), s.var(mid, .9))); rg = s.m("SINE", s.add(s.mul(a, math.pi * rings), s.mul(b, b, 5.), s.var(mid, 3.), s.var(big, 4.))); pit = s.cell(.0065 * u, .3)[2]; scr = s.noise(.018 * u, 5, (1, 6, 6), .5, off=4); st = s.noise(.0045 * u, 4, (1, 1, .25), .3)
     col = s.mix(s.ramp(s.add(s.mul(a, -.22), big, s.var(mid, .35)), .38, .66), lin(base), lin(alt)); col = s.scale(col, s.add(1., s.mul(rb, .24), s.mul(rg, .07), s.var(fine, .35), s.var(mid, .5))); col = s.mix(s.mul(s.ramp(pit, .20, .08), .45), col, lin(dark)); col = s.mix(s.mul(s.ramp(scr, .64, .70), .30 * wear), col, lin(edge)); bn = s.scale(s.mix(s.ramp(t, 1., .84), lin(edge), lin(tuple(v * .55 for v in edge))), s.add(1., s.var(st, .7), s.var(fine, .4), s.var(mid, .4))); col = s.mix(R_, col, bn); col = s.mix(s.mul(G_, .85), col, lin(dark))
-    h = s.add(s.mul(rb, inn, .0011 * u), s.mul(rg, inn, .00035 * u), s.mul(G_, -.0022 * u), s.mul(R_, .0009 * u), s.mul(s.ramp(pit, .06, .26), .0005 * u), s.var(mid, .0014 * u), s.var(fine, .00022 * u), s.mul(R_, s.var(st, .0007 * u))); y = s.fmix(s.attr("vs"), b, ab(b)); f = s.add(s.attr("v0"), s.mul(s.attr("v1"), a), s.mul(s.attr("v2"), a, a)); q = s.m("DIVIDE", s.m("SUBTRACT", a, s.attr("va")), s.m("SUBTRACT", s.attr("vb"), s.attr("va"))); tp = s.mul(s.clamp(s.mul(q, s.inv(q), 4.)), s.attr("vm")); dv = s.add(s.mul(ab(s.m("SUBTRACT", y, f)), s.attr("hw")), s.var(mid, .010 * u), s.var(fine, .002 * u)); halo = s.mul(s.ramp(dv, .034 * u, .002 * u), s.ramp(tp, .0, .7), s.add(.62, s.var(big, .8))); crk = s.mul(s.ramp(dv, .0085 * u, .0045 * u), s.ramp(tp, .02, .30))      # glow_vein 둘레
-    col = s.mix(s.mul(halo, .55), col, s.mix(s.attr("vc"), lin((34, 150, 136)), lin((104, 58, 176)))); col = s.mix(s.mul(crk, .85), col, lin((8, 16, 18))); h = s.add(h, s.mul(crk, -.0024 * u)); w_ = (wear - .5) * 2
+    h = s.add(s.mul(rb, inn, .0011 * u), s.mul(rg, inn, .00035 * u), s.mul(G_, -.0022 * u), s.mul(R_, .0009 * u), s.mul(s.ramp(pit, .06, .26), .0005 * u), s.var(mid, .0014 * u), s.var(fine, .00022 * u), s.mul(R_, s.var(st, .0007 * u))); y = s.fmix(s.attr("vs"), b, ab(b)); f = s.add(s.attr("v0"), s.mul(s.attr("v1"), a), s.mul(s.attr("v2"), a, a)); q = s.m("DIVIDE", s.m("SUBTRACT", a, s.attr("va")), s.m("SUBTRACT", s.attr("vb"), s.attr("va"))); tp = s.mul(s.clamp(s.mul(q, s.inv(q), 4.)), s.attr("vm")); dv = s.add(s.mul(ab(s.m("SUBTRACT", y, f)), s.attr("hw")), s.var(mid, .010 * u), s.var(fine, .002 * u)); halo = s.mul(s.ramp(dv, .021 * u, .001 * u), s.ramp(tp, .0, .7), s.add(.62, s.var(big, .8))); crk = s.mul(s.ramp(dv, .0085 * u, .0045 * u), s.ramp(tp, .02, .30))      # glow_vein 둘레
+    col = s.mix(s.mul(halo, .42), col, s.mix(s.attr("vc"), lin((34, 150, 136)), lin((104, 58, 176)))); col = s.mix(s.mul(crk, .85), col, lin((8, 16, 18))); h = s.add(h, s.mul(crk, -.0024 * u)); w_ = (wear - .5) * 2
     return col, s.add(rough, s.var(mid, .22), s.var(fine, .10), s.mul(R_, .22 - .10 * max(w_, 0)), s.mul(G_, .25), s.var(big, .34 * max(w_, 0)), s.mul(s.ramp(scr, .60, .70), .16 * max(w_, 0))), h
 def k_muscle(s, base=(104, 32, 32), alt=(44, 12, 18), light=(158, 92, 78), rough=.34, u=1., patch=.14):
     """드러난 힘살: 조각할 때 masks가 적은 fib(결의 높이 0~1)를 따라 밝은 힘줄과 어두운 골이 갈린다. 젖어 반들거린다. masks 보기: fib=sm(-.7, .8, R.fiber(.012, 14, 2, 3))."""
@@ -594,14 +600,14 @@ def finish(HI, body, tris_, size=4096, dense=(), feet=(), big={}, soft=.22, extr
     LOW.data.materials.clear(); bpy.data.orphans_purge(do_recursive=True); bpy.ops.wm.save_as_mainfile(filepath=f"{OUT}/{NAME}_stage.blend", compress=True, copy=True); json.dump(dict(key=KEY, size=size, done=[]), open(f"{OUT}/{NAME}_stage.json", "w")); mem("굽기 앞까지"); _bake(size)
 # 메모리를 아끼는 굽기: UV까지 끝난 장면을 {이름}_stage.blend에 남기고 새로 연 다음, 그림을 TILE 픽셀 조각으로 나눠 굽는다. 맵 하나가 끝날 때마다 PNG로 저장하고 비운다.
 # 도중에 죽어도 같은 스크립트(동작 #ANIM~#END는 빼고 비교)로 다시 돌리면 끝난 맵은 건너뛴다. 스크립트나 이 파일을 고치면 처음부터 다시 한다.
-TILE = 2048
+TILE = 1024
 def _key():
     m = getattr(sys.modules.get("__main__"), "__file__", None); rd = lambda f: open(f, encoding="utf8").read(); t = rd(m) if m and os.path.exists(m) else ""; d = os.path.dirname(os.path.abspath(__file__)); t += "".join(rd(f"{d}/{x}.py") for x in sorted(set(re.findall(r"\b(creature_[a-z0-9]+)\b", t)) - {"creature_kit", "creature_to_unity"}) if os.path.exists(f"{d}/{x}.py") and m and os.path.abspath(m) != os.path.abspath(f"{d}/{x}.py")); return hashlib.md5((re.sub(r"(?s)#ANIM.*?#END", "", t) + open(__file__, encoding="utf8").read()).encode()).hexdigest()
 KEY = _key(); bpy.context.preferences.edit.use_global_undo = False
 def mem(tag=""):
     """이 프로세스가 쓰는 메모리(GB): 지금, 이제까지 가장 많이. 3GB를 넘지 않아야 한다."""
     class C_(ctypes.Structure): _fields_ = [("cb", ctypes.c_uint32), ("pf", ctypes.c_uint32)] + [(n, ctypes.c_size_t) for n in ("peak", "ws", "a", "b", "c", "d", "page", "ppage")]
-    q = C_(); q.cb = ctypes.sizeof(q); k = ctypes.windll.kernel32; k.GetCurrentProcess.restype = ctypes.c_void_p; k.K32GetProcessMemoryInfo(ctypes.c_void_p(k.GetCurrentProcess()), ctypes.byref(q), q.cb); log("메모리(GB)", tag, "지금", round(q.page / 2 ** 30, 2), "최대", round(q.ppage / 2 ** 30, 2)); return q.ppage / 2 ** 30
+    q = C_(); q.cb = ctypes.sizeof(q); k = ctypes.windll.kernel32; k.GetCurrentProcess.restype = ctypes.c_void_p; k.K32GetProcessMemoryInfo(ctypes.c_void_p(k.GetCurrentProcess()), ctypes.byref(q), q.cb); log("메모리(GB)", tag, "지금", round(q.page / 2 ** 30, 2), "최대", round(q.ppage / 2 ** 30, 2), "실제로 올라간 최대", round(q.peak / 2 ** 30, 2)); return q.ppage / 2 ** 30
 def png(path, A):
     """uint8 (높이, 폭, 3) 그림을 조금씩 눌러 저장한다. 0번 줄이 아래(블렌더 방식)."""
     h, w = A.shape[:2]; z = zlib.compressobj(6); ck = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
@@ -683,6 +689,12 @@ def follow(prefix, lag=.06, gain=1., src="Hips"):
     """늦은 따라옴: prefix로 시작하는 사슬(꼬리, 목, 촉수)이 마디마다 lag초씩 늦게 src의 회전을 좇는다."""
     FOLLOW[prefix] = (lag, gain, src)
 HOLDS = {}
+NEAR = {}; MOVED = set()                                                                   # NEAR {다리: 너무 가까워 민 거리(m)}, MOVED = 자세의 "뼈@"로 일부러 옮긴 뼈
+def _reach(n, d, l1, l2, u0):
+    """두 뼈의 길이 차보다 가까운 목표는 닿을 수 없다. 그대로 두면 관절이 벌어지므로 닿는 거리까지 밀고 NEAR에 민 거리를 적는다."""
+    mn = abs(l1 - l2) * 1.02; D = d.length
+    if D >= mn: return d, D
+    NEAR[n] = max(NEAR.get(n, 0), mn - D); return (d if D > 1e-6 else u0).normalized() * mn, mn
 def hold(name, chain, prop):
     """물건을 쥔 팔. chain = [위팔, 아래팔, 손], prop = 물건 뼈. 만든 자세에서 손이 물건을 쥐고 있어야 한다. 물건 뼈만 움직이면 손이 따라가고 팔꿈치는 거꾸로 풀린다.
     자세에 "이름~": (0~1,)을 적으면 1에서 손을 놓고 팔 뼈의 각도를 그대로 쓴다."""
@@ -694,7 +706,7 @@ def _grip(pose, G, H, miss):
         if free > 0: f1 = G[pa] @ Rq(pose.get(c[0], (0, 0, 0))); f2 = f1 @ Rq(pose.get(c[1], (0, 0, 0))); f3 = f2 @ Rq(pose.get(c[2], (0, 0, 0))); ef = h + f1 @ (r[1] - r[0]) + f2 @ (r[2] - r[1]); e0 = e0.lerp(ef, free); Gh = Gh.to_quaternion().slerp(f3.to_quaternion(), free).to_matrix()
         l1, l2 = (r[1] - r[0]).length, (r[2] - r[1]).length; d = e0 - h; D = d.length; mx = (l1 + l2) * .998
         if D > mx: miss[n] = D - mx; d = d * (mx / D); D = mx
-        D = max(D, abs(l1 - l2) * 1.02); ax = r[2] - r[0]; pr = r[1] - r[0] - ax * ((r[1] - r[0]).dot(ax) / ax.length_squared); u = d.normalized(); pole = G[pa] @ pr
+        d, D = _reach(n, d, l1, l2, G[pa] @ (r[2] - r[0])); ax = r[2] - r[0]; pr = r[1] - r[0] - ax * ((r[1] - r[0]).dot(ax) / ax.length_squared); u = d.normalized(); pole = G[pa] @ pr
         if free > 0: k1 = f1 @ (r[1] - r[0]); q = ef - h; pole = pole.normalized().lerp((k1 - q * (k1.dot(q) / q.length_squared)).normalized(), free)
         pole = (pole - u * pole.dot(u)).normalized(); ca = max(-1, min(1, (l1 * l1 + D * D - l2 * l2) / (2 * l1 * D))); k = h + u * (l1 * ca) + pole * (l1 * math.sqrt(1 - ca * ca)); e = h + u * D; nr, nn = ax.cross(pr), u.cross(pole); G[c[0]] = basis_(k - h, nn) @ basis_(r[1] - r[0], nr).transposed(); H[c[0]] = h; G[c[1]] = basis_(e - k, nn) @ basis_(r[2] - r[1], nr).transposed(); H[c[1]] = k; G[c[2]] = Gh; H[c[2]] = e
 def Rq(a): p, y, r = a; return Matrix.Rotation(rad(y), 3, "Z") @ Matrix.Rotation(-rad(p), 3, "Y") @ Matrix.Rotation(rad(r), 3, "X")
@@ -719,7 +731,7 @@ def solve(pose):
                 heel += 2.
             D = d.length; mx = (l1 + l2) * .998
             if D > mx: miss[n] = D - mx; d = d * (mx / D); D = mx
-            D = max(D, abs(l1 - l2) * 1.02); pole = Gp @ (r[1] - (r[0] + (r[2] - r[0]) * ((r[1] - r[0]).dot(r[2] - r[0]) / (r[2] - r[0]).length_squared))); pr = r[1] - (r[0] + (r[2] - r[0]) * ((r[1] - r[0]).dot(r[2] - r[0]) / (r[2] - r[0]).length_squared)); u = d.normalized(); pole = (pole - u * pole.dot(u)).normalized(); ca = max(-1, min(1, (l1 * l1 + D * D - l2 * l2) / (2 * l1 * D))); k = h + u * (l1 * ca) + pole * (l1 * math.sqrt(1 - ca * ca)); e = h + d
+            d, D = _reach(n, d, l1, l2, Gp @ (r[2] - r[0])); pole = Gp @ (r[1] - (r[0] + (r[2] - r[0]) * ((r[1] - r[0]).dot(r[2] - r[0]) / (r[2] - r[0]).length_squared))); pr = r[1] - (r[0] + (r[2] - r[0]) * ((r[1] - r[0]).dot(r[2] - r[0]) / (r[2] - r[0]).length_squared)); u = d.normalized(); pole = (pole - u * pole.dot(u)).normalized(); ca = max(-1, min(1, (l1 * l1 + D * D - l2 * l2) / (2 * l1 * D))); k = h + u * (l1 * ca) + pole * (l1 * math.sqrt(1 - ca * ca)); e = h + d
             nr = (r[2] - r[0]).cross(pr); nn = u.cross(pole); G[c[0]] = basis_(k - h, nn) @ basis_(r[1] - r[0], nr).transposed(); H[c[0]] = h; G[c[1]] = basis_(e - k, nn) @ basis_(r[2] - r[1], nr).transposed(); H[c[1]] = k
             if len(c) > 3: G[c[2]] = Gm; H[c[2]] = e; G[c[3]] = Lq @ Rq((toe, 0, 0)); H[c[3]] = e + Gm @ (ball - r[2])
             elif foot: G[c[2]] = Lq @ Rq((toe - heel, 0, 0)); H[c[2]] = e
@@ -745,8 +757,7 @@ def setpose(G, H, frame=None, last={}):
         else: L = rl.inverted() @ M
         pb = RIG.pose.bones[b]; q = L.to_quaternion(); q = -q if b in last and last[b].dot(q) < 0 else q; last[b] = q; pb.rotation_quaternion = q; pb.location = L.translation
         if frame is not None:
-            pb.keyframe_insert("rotation_quaternion", frame=frame, group=b)
-            if L.translation.length > 1e-5 or b in ("Hips",): pb.keyframe_insert("location", frame=frame, group=b)
+            pb.keyframe_insert("rotation_quaternion", frame=frame, group=b); pb.keyframe_insert("location", frame=frame, group=b)      # 자리는 늘 찍는다: 어긋난 프레임에만 찍으면 나머지 프레임과 다음 동작까지 끌려간다
 def pchip(T, Y, t, loop):
     """열쇠 사이를 넘치지 않게 잇는 곡선."""
     T, Y = np.asarray(T, float), np.asarray(Y, float)
@@ -769,8 +780,9 @@ def bake_clip(name, length, fn, loop, ground=None, speed=0., hit=None, info=None
     if settle:                                                                           # 그물이 바닥을 뚫는 만큼 몸을 들어 올린다
         for _ in range(3):
             for f in range(n + 1): setpose(*solve(full(f))[:2]); bpy.context.view_layer.update(); up[f] += max(0, -lowest())
+    NEAR.clear()
     for f in range(n + 1):
-        t = f / FPS; p = full(f)
+        t = f / FPS; p = full(f); MOVED.update(k[:-1] for k in p if k.endswith("@"))
         G, H, miss = solve(p); setpose(G, H, f + 1, last)
         for l, L in LEGS.items():
             if L["free"]: continue
@@ -789,7 +801,7 @@ def bake_clip(name, length, fn, loop, ground=None, speed=0., hit=None, info=None
             if run and a[0] != run[-1][0] + 1: e = np.array(run)[:, 1:]; slip = max(slip, float(np.linalg.norm(e - e.mean(0), axis=1).max())); run = []
             run.append(a)
     if settle: G, H, _ = solve(full(n)); z = gaps(G, H); log('누운 자세의 바닥 틈(mm)', {b: round(v * 1000) for b, v in sorted(z.items(), key=lambda q: q[1])[:16]})
-    CLIPS[name] = act; INFO[name] = dict(length=round(n / FPS, 3), loop=bool(loop), **({"hit": hit} if hit is not None else {}), **(info or {})); log("동작", name, f"{n}프레임", "발 미끄러짐(mm)", round(slip * 1000, 1), "발·몸이 땅 밑으로(mm)", round(min(0, low) * 1000, 1), round(min(0, body) * 1000, 1), "닿지 못함(mm)", {k: round(v * 1000) for k, v in mi.items() if v > .001} or 0)
+    CLIPS[name] = act; INFO[name] = dict(length=round(n / FPS, 3), loop=bool(loop), **({"hit": hit} if hit is not None else {}), **(info or {})); log("동작", name, f"{n}프레임", "발 미끄러짐(mm)", round(slip * 1000, 1), "발·몸이 땅 밑으로(mm)", round(min(0, low) * 1000, 1), round(min(0, body) * 1000, 1), "닿지 못함(mm)", {k: round(v * 1000) for k, v in mi.items() if v > .001} or 0, *(("너무 가까워 민 거리(mm)", {k: round(v * 1000) for k, v in NEAR.items() if v > .001}) if any(v > .001 for v in NEAR.values()) else ()))
 _SK = {}
 def gaps(G, H):
     """자세(solve 결과)에서 뼈마다 그 뼈가 움직이는 그물의 가장 낮은 높이(m). 누운 몸의 어디가 떠 있는지 본다."""
@@ -815,7 +827,7 @@ def lie(pose, free, core, n=2500, seed=3):
         y = x + r.normal(size=len(K)) * sg * (r.random(len(K)) < .35); d = cost(y)
         if d < c: x, c, sg = y, d, min(sg * 1.25, .6)
         else: sg = max(sg * .985, .01)
-    q = mk(x); G, H, _ = solve(q); z = gaps(G, H); log("눕히기", round(c0, 3), "→", round(c, 3), {k: tuple(round(v, 3) for v in q[k]) for k in free}, "틈(mm)", {b: round(z[b] * 1000) for b in core}); return q
+    q = mk(x); G, H, _ = solve(q); z = gaps(G, H); log("눕히기", round(c0, 3), "→", round(c, 3), {k: tuple(round(float(v), 3) for v in q[k]) for k in free}, "틈(mm)", {b: round(z[b] * 1000) for b in core}); return q
 def clip(name, length, keys, loop=False, hit=None, settle=False):
     """열쇠 자세로 만드는 동작. keys = [(초, 자세)]. 적지 않은 관절은 앞뒤 열쇠 사이를 그대로 지난다. loop면 처음 자세가 끝에 한 번 더 온다. hit = 맞는 순간(초), settle = 쓰러진 몸을 바닥에 앉힌다.
     무게를 내는 법: 예비(느리게 반대로) → 타격(2~4프레임) → 지나침 → 천천히 돌아옴. 엉덩이가 먼저, 머리가 나중."""
@@ -874,9 +886,17 @@ def save(origin="ground", radius=None, height=None, **extra):
     bpy.ops.export_scene.fbx(filepath=f"{OUT}/{NAME}.fbx", use_selection=True, object_types={"ARMATURE", "MESH", "EMPTY"}, mesh_smooth_type="FACE", use_tspace=True, path_mode="STRIP", add_leaf_bones=False, bake_anim=True, bake_anim_use_all_actions=False, bake_anim_use_nla_strips=True, bake_anim_simplify_factor=0, apply_scale_options="FBX_SCALE_ALL")
     chk = {}; tip = [l["c"][-1] for l in LEGS.values()] + ["Head"] * ("Head" in BONES); [setattr(t, "mute", True) for t in ad.nla_tracks]
     for n in CLIPS: play(n, 1 + INFO[n]["length"] * FPS * .4 // 1); chk[n] = {b: RIG.matrix_world @ RIG.pose.bones[b].head for b in tip}
-    old = set(BONES); BR = {b: V(BONES[b][1]) for b in tip}; clips = {n: INFO[n]["length"] for n in CLIPS}; nm = NAME; bpy.ops.wm.read_factory_settings(use_empty=True); bpy.context.scene.render.fps = FPS; bpy.ops.import_scene.fbx(filepath=f"{OUT}/{nm}.fbx"); r = next(x for x in bpy.data.objects if x.type == "ARMATURE"); m = next(x for x in bpy.data.objects if x.type == "MESH"); v = np.array([m.matrix_world @ V(c) for c in m.bound_box]); worst = 0.; got = []
+    old = set(BONES); BR = {b: V(BONES[b][1]) for b in tip}; clips = {n: INFO[n]["length"] for n in CLIPS}; nm = NAME; bpy.ops.wm.read_factory_settings(use_empty=True); bpy.context.scene.render.fps = FPS; bpy.ops.import_scene.fbx(filepath=f"{OUT}/{nm}.fbx"); r = next(x for x in bpy.data.objects if x.type == "ARMATURE"); m = next(x for x in bpy.data.objects if x.type == "MESH"); v = np.array([m.matrix_world @ V(c) for c in m.bound_box]); worst = 0.; got = []; gap = {}; fcs = lambda a: [c for l in a.layers for st in l.strips for cb in st.channelbags for c in cb.fcurves]
     for a in bpy.data.actions:
         n = a.name.split("|")[-2 if a.name.count("|") > 1 else -1]; n = n if n in clips else next((k for k in clips if k in a.name.split("|")), None)
-        if not n or a.name.count("P_"): continue
+        if not n or not any(c.data_path.startswith("pose.bones") for c in fcs(a)): continue     # 뼈대의 동작만 본다(붙는 자리 같은 물체의 동작을 뼈대에 걸지 않는다)
+        loc = {}                                                                           # 자식 뼈의 머리가 부모 뼈에서 벌어진 거리: 뼈의 자리 곡선이 곧 그 값이다
+        for c in fcs(a):
+            if c.data_path.startswith("pose.bones") and c.data_path.endswith("location"): co = np.empty(len(c.keyframe_points) * 2, F32); c.keyframe_points.foreach_get("co", co); loc.setdefault(c.data_path.split('"')[1], {})[c.array_index] = co.reshape(-1, 2)
+        for b, ax in loc.items():
+            if b not in BONES or not BONES[b][0]: continue
+            fr = np.unique(np.concatenate([v[:, 0] for v in ax.values()])); e = np.sqrt(sum(np.interp(fr, v[:, 0], v[:, 1]) ** 2 for v in ax.values())); k = int(e.argmax())
+            if e[k] > gap.get(b, (0,))[0]: gap[b] = (float(e[k]), n, int(fr[k]))
         r.animation_data.action = a; r.animation_data.action_slot = a.slots[0]; bpy.context.scene.frame_set(int(1 + clips[n] * FPS * .4 // 1)); got.append((a.name, round(float(a.frame_range[1] - a.frame_range[0]) / FPS, 2))); worst = max(worst, max((r.matrix_world @ r.pose.bones[b].head - q).length for b, q in chk[n].items()))
     log("다시 불러옴", "크기(m)", (v.max(0) - v.min(0)).round(3), "뼈대 배율", tuple(round(x, 3) for x in r.scale), "빠진 뼈", sorted(old - set(b.name for b in r.data.bones)), "기준점", sorted(x.name for x in bpy.data.objects if x.type == "EMPTY")); log("테이크", got); log("뼈 자리 가장 큰 차이(mm)", round(worst * 1000, 2), "(이 자세들은 바인드에서", round(max((q - BR[b]).length for c in chk.values() for b, q in c.items()) * 1000), "mm까지 움직임)")
+    bad = {b: (round(e * 1000, 1), n, f) for b, (e, n, f) in sorted(gap.items(), key=lambda q: -q[1][0]) if e > .001 and b not in MOVED}; log("관절 벌어짐(mm, 동작, 프레임)", "실패: " + str(bad) if bad else "통과", "일부러 옮긴 뼈", {b: round(gap[b][0] * 1000) for b in sorted(MOVED) if b in gap})

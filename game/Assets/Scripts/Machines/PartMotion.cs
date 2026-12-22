@@ -1,5 +1,6 @@
 using System;
 using RPG.Weapons;
+using RPG.Effects;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
@@ -218,10 +219,10 @@ namespace RPG.Machines
             WeaponFx fx = WeaponFx.I; if (cue == FxCue.Thud) WeaponSounds.Play(SoundCue.Bounce, at, 0.05f); else if (cue == FxCue.Beep) WeaponSounds.Play(SoundCue.MineArmed, at, 0.02f); if (fx == null) return;
             switch (cue)
             {
-                case FxCue.Spark: fx.Flash(at, 0.12f, 0.05f, WeaponFx.Hot); fx.Sparks(at, up * 0.6f, 10, 4f, WeaponFx.Hot); fx.Glow(at, 2.5f, 2f, 0.1f, WeaponFx.Hot); break;
-                case FxCue.Steam: for (int i = 0; i < 5; i++) fx.Puff(at, up * Random.Range(0.5f, 1.4f) + Random.insideUnitSphere * 0.25f, Random.Range(0.12f, 0.3f), Random.Range(0.7f, 1.4f), WeaponFx.Screen); break;
-                case FxCue.Flash: fx.Flash(at, 0.3f, 0.09f, WeaponFx.Coil); fx.Glow(at, 4f, 4f, 0.14f, WeaponFx.Coil); break;
-                case FxCue.Thud: for (int i = 0; i < 4; i++) { Vector3 v = Random.insideUnitSphere; v.y = 0.15f; fx.Puff(at, v * 0.8f, 0.18f, 0.6f, WeaponFx.Dust); } break;
+                case FxCue.Spark: Fx.Impact(at, up, SurfaceKind.Metal, 0.7f); break;
+                case FxCue.Steam: Fx.Steam(at, up); break;
+                case FxCue.Flash: Fx.Flash(at, 0.4f, 0.09f, Fx.Coil, 1.3f); Fx.Shine(at, 4f, 4f, 0.14f, WeaponFx.Coil); break;
+                case FxCue.Thud: Fx.Step(at, Vector3.up, SurfaceKind.Rock, 5f, 1.6f, Vector3.zero); break;
                 case FxCue.Beep: fx.Flash(at, 0.07f, 0.12f, WeaponFx.Coil); break;
             }
         }

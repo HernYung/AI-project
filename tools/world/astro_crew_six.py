@@ -331,7 +331,7 @@ def joints(J, c):
     return N, M
 def skin(p, M):
     """조각 하나를 뼈 행렬들로 옮긴다."""
-    if isinstance(p["bone"], str): X = M[p["bone"]]; return p["v"] @ X[:3, :3].T + X[:3, 3]
+    if isinstance(p["bone"], str): X = M[p["bone"].replace("Toe", "Foot")]; return p["v"] @ X[:3, :3].T + X[:3, 3]
     o = np.zeros_like(p["v"])
     for i, v in enumerate(p["v"]):
         W = p["bone"](v); s = sum(W.values())

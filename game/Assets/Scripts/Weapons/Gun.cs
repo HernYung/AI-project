@@ -39,7 +39,7 @@ namespace RPG.Weapons
         public void Setup(WeaponArsenal arsenal) { owner = arsenal; view = arsenal.View; Rounds = data.magazine; model.Prepare(); model.SetAmmo(Rounds, data.magazine); }
 
         /// <summary>지금 퍼짐(도).</summary>
-        public float Spread(float aim) => Mathf.Lerp(data.spreadHip, data.spreadAim, aim) + bloom * Mathf.Lerp(1f, 0.5f, aim);
+        public float Spread(float aim) => (Mathf.Lerp(data.spreadHip, data.spreadAim, aim) + bloom * Mathf.Lerp(1f, 0.5f, aim)) * RPG.Growth.StatSheet.Player[RPG.Growth.Stat.Sway];
 
         /// <summary>장전과 충전을 그만둔다(무기를 넣거나 수류탄을 던질 때).</summary>
         public void Holster() { Reloading = false; burstLeft = 0; charge = 0f; model.RestParts(); }

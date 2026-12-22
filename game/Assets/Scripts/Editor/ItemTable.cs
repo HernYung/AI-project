@@ -149,14 +149,14 @@ namespace RPG.EditorTools
             Add("med_large", "대형 구급함", 3.6f, 2, "supplies:Sup_MedLarge", "여러 명이 쓰는 구급함. 뚜껑 안쪽에 순서가 적혀 있다.", d => { d.use = ItemUse.Heal; d.heal = 100f; });
             Add("med_small", "소형 구급함", 0.9f, 5, "supplies:Sup_MedSmall", "지혈대와 붕대, 소독제. 한 사람이 한 번 쓴다.", d => { d.use = ItemUse.Heal; d.heal = 50f; });
             Add("syringe", "응급 주사", 0.08f, 10, "supplies:Sup_Syringe", "허벅지에 놓는다. 잇달아 놓지 않는다.", d => { d.use = ItemUse.Heal; d.heal = 25f; });
-            Add("ration", "전투 식량", 0.5f, 10, "supplies:Sup_Ration", "데우지 않아도 먹을 수 있다. 데우면 조금 낫다.", d => d.use = ItemUse.Eat);
-            Add("water", "물통", 1.1f, 6, "supplies:Sup_Water", "마실 물 1리터. 빈 통은 버리지 않는다.", d => d.use = ItemUse.Drink);
+            Add("ration", "전투 식량", 0.5f, 10, "supplies:Sup_Ration", "데우지 않아도 먹을 수 있다. 데우면 조금 낫다.", d => { d.use = ItemUse.Eat; d.heal = 15f; }); // 임시 값
+            Add("water", "물통", 1.1f, 6, "supplies:Sup_Water", "마실 물 1리터. 빈 통은 버리지 않는다.", d => { d.use = ItemUse.Drink; d.heal = 5f; }); // 임시 값
             Add("oxygen", "산소통", 3.8f, 3, "supplies:Sup_Oxygen", "마스크 호스에 끼운다. 바늘이 붉은 칸이면 바꾼다.", d => d.use = ItemUse.Breathe);
             Add("fuel_can", "연료통", 9.5f, 2, "supplies:Sup_Fuel", "차량과 발전기용. 뚜껑을 끝까지 잠근다.");
             Add("battery_pack", "휴대 전지", 2.2f, 6, "supplies:Sup_Battery", "도구와 등에 꽂는 규격 전지.");
             Add("toolbox", "공구함", 6.8f, 1, "supplies:Sup_Toolbox", "렌치, 드라이버, 소켓. 쓴 공구는 제자리에 둔다.");
             Add("parts_box", "부품 상자", 4.4f, 4, "supplies:Sup_Parts", "코일, 축받이, 판을 칸마다 나눠 담았다.");
-            Add("flares", "신호탄 통", 0.7f, 6, "supplies:Sup_Flares", "세 발 들이. 하늘로 쏜다.");
+            Add("flares", "신호탄 통", 0.7f, 6, "supplies:Sup_Flares", "세 발 들이. 하늘로 쏜다.", d => { d.use = ItemUse.Place; d.rounds = 3; });
             Add("beacon", "표지등", 2.9f, 4, "supplies:Sup_Beacon", "세워 두면 주황 불이 돈다. 돌아올 길에 놓는다.", d => d.use = ItemUse.Place);
             Add("data_card", "데이터 카드", 0.03f, 20, "supplies:Sup_DataCard", "기록용 카드. 접점을 손으로 만지지 않는다.", null, true);
             Add("cable_drum", "케이블 드럼", 11f, 1, "supplies:Sup_CableDrum", "굵은 전선 30m. 손돌리개로 되감는다.");

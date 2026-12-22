@@ -16,6 +16,7 @@ namespace RPG.Creatures
         private float yaw, turnRate, speed, detour, nextSteer, stuck, escapeUntil, floor = float.NegativeInfinity, bank, pitch;
         private int side = 1;
         private Vector3 up = Vector3.up, push, escape, velocity, avoid;
+        private float pull = Gravity;
 
         public CreatureMover(Transform root, CreatureData data)
         {
@@ -165,15 +166,20 @@ namespace RPG.Creatures
         }
 
         /// <summary>날던 것이 죽어 떨어진다.</summary>
-        public void Plummet() => Airborne = true;
+        /// <summary>날던 것이 떨어지기 시작한다. seconds가 있으면 그때 땅 위 lie에 닿게 떨어지는 세기를 맞춘다. 아주 높으면 늦게 닿는다.</summary>
+        public void Plummet(float lie, float seconds)
+        {
+            Airborne = true; if (seconds <= 0f || !CreatureWorld.Ground(root.position, 0.5f, 80f, out RaycastHit g)) return;
+            velocity.y = 0f; pull = Mathf.Clamp(2f * (root.position.y - g.point.y - lie) / (seconds * seconds), 0.5f, Gravity * 1.5f);
+        }
 
         /// <summary>뛰어오른 동안과 떨어지는 동안. lie = 닿은 뒤 원점이 땅에서 뜨는 높이.</summary>
         public void Fall(float dt, float lie = 0f)
         {
-            velocity.y -= Gravity * dt; Vector3 at = root.position, flat = new Vector3(velocity.x, 0f, velocity.z) * dt; float len = flat.magnitude;
+            velocity.y -= pull * dt; Vector3 at = root.position, flat = new Vector3(velocity.x, 0f, velocity.z) * dt; float len = flat.magnitude;
             if (len > 1e-4f && Physics.Raycast(at + Vector3.up * (d.height * (d.centered ? 0f : 0.5f)), flat, out RaycastHit wall, len + d.radius, CreatureWorld.Solid, QueryTriggerInteraction.Ignore)) { velocity.x = velocity.z = 0f; flat = Vector3.zero; if (!CreatureWorld.IsPlayer(wall.collider)) Blocked = true; }
             Vector3 next = at + flat + Vector3.up * (velocity.y * dt);
-            if (velocity.y <= 0f && CreatureWorld.Ground(next, 0.6f - velocity.y * dt, lie + 0.05f, out RaycastHit g)) { next.y = g.point.y + lie; Airborne = false; speed = Mathf.Min(speed, d.runSpeed); velocity = Vector3.zero; }
+            if (velocity.y <= 0f && CreatureWorld.Ground(next, 0.6f - velocity.y * dt, lie + 0.05f, out RaycastHit g)) { next.y = g.point.y + lie; Airborne = false; pull = Gravity; speed = Mathf.Min(speed, d.runSpeed); velocity = Vector3.zero; }
             up = Vector3.Slerp(up, Vector3.up, 1f - Mathf.Exp(-4f * dt)); Pose(next);
         }
 

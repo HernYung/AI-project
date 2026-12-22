@@ -43,6 +43,7 @@ namespace RPG.Weapons
                 }
                 if (hit.rigidbody != null && !hit.rigidbody.isKinematic) hit.rigidbody.AddForceAtPosition(b.dir * (b.damage * 0.1f), hit.point, ForceMode.Impulse);
                 if (WeaponFx.I != null) WeaponFx.I.Impact(hit.point, hit.normal, b.damage);
+                RPG.Audio.Impacts.Hit(hit, b.damage);
                 b.at = hit.point + b.dir * 0.02f;
                 if (target == null || b.pierce-- <= 0) { b.at = hit.point; alive = false; break; }
                 b.damage *= 0.75f;

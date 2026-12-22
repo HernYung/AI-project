@@ -1,0 +1,176 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f493d18991dc8ab4ab86a60b71f1612a, type: 3}
+  m_Name: ViewBank
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.FirstPerson.ViewBank
+  body: {fileID: 926207984658681543, guid: 52c9f1198b9952d4b9dd4504809f3213, type: 3}
+  motions:
+  - name: Stand
+    clip: {fileID: 7400000, guid: 6f3fd19a99234cd4eb6f6afb8cf31bf9, type: 2}
+    speed: 0
+  - name: Idle
+    clip: {fileID: 7400000, guid: 0f1fb397f9e6a804ba75620a8bef7535, type: 2}
+    speed: 0
+  - name: Walk
+    clip: {fileID: 7400000, guid: 408274da13725cb4cb29f24c45aef460, type: 2}
+    speed: 0.924
+  - name: WalkBack
+    clip: {fileID: 7400000, guid: 377727019b1ab3e42983e4c6a3a3d9e2, type: 2}
+    speed: 0.777
+  - name: StrafeL
+    clip: {fileID: 7400000, guid: 00fd66d28970af245803793532a856c6, type: 2}
+    speed: 0.62
+  - name: StrafeR
+    clip: {fileID: 7400000, guid: e410f664d93711d4a9902903f8413418, type: 2}
+    speed: 0.62
+  - name: Run
+    clip: {fileID: 7400000, guid: b52571209f98ad448ab85fd73b381f0a, type: 2}
+    speed: 2.599
+  - name: Sprint
+    clip: {fileID: 7400000, guid: 7e92ff5740abee2429b5b6f91f0b9af5, type: 2}
+    speed: 3.833
+  - name: TurnL
+    clip: {fileID: 7400000, guid: d86f09fd9a8553e48b7a64a1c7986747, type: 2}
+    speed: 90
+  - name: TurnR
+    clip: {fileID: 7400000, guid: ecab2259cbd9d114f822abe41ffb3106, type: 2}
+    speed: 90
+  - name: CrouchIdle
+    clip: {fileID: 7400000, guid: f956875c2525f6641ba98beb6c442c55, type: 2}
+    speed: 0
+  - name: CrouchWalk
+    clip: {fileID: 7400000, guid: 2dc09e890a9f8d041b028f9b5ade3453, type: 2}
+    speed: 0.85
+  - name: JumpStart
+    clip: {fileID: 7400000, guid: f5e8974f7806d964980c8013a06bb6ed, type: 2}
+    speed: 0
+  - name: JumpAir
+    clip: {fileID: 7400000, guid: 6c7d5b4f0ad945b4d88ed7e9c385b71e, type: 2}
+    speed: 0
+  - name: JumpLand
+    clip: {fileID: 7400000, guid: 11420d1aba5f04d489de3cf589a33d6a, type: 2}
+    speed: 0
+  bodyBack: 0.24
+  mostLean: 7
+  neckBack: 0.17
+  neckBelow: 0.16
+  helmets:
+  - item: supply_helmet
+    frame: {fileID: 3106864301650589570, guid: 79121b913946d384d8d12485b6677dbb, type: 3}
+  - item: helmet_scout
+    frame: {fileID: 3733748487565102318, guid: 48bd4aa8a1904de47ae04dc32afbaff8, type: 3}
+  - item: helmet_heavy
+    frame: {fileID: 7894727791486633008, guid: b04b2efc371cee7499a0ee950743bdf6, type: 3}
+  - item: helmet_engineer
+    frame: {fileID: 3097417930119971781, guid: 6af69ec343ca784439ccd3f70d2ac996, type: 3}
+  pipOff: {fileID: 2100000, guid: 786e6b08bf69df347ba7eddd8a5b12c4, type: 2}
+  coldFog: 0.35
+  airMinutes: 0
+  terminal: {fileID: 6562060621090548010, guid: 5a9098b1dcafb434f94d99a6fb0e3b09, type: 3}
+  terminalAt: {x: 1.9841925e-10, y: 0.27999994, z: -0.000000003973314}
+  terminalScale: {x: 0.9999999, y: 0.9999999, z: 0.9999999}
+  terminalTurn: {x: -0.7071068, y: 0.000000015454319, z: 0.00000001545431, w: 0.7071067}
+  props:
+  - item: ration
+    prefab: {fileID: 2413808241035250984, guid: 73d25903af81f8f4d95e6709be7b91ad, type: 3}
+  - item: water
+    prefab: {fileID: 5821032203860387827, guid: 84f3400476c4a1c439dde746b57db8cd, type: 3}
+  - item: oxygen
+    prefab: {fileID: 4616453307371671984, guid: 95615ef3c163bf74089d27a08467221c, type: 3}
+  - item: flares
+    prefab: {fileID: 909613582669588477, guid: 4d6e3e04945c4364d86284fda00e04c1, type: 3}
+  - item: beacon
+    prefab: {fileID: 881107931721276591, guid: 7776e115a314e6247bd9a28fc0fea719, type: 3}
+  - item: radio
+    prefab: {fileID: 4660757680289448842, guid: 8b81bfdbcb925714f971a02a36c95328, type: 3}
+  - item: ore
+    prefab: {fileID: 798645257300187729, guid: c63d167dfe5de5a43a9646e4bfdc2897, type: 3}
+  - item: data_card
+    prefab: {fileID: 7172116794093768195, guid: e88d89921d80fd54c9b1a47318b2603f, type: 3}
+  - item: key_card
+    prefab: {fileID: 3837143766172415268, guid: e0ee72284a89f1141a1a6ca603c1c645, type: 3}
+  flare: {fileID: 4627954406759527244, guid: 96f54a8fb4c49d344b4fc151d3e8155c, type: 3}
+  cabins:
+  - replaces: cab_rover
+    prefab: {fileID: 6460662286402604936, guid: bd461bdf40583594da9b2fb43947b330, type: 3}
+    controls:
+    - part: Yoke
+      axis: {x: -0.8411785, y: 0, z: 0.54075766}
+      min: -75
+      max: 75
+      stick: 0
+    - part: Lever
+      axis: {x: 0, y: 1, z: 0}
+      min: -4
+      max: 30
+      stick: 0
+    - part: PedalL
+      axis: {x: 0, y: 1, z: 0}
+      min: -18
+      max: 18
+      stick: 0
+    - part: PedalR
+      axis: {x: 0, y: 1, z: 0}
+      min: -18
+      max: 18
+      stick: 0
+  - replaces: dash_scout
+    prefab: {fileID: 3646520284205722776, guid: 3cc2afbd784b70f4eba590bc591df173, type: 3}
+    controls:
+    - part: Bars
+      axis: {x: -0.7219882, y: 0, z: 0.6919053}
+      min: -35
+      max: 35
+      stick: 0
+    - part: Lever
+      axis: {x: 0, y: 1, z: 0}
+      min: -30
+      max: 4
+      stick: 0
+    - part: PedalL
+      axis: {x: 0, y: 1, z: 0}
+      min: -18
+      max: 18
+      stick: 0
+    - part: PedalR
+      axis: {x: 0, y: 1, z: 0}
+      min: -18
+      max: 18
+      stick: 0
+  - replaces: cab_strider
+    prefab: {fileID: 2422682124979951654, guid: 1c96a5298c512124192cfe69313ca520, type: 3}
+    controls:
+    - part: StickL
+      axis: {x: 0, y: 1, z: 0}
+      min: -18
+      max: 18
+      stick: 1
+    - part: StickR
+      axis: {x: 0, y: 1, z: 0}
+      min: -18
+      max: 18
+      stick: 1
+    - part: Lever
+      axis: {x: 0, y: 1, z: 0}
+      min: -32
+      max: 4
+      stick: 0
+    - part: PedalL
+      axis: {x: 0, y: 1, z: 0}
+      min: -18
+      max: 18
+      stick: 0
+    - part: PedalR
+      axis: {x: 0, y: 1, z: 0}
+      min: -18
+      max: 18
+      stick: 0

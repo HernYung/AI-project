@@ -5,7 +5,7 @@ import numpy as np
 from scipy.io import wavfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "game", "Assets", "World", "Audio"))
-MODULES = ("weapons", "impacts", "machines", "creatures", "ambience")
+MODULES = ("weapons", "impacts", "machines", "body", "creatures", "ambience")
 
 def ogg(path, q):
     """압축하면 최대치가 조금 넘친다. 풀어 보고 넘친 만큼 줄여 다시 쓴다."""

@@ -36,7 +36,7 @@ namespace RPG.EditorTools
         public static void BuildFromCommandLine()
         {
             try { WeaponAssembler.Build(); Build(); if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("RPG_SHOTS"))) Shots(); }
-            catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+            catch (Exception e) { Debug.LogException(e); RunMany.Exit(1); }
         }
 
         private static GameObject Arms() => AssetDatabase.LoadAssetAtPath<GameObject>(WeaponAssembler.ArmsPrefab);
@@ -130,7 +130,7 @@ namespace RPG.EditorTools
             var player = new GameObject("Player"); player.transform.position = new Vector3(0, .05f, 0); var c = player.AddComponent<CharacterController>(); c.height = 1.8f; c.radius = .35f; c.center = new Vector3(0, .9f, 0); c.stepOffset = .35f; c.slopeLimit = 48f;
             Camera cam = Eye(player.transform); cam.tag = "MainCamera"; cam.gameObject.AddComponent<AudioListener>();
             var so = new SerializedObject(player.AddComponent<FirstPersonController>()); so.FindProperty("cameraPivot").objectReferenceValue = cam.transform; so.ApplyModifiedPropertiesWithoutUndo();
-            player.AddComponent<Interactor>(); player.AddComponent<ViewModel>().Configure(cam, Arms()); player.AddComponent<WeaponArsenal>().Configure(weapons, WeaponAssembler.AllGrenades()); player.AddComponent<WeaponHud>();
+            player.AddComponent<Interactor>(); PlayerKit.Add(player, PlayerKit.Arms.All, false);
         }
 
         private static Camera Eye(Transform parent)
@@ -168,7 +168,7 @@ namespace RPG.EditorTools
 
         public static void ShotsFromCommandLine()
         {
-            try { Shots(); } catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+            try { Shots(); } catch (Exception e) { Debug.LogException(e); RunMany.Exit(1); }
         }
 
         private static void Ready(GameObject go, WeaponData w) { var m = go.GetComponent<WeaponModel>(); m.Prepare(); m.SetAmmo(w.magazine, w.magazine); go.GetComponent<Gun>().data = w; }

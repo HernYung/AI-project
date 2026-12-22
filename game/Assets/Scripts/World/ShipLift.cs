@@ -1,9 +1,10 @@
+using RPG.Core;
 using UnityEngine;
 
 namespace RPG.World
 {
     /// <summary>위층과 함교를 잇는 승강기. 탄 사람을 함께 옮기고, 내려가는 바닥 밑에 사람이 있으면 멈춘다. 바닥이 함교에 없을 때는 난간이 올라와 승강로를 막는다.</summary>
-    public class ShipLift : MonoBehaviour
+    public class ShipLift : MonoBehaviour, ISaved
     {
         public Transform gate;
         [Tooltip("아래층에 섰을 때의 로컬 높이")] public float lowHeight;
@@ -19,6 +20,9 @@ namespace RPG.World
         public void Toggle() { if (!Moving) wantLow = !wantLow; }
         public void Call(bool low) { if (!Moving) wantLow = low; }
         private void Update() => Tick(Time.deltaTime);
+        [System.Serializable] private struct Saved { public bool low; public float height; }
+        public string Capture() => JsonUtility.ToJson(new Saved { low = wantLow, height = transform.localPosition.y });
+        public void Restore(string state) { var s = JsonUtility.FromJson<Saved>(state); wantLow = s.low; SetHeight(s.height); }
 
         private static CharacterController Find(Vector3 center, Vector3 half, Quaternion rot)
         {

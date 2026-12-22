@@ -198,6 +198,7 @@ def run(kit, gap=.7):
     else:
         clay()
         for o in L: p = Vector(piv[o.name]); o.data.transform(Matrix.Translation(-p)); o.location = p
+    for o in L: p = Vector(piv[o.name]); o.data.transform(Matrix.Translation(o.location - p)); o.location = p   # gear_kit은 이름이 Pip으로 시작하면(총의 표시등) 원점을 가운데로 옮긴다. Pipe_…도 걸리므로 되돌린다
     by = {o.name: o for o in L}; at = {o.name: o.location.copy() for o in L}
     def tie(o, q): d = o.location - at[q.name]; o.parent = q; o.matrix_parent_inverse.identity(); o.location = d
     [tie(by[a], by[b]) for a, b in par.items()]
@@ -959,9 +960,9 @@ def scene():
         w = bpy.data.worlds.get("w") or bpy.data.worlds.new("w"); s.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.32, .36, .42, 1); w.node_tree.nodes["Background"].inputs[1].default_value = sky; l = O.new("sun", bpy.data.lights.new("sun", "SUN")); l.data.energy = sun; l.data.angle = .02; l.data.color = (1, .92, .8); l.rotation_euler = (math.radians(48), 0, math.radians(38)); s.collection.objects.link(l)
         c = O.new("cam", bpy.data.cameras.new("cam")); s.collection.objects.link(c); s.camera = c; c.location = cam; c.rotation_euler = (Vector(look) - Vector(cam)).to_track_quat("-Z", "Y").to_euler(); c.data.lens = lens; s.render.resolution_x, s.render.resolution_y = 2000, 1125; s.render.image_settings.file_format = "JPEG"; s.render.image_settings.quality = 90; s.render.filepath = f"{ROOT}/{name}.jpg"; bpy.ops.render.render(write_still=True); O.remove(l); O.remove(c)
     m = bpy.data.materials.new("man"); m.use_nodes = True; m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (.6, .6, .58, 1); g = bpy.data.materials.new("ground"); g.use_nodes = True; g.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (.11, .095, .078, 1); g.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = .95
-    OUTSIDE(put, man); new.append(slab(-60, 60, -60, 60, -.4, 0, "ground", 0)); shoot("scene_out", (-8.5, -18.5, 8.0), (7.0, -2.0, .8), 27)
+    OUTSIDE(put, man); new.append(slab(-60, 60, -60, 60, -.4, 0, "ground", 0)); shoot("scene_out", (-10.5, -23, 9.5), (6.0, -4.2, .8), 27)
     for q in new: bpy.data.objects.remove(q)
-    new.clear(); INSIDE(put, man); new.append(slab(-60, 60, -60, 60, -.4, 0, "ground", 0)); shoot("scene_in", (13.5, -9.5, 8.6), (3.9, 2.4, .5), 30, sun=1.6, sky=.8)
+    new.clear(); INSIDE(put, man); [setattr(q, "rotation_euler", (0, 0, math.radians(95))) for q in new if q.name.startswith("Shower_Door")]; new.append(slab(-60, 60, -60, 60, -.4, 0, "ground", 0)); shoot("scene_in", (13.5, -9.5, 8.6), (3.9, 2.4, .5), 30, sun=1.6, sky=.8)
 def OUTSIDE(put, man):
     """성벽과 문, 기밀 통로, 2층 통로, 관, 울타리와 차단기."""
     put("Wall_Corner", 0, 4, 0, -90); put("Wall_4m", 4, 4); put("Gate", 8, 4); put("Gate_L", 6.75, 4); put("Gate_R", 9.25, 4); put("Wall_4m", 12, 4); put("Door_Side", 16, 4); put("Wall_4m", 0, 8, 0, -90); put("Tunnel_Joint", 8, 2, 0, 90); put("Tunnel_Elbow", 8, -2); put("Tunnel_4m", 4, -2)
@@ -974,7 +975,7 @@ def INSIDE(put, man):
     z = .25; [put("Floor_4m", x, y) for x in (0, 4, 8) for y in (0, 4)]; put("Wall_Corner", -2, 6, z, 180); put("Wall_Corner", 10, 6, z, 90); put("Wall_4m", 2, 6, z, 180); put("Door_Side", 6, 6, z, 180); put("Wall_4m", -2, 2, z, -90); put("Wall_Half", -2, -1, z, -90)
     b = 5.62; [put(n, x, b, z) for n, x in (("Bunk", -.15), ("Locker", 1.35), ("Locker", 1.99), ("Sink", 2.75), ("Washer", 3.5), ("Toilet", 7.6), ("Shower", 8.65))]; put("Footlocker", -.6, 4.25, z); put("Keepsakes", 3.45, 5.3, z + .95); put("Notice_Board", 4.6, 5.7, z + 1.65); [put(n, -1.62, y, z, 90) for n, y in (("Kitchen", 2.4), ("Fridge", .75), ("Drink_Machine", -.02))]; put("Wall_Screen", -1.7, -1.1, z + 1.8, 90); put("Pot", -1.28, 3.21, z + .925)
     put("Mess_Table", 1.7, 1.7, z); [put("Mess_Bench", 1.7, 1.7 + s * .72, z) for s in (-1, 1)]; [put("Food_Tray", x, 1.5, z + .76) for x in (1.0, 1.9)]; [put("Cup", x, y, z + .76, 40) for x, y in ((1.33, 1.6), (2.25, 1.62), (1.5, 1.95))]; put("Radio", 2.4, 1.9, z + .76, 200); put("Mess_Stool", 3.4, 1.7, z)
-    put("Map_Table", 6.3, 2.4, z); put("Blackboard", 8.9, 3.2, z, -35); put("Exercise", 8.7, .3, z, 20); put("Desk", 5.0, -.4, z); put("Chair", 5.0, -1.35, z, 160); put("File_Cabinet", 6.1, -.4, z); put("Guitar", 6.8, -.7, z); put("Plant", 3.95, -.65, z); put("SleepingBag", 1.6, -1.1, z); put("Light_Wall", 4.6, 5.72, z + 2.45); man(6.1, 3.7, z); man(.2, -.6, z)
+    put("Map_Table", 6.3, 2.4, z); put("Blackboard", 9.2, 2.2, z, -60); put("Exercise", 8.7, .3, z, 20); put("Desk", 5.0, -.4, z); put("Chair", 5.0, -1.35, z, 160); put("File_Cabinet", 6.1, -.4, z); put("Guitar", 6.8, -.7, z); put("Plant", 3.95, -.65, z); put("SleepingBag", 1.6, -1.1, z); put("Light_Wall", 4.6, 5.72, z + 2.45); man(6.1, 3.7, z); man(.2, -.6, z)
 
 if __name__ == "__main__":
     if SCENE: scene()

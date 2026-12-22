@@ -92,6 +92,13 @@ namespace RPG.EditorTools
             new Trial { name = "침투체", limit = 40f, start = () => { one = Put("hive_mimic", 0, 14); a = -1f; }, watch = t =>
                 { if (one.Now == Creature.State.Hidden || one.Now == Creature.State.Stalk) { saw |= one.body.Visible && t > 1f; } if (one.body.Visible && one.Engaged && one.Now != Creature.State.Stalk && Fired(CreatureWorld.Sign.Ambush)) { if (a < 0f) a = Time.time - signs.First(x => x.sign == CreatureWorld.Sign.Ambush).at; } if (a < 0f && t < 40f) return false; return Say("침투체가 숨어 다가와 신호를 내고 덮친다", a > .4f && a < 1.5f, $"{t:F1}초, 신호에서 나타나기까지 {a:F2}초"); } },
 
+            new Trial { name = "죽음 낙하", limit = 6f, start = () => { one = Put("hive_watcher", 0, 14); var d = Object.Instantiate(one.data); made.Add(d); d.deathLie = .8f; d.deathFall = .9f; one.data = d; a = b = -1f; }, watch = t =>
+                {
+                    if (t < .5f) return false; if (a < 0f) { a = Time.time; one.TakeDamage(new DamageInfo { amount = 1e6f, point = one.Center, direction = Vector3.forward }); c = one.transform.position.y; return false; }
+                    if (one.Mover.Airborne && t < 5f) return false; b = Time.time - a; bool ground = CreatureWorld.Ground(one.transform.position, .2f, 3f, out RaycastHit g); float up = ground ? g.distance - .2f : -1f;
+                    return Say("날던 것이 죽으면 Death에 맞춰 바닥에 닿는다", one.Dead && Mathf.Abs(b - .9f) < .12f && Mathf.Abs(up - .8f) < .1f, $"{b:F2}초에 닿음, {c - one.transform.position.y:F1}m 떨어짐, 원점이 뜬 높이 {up:F2}m");
+                } },
+
             new Trial { name = "관찰 기록", limit = 6f, start = () => { CreatureCodex.Load(null); noted.Clear(); one = Put("wild_scuttler", 0, 9, 0); two = Put("wild_hulkback", -14, 3); }, watch = t =>
                 {
                     if (t < 3f) return false; DamageType weak = default(DamageType); foreach (DamageType x in Enum.GetValues(typeof(DamageType))) if (one.data.Against(x) > one.data.Against(weak)) weak = x; void Shoot(float n) => one.TakeDamage(new DamageInfo { amount = n, type = weak, point = one.Center, direction = Vector3.forward, source = Player.gameObject });

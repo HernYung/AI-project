@@ -42,6 +42,7 @@ namespace RPG.Items
             for (; t != null; t = t.parent)
             {
                 if (!t.name.StartsWith("Ore_", StringComparison.Ordinal)) continue; int end = t.name.IndexOf("Vein", StringComparison.Ordinal); if (end < 0) return null;
+                while (t.parent != null && t.parent.name.StartsWith(t.name.Substring(0, end + 4), StringComparison.Ordinal)) t = t.parent; // 프리팹 뿌리와 안의 모형이 같은 이름이다. 뿌리째 부서져야 한다
                 ItemData ore = ItemBook.Find("ore_" + t.name.Substring(4, end - 4).ToLowerInvariant()); if (ore == null) return null; var v = t.gameObject.AddComponent<OreVein>(); v.item = ore; return v;
             }
             return null;

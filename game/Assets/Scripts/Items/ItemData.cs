@@ -7,7 +7,7 @@ namespace RPG.Items
 {
     /// <summary>소지품 창에서 묶어 보여 주는 갈래.</summary>
     public enum ItemKind { Weapon, Melee, Ammo, Grenade, Tool, Wear, Mod, Supply, Part, Material, Ore, Living, Structure }
-    /// <summary>쓰면 일어나는 일. Eat·Drink·Breathe·Place는 규칙이 아직 없어 Inventory.Used를 듣는 쪽이 있을 때만 줄어든다.</summary>
+    /// <summary>쓰면 일어나는 일. Eat·Drink는 Heal처럼 heal만큼 낫는다(배고픔 규칙은 아직 없다). Breathe·Place는 규칙이 없어 Inventory.Consume이 있을 때만 줄어든다.</summary>
     public enum ItemUse { None, Equip, Hold, Throw, Load, Heal, Wear, Eat, Drink, Breathe, Place }
     /// <summary>입는 자리. 자리마다 하나만 찬다.</summary>
     public enum WearSlot { None, Head, Chest, Shoulder, ArmLeft, ArmRight, Waist, LowBack, Back, Legs, Feet }

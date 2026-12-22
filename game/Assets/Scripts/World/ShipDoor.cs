@@ -1,3 +1,4 @@
+using RPG.Core;
 using RPG.Interaction;
 using UnityEngine;
 
@@ -7,7 +8,7 @@ namespace RPG.World
     /// 실내 미닫이문. 사람이 다가오면 문짝 둘이 벽 속으로 들어간다.
     /// 옆 조작판이나 문짝에서 E를 누르면 자동 → 열어 두기 → 잠금으로 바뀌고, 조작판 불이 초록·주황·빨강으로 알려 준다.
     /// </summary>
-    public class ShipDoor : MonoBehaviour, IInteractable
+    public class ShipDoor : MonoBehaviour, IInteractable, ISaved
     {
         public enum Mode { Auto, Open, Locked }
         public Transform left, right;
@@ -30,6 +31,9 @@ namespace RPG.World
             State = mode;
             foreach (var r in pads) { var m = r.sharedMaterials; m[lampSlot] = lampMaterials[(int)mode]; r.sharedMaterials = m; }
         }
+
+        public string Capture() => ((int)State).ToString();
+        public void Restore(string state) { Set((Mode)int.Parse(state)); SetPose(State == Mode.Open ? 1f : 0f); }
 
         private void Update()
         {

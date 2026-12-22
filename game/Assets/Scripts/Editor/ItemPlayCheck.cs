@@ -42,7 +42,7 @@ namespace RPG.EditorTools
                 EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); WeaponRangeBuilder.Light(); PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(WeaponAssembler.WorldPrefab));
                 var floor = GameObject.CreatePrimitive(PrimitiveType.Plane); floor.name = "Ground"; floor.transform.localScale = new Vector3(20, 1, 20); floor.GetComponent<MeshRenderer>().sharedMaterial = WeaponRangeBuilder.Mat("Ground", new Color32(104, 96, 84, 255), .1f); Player(); SessionState.SetBool(Key, true); EditorApplication.EnterPlaymode();
             }
-            catch (Exception e) { Debug.LogException(e); if (Application.isBatchMode) EditorApplication.Exit(1); }
+            catch (Exception e) { Debug.LogException(e); if (Application.isBatchMode) RunMany.Exit(1); }
         }
 
         private static void Player()
@@ -66,7 +66,7 @@ namespace RPG.EditorTools
         private static void Finish()
         {
             Report("도는 동안 오류 기록 없음", errors == 0, errors == 0 ? "" : $"{errors}건, 처음: {firstError}"); Debug.Log($"[ItemCheck] 끝: {(failed ? "실패한 항목이 있다" : "모두 통과")}"); EditorApplication.update -= Tick; Application.logMessageReceived -= Listen; SessionState.SetBool(Key, false);
-            if (Application.isBatchMode) EditorApplication.Exit(failed ? 3 : 0); else EditorApplication.ExitPlaymode();
+            if (Application.isBatchMode) RunMany.Exit(failed ? 3 : 0); else EditorApplication.ExitPlaymode();
         }
 
         private static ItemData Of(string id) => ItemBook.Find(id) ?? throw new InvalidOperationException("없는 물건: " + id);
@@ -141,8 +141,8 @@ namespace RPG.EditorTools
         private static IEnumerator Box()
         {
             Empty(); Stand(new Vector3(0, 0, 20)); var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ItemCatalog.FootlockerPath); bool foot = prefab != null; if (!foot) prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ItemCatalog.CratePath); if (prefab == null) { Report("보관함 프리팹이 있다", false); yield break; }
-            var s = Object.Instantiate(prefab, new Vector3(0, 0, 21.6f), Quaternion.identity).GetComponent<Storage>(); ItemData med = Of("med_small"), rifle = Of("rifle_gauss"); bag.Store.Add(med, 4); bag.Store.Add(rifle, 1); s.maxLength = .85f; int moved = s.Store.Pull(bag.Store, bag.Store.Find(med), 3); Report("상자에 넣는다", moved == 3 && s.Store.Count(med) == 3 && bag.Store.Count(med) == 1);
-            Report("긴 물건은 작은 상자에 들어가지 않는다", s.Store.Pull(bag.Store, bag.Store.Find(rifle), 1) == 0 && bag.Store.Count(rifle) == 1, $"소총 {rifle.Length:F2}m"); s.Interact(hands); yield return 1f; if (s.lid != null) Report("뚜껑이 함께 열린다", s.lid.Opened);
+            var s = Object.Instantiate(prefab, new Vector3(0, 0, 21.6f), Quaternion.identity).GetComponent<Storage>(); ItemData med = Of("med_small"), rifle = Of("sniper_marksman"); bag.Store.Add(med, 4); bag.Store.Add(rifle, 1); s.maxLength = .85f; int moved = s.Store.Pull(bag.Store, bag.Store.Find(med), 3); Report("상자에 넣는다", moved == 3 && s.Store.Count(med) == 3 && bag.Store.Count(med) == 1);
+            Report("긴 물건은 작은 상자에 들어가지 않는다", s.Store.Pull(bag.Store, bag.Store.Find(rifle), 1) == 0 && bag.Store.Count(rifle) == 1, $"{rifle.displayName} {rifle.Length:F2}m"); s.Interact(hands); yield return 1f; if (s.lid != null) Report("뚜껑이 함께 열린다", s.lid.Opened);
             if (screens.Usable) { Report("상자 창이 뜬다", screens.Open == ItemScreens.Page.Box && UiFocus.Busy); yield return Screen("item_ui_box"); screens.Close(); Report("창을 닫으면 다시 움직인다", !UiFocus.Busy); screens.ShowBag(); yield return Screen("item_ui_bag"); screens.Close(); } else Debug.Log("[ItemCheck] 건너뜀: Resources/UI가 없어 창을 보지 못했다");
             bag.TakeFrom(s.Store, s.Store.Find(med), 3); Report("상자에서 꺼낸다", bag.Store.Count(med) == 4 && s.Store.stacks.Count == 0); Object.Destroy(s.gameObject);
         }

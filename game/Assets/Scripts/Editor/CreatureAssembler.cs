@@ -27,9 +27,9 @@ namespace RPG.EditorTools
         /// <summary>모델 json. 시간은 초, 옛 파일이 프레임으로 적었으면 초로 바꿔 읽는다.</summary>
         [Serializable] private class Spec
         {
-            [Serializable] public class Clip { public float length, hit = -1f; }
-            [Serializable] public class ClipSet { public Clip Attack1, Attack2; }
-            public ClipSet clips; public float walkSpeed, runSpeed, height, radius, length; public string origin;
+            [Serializable] public class Clip { public float length, hit = -1f, low; }
+            [Serializable] public class ClipSet { public Clip Attack1, Attack2, Death; }
+            public ClipSet clips; public float deathGround, deathFall, walkSpeed, runSpeed, height, radius, length; public string origin;
             public static float Hit(Clip c, float fallback) { if (c == null || c.hit <= 0f) return fallback; bool frames = c.length > 10f || c.length > 0f && c.hit > c.length; return frames ? c.hit / 30f : c.hit; }
         }
 
@@ -56,7 +56,7 @@ namespace RPG.EditorTools
 
         public static void BuildFromCommandLine()
         {
-            try { if (Build(false).Count > 0) EditorApplication.Exit(2); } catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+            try { if (Build(false).Count > 0) RunMany.Exit(2); } catch (Exception e) { Debug.LogException(e); RunMany.Exit(1); }
         }
 
         // ---------- 한 종 ----------
@@ -72,7 +72,7 @@ namespace RPG.EditorTools
 
                 Spec spec = model && File.Exists($"{dir}/{e.id}.json") ? JsonUtility.FromJson<Spec>(File.ReadAllText($"{dir}/{e.id}.json")) : new Spec(); if (model && spec.height <= 0f) Debug.LogWarning($"[Creature] {e.id}: json이 없거나 크기가 비어 도감 값을 쓴다");
                 CreatureData d = LoadOrMake<CreatureData>($"{DataDir}/C_{e.id}.asset", x => { x.id = e.id; x.displayName = e.name; e.set(x); }); if (d.ecology < CreatureCatalog.EcologyVersion) { CreatureCatalog.Ecology(d); d.ecology = CreatureCatalog.EcologyVersion; } if (e.zone != null) { GrenadeData zone = Zone(e.zone); foreach (CreatureAttack a in d.attacks) if ((a.kind == AttackKind.Burst || a.kind == AttackKind.Spit && a.radius > 2f) && a.zone == null) a.zone = zone; }
-                float Or(float a, float b) => a > 0f ? a : b; d.height = Or(spec.height, e.height); d.length = Or(spec.length, e.length); d.radius = Or(spec.radius, e.radius); d.centered = spec.origin == null || spec.origin == "" ? e.centered : spec.origin == "center"; d.clipWalk = Or(spec.walkSpeed, d.walkSpeed); d.clipRun = Or(spec.runSpeed, d.runSpeed); d.hit1 = Spec.Hit(spec.clips?.Attack1, .4f * Mathf.Clamp(Mathf.Sqrt(d.height), .7f, 1.8f)); d.hit2 = Spec.Hit(spec.clips?.Attack2, .5f * Mathf.Clamp(Mathf.Sqrt(d.height), .7f, 1.8f));
+                float Or(float a, float b) => a > 0f ? a : b; d.height = Or(spec.height, e.height); d.length = Or(spec.length, e.length); d.radius = Or(spec.radius, e.radius); d.centered = spec.origin == null || spec.origin == "" ? e.centered : spec.origin == "center"; d.deathLie = d.centered ? Mathf.Max(0f, -(spec.deathGround != 0f ? spec.deathGround : spec.clips?.Death?.low ?? 0f)) : 0f; d.deathFall = spec.deathFall; d.clipWalk = Or(spec.walkSpeed, d.walkSpeed); d.clipRun = Or(spec.runSpeed, d.runSpeed); d.hit1 = Spec.Hit(spec.clips?.Attack1, .4f * Mathf.Clamp(Mathf.Sqrt(d.height), .7f, 1.8f)); d.hit2 = Spec.Hit(spec.clips?.Attack2, .5f * Mathf.Clamp(Mathf.Sqrt(d.height), .7f, 1.8f));
                 if (d.Rooted || d.stealth == Stealth.Burrow) d.length = Mathf.Min(d.length, d.radius * 2f); // 서 있는 몸은 앞뒤로 길지 않다
                 Bounds b = BoundsOf(root.transform); float tall = Mathf.Max(b.size.x, b.size.y, b.size.z), want = Mathf.Max(d.height, Or(spec.length, e.length)); if (tall < want * .35f || tall > want * 3f) throw new InvalidOperationException($"크기가 {b.size:F2}m인데 규격은 높이 {d.height:F2}m다. 가져온 크기를 확인한다");
                 if (!d.centered && Mathf.Abs(b.min.y) > d.height * .25f) Debug.LogWarning($"[Creature] {e.id}: 발바닥이 원점에서 {b.min.y:F2}m 떨어져 있다");

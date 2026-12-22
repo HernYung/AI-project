@@ -15,7 +15,7 @@ from types import SimpleNamespace as NS
 loft, lx, lz, lathe, hollow, tub, egg, skin, fr, sd, sym, bx, grp, both, T, corr, bo, buckle, led = (WN[k] for k in "loft lx lz lathe hollow tub egg skin fr sd sym bx grp both T corr bo buckle led".split())
 sk._add.__defaults__ = (.012, 1); box.__defaults__ = (.012, (0, 0, 0), 1, None)
 sk.PAL.update(sand=((150, 115, 80), .95, 0, 0, .25), rock=((130, 96, 70), .92, 0, 0, .6), cloth=((96, 92, 78), .96, 0, 0, .4), lining=((116, 66, 36), .95, 0, 0, .4), wool=((84, 60, 52), .97, 0, 0, .4), linen=((150, 146, 132), .96, 0, 0, .4), denim=((58, 68, 78), .95, 0, 0, .4), wood=((104, 78, 54), .8, 0, .2, .4), ash=((44, 40, 36), .95, 0, 0, .5),
-              suitc=((94, 106, 108), .82, 0, 0, .25), suitd=((44, 52, 56), .84, 0, 0, .25), skinA=((150, 122, 108), .56, 0, 0, .1), skinB=((112, 82, 66), .56, 0, 0, .1), skinC=((82, 58, 46), .56, 0, 0, .1), skinD=((158, 134, 120), .56, 0, 0, .1), lash=((34, 26, 22), .8, 0, 0, 0), tape=((168, 166, 156), .8, 0, 0, .2), petal=((176, 128, 60), .8, 0, 0, .1), hole=((9, 9, 9), .95, 0, 0, 0), char=((30, 28, 26), .92, 0, .2, .4))
+              suitc=((94, 106, 108), .82, 0, 0, .25), suitd=((44, 52, 56), .84, 0, 0, .25), skinA=((150, 122, 108), .56, 0, 0, .1), skinB=((112, 82, 66), .56, 0, 0, .1), skinC=((82, 58, 46), .56, 0, 0, .1), skinD=((158, 134, 120), .56, 0, 0, .1), lash=((34, 26, 22), .8, 0, 0, 0), tape=((168, 166, 156), .8, 0, 0, .2), petal=((158, 116, 62), .85, 0, 0, .1), leaf=((66, 84, 46), .8, 0, 0, .15), hole=((9, 9, 9), .95, 0, 0, 0), char=((30, 28, 26), .92, 0, .2, .4))
 PAL0 = dict(sk.PAL)
 def cols(x, y, z): return Matrix((x, y, z)).transposed()
 def fm(p, x, z):
@@ -88,6 +88,16 @@ def repaint(o, m, test):
     for p in o.data.polygons:
         if test(p.center): p.material_index = i
     return o
+def cutline(o, *planes):
+    """(점, 방향) 평면마다 모서리를 넣어 재질 경계가 곧게 나뉘게 한다."""
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    for c, n in planes: bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=c, plane_no=n)
+    bm.to_mesh(o.data); bm.free(); return o
+def even(P, it=6, closed=False):
+    """점 줄의 잔떨림을 고른다(열린 줄은 양 끝을 그대로 둔다)."""
+    X = np.array([tuple(p) for p in P], float)
+    for _ in range(it): Y = (np.roll(X, 1, 0) + np.roll(X, -1, 0)) / 2; Y = X * .5 + Y * .5; X = Y if closed else np.concatenate([X[:1], Y[1:-1], X[-1:]])
+    return [V(p) for p in X]
 def split(o, L=.25, k=5):
     """긴 모서리를 잘라 구부릴 수 있게 한다."""
     bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.triangulate(bm, faces=bm.faces)
@@ -109,7 +119,8 @@ def pipe(pts, r, m="rubber", k=None, s=6, r2=None):
     P = W.smooth(pts, k or max(6, len(pts) * 4)); U = ck.unit(np.gradient(P, axis=0)); S = ck.side_of(U, (.13, .2, 1)); B = np.cross(U, S); n = len(P)
     return loft([[V(P[i] + (S[i] * cos(2 * pi * j / s) + B[i] * sin(2 * pi * j / s)) * (r + ((r2 or r) - r) * i / (n - 1))) for j in range(s)] for i in range(n)], m, 0)
 def strap(P, N, w, t, m, closed=False):
-    """겉면 점 P와 바깥 방향 N을 따라가는 납작한 띠."""
+    """겉면 점 P와 바깥 방향 N을 따라가는 납작한 띠. 점이 적으면 곡선으로 잇는다."""
+    if not closed and 3 <= len(P) <= 8: k = len(P) * 4; N = W.smooth([tuple(n) for n in N], k); P = W.smooth([tuple(p) for p in P], k)
     S = []; n = len(P)
     for i in range(n):
         a, b = (P[(i - 1) % n], P[(i + 1) % n]) if closed else (P[max(i - 1, 0)], P[min(i + 1, n - 1)]); d = (V(b) - V(a)).normalized(); nn = V(N[i]); nn = (nn - d * nn.dot(d)).normalized(); s = d.cross(nn); S.append([V(P[i]) + s * x * w / 2 + nn * z * t for x, z in ((-1, -.4), (-1, .6), (-.8, 1), (.8, 1), (1, .6), (1, -.4))])
@@ -120,12 +131,16 @@ def around(bv, c, ax, n=24, off=.03, R=6, a=(0, 2 * pi), ref=(1, 0, 0)):
     ax = V(ax).normalized(); x = V(ref); x = (x - ax * x.dot(ax)).normalized(); y = ax.cross(x); c = V(c); P, N = [], []; full = abs(a[1] - a[0] - 2 * pi) < 1e-6
     for i in range(n):
         t = a[0] + (a[1] - a[0]) * i / (n if full else n - 1); d = x * cos(t) + y * sin(t); h = bv.ray_cast(c + d * R, -d, R); p = h[0] if h[0] is not None else (P[-1] if P else c + d); P.append(p + d * off if h[0] is not None else p); N.append(d)
-    return P, N
+    P = even(P, 3, full)                                                                # 고른 뒤 파묻힌 점은 다시 겉면으로 올린다
+    for i, d in enumerate(N): h = bv.ray_cast(P[i] + d * R, -d, R); P[i] = P[i] + d * min(.35, max(0., (h[0] - P[i]).dot(d) + off)) if h[0] is not None else P[i]
+    return even(P, 1, full), N
 def hug(bv, pts, off=.03, k=None):
     """점들을 가까운 겉면에 붙인다. (점, 방향)"""
     P, N = [], []
     for p in (W.smooth(pts, k) if k else pts): l, n, *_ = bv.find_nearest(V(p)); P.append(l + n * off); N.append(n)
-    return P, N
+    P, N = even(P, 8), [n.normalized() for n in even(N, 4)]
+    for i, n in enumerate(N): l = bv.find_nearest(P[i])[0]; P[i] = P[i] + n * max(0., off - (P[i] - l).dot(n))          # 고르다 파묻힌 점은 다시 겉면으로 올린다
+    return even(P, 1), N
 def ik(a, c, l1, l2, pole):
     a, c, pole = V(a), V(c), V(pole); d = c - a; L = min(d.length, (l1 + l2) * .998); u = d.normalized(); p = (pole - u * pole.dot(u)).normalized(); x = (l1 * l1 - l2 * l2 + L * L) / (2 * L); return a + u * x + p * math.sqrt(max(l1 * l1 - x * x, 0))
 def quad(M, w, h, m="Screen", bend=None):
@@ -137,7 +152,11 @@ def quad(M, w, h, m="Screen", bend=None):
 # ---------- 천, 모래, 바위 ----------
 def sheet(f, nu, nv, t, m, mask=None, mat=None):
     """얇은 천. f(u, v) → 점, mask(u, v)가 거짓이면 찢어진 자리, mat(u, v) → 다른 재질 이름."""
-    P = np.array([[f(i / nu, j / nv) for j in range(nv + 1)] for i in range(nu + 1)], float); a, b = np.gradient(P, axis=0), np.gradient(P, axis=1); N = np.cross(a, b); N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-9)
+    P = np.array([[f(i / nu, j / nv) for j in range(nv + 1)] for i in range(nu + 1)], float); kd = np.array([[0 if mask is not None and not mask((i + .5) / nu, (j + .5) / nv) else 1 + hash((mat and mat((i + .5) / nu, (j + .5) / nv)) or m) % 9973 for j in range(nv)] for i in range(nu)]); nb = {}
+    for i, j in np.argwhere(kd[1:] != kd[:-1]): nb.setdefault((i + 1, j), []).append((i + 1, j + 1)); nb.setdefault((i + 1, j + 1), []).append((i + 1, j))          # 오려낸 선과 무늬 경계의 계단을 편다
+    for i, j in np.argwhere(kd[:, 1:] != kd[:, :-1]): nb.setdefault((i, j + 1), []).append((i + 1, j + 1)); nb.setdefault((i + 1, j + 1), []).append((i, j + 1))
+    for _ in range(4): Q = P.copy(); [Q.__setitem__(k, P[k] * .5 + np.mean([P[q] for q in L], 0) * .5) for k, L in nb.items() if len(L) > 1]; P = Q
+    a, b = np.gradient(P, axis=0), np.gradient(P, axis=1); N = np.cross(a, b); N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-9)
     keep = np.array([[mask is None or bool(mask((i + .5) / nu, (j + .5) / nv)) for j in range(nv)] for i in range(nu)]); k = (nu + 1) * (nv + 1); X = np.concatenate([(P - N * t / 2).reshape(-1, 3), (P + N * t / 2).reshape(-1, 3)]); I = lambda i, j: i * (nv + 1) + j; F, C = [], []
     for i in range(nu):
         for j in range(nv):
@@ -167,7 +186,7 @@ def rock(c, s, seed=0, sub=4, m="rock", sink=0, rot=0):
 _ARM = {}
 def arm_src():
     """hands_build의 오른팔 하나(무게 포함). 한 장면에 한 번만 만든다."""
-    old = sk.OBJ; sk.OBJ = []; o = H.palm(); H.bind(H.w_palm); H.pads(o); [H.finger(f) for f in H.FING]; H.knuckles(); H.backplate(); H.soft(); H.forearm(); H.upper(); H.display(False); a = part("ArmSrc"); sk.OBJ = old; deci(a, 11000)
+    old = sk.OBJ; sk.OBJ = []; o = H.palm(); H.bind(H.w_palm); H.pads(o); [H.finger(f) for f in H.FING]; H.knuckles(); H.backplate(); H.soft(); H.forearm(); H.upper(); H.display(False); a = part("ArmSrc"); sk.OBJ = old; deci(a, 9000)
     P = ck.getP(a); g = {x.index: x.name for x in a.vertex_groups}; Wt = {n: np.zeros(len(P)) for n in g.values()}
     for v in a.data.vertices:
         for e in v.groups: Wt[g[e.group]][v.index] = e.weight
@@ -186,7 +205,10 @@ def arm(M, curl, bend=0, shoulder=None, left=False, only_hand=False):
     if left: o.data.flip_normals()
     if only_hand:                                                                       # 장갑만: 토시 뒤를 버린다
         bm = bmesh.new(); bm.from_mesh(o.data); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[v for v in bm.verts if _ARM["P"][v.index][0] < only_hand], context="VERTS"); bm.to_mesh(o.data); bm.free()
-    sk.OBJ.append(o); return o
+    sk.OBJ.append(o)
+    if shoulder is not None:                                                            # 어깨에서 팔뚝까지 이어지는 우주복 소매
+        s, e, f = V(shoulder), MM @ H.ELBOW, MM @ V((-2.25, 0, 0)); b = ck.Body(.09); b.tube([s, s.lerp(e, .3), s.lerp(e, .72), e, f], [(.74, .70), (.68, .64), (.57, .56), (.53, .53), (.46, .46)], .15); flesh(b, "canvas2", 2200, folds(.75, .12, 17))
+    return o
 def limb_plate(a, b, up, ry, rz, t0, t1, a0, a1, t, m, trim=(.12, .12), crown=.02, inn=-.02, n=6):
     """팔다리 한 마디를 감싸는 판. a→b가 마디, up = 판이 보는 쪽, ry·rz = 옆·위 반지름."""
     L = (V(b) - V(a)).length; return H.wrap(fm(a, V(b) - V(a), up), H.ell(ry, rz), L * t0, L * t1, H.ang(a0, a1, n), t, m, 2, trim, .02, inn, crown)
@@ -241,7 +263,7 @@ def snap(path, at, frm, dist, lens=60, res=(1000, 800), only=None):
     s.render.filepath = path; bpy.ops.render.render(write_still=True)
 def stage(out, name, only=None, ground=None):
     """빛과 카메라만 놓는다. ground = 바닥 색(sRGB)."""
-    extra_mats(); gk.preview(out, name, (), only=only); s = bpy.context.scene; s.cycles.samples = 48
+    extra_mats(); gk.preview(out, name, (), only=only); [setattr(m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'], 'default_value', 1.6) for m in bpy.data.materials if m.name in ('EmitAmber', 'EmitRed', 'EmitGreen') and m.node_tree and m.node_tree.nodes.get('Principled BSDF')]; s = bpy.context.scene; s.cycles.samples = 48
     if ground:
         g = bpy.data.objects.get("GROUND")
         if not g: bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 0, -.002)); g = bpy.context.object; g.name = "GROUND"; m = bpy.data.materials.new("GROUND"); m.use_nodes = True; m.node_tree.nodes["Principled BSDF"].inputs[0].default_value = (*sk.lin(ground), 1); m.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 1; g.data.materials.append(m)

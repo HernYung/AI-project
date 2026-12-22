@@ -1,4 +1,5 @@
 using System;
+using RPG.Effects;
 using UnityEngine;
 
 namespace RPG.Creatures
@@ -120,7 +121,12 @@ namespace RPG.Creatures
         }
 
         // ---------- 보이기 ----------
-        public void Show(bool on) { if (Visible == on) return; Visible = on; for (int i = 0; i < skins.Length; i++) skins[i].enabled = on; }
+        /// <summary>veil = 그리기를 끄는 대신 위장한다(풍경이 휘어 보인다).</summary>
+        public void Show(bool on, bool veil = false)
+        {
+            if (Visible == on) return; Visible = on; if (!on && veil && FxCore.I != null) { SurfaceFx.On(gameObject, skins).Cloak(true); return; } if (on && TryGetComponent(out SurfaceFx fx)) fx.Cloak(false, 0.25f);
+            for (int i = 0; i < skins.Length; i++) skins[i].enabled = on;
+        }
         public void Solid(bool on) { for (int i = 0; i < parts.Length; i++) parts[i].enabled = on; }
     }
 }

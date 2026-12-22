@@ -19,6 +19,23 @@ namespace RPG.Items
         public float Weight { get { float w = item.weight * count; for (int i = 0; i < mods.Count; i++) w += mods[i].weight; return w; } }
     }
 
+    /// <summary>저장 파일에 적는 한 칸.</summary>
+    [Serializable]
+    public class SavedStack
+    {
+        public string id = ""; public int count, used; public List<string> mods = new List<string>();
+        public static SavedStack Of(Stack s) { var o = new SavedStack { id = s.item.id, count = s.count, used = s.used }; foreach (ItemData m in s.mods) o.mods.Add(m.id); return o; }
+        /// <summary>없어진 물건이면 null. 나머지는 그대로 돌려준다.</summary>
+        public Stack Back()
+        {
+            ItemData d = ItemBook.Find(id); if (d == null) { Debug.LogWarning($"[Save] 없는 물건: {id}"); return null; } var s = new Stack(d, count) { used = used };
+            foreach (string m in mods) { ItemData mod = ItemBook.Find(m); if (mod != null) s.mods.Add(mod); } return s;
+        }
+        public static List<SavedStack> All(ItemStore store) { var all = new List<SavedStack>(); foreach (Stack s in store.stacks) all.Add(Of(s)); return all; }
+        /// <summary>무게를 따지지 않고 적힌 그대로 채운다.</summary>
+        public static void Fill(ItemStore store, List<SavedStack> from) { store.stacks.Clear(); foreach (SavedStack i in from) { Stack s = i.Back(); if (s != null) store.stacks.Add(s); } store.Touch(); }
+    }
+
     /// <summary>물건을 담는 곳: 소지품, 상자, 창고. 무게와 길이로만 막는다.</summary>
     public class ItemStore
     {

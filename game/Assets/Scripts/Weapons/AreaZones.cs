@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using RPG.Effects;
 using UnityEngine;
 
 namespace RPG.Weapons
@@ -9,10 +10,17 @@ namespace RPG.Weapons
         public static AreaZones I { get; private set; }
 
         private struct Zone { public Vector3 at; public GrenadeData data; public float born, until, nextTick, nextFx; public GameObject source; }
-        private const float TickSeconds = 0.25f, GrowSeconds = 1.6f, FadeSeconds = 2.5f;
+        private const float TickSeconds = 0.25f, GrowSeconds = 1.6f, FadeSeconds = 2.5f, DouseSeconds = 1f;
         private readonly List<Zone> zones = new List<Zone>(16);
 
         private void Awake() => I = this;
+        private void OnEnable() => RPG.Machines.HeldTool.Doused += Douse;
+        private void OnDisable() => RPG.Machines.HeldTool.Doused -= Douse;
+        /// <summary>소화기가 닿은 불바다는 빨리 사그라든다(뿜을 때마다 DouseSeconds만큼 앞당긴다).</summary>
+        private void Douse(Vector3 at, float r)
+        {
+            for (int i = 0; i < zones.Count; i++) { Zone z = zones[i]; if (z.data.payload != Payload.Fire || (z.at - at).magnitude > RadiusOf(z) + r) continue; z.until -= DouseSeconds; zones[i] = z; }
+        }
         public int Count => zones.Count;
 
         public void Add(GrenadeData data, Vector3 at, GameObject source)
@@ -40,24 +48,14 @@ namespace RPG.Weapons
                         StatusEffects.Apply(list[k].body, z.data.status, z.data.statusSeconds, z.data.statusPerSecond, z.source);
                     }
                 }
-                if (now >= z.nextFx && WeaponFx.I != null) { z.nextFx = now + 0.05f; if (z.until - now > FadeSeconds || z.data.payload == Payload.Fire) Draw(z, r); }
+                if (now >= z.nextFx) { z.nextFx = now + 0.05f; if (z.until - now > FadeSeconds || z.data.payload == Payload.Fire) Draw(z, r); }
                 zones[i] = z;
             }
         }
 
         private static void Draw(in Zone z, float r)
         {
-            WeaponFx fx = WeaponFx.I; Vector2 c = Random.insideUnitCircle * r; Vector3 low = z.at + new Vector3(c.x, 0.1f, c.y);
-            switch (z.data.payload)
-            {
-                case Payload.Fire:
-                    for (int i = 0; i < 3; i++) { c = Random.insideUnitCircle * r; fx.Flame(z.at + new Vector3(c.x, 0.1f, c.y), Vector3.up * Random.Range(0.8f, 2f), Random.Range(0.5f, 1f), Random.Range(0.4f, 0.8f)); }
-                    if (Random.value < 0.25f) fx.Puff(low + Vector3.up, Vector3.up * 1.5f, 1.2f, 2f, WeaponFx.Soot);
-                    fx.Glow(z.at + Vector3.up * 0.6f, r * 2.5f, 3f, 0.08f, WeaponFx.Fire); break;
-                case Payload.Gas: fx.Puff(low + Vector3.up * Random.value, (low - z.at) * 0.15f + Vector3.up * 0.15f, r * 0.5f, FadeSeconds, WeaponFx.Gas); break;
-                case Payload.Smoke:
-                    for (int i = 0; i < 2; i++) { Vector3 p = Random.insideUnitSphere * r; p.y = Mathf.Abs(p.y) * 0.8f; fx.Puff(z.at + p, p * 0.08f + Vector3.up * 0.1f, r * 0.75f, FadeSeconds + 0.5f, WeaponFx.Screen); } break;
-            }
+            float left = z.until - Time.time; switch (z.data.payload) { case Payload.Fire: Fx.FireZone(z.at, r, left); break; case Payload.Gas: Fx.GasZone(z.at, r, left); break; case Payload.Smoke: Fx.SmokeZone(z.at, r, left); break; }
         }
 
         /// <summary>두 점 사이를 연막이 가리는가. 연기 속을 지나는 길이로 잰다. 적의 눈이 이것을 묻는다.</summary>

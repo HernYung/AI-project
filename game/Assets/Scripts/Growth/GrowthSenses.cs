@@ -19,7 +19,8 @@ namespace RPG.Growth
         private VolumeProfile profile;
         private ShadowsMidtonesHighlights shade;
         private AbilityUser abilities;
-        private VisualElement box, bar, cast;
+        private VisualElement root, box, bar, cast;
+        private bool on;
         private Label title, say;
         private AbilityDef shown;
         private float nextLook, sayUntil, cooled = -1f;
@@ -29,7 +30,7 @@ namespace RPG.Growth
 
         private void Start()
         {
-            abilities = GetComponent<AbilityUser>(); var hud = new GameObject("GrowthHud"); hud.transform.SetParent(transform, false); VisualElement root = Ui.Root(hud, 0);
+            abilities = GetComponent<AbilityUser>(); var hud = new GameObject("GrowthHud"); hud.transform.SetParent(transform, false); root = Ui.Root(hud, 0); on = true;
             for (int i = 0; i < Marks; i++) { VisualElement m = marks[i] = Ui.Box(root, "sense-mark"); m.pickingMode = PickingMode.Ignore; m.style.position = Position.Absolute; m.style.left = Length.Percent(50f); m.style.top = Length.Percent(50f); Ui.Show(m, false); }
             box = Ui.Box(root, "ability strip"); title = Ui.Text(box, "", "text"); bar = Ui.Bar(box, "thin"); say = Ui.Text(root, "", "text strip ability-say"); cast = Ui.Bar(root, "thin ability-cast"); Ui.Show(box, false); Ui.Show(say, false); Ui.Show(cast.parent, false);
             AbilityUser.Said += Say; StatSheet.Player.Changed += Shade; Shade();
@@ -51,8 +52,9 @@ namespace RPG.Growth
 
         private void Update()
         {
-            float now = Time.time; if (sayUntil > 0f && now >= sayUntil) { sayUntil = 0f; Ui.Show(say, false); }
-            AbilityDef a = abilities.Current; if (a != shown) { shown = a; cooled = -1f; Ui.Show(box, a != null); if (a != null) title.text = "[X] " + a.name; }
+            float now = Time.time; bool want = RPG.Player.PlayerState.CanAct && !Hud.Hidden; if (want != on) { on = want; Ui.Show(root, on); Ui.Show(box, false); shown = null; } if (!on) return; // 창, 연출, 승차, 쓰러짐. 다시 보일 때 단추 이름도 새로 읽는다
+            if (sayUntil > 0f && now >= sayUntil) { sayUntil = 0f; Ui.Show(say, false); }
+            AbilityDef a = abilities.Current; if (a != shown) { shown = a; cooled = -1f; Ui.Show(box, a != null); if (a != null) title.text = $"[{RPG.Core.GameInput.Label("Ability")}] {a.name}"; }
             if (a != null) { float c = abilities.Cooling(a); if (Mathf.Abs(c - cooled) > 0.01f || c == 0f && cooled != 0f) { cooled = c; Ui.Fill(bar, 1f - c); } }
             float hold = abilities.Casting; bool busy = hold > 0f; if (busy) Ui.Fill(cast, hold); if (busy != casting) { casting = busy; Ui.Show(cast.parent, busy); }
             if (now >= nextLook) { nextLook = now + LookEvery; Listen(); }

@@ -18,6 +18,9 @@ namespace RPG.Items
     {
         public enum Page { None, Bag, Box, Converter }
         public Page Open { get; private set; }
+        /// <summary>소지품을 열기 전에 손목 단말기를 든다(WristTerminal). true면 다 든 뒤 ShowBag을 부른다.</summary>
+        public static Func<ItemScreens, bool> Raise { get; set; }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void ClearRaise() => Raise = null;
         /// <summary>화면 바탕(Resources/UI/Panel)이 있어 창을 띄울 수 있는가.</summary>
         public bool Usable => root != null;
         public VisualElement Root => root;
@@ -32,22 +35,20 @@ namespace RPG.Items
         private WeaponArsenal arsenal;
         private Storage box;
         private MassConverter converter;
-        private VisualElement root, window, left, middle, right, toasts, bar;
+        private VisualElement root, window, left, middle, right, bar;
         private Label title;
         private InputAction toggle, close;
         private Stack picked;
         private ItemData shown; // 제작 목록에서 고른 것
         private bool pickedInBox, breaking, dirty;
         private int openedFrame;
-        private readonly Queue<(Label label, float until)> live = new Queue<(Label, float)>();
 
         private void Awake()
         {
-            bag = GetComponent<Inventory>(); arsenal = GetComponent<WeaponArsenal>(); toggle = new InputAction("Bag", InputActionType.Button, "<Keyboard>/tab"); toggle.AddBinding("<Gamepad>/select"); close = new InputAction("CloseBag", InputActionType.Button, "<Keyboard>/escape"); close.AddBinding("<Gamepad>/buttonEast");
+            bag = GetComponent<Inventory>(); arsenal = GetComponent<WeaponArsenal>(); toggle = RPG.Core.GameInput.Make("Bag"); close = new InputAction("CloseBag", InputActionType.Button, "<Keyboard>/escape"); close.AddBinding("<Gamepad>/buttonEast");
             if (Resources.Load<PanelSettings>("UI/Panel") == null || Resources.Load<StyleSheet>("UI/Ui") == null) { Debug.LogWarning("[Item] Resources/UI/Panel과 Ui가 없어 소지품 창을 띄우지 않는다"); return; }
             var host = new GameObject("ItemScreens"); host.transform.SetParent(transform, false); root = Ui.Root(host, 10); window = Ui.Box(root, "items-window"); title = Ui.Text(window, "", "panel-title"); VisualElement columns = Ui.Box(window, "items-columns");
             left = Ui.Box(columns, "items-side"); middle = Ui.Box(columns, "items-detail"); right = Ui.Box(columns, "items-side"); Ui.Show(window, false);
-            var over = new GameObject("ItemToasts"); over.transform.SetParent(transform, false); toasts = Ui.Box(Ui.Root(over, 20), "toasts"); toasts.pickingMode = PickingMode.Ignore;
         }
 
         private void OnEnable()
@@ -81,8 +82,8 @@ namespace RPG.Items
 
         private void Update()
         {
-            if (root == null) return; while (live.Count > 0 && live.Peek().until < Time.unscaledTime) live.Dequeue().label.RemoveFromHierarchy();
-            if (Open == Page.None) { if (toggle.WasPressedThisFrame() && PlayerState.CanDrive) ShowBag(); return; }
+            if (root == null) return;
+            if (Open == Page.None) { if (toggle.WasPressedThisFrame() && PlayerState.CanDrive && !RPG.Core.PlayerFeel.Locked && (Raise == null || !Raise(this))) ShowBag(); return; }
             if (PlayerState.Down) { Close(); return; }
             if (Time.frameCount != openedFrame && (toggle.WasPressedThisFrame() || close.WasPressedThisFrame())) { Close(); return; }
             Component far = box != null ? box : converter; if (far != null && (far.transform.position - transform.position).sqrMagnitude > 36f || Open == Page.Box && box == null || Open == Page.Converter && converter == null) { Close(); return; }
@@ -91,7 +92,7 @@ namespace RPG.Items
 
         // ---------- 짧은 알림 ----------
         private void OnTaken(ItemData item, int n) => Toast(n > 1 ? $"{item.displayName} {n}개" : item.displayName);
-        private void Toast(string text) { if (toasts == null) return; if (live.Count >= 5) live.Dequeue().label.RemoveFromHierarchy(); live.Enqueue((Ui.Text(toasts, text, "toast"), Time.unscaledTime + ToastSeconds)); }
+        private static void Toast(string text) => Hud.Notice(text, false, ToastSeconds);
 
         // ---------- 그리기 ----------
         private void Refresh()
@@ -156,7 +157,7 @@ namespace RPG.Items
                 Ui.Button(act, verb, () => Move(1)); if (s.count > 1) Ui.Button(act, $"모두 {verb}", () => Move(s.count)); return;
             }
             string use = item.use switch { ItemUse.Equip => "들기", ItemUse.Hold => "들기", ItemUse.Throw => "던지기", ItemUse.Load => "채우기", ItemUse.Heal => "쓰기", ItemUse.Wear => "입기", ItemUse.Eat => "먹기", ItemUse.Drink => "마시기", ItemUse.Breathe => "쓰기", ItemUse.Place => "놓기", _ => null };
-            if (use != null) Ui.Button(act, use, () => { bag.Use(s); dirty = true; });
+            if (use != null) Ui.Button(act, use, () => { bag.Ask(s); dirty = true; });
             Ui.Button(act, "내려놓기", () => { bag.Drop(s, 1); dirty = true; }); if (s.count > 1) Ui.Button(act, "모두 내려놓기", () => { bag.Drop(s, s.count); dirty = true; });
             if (use != null && item.use != ItemUse.Wear)
             {

@@ -1,0 +1,261 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3b0d1031844646f4b9ab1f6f869b8b99, type: 3}
+  m_Name: SkyData
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.World.SkyData
+  dayMinutes: 48
+  startHour: 12
+  nightSunAngle: -4
+  lampLight: 0.55
+  sunNoon: {x: -35.9, y: 37.9}
+  bigMoonNoon: {x: 118, y: 27}
+  smallMoonNoon: {x: 88, y: 41}
+  pole: {x: 144.1, y: 52.1}
+  bigMoonRadius: 7.5
+  smallMoonRadius: 1.9
+  moonLight: {x: 0.62, y: 0.76, z: 1}
+  ring: 0
+  indoorAmbient: 0.22
+  keys:
+  - hour: 4.3
+    sun: {x: 1, y: 0.5, z: 0.25}
+    sunPower: 0
+    moonPower: 0.26
+    sky: {x: 0.052, y: 0.066, z: 0.1}
+    equator: {x: 0.04, y: 0.05, z: 0.074}
+    ground: {x: 0.022, y: 0.026, z: 0.036}
+    fog: {x: 0.03, y: 0.04, z: 0.062}
+    horizon: {x: 0.06, y: 0.085, z: 0.145}
+    zenith: {x: 0.03, y: 0.048, z: 0.1}
+    side: {x: 0, y: 0, z: 0}
+    glow: {x: 0, y: 0, z: 0}
+    stars: 1
+    moon: 1.6
+  - hour: 5.4
+    sun: {x: 1, y: 0.45, z: 0.2}
+    sunPower: 0
+    moonPower: 0
+    sky: {x: 0.085, y: 0.092, z: 0.125}
+    equator: {x: 0.08, y: 0.075, z: 0.086}
+    ground: {x: 0.036, y: 0.036, z: 0.044}
+    fog: {x: 0.085, y: 0.08, z: 0.095}
+    horizon: {x: 0.2, y: 0.19, z: 0.24}
+    zenith: {x: 0.075, y: 0.095, z: 0.17}
+    side: {x: 0.55, y: 0.26, z: 0.13}
+    glow: {x: 0.1, y: 0.05, z: 0.02}
+    stars: 0.35
+    moon: 1.5
+  - hour: 6.1
+    sun: {x: 1, y: 0.5, z: 0.24}
+    sunPower: 0.12
+    moonPower: 0
+    sky: {x: 0.17, y: 0.165, z: 0.19}
+    equator: {x: 0.19, y: 0.155, z: 0.145}
+    ground: {x: 0.075, y: 0.066, z: 0.066}
+    fog: {x: 0.22, y: 0.165, z: 0.135}
+    horizon: {x: 0.42, y: 0.33, z: 0.31}
+    zenith: {x: 0.22, y: 0.24, z: 0.34}
+    side: {x: 0.95, y: 0.42, z: 0.16}
+    glow: {x: 0.45, y: 0.24, z: 0.1}
+    stars: 0.04
+    moon: 1.4
+  - hour: 7.4
+    sun: {x: 1, y: 0.72, z: 0.48}
+    sunPower: 0.95
+    moonPower: 0
+    sky: {x: 0.33, y: 0.315, z: 0.32}
+    equator: {x: 0.34, y: 0.295, z: 0.26}
+    ground: {x: 0.19, y: 0.16, z: 0.14}
+    fog: {x: 0.4, y: 0.31, z: 0.23}
+    horizon: {x: 0.86, y: 0.77, z: 0.7}
+    zenith: {x: 0.66, y: 0.67, z: 0.75}
+    side: {x: 0.45, y: 0.24, z: 0.08}
+    glow: {x: 0.85, y: 0.66, z: 0.45}
+    stars: 0
+    moon: 1.3
+  - hour: 9.5
+    sun: {x: 1, y: 0.89, z: 0.7293}
+    sunPower: 1.7
+    moonPower: 0
+    sky: {x: 0.52, y: 0.51, z: 0.5}
+    equator: {x: 0.48, y: 0.45, z: 0.41}
+    ground: {x: 0.34, y: 0.3, z: 0.26}
+    fog: {x: 0.5071, y: 0.42, z: 0.3185}
+    horizon: {x: 1.338, y: 1.338, z: 1.338}
+    zenith: {x: 1.338, y: 1.338, z: 1.338}
+    side: {x: 0, y: 0, z: 0}
+    glow: {x: 1, y: 1, z: 1}
+    stars: 0
+    moon: 1.24
+  - hour: 14.5
+    sun: {x: 1, y: 0.89, z: 0.7293}
+    sunPower: 1.7
+    moonPower: 0
+    sky: {x: 0.52, y: 0.51, z: 0.5}
+    equator: {x: 0.48, y: 0.45, z: 0.41}
+    ground: {x: 0.34, y: 0.3, z: 0.26}
+    fog: {x: 0.5071, y: 0.42, z: 0.3185}
+    horizon: {x: 1.338, y: 1.338, z: 1.338}
+    zenith: {x: 1.338, y: 1.338, z: 1.338}
+    side: {x: 0, y: 0, z: 0}
+    glow: {x: 1, y: 1, z: 1}
+    stars: 0
+    moon: 1.24
+  - hour: 16.5
+    sun: {x: 1, y: 0.76, z: 0.5}
+    sunPower: 1.05
+    moonPower: 0
+    sky: {x: 0.37, y: 0.345, z: 0.325}
+    equator: {x: 0.38, y: 0.32, z: 0.265}
+    ground: {x: 0.22, y: 0.18, z: 0.15}
+    fog: {x: 0.45, y: 0.335, z: 0.23}
+    horizon: {x: 0.96, y: 0.82, z: 0.68}
+    zenith: {x: 0.76, y: 0.73, z: 0.74}
+    side: {x: 0.45, y: 0.21, z: 0.05}
+    glow: {x: 0.95, y: 0.7, z: 0.42}
+    stars: 0
+    moon: 1.3
+  - hour: 17.8
+    sun: {x: 1, y: 0.42, z: 0.16}
+    sunPower: 0.22
+    moonPower: 0
+    sky: {x: 0.185, y: 0.165, z: 0.185}
+    equator: {x: 0.225, y: 0.155, z: 0.125}
+    ground: {x: 0.085, y: 0.068, z: 0.062}
+    fog: {x: 0.27, y: 0.165, z: 0.105}
+    horizon: {x: 0.52, y: 0.33, z: 0.25}
+    zenith: {x: 0.26, y: 0.24, z: 0.33}
+    side: {x: 1.25, y: 0.43, z: 0.1}
+    glow: {x: 0.6, y: 0.25, z: 0.07}
+    stars: 0.03
+    moon: 1.4
+  - hour: 18.6
+    sun: {x: 1, y: 0.38, z: 0.14}
+    sunPower: 0
+    moonPower: 0
+    sky: {x: 0.092, y: 0.09, z: 0.122}
+    equator: {x: 0.092, y: 0.076, z: 0.082}
+    ground: {x: 0.04, y: 0.037, z: 0.042}
+    fog: {x: 0.1, y: 0.078, z: 0.082}
+    horizon: {x: 0.22, y: 0.18, z: 0.21}
+    zenith: {x: 0.085, y: 0.095, z: 0.17}
+    side: {x: 0.65, y: 0.22, z: 0.07}
+    glow: {x: 0.12, y: 0.04, z: 0.01}
+    stars: 0.35
+    moon: 1.5
+  - hour: 20
+    sun: {x: 1, y: 0.5, z: 0.25}
+    sunPower: 0
+    moonPower: 0.26
+    sky: {x: 0.052, y: 0.066, z: 0.1}
+    equator: {x: 0.04, y: 0.05, z: 0.074}
+    ground: {x: 0.022, y: 0.026, z: 0.036}
+    fog: {x: 0.03, y: 0.04, z: 0.062}
+    horizon: {x: 0.06, y: 0.085, z: 0.145}
+    zenith: {x: 0.03, y: 0.048, z: 0.1}
+    side: {x: 0, y: 0, z: 0}
+    glow: {x: 0, y: 0, z: 0}
+    stars: 1
+    moon: 1.6
+  autoWeather: 1
+  weatherFade: 14
+  weathers:
+  - kind: 0
+    displayName: "\uB9D1\uC74C"
+    place: 0
+    weight: 5
+    minutes: {x: 6, y: 12}
+    mix:
+      wind: 2.2
+      gust: 0.35
+      dim: 0
+      cover: 0
+      haze: 0
+      hazeColor: {x: 0.46, y: 0.38, z: 0.28}
+      cloud: {x: 1, y: 1, z: 1}
+      rain: 0
+      sand: 0
+      strikes: 0
+      sight: 1
+      hearing: 1
+  - kind: 1
+    displayName: "\uBC14\uB78C"
+    place: 0
+    weight: 3
+    minutes: {x: 4, y: 8}
+    mix:
+      wind: 9
+      gust: 0.8
+      dim: 0.04
+      cover: 0
+      haze: 0.0006
+      hazeColor: {x: 0.48, y: 0.37, z: 0.25}
+      cloud: {x: 1, y: 1, z: 1}
+      rain: 0
+      sand: 0.12
+      strikes: 0
+      sight: 0.95
+      hearing: 0.8
+  - kind: 2
+    displayName: "\uBAA8\uB798\uD3ED\uD48D"
+    place: 1
+    weight: 1.2
+    minutes: {x: 2.5, y: 5}
+    mix:
+      wind: 19
+      gust: 1
+      dim: 0.62
+      cover: 0.8
+      haze: 0.019
+      hazeColor: {x: 0.4, y: 0.25, z: 0.135}
+      cloud: {x: 0.8, y: 0.56, z: 0.36}
+      rain: 0
+      sand: 1
+      strikes: 0
+      sight: 0.35
+      hearing: 0.45
+  - kind: 3
+    displayName: "\uC815\uAE00 \uBE44"
+    place: 2
+    weight: 5
+    minutes: {x: 3, y: 7}
+    mix:
+      wind: 4
+      gust: 0.5
+      dim: 0.55
+      cover: 0.85
+      haze: 0.0042
+      hazeColor: {x: 0.25, y: 0.29, z: 0.3}
+      cloud: {x: 0.62, y: 0.68, z: 0.72}
+      rain: 0.8
+      sand: 0
+      strikes: 0
+      sight: 0.7
+      hearing: 0.55
+  - kind: 4
+    displayName: "\uC804\uAE30 \uD3ED\uD48D"
+    place: 0
+    weight: 0.8
+    minutes: {x: 2.5, y: 5}
+    mix:
+      wind: 13
+      gust: 1
+      dim: 0.78
+      cover: 1
+      haze: 0.003
+      hazeColor: {x: 0.19, y: 0.17, z: 0.23}
+      cloud: {x: 0.36, y: 0.33, z: 0.46}
+      rain: 0.12
+      sand: 0.3
+      strikes: 9
+      sight: 0.65
+      hearing: 0.5

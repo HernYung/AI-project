@@ -25,12 +25,19 @@ def gait(*a, toe={}, **k):
     old = K.bake_clip; K.bake_clip = lambda n, L, fn, *r, **q: old(n, L, lambda t: {j: (*v[:4], v[4] * toe[j]) if j in toe else v for j, v in fn(t).items()}, *r, **q)
     try: _gait(*a, **k)
     finally: K.bake_clip = old
-TAIL = {}
+TAIL = {}; LIFT = set()
 _solve2 = K.solve
 def solve(pose):
     """TAIL = {뼈: 땅에서 띄울 높이(m)}: 꼬리 끝이 그 아래로 가면 모자란 만큼 마디를 들어 땅에 눕힌다."""
     R = _solve2(pose)
-    for _ in range(2 if TAIL else 0):
+    for _ in range(8 if LIFT else 0):                                                      # LIFT = {다리}: 짚은 손이 어깨에 너무 가까우면 손을 미는 대신 몸을 든다
+        up = 0.
+        for n in LIFT:
+            c = K.LEGS[n]["c"][K.LEGS[n]["ik"]:]; t = (tuple(pose.get(n, ())) + (0,) * 6)[:6]
+            if len(c) > 3 and t[2] < .03 and t[5] == 0: up = max(up, t[2] - (R[1][c[3]].z - K.BONES[c[3]][1].z))
+        if up < 5e-4: break
+        h = pose.get("Hips@", (0, 0, 0)); pose = {**pose, "Hips@": (h[0], h[1], h[2] + up * 1.3)}; R = _solve2(pose)
+    for _ in range(5 if TAIL else 0):
         for b, c in TAIL.items():
             G, H = R[:2]; d = G[b] @ (K.BONES[b][2] - K.BONES[b][1]); f = c - (H[b].z + d.z)
             if f > 1e-3: q = pose.get(b, (0, 0, 0)); pose = {**pose, b: (q[0] - math.degrees(min(.9, f / d.length)), *q[1:])}; R = _solve2(pose)

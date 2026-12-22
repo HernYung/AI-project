@@ -104,7 +104,7 @@ namespace RPG.EditorTools
 
         public static void BuildFromCommandLine()
         {
-            try { Scene(Build()); } catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+            try { Scene(Build()); } catch (Exception e) { Debug.LogException(e); RunMany.Exit(1); }
         }
     }
 }

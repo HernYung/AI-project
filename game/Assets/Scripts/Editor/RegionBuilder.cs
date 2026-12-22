@@ -55,8 +55,13 @@ namespace RPG.EditorTools
             CreateWater();
             PlaceLandmarks();
             CreatePlayer();
+            var world = AssetDatabase.LoadAssetAtPath<GameObject>(WeaponAssembler.WorldPrefab); if (world != null) PrefabUtility.InstantiatePrefab(world); else Debug.LogWarning("[Region] WeaponWorld 프리팹이 없다. 포탑과 로봇의 탄, 독·불 자리가 나오지 않는다. WeaponAssembler를 먼저 돌린다");
+            CreaturePlacer.Place(); // 서식지, 군체 구조물, 깊은 물 지도
             CreatePostProcessing();
+            SkySetup.Apply(); // 하루, 날씨, 캠프 안개, 밤의 등
             ShipAssembler.BakeReflections(shipInScene.gameObject, $"{Root}/ShipReflections");
+            StorySetup.Place(shipInScene, info.At("relay"), info.At("jungle") + Vector3.up * 25f);
+            SaveSetup.Bake(scene); // 저장 ID는 모든 것을 놓은 뒤 맨 끝에
             foreach (var guid in AssetDatabase.FindAssets("PC_RPAsset t:UniversalRenderPipelineAsset"))
             {
                 var rp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(AssetDatabase.GUIDToAssetPath(guid));
@@ -73,22 +78,25 @@ namespace RPG.EditorTools
         public static void BuildFromCommandLine()
         {
             try { Build(); Shots(); }
-            catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+            catch (Exception e) { Debug.LogException(e); RunMany.Exit(1); }
         }
 
         // ---------- 재질 ----------
+        /// <summary>제 빌더가 설정을 정하는 곳. 여기서 덮어쓰면 마스크가 색 그림으로 읽힌다.</summary>
+        private static readonly string[] Others = { "Assets/World/Creatures/", "Assets/World/Fx/", "Assets/World/Items/" };
+
         private static void ImportTextures()
         {
             foreach (string path in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/World" }).Select(AssetDatabase.GUIDToAssetPath))
             {
-                if (path.StartsWith(ShipAssembler.Dir) || path.StartsWith(WeaponAssembler.Gear) || path.Contains("/Reflection_") || !(AssetImporter.GetAtPath(path) is TextureImporter ti)) continue; // 개척함과 장비 텍스처는 ShipAssembler, WeaponAssembler가 다룬다
+                if (path.StartsWith(ShipAssembler.Dir) || path.StartsWith(WeaponAssembler.Gear) || Others.Any(path.StartsWith) || path.Contains("/Reflection_") || !(AssetImporter.GetAtPath(path) is TextureImporter ti)) continue; // 개척함과 장비 텍스처는 ShipAssembler, WeaponAssembler가 다룬다
                 if (path.EndsWith(".hdr"))
                 {
                     if (ti.maxTextureSize == 4096 && ti.isReadable) continue;
                     ti.maxTextureSize = 4096; ti.isReadable = true; ti.mipmapEnabled = false; ti.textureCompression = TextureImporterCompression.CompressedHQ; ti.wrapModeV = TextureWrapMode.Clamp; ti.SaveAndReimport(); continue;
                 }
                 if ((path.Contains("twig_color") || path.Contains("board_color")) && !ti.mipMapsPreserveCoverage) { ti.mipMapsPreserveCoverage = true; ti.alphaTestReferenceValue = 0.4f; ti.alphaIsTransparency = true; ti.SaveAndReimport(); }
-                bool normal = path.Contains("_normal"), metal = path.Contains("_metallic") || path.Contains("_lut");
+                bool normal = path.Contains("_normal"), metal = path.Contains("_metallic") || path.Contains("_mask") || path.Contains("_lut");
                 var type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
                 if (path.Contains("_lut") && ti.mipmapEnabled) { ti.mipmapEnabled = false; ti.textureCompression = TextureImporterCompression.Uncompressed; ti.wrapMode = TextureWrapMode.Clamp; ti.anisoLevel = 1; }
                 if (ti.textureType == type && ti.sRGBTexture == !(normal || metal) && ti.anisoLevel == 8) continue;
@@ -187,6 +195,7 @@ namespace RPG.EditorTools
                 ["trunk"] = Lit($"{dir}/M_fir_{key}_trunk.mat", Tex($"{dir}/fir_trunk_{key}_color.png"), Tex($"{dir}/fir_trunk_{key}_normal.png"), 0.1f, false, Color.white),
                 ["board"] = Lit($"{dir}/M_fir_{key}_board.mat", Tex($"{dir}/fir_{key}_board_color.png"), null, 0f, true, leaf * 0.42f) // 그림판에는 빛이 이미 구워져 있다
             };
+            foreach (string k in new[] { "twig", "bark", "trunk" }) { mats[k].shader = Shader.Find("RPG/Foliage"); mats[k].EnableKeyword("_WIND_TREE"); mats[k].renderQueue = k == "twig" ? (int)RenderQueue.AlphaTest : -1; EditorUtility.SetDirty(mats[k]); } // 바람
             var root = new GameObject($"fir_{key}"); var lods = new LOD[3]; float[] cut = { 0.28f, 0.07f, 0.004f };
             var src = AssetDatabase.LoadAssetAtPath<GameObject>(fbx).GetComponentsInChildren<MeshRenderer>(true);
             for (int i = 0; i < 3; i++)
@@ -329,7 +338,7 @@ namespace RPG.EditorTools
             var tex = new Texture2D(1, 32, TextureFormat.RGB24, false) { wrapMode = TextureWrapMode.Clamp };
             for (int y = 0; y < 32; y++) tex.SetPixel(0, y, Color.Lerp(new Color(0.20f, 0.24f, 0.12f), new Color(0.62f, 0.64f, 0.36f), y / 31f));
             tex.Apply(); Save(tex, $"{Props}/grass/GrassGradient.asset");
-            var mat = new Material(Shader.Find("Universal Render Pipeline/Lit")) { enableInstancing = true };
+            var mat = new Material(Shader.Find("RPG/Foliage")) { enableInstancing = true }; // 빛은 Lit과 같고 바람에 흔들린다
             mat.SetTexture("_BaseMap", tex); mat.SetFloat("_Smoothness", 0.1f); mat.SetFloat("_Cull", 0f);
             Save(mat, $"{Props}/grass/M_grass.mat");
             var go = new GameObject("grass"); go.AddComponent<MeshFilter>().sharedMesh = mesh; go.AddComponent<MeshRenderer>().sharedMaterial = mat;
@@ -360,8 +369,8 @@ namespace RPG.EditorTools
             Material Make(string name, float tile)
             {
                 var m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-                m.SetFloat("_Surface", 1f); m.SetFloat("_Blend", 0f); m.SetOverrideTag("RenderType", "Transparent"); m.renderQueue = (int)RenderQueue.Transparent;
-                m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha); m.SetFloat("_ZWrite", 0f); m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                m.SetFloat("_Surface", 1f); m.SetFloat("_Blend", 0f); m.SetOverrideTag("RenderType", "Transparent"); m.renderQueue = 2460; // 안개가 물 위에도 끼게 깊이를 쓰고 불투명 차례의 맨 뒤에 그린다
+                m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha); m.SetFloat("_ZWrite", 1f); m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
                 m.SetColor("_BaseColor", new Color(0.045f, 0.13f, 0.145f, 0.86f)); m.SetFloat("_Smoothness", 0.94f);
                 m.SetTexture("_BumpMap", Tex($"{Root}/Water_normal.png")); m.EnableKeyword("_NORMALMAP"); m.SetFloat("_BumpScale", 0.16f);
                 m.SetTextureScale("_BaseMap", Vector2.one * tile);
@@ -544,12 +553,12 @@ namespace RPG.EditorTools
             var c = player.AddComponent<CharacterController>(); c.height = 1.8f; c.radius = 0.35f; c.center = new Vector3(0, 0.9f, 0); c.stepOffset = 0.35f; c.slopeLimit = 48f;
             var pivot = new GameObject("CameraPivot") { tag = "MainCamera" }; pivot.transform.SetParent(player.transform, false); pivot.transform.localPosition = new Vector3(0, 1.65f, 0);
             SetupCamera(pivot.AddComponent<Camera>()); pivot.AddComponent<AudioListener>();
-            var so = new SerializedObject(player.AddComponent<FirstPersonController>()); so.FindProperty("cameraPivot").objectReferenceValue = pivot.transform; so.ApplyModifiedPropertiesWithoutUndo(); player.AddComponent<RPG.Creatures.PlayerHealth>();
+            var so = new SerializedObject(player.AddComponent<FirstPersonController>()); so.FindProperty("cameraPivot").objectReferenceValue = pivot.transform; so.ApplyModifiedPropertiesWithoutUndo(); PlayerKit.Add(player, PlayerKit.Arms.Owned); // 맨손으로 시작해 주운 것만 든다. 첫 무기는 StorySetup.FirstWeapon
         }
 
         private static void SetupCamera(Camera cam)
         {
-            cam.nearClipPlane = 0.08f; cam.farClipPlane = 4000f; cam.fieldOfView = 70f; cam.clearFlags = CameraClearFlags.Skybox;
+            cam.nearClipPlane = 0.03f; cam.farClipPlane = 4000f; cam.fieldOfView = 70f; cam.clearFlags = CameraClearFlags.Skybox;
             var d = cam.GetUniversalAdditionalCameraData(); d.renderPostProcessing = true; d.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing; d.antialiasingQuality = AntialiasingQuality.High;
         }
 

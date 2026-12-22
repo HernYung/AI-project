@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using RPG.Core;
+using RPG.Creatures;
 using RPG.Growth;
 using RPG.Items;
 using RPG.Weapons;
@@ -9,14 +10,15 @@ using UnityEngine;
 
 namespace RPG.Story
 {
-    /// <summary>다른 체계가 내놓은 저장 자리를 하나로 묶는다: 시각과 날씨, 걷힌 안개, 성장, 소지품과 입은 것, 가진 탄. 그 체계가 장면에 없으면 건너뛴다.</summary>
+    /// <summary>다른 체계가 내놓은 저장 자리를 하나로 묶는다: 시각과 날씨, 걷힌 안개, 성장, 소지품과 입은 것, 가진 탄, 생물 도감, 떨어진 물건. 그 체계가 장면에 없으면 건너뛴다.</summary>
     public class WorldState : MonoBehaviour, ISaved
     {
-        [Serializable] private class Item { public string id; public int count, used; public List<string> mods = new List<string>(); }
+        [Serializable] private struct Left { public string id; public int n; }
         [Serializable] private class Saved
         {
             public bool sky, bag, arms; public int day, weather; public float hour; public List<string> fog = new List<string>(); public string growth = "";
-            public List<Item> items = new List<Item>(), worn = new List<Item>(); public List<string> quick = new List<string>(); public List<int> ammo = new List<int>();
+            public List<SavedStack> items = new List<SavedStack>(), worn = new List<SavedStack>(); public List<Left> rounds = new List<Left>(), bombs = new List<Left>(); public List<string> quick = new List<string>(); public List<int> ammo = new List<int>();
+            public string[] codex = Array.Empty<string>(); public List<Pickup.Saved> loose = new List<Pickup.Saved>();
         }
         private static readonly AmmoType[] ammoTypes = (AmmoType[])Enum.GetValues(typeof(AmmoType));
 
@@ -24,10 +26,16 @@ namespace RPG.Story
         {
             var s = new Saved(); if (DayCycle.I != null) { s.sky = true; s.day = DayCycle.I.Day; s.hour = DayCycle.I.Hour; s.weather = Weather.I != null ? (int)Weather.I.Kind : -1; }
             if (CampFog.I != null) CampFog.I.Save(s.fog); if (PlayerGrowth.I != null) s.growth = JsonUtility.ToJson(PlayerGrowth.I.State);
+            s.codex = CreatureCodex.Save(); var makers = FindObjectsByType<MassConverter>(FindObjectsSortMode.None);
+            foreach (Pickup p in Pickup.Loose) if (p.Stack != null && !Array.Exists(makers, m => m.Holds(p))) s.loose.Add(p.State());
             Inventory bag = Inventory.I; if (bag == null) return JsonUtility.ToJson(s);
-            s.bag = true; foreach (Stack k in bag.Store.stacks) s.items.Add(Write(k)); foreach (WearSlot w in Enum.GetValues(typeof(WearSlot))) if (w != WearSlot.None && bag.Worn(w) != null) s.worn.Add(Write(bag.Worn(w)));
+            s.bag = true; bag.CountTool(); s.items = SavedStack.All(bag.Store); foreach (WearSlot w in Enum.GetValues(typeof(WearSlot))) if (w != WearSlot.None && bag.Worn(w) != null) s.worn.Add(SavedStack.Of(bag.Worn(w)));
             foreach (ItemData q in bag.Quick) s.quick.Add(q != null ? q.id : "");
-            if (bag.TryGetComponent(out WeaponArsenal arms)) { s.arms = true; foreach (AmmoType t in ammoTypes) s.ammo.Add(arms.Ammo(t)); }
+            if (bag.TryGetComponent(out WeaponArsenal arms))
+            {
+                s.arms = true; foreach (AmmoType t in ammoTypes) s.ammo.Add(arms.Ammo(t));
+                for (int i = 0; i < arms.WeaponCount; i++) s.rounds.Add(new Left { id = arms.DataAt(i).id, n = arms.RoundsOf(i) }); for (int i = 0; i < arms.GrenadeKinds; i++) s.bombs.Add(new Left { id = arms.GrenadeAt(i).id, n = arms.GrenadesOf(i) });
+            }
             return JsonUtility.ToJson(s);
         }
 
@@ -35,16 +43,15 @@ namespace RPG.Story
         {
             var s = JsonUtility.FromJson<Saved>(state); if (s.sky && DayCycle.I != null) { DayCycle.I.Restore(s.day, s.hour); if (s.weather >= 0 && Weather.I != null) Weather.I.Set((WeatherKind)s.weather, true); }
             if (CampFog.I != null) CampFog.I.Load(s.fog); if (s.growth.Length > 0 && PlayerGrowth.I != null) PlayerGrowth.I.Load(JsonUtility.FromJson<GrowthState>(s.growth));
+            CreatureCodex.Load(s.codex); foreach (Pickup.Saved l in s.loose) { Stack k = l.stack.Back(); if (k == null) continue; Pickup p = Pickup.Spawn(k, l.at, l.turn, Vector3.zero); if (p != null) p.Place(l); }
             Inventory bag = Inventory.I; if (!s.bag || bag == null) return;
             foreach (WearSlot w in Enum.GetValues(typeof(WearSlot))) if (w != WearSlot.None) bag.TakeOff(w);
-            bag.Store.stacks.Clear(); bag.Store.Touch(); foreach (Item i in s.worn) { Stack k = Read(i); if (k == null) continue; bag.Store.stacks.Add(k); bag.Wear(k); }
-            foreach (Item i in s.items) { Stack k = Read(i); if (k != null) bag.Store.stacks.Add(k); } bag.Store.Touch();
+            bag.Store.stacks.Clear(); bag.Store.Touch(); foreach (SavedStack i in s.worn) { Stack k = i.Back(); if (k == null) continue; bag.Store.stacks.Add(k); bag.Wear(k); }
+            foreach (SavedStack i in s.items) { Stack k = i.Back(); if (k != null) bag.Store.stacks.Add(k); } bag.Store.Touch();
             for (int i = 0; i < bag.Quick.Length && i < s.quick.Count; i++) bag.SetQuick(i, s.quick[i].Length > 0 ? ItemBook.Find(s.quick[i]) : null);
-            if (s.arms && bag.TryGetComponent(out WeaponArsenal arms)) for (int i = 0; i < ammoTypes.Length && i < s.ammo.Count; i++) arms.SetAmmo(ammoTypes[i], s.ammo[i]);
+            if (!s.arms || !bag.TryGetComponent(out WeaponArsenal arms)) return; for (int i = 0; i < ammoTypes.Length && i < s.ammo.Count; i++) arms.SetAmmo(ammoTypes[i], s.ammo[i]);
+            foreach (Left r in s.rounds) for (int i = 0; i < arms.WeaponCount; i++) if (arms.DataAt(i).id == r.id) { arms.SetRounds(i, r.n); if (r.n > arms.RoundsOf(i)) arms.AddAmmo(arms.DataAt(i).ammo, r.n - arms.RoundsOf(i)); } // 큰 탄창은 꺼낼 때 끼워지므로 넘친 탄은 예비로 돌린다
+            foreach (Left b in s.bombs) for (int i = 0; i < arms.GrenadeKinds; i++) if (arms.GrenadeAt(i).id == b.id) arms.SetGrenades(i, b.n);
         }
-
-        private static Item Write(Stack k) { var i = new Item { id = k.item.id, count = k.count, used = k.used }; foreach (ItemData m in k.mods) i.mods.Add(m.id); return i; }
-        /// <summary>없어진 물건이면 null. 나머지는 그대로 돌려준다.</summary>
-        private static Stack Read(Item i) { ItemData d = ItemBook.Find(i.id); if (d == null) { Debug.LogWarning($"[Save] 없는 물건: {i.id}"); return null; } var k = new Stack(d, i.count) { used = i.used }; foreach (string m in i.mods) { ItemData mod = ItemBook.Find(m); if (mod != null) k.mods.Add(mod); } return k; }
     }
 }

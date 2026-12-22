@@ -29,6 +29,7 @@ namespace RPG.World
         private static IEnumerator Run(string path)
         {
             QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; Application.runInBackground = true;
+            var opening = FindFirstObjectByType<RPG.Story.Opening>(); if (opening != null) opening.play = false; // Start보다 먼저 온다
             var ship = FindFirstObjectByType<ShipController>(); Camera cam = Camera.main; var player = cam.GetComponentInParent<RPG.Player.FirstPersonController>(); player.enabled = false; player.GetComponent<CharacterController>().enabled = false;
             string[] names = { "Draw Calls Count", "SetPass Calls Count", "Triangles Count", "Shadow Casters Count" }; var counters = new List<ProfilerRecorder>(); foreach (string n in names) counters.Add(ProfilerRecorder.StartNew(ProfilerCategory.Render, n));
             var text = new StringBuilder($"# {SystemInfo.graphicsDeviceName}, {Screen.width}x{Screen.height}, {QualitySettings.names[QualitySettings.GetQualityLevel()]}\n자리,평균ms,느린1%ms,CPUms,GPUms,그리기,SetPass,삼각형(백만),그림자물체\n"); var timing = new FrameTiming[1];

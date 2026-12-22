@@ -9,18 +9,18 @@ def remain_rest():
     a = rad(24); Mt = Matrix.Translation((1.55, .1, 5.25)) @ cols(V((cos(a), 0, sin(a))), V((0, 1, 0)), V((-sin(a), 0, cos(a)))).to_4x4() @ Matrix.Rotation(rad(-5), 4, "X"); suit_torso(Mt, 2, True, .55); hp = Mt @ V((.45, 0, -4.3))
     suit_leg(hp + V((.2, .95, .1)), (6.6, 2.15, 3.55), (9.2, 1.75, 1.05), (.96, .15, .12), (-.2, .15, 1), 3); suit_leg(hp + V((.2, -.95, .0)), (6.9, -2.1, 1.15), (10.7, -2.9, .85), (.55, -.72, .42), (0, -.35, 1), 7)
     wl = V((5.0, 1.55, 3.85)); arm(fm(wl, wl - V((3.0, 3.15, 3.35)), (.25, .55, .8)), CLAW, 14, Mt @ SH_L, True); wr = V((3.3, -4.15, .62)); arm(fm(wr, wr - V((1.05, -3.75, 1.45)), (0, -.25, -1)), CURL, -8, Mt @ SH_R)          # 왼손은 투구 위, 오른손은 손바닥을 위로 하고 땅에
-    borrow(W.helmet_scout, fm((4.15, .15, 2.05), (.90, .10, .42), (-.42, .08, .9)), None, .7); dune((2.5, 0, 0), 11, 7, lambda x, y: .10 + .55 * g2(x + 3.5, y - 1, 10, 14) + .30 * g2(x - 5, y + 1.2, 14, 5), 24, 60, seed=2); return [part("Remain_Rest"), R]
+    borrow(W.helmet_scout, fm((4.15, .15, 2.05), (.90, .10, .42), (-.42, .08, .9)), None, .55); dune((2.5, 0, 0), 11, 7, lambda x, y: .10 + .55 * g2(x + 3.5, y - 1, 10, 14) + .30 * g2(x - 5, y + 1.2, 14, 5), 24, 60, seed=2); return [part("Remain_Rest"), R]
 def remain_buried():
     """반쯤 모래에 묻힌 우주복. 한쪽 어깨와 투구, 뻗은 손, 장화 앞코만 나와 있다."""
-    a = rad(17); u = V((-cos(a), 0, sin(a))); f = V((sin(a), 0, cos(a))); Mt = Matrix.Translation((0, 0, .75)) @ cols(f, u.cross(f), u).to_4x4() @ Matrix.Rotation(rad(16), 4, "Z"); suit_torso(Mt, 5, False, .1); borrow(W.helmet_scout, Mt @ T(-.05, 0, 2.55, rad(8), 0, rad(-24)), None, .7)
+    a = rad(17); u = V((-cos(a), 0, sin(a))); f = V((sin(a), 0, cos(a))); Mt = Matrix.Translation((0, 0, .75)) @ cols(f, u.cross(f), u).to_4x4() @ Matrix.Rotation(rad(16), 4, "Z"); suit_torso(Mt, 5, False, .1); borrow(W.helmet_scout, Mt @ T(-.05, 0, 2.55, rad(8), 0, rad(-24)), None, .55)
     left = (Mt @ SH_L).z > (Mt @ SH_R).z; hi = Mt @ (SH_L if left else SH_R); sg = 1 if hi.y > 0 else -1; el = hi + V((-.4, sg * 2.4, 1.1)); wr = el + V((.7, sg * .7, 2.55)); arm(fm(wr, wr - el, (-.8, sg * .5, .2)), REACH, 26, hi, left)
     boot(fm((8.9, 1.1, .35), (.38, .20, .90), (-.9, .1, .3))); boot(fm((9.4, -1.0, -.25), (.62, -.25, .72), (-.75, .1, .5)))
-    h = lambda x, y: .55 + 1.35 * g2(x - 3.2, y * sg + 1.0, 11, 7) + 1.15 * g2(x + 1.2, y * sg + 2.9, 9, 3) + .55 * g2(x - 7.5, y, 7, 6) + .75 * g2(x + 4.2, y * sg + 1.4, 2, 2.4)
+    h = lambda x, y: .72 + 1.85 * g2(x - 3.2, y * sg + 1.0, 11, 7) + 1.15 * g2(x + 1.2, y * sg + 2.9, 9, 3) + .55 * g2(x - 7.5, y, 7, 6) + .75 * g2(x + 4.2, y * sg + 1.4, 2, 2.4)
     dune((2.2, 0, 0), 11.5, 6.8, h, 40, 84, seed=4); rock((-3.0, -sg * 5.0, .2), (.7, .6, .4), 21, 3); rock((6.0, sg * 4.3, .1), (.5, .7, .35), 22, 3); return [part("Remain_Buried")]
 def remain_helmet():
     """얼굴 유리가 깨진 투구. 안에 모래가 들어찼다."""
-    M = fm((0, 0, .95), (.88, .34, .30), (-.40, .42, .80)) @ T(0, 0, -.6); Q = borrow(W.helmet_scout, Matrix(), ("Frame", "Visor"), .9); vz = min(Q, key=lambda o: len(o.data.vertices)); rr = (.88, .42, .70, .36, .95, .48, .62, .30, .84, .40, .98, .44, .66, .34, .78, .50)
-    cut(vz, [prism([(.10 + r * cos(t), 1.52 + r * sin(t) * .62) for t, r in zip(np.arange(16) * pi / 8, rr)], .3, 9, "dark", 0)]); [o.data.transform(M) for o in Q]; b = ck.Body(.07); b.ball(tuple(M @ V((.25, 0, .55))), (.95, .85, .62), .2); flesh(b, "sand", 900, lambda P, N: .05 * fbm(P, .5, 3)); rg = random.Random(4)
+    M = fm((0, 0, .74), (.88, .34, .30), (-.40, .42, .80)) @ T(0, 0, -.6); Q = borrow(W.helmet_scout, Matrix(), ("Frame", "Visor"), .9); vz = min(Q, key=lambda o: len(o.data.vertices)); rr = (.88, .42, .70, .36, .95, .48, .62, .30, .84, .40, .98, .44, .66, .34, .78, .50)
+    cut(vz, [prism([(.10 + r * cos(t), 1.52 + r * sin(t) * .62) for t, r in zip(np.arange(16) * pi / 8, rr)], .3, 9, "dark", 0)]); [o.data.transform(M) for o in Q]; b = ck.Body(.07); b.ball(tuple(M @ V((.10, 0, 1.02))), (.92, .84, .46), .2); flesh(b, "sand", 900, lambda P, N: .05 * fbm(P, .5, 3)); rg = random.Random(4)
     for i in range(13): t = rg.uniform(-.7, 1.2); r = rg.uniform(1.75, 3.1); s = rg.uniform(.10, .30); q = T(r * cos(t), r * sin(t), .18 + s * .2) @ Matrix.Rotation(rg.uniform(0, 6), 4, "Z") @ Matrix.Rotation(rg.uniform(-.5, .5), 4, "Y"); loft([[q @ V((x * s, y * s, z)) for x, y in ((-.8, -.5), (.9, -.3), (.35, .8 + .3 * (i % 3)))] for z in (-.02, .02)], "Glass", 0)
     dune((.3, .1, 0), 4.2, 3.6, lambda x, y: .08 + .42 * g2(x + .9, y + .3, 2.2, 2.2), 18, 48, seed=6); return [part("Remain_Helmet")]
 def remain_grave():
@@ -34,7 +34,7 @@ def remain_grave():
         box((0, 0, .2), (.22, .60, 1.6), .03, m="gun"); K = np.linspace(-1, 1, 7); loft([[V((x + .16 * (1 - k * k) + dx, k * .85 * w, z)) for x, ks in ((.05, K), (-.02, K[::-1])) for k in ks] for z, w, dx in ((-2.2, .55, 0), (-1.2, .95, 0), (.2, 1.0, 0), (.62, .92, .02))], "steel", .015)
         for k in range(3): pipe([(.20 * cos(t), .20 * sin(t), 4.75 - .05 * k + .02 * sin(3 * t)) for t in np.linspace(0, 2 * pi, 12)], .035, "canvas", 24, 5)
         sheet(lambda a, b: (.22 + .16 * sin(a * 5 + b) * a, .15 + 1.9 * a, 4.95 - .62 * b - .95 * a * a - .10 * sin(a * 7)), 22, 8, .03, "lining", lambda a, b: a < .80 + .16 * sin(b * 9) + .06 * sin(b * 23)); pipe([(.2, -.1, 4.7), (.32, -.22, 4.1), (.30, -.25, 3.55)], .022, "steel", 12, 5); [box((.32 + .03 * k, -.26 + .05 * k, 3.30 - .05 * k), (.035, .30, .46), .012, (.1 * k, 0, .3 - .4 * k), m="edge") for k in (0, 1)]
-    borrow(W.helmet_heavy, B @ T(.35, 0, 7.05, rad(-7), rad(16), rad(8)), None, .7)
+    borrow(W.helmet_heavy, B @ T(.35, 0, 7.05, rad(-7), rad(16), rad(8)), None, .55)
     with grp(T(-4.6, 1.2, 2.45, .1, -.08, .5)):                                                                       # 양철 컵에 꽂은 마른 꽃
         hollow("steel", [(0, .02), (0, .36), (.74, .40), (.74, .35), (.06, .30), (.06, .02)], n=20)
         for k in range(4): x, y = .42 * cos(k * 2.4), .42 * sin(k * 2.4); pipe([(x * .2, y * .2, .3), (x * .4, y * .4, 1.0), (x, y, 1.45 + .12 * k)], .022, "canvas2", 10, 5); ball((x, y, 1.48 + .12 * k), .10, (1, 1, .7), "petal")
@@ -46,7 +46,7 @@ def remain_drag():
         q = y - path(x); e = ck.sm(-13.5, -8, x) * (1 - ck.sm(9.2, 10.6, x)); w = .18 * sin(x * 1.9) + .12 * sin(x * 3.7)
         g = -.62 * math.exp(-(q / 1.35) ** 4) - .22 * math.exp(-((q + 1.0 + w) / .34) ** 2) - .22 * math.exp(-((q - 1.05 + w) / .34) ** 2) + .52 * math.exp(-((abs(q) - 2.15) / .55) ** 2) + .14 * sin(x * 2.3 + q * .4) * math.exp(-(q / 1.6) ** 2)
         for hx, s in ((-8, 1), (-4.8, -1), (-1.8, 1), (1.6, -1), (4.6, 1), (7.4, -1)): g += -.34 * g2(x - hx, q - s * 2.7, .72, .56) + .24 * g2(x - hx + 1.25, q - s * 2.7, .25, .64)          # 번갈아 짚은 팔꿈치 자국과 밀린 모래
-        return .66 + g * e + sum(-.16 * math.exp(-((y - path(9.6) - .9 - .27 * k) / .085) ** 2) for k in range(4)) * ck.sm(8.6, 9.2, x) * (1 - ck.sm(11.2, 11.8, x))
+        return max(.18, .78 + g * e + sum(-.16 * math.exp(-((y - path(9.6) - .9 - .27 * k) / .085) ** 2) for k in range(4)) * ck.sm(8.6, 9.2, x) * (1 - ck.sm(11.2, 11.8, x)))
     dune((0, 0, 0), 15.5, 5.2, h, 60, 150, seed=9, rag=.06); w = V((10.9, path(9.6) + 1.2, .90)); arm(fm(w, (1, .10, -.05), (0, .12, 1)), CLAW, 10, None, False, -.55); hollow("rubber", [(-.62, .30), (-.62, .42), (-.44, .43), (-.44, .30)], w, (1, .1, -.05), 22); cyl(w + V((-.52, 0, 0)), w + V((-.50, 0, 0)), .31, 20, m="hole"); rock((3.2, 3.9, .5), (.6, .8, .5), 31, 3); rock((-6.5, -3.6, .5), (.45, .5, .35), 32, 3); return [part("Remain_Drag")]
 def remain_pack():
     """찢긴 배낭. 안의 것이 쏟아져 있다."""
@@ -67,5 +67,5 @@ def remains():
     P, piv = spread([(remain_rest, (0, 0)), (remain_buried, (0, 24)), (remain_helmet, (22, 0)), (remain_grave, (32, 22)), (remain_drag, (30, -18)), (remain_pack, (0, -20))])
     G = [["Remain_Rest", "Rest_Rock"], ["Remain_Buried"], ["Remain_Helmet"], ["Remain_Grave", "Grave_Marker"], ["Remain_Drag"], ["Remain_Pack"]]; base = views(P, "remains", 3.1, .38, G, ground=(120, 96, 72), far=9)
     def shots(out):
-        base(out); t = ENV["TAG"]; z = lambda i, at, frm, d, g: snap(f"{out}/{t}_zoom{i}.jpg", at, frm, d, 60, (900, 720), lambda n: n in G[g] + ["GROUND"]); z(1, (.3, 0, .55), (1, -.35, .35), 2.6, 0); z(2, (-.1, 2.4, .25), (-.2, -1, .45), 2.6, 1); z(3, (4.0, -1.68, .1), (.7, -.8, .5), 1.5, 4)
+        base(out); t = ENV["TAG"]; z = lambda i, at, frm, d, g: snap(f"{out}/{t}_zoom{i}.jpg", at, frm, d, 60, (900, 720), lambda n: n in G[g] + ["GROUND"]); z(1, (.3, 0, .55), (1, -.35, .35), 2.6, 0); z(2, (-.1, 2.4, .25), (-.2, -1, .45), 2.6, 1); z(3, (4.0, -1.68, .1), (.7, -.8, .5), 1.5, 4); z(4, (2.2, 0, .12), (.88, .34, .35), 1.3, 2)
     return P, dict(parent={}, scale=.1, pivots=piv), {}, shots

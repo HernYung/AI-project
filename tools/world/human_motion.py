@@ -59,10 +59,10 @@ class Skel:
                 if bones[b]["p"] not in todo: s.n.append(b); todo.remove(b)
         s.i = {b: k for k, b in enumerate(s.n)}; s.par = [s.i.get(bones[b]["p"], -1) for b in s.n]; s.H = A([bones[b]["h"] for b in s.n], float); s.T = A([bones[b]["t"] for b in s.n], float); s.J = len(s.n)
         s.desc = {b: [j for j in range(s.J) if s._under(j, s.i[b])] for b in s.n}; h = s.h = lambda b: s.H[s.i[b]]; s.mid = (h("UpperLeg_L") + h("UpperLeg_R")) / 2; ln = lambda *b: [float(np.linalg.norm(h(q) - h(p))) for p, q in zip(b, b[1:])]
-        s.arm = {d: ln("UpperArm_" + d, "LowerArm_" + d, "Hand_" + d) for d in "LR"}; s.leg = {d: ln("UpperLeg_" + d, "LowerLeg_" + d, "Foot_" + d) for d in "LR"}; s.tri = {}
-        for d in "LR":                                                                     # 손 틀(손가락, 엄지 쪽, 손등). 왼손은 거울상이라 왼손잡이 틀이다
-            f = unit(h("Middle_1_" + d) - h("Hand_" + d)); y = h("Index_1_" + d) - h("Little_1_" + d); y = unit(y - f * dot(y, f)); s.tri[d] = np.stack([f, y, np.cross(f, y) * -SG[d]], 1)
-        s.ank = h("Foot_L")[2] - sole; b = h("Toe_L") - h("Foot_L"); s.piv = A([[heel, 0, -s.ank], [b[0], 0, -s.ank]])
+        s.surf = None; s.arm = {d: ln("UpperArm_" + d, "LowerArm_" + d, "Hand_" + d) for d in "LR"}; s.leg = {d: ln("UpperLeg_" + d, "LowerLeg_" + d, "Foot_" + d) for d in "LR"}; s.tri = {}
+        for d in "LR":                                                                     # 손 틀(손가락, 엄지 쪽 = 쉬는 자세의 앞, 손등). human_kit의 손 좌표와 같다. 왼손은 거울상이라 왼손잡이 틀이다
+            f = unit(s.T[s.i["Hand_" + d]] - h("Hand_" + d)); y = X; y = unit(y - f * dot(y, f)); s.tri[d] = np.stack([f, y, np.cross(f, y) * -SG[d]], 1)
+        s.ank = h("Foot_L")[2] - sole; b = h("Toe_L") - h("Foot_L"); s.piv = A([[heel, 0, -s.ank], [b[0], 0, b[2]]])      # 도는 점: 뒤꿈치 끝(땅), 발가락 관절(발가락은 땅에 붙어 있다)
     def _under(s, j, a):
         while j >= 0:
             if j == a: return True
@@ -98,7 +98,7 @@ def bend(root, target, pole, l1, l2, lim=.9985):
 def frame2(d, s): d = unit(d); s = unit(s - d * dot(s, d)); return np.stack(np.broadcast_arrays(d, s, np.cross(d, s)), -1)
 def ankle(F):
     """발 통로 → 발목 자리와 발 회전."""
-    R = euler(F[:, 3:6]); Rz = euler(F[:, 3:6] * [1, 0, 0]); w = sm(-1., 1., F[:, 4])[:, None]; rp = K.piv[0] * (1 - w) + K.piv[1] * w; return F[:, :3] + mv(Rz, rp * [1, 1, 0]) - mv(R, rp), R
+    R = euler(F[:, 3:6]); Rz = euler(F[:, 3:6] * [1, 0, 0]); w = sm(-1., 1., F[:, 4])[:, None]; rp = K.piv[0] * (1 - w) + K.piv[1] * w; return F[:, :3] + mv(Rz, rp * [1, 1, 0]) + (rp[:, 2:] + K.ank) * [0, 0, 1] - mv(R, rp), R
 def legs(m, keep=False, reach=.992):
     """발 통로대로 다리를 푼다. 닿지 않으면 엉덩이를 부드럽게 낮춘다. keep: 무릎 방향을 지금 자세에서 가져온다."""
     P = m.fk(); at = {d: ankle(m.foot[d]) for d in "LR"}; need = np.zeros(m.T); lp = m.info.get("loop", False)
@@ -110,7 +110,7 @@ def legs(m, keep=False, reach=.992):
         if keep: ax = unit(P[:, K.i[f]] - h); po = k0 - h; po = po - ax * dot(po, ax) + .03 * m.g("Hips")[:, :, 0]
         else: po = m.pole.get(d); po = np.stack([np.cos(yaw), np.sin(yaw) + SG[d] * .10, 0 * yaw], 1) if po is None else po
         kn, e, p = bend(h, a, po, *K.leg[d]); m.G[:, K.i[u]] = frame2(kn - h, p) @ frame2(K.h(l) - K.h(u), X).T; m.G[:, K.i[l]] = frame2(e - kn, p) @ frame2(K.h(f) - K.h(l), X).T; m.G[:, K.i[f]] = R
-        pt = np.clip(m.foot[d][:, 4], 0, 55) * (1 - sm(.0, .06, m.foot[d][:, 2])); m.G[:, K.i[t]] = R @ euler(np.stack([0 * pt, -pt, 0 * pt], 1))
+        pt = np.clip(m.foot[d][:, 4], 0, 78) * (1 - sm(.0, .06, m.foot[d][:, 2])); m.G[:, K.i[t]] = R @ euler(np.stack([0 * pt, -pt, 0 * pt], 1))
     return m
 def chestpt(m, p):
     """쉬는 자세 좌표로 적은 가슴 앞의 점 → 지금 자리."""
@@ -166,7 +166,17 @@ TIP = dict(UpperArm=("humerus", "radius", "LowerArm"), LowerArm=("radius", "wris
 def load(name):
     if name not in _C:
         f = next(x for x in os.listdir(NPZ) if x.startswith(name + "-")); d = np.load(f"{NPZ}/{f}", allow_pickle=False); _C[name] = dict(P=d["P"] @ YAW.T, R=YAW @ d["R"], rP=d["restP"] @ YAW.T, rR=YAW @ d["restR"], i={str(n): k for k, n in enumerate(d["names"])})
+        D = _C[name]; [mend(D, c + b, c + e) for c in "lr" for b, e in (("femur", "tibia"), ("tibia", "foot"), ("foot", "toes"))]
     return _C[name]
+def mend(D, b, e):
+    """원본의 다리 회전이 뼈 축으로 반 바퀴 뒤집힌 프레임을 되돌리고, 그사이 튄 프레임은 앞뒤로 잇는다(뼈 자리는 멀쩡하다)."""
+    i, j = D["i"][b], D["i"][e]; R = D["R"][:, i]; ax = D["P"][:, j] - D["P"][:, i]; F = aa(unit(ax), np.full(len(R), np.pi)) @ R; an = lambda p, q: math.degrees(math.acos(np.clip((np.trace(p.T @ q) - 1) / 2, -1, 1))); g = 0
+    for k in range(1, len(R)):
+        lim = 25 + 9 * min(k - g, 8); c = min((R[k], F[k]), key=lambda q: an(R[g], q))
+        if an(R[g], c) > lim and k - g < 12: continue
+        R[k] = c
+        if k - g > 1: w = np.arange(1, k - g) / (k - g); R[g + 1:k] = rlerp(np.repeat(R[g][None], len(w), 0), np.repeat(R[k][None], len(w), 0), w)
+        g = k
 def cycle(name, lo, hi, a, b):
     """가장 매끈하게 되풀이되는 구간 (어긋남, 시작, 끝). 길이는 a~b 프레임."""
     D = load(name); P = D["P"]; u = [D["i"][x] for x in "lfoot rfoot ltibia rtibia lwrist rwrist head lradius rradius ltoes rtoes".split()]; Q = (P[:, u] - P[:, :1]).reshape(len(P), -1); W = np.gradient(Q, axis=0); hi = min(hi, len(P) - 1); return min((float(np.linalg.norm(Q[i] - Q[j]) + 3 * np.linalg.norm(W[i] - W[j])), i, j) for i in range(lo, hi - a) for j in range(i + a, min(hi, i + b) + 1))
@@ -189,7 +199,7 @@ def mocap(name, times, loop=False, travel=False, lock=.9, low=.035, floor=None, 
         if floor is None:
             if still.any(): h = np.median(pit[still]); pit = pit - np.median(pit[still & (np.abs(pit - h) < 12)])
             an[:, 2] += K.ank - np.percentile(an[:, 2], 6)
-        n0 = np.stack([yaw, pit, 0 * yaw], 1); w = sm(-1, 1, pit)[:, None]; rp = K.piv[0] * (1 - w) + K.piv[1] * w; q = an + mv(euler(n0), rp); q[:, :2] -= mv(euler(n0 * [1, 0, 0]), rp * [1, 1, 0])[:, :2]; q[:, 2] = np.maximum(q[:, 2], 0); q[:, 0] -= v * tm; m.foot[d] = np.concatenate([q, n0], 1)
+        n0 = np.stack([yaw, pit, 0 * yaw], 1); w = sm(-1, 1, pit)[:, None]; rp = K.piv[0] * (1 - w) + K.piv[1] * w; q = an + mv(euler(n0), rp); q[:, :2] -= mv(euler(n0 * [1, 0, 0]), rp * [1, 1, 0])[:, :2]; q[:, 2] = np.maximum(q[:, 2] - rp[:, 2] - K.ank, 0); q[:, 0] -= v * tm; m.foot[d] = np.concatenate([q, n0], 1)
     m.hip = mid.copy(); m.hip[:, 2] = mid[:, 2] - k * floor if floor is not None else K.mid[2] - .012 + mid[:, 2] - np.percentile(mid[:, 2], 90 if travel else 50); m.hip[:, 0] -= v * tm; c = m.hip[:, :2].mean(0) if loop else m.hip[0, :2].copy(); m.hip[:, :2] -= c
     for d in "LR": m.foot[d][:, :2] -= c
     m.hip += mv(m.g("Hips"), K.h("Hips") - K.mid)
@@ -322,9 +332,9 @@ def mirror(m):
 def mix(a, b, w):
     """두 동작을 시간별 w로 섞는다(같은 길이)."""
     w = np.broadcast_to(A(w, float), (a.T,)); m = a.copy(); La, Lb = local(a), local(b); m.G = glob(np.stack([rlerp(La[:, j], Lb[:, j], w) for j in range(K.J)], 1)); W = w[:, None]; m.hip = a.hip * (1 - W) + b.hip * W; m.foot = {d: a.foot[d] * (1 - W) + b.foot[d] * W for d in "LR"}; return m
-def softrot(m, r):
+def softrot(m, r, only=""):
     """관절 회전의 떨림을 시간축으로 고른다."""
-    q = cont(quat(local(m))); m.G = glob(mat(smooth(q, r, m.info.get("loop", False)))); return m
+    q = cont(quat(local(m))); z = smooth(q, r, m.info.get("loop", False)); j = [i for i, b in enumerate(K.n) if any(b.startswith(o) for o in only.split())] if only else slice(None); q[:, j] = z[:, j]; m.G = glob(mat(q)); return m
 def still(m, k, T):
     """동작 m의 k번째 프레임에 멈춘 동작(T 프레임)."""
     q = M(T); q.G = np.repeat(m.G[[k]], T, 0); q.hip = np.repeat(m.hip[[k]], T, 0); q.foot = {d: np.repeat(f[[k]], T, 0) for d, f in m.foot.items()}; return q
@@ -351,19 +361,38 @@ def armclear(m, lim=26, gap=.0):
         m.G = base; m.turn("UpperArm_" + d, aa(ax, np.radians(ang) * SG[d])); m.info["out_" + d] = round(float(ang.max()), 1)
     return m
 RAD = dict(Hips=.125, Chest=.13, UpperChest=.14, Head=.13, LowerLeg_L=.065, LowerLeg_R=.065, LowerArm_L=.055, LowerArm_R=.055, Hand_L=.045, Hand_R=.045, UpperArm_L=.07, UpperArm_R=.07, UpperLeg_L=.10, UpperLeg_R=.10, Middle_1_L=.03, Middle_1_R=.03)
+def lows(m):
+    """뼈마다 가장 낮은 높이 (T, 뼈)."""
+    P = m.fk(); return np.stack([(P[:, K.i[b], 2:] + np.einsum("tj,nj->tn", m.g(b)[:, 2], A(q) - K.h(b))).min(1) for b, q in K.surf.items()], 1)
 def lowest(m):
-    """몸의 가장 낮은 점(어림)."""
-    P = m.fk(); return np.min([P[:, K.i[b], 2] - r for b, r in RAD.items()] + [P[:, K.i["Head"], 2] + m.g("Head")[:, 2, 2] * .12 - .14] + [(P[:, K.i["Foot_" + d]] + mv(m.g("Foot_" + d), q))[:, 2] for d in "LR" for q in K.piv], 0)
+    """몸의 가장 낮은 점. K.surf(뼈마다 살 표면의 끝점들, human_anim이 몸에서 잰다)가 있으면 그것으로, 없으면 어림."""
+    if getattr(K, "surf", None): return lows(m).min(1)
+    P = m.fk(); return np.min([P[:, K.i[b], 2] - r for b, r in RAD.items()] + [P[:, K.i["Head"], 2] + m.g("Head")[:, 2, 2] * .12 - .14] + [(P[:, K.i["Foot_" + d]] + mv(m.g("Foot_" + d), q))[:, 2] for d in "LR" for q in K.piv * [1, 1, 0] - [0, 0, K.ank]], 0)
 def settle(m, r=2., snap=None):
     """바닥을 뚫지 않게 온몸을 올린다. snap(시간별 0~1): 떠 있으면 내려 붙인다."""
     q = np.maximum(-lowest(m), 0); m.hip[:, 2] += np.maximum(q, smooth(q, r))
     if snap is not None: m.hip[:, 2] -= np.maximum(lowest(m), 0) * snap
     return m
+def drape(m, w):
+    """누운 몸을 바닥에 눕힌다(살 표면을 재 두었을 때만). w(시간별 0~1): 가슴과 엉덩이가 함께 닿게 기울이고, 다리는 고관절에서, 팔은 어깨와 팔꿈치에서 돌려 바닥에 내려놓는다."""
+    if not getattr(K, "surf", None): return m
+    N = list(K.surf); w = np.broadcast_to(A(w, float), (m.T,)); up = np.broadcast_to(A([0, 0, 1.]), (m.T, 3)); fg = lambda d: [b for b in N if b.endswith("_" + d) and b.split("_")[0] in ("Hand", "LowerArm", "Thumb", "Index", "Middle", "Ring", "Little")]
+    lo = lambda q: lows(m)[:, [N.index(b) for b in q if b in N]].min(1); T1, T2 = ("UpperChest", "Chest", "Shoulder_L", "Shoulder_R"), ("Hips",)
+    for _ in range(4):
+        P = m.fk(); v = P[:, K.i["UpperChest"]] - P[:, K.i["Hips"]]; v = v * [1, 1, 0]; L = np.maximum(np.linalg.norm(v, axis=1), .15); m.turn("Hips", aa(unit(np.cross(up, v)), np.clip((lo(T1) - lo(T2)) / L, -.3, .3) * w * .8)); m.hip[:, 2] -= lo(T1 + T2) * w
+    for _ in range(10):
+        for d in "LR":
+            for root, q in (("UpperArm_" + d, ["UpperArm_" + d, "LowerArm_" + d]), ("LowerArm_" + d, [b for b in fg(d) if b[:5] != "Lower"]), ("UpperLeg_" + d, [x + d for x in ("LowerLeg_", "Foot_", "Toe_")])):
+                P = m.fk(); l = lows(m); e = P[:, K.i[dict(U=("LowerArm_" if "Arm" in root else "Foot_"), L="Hand_")[root[0]] + d]] - P[:, K.i[root]]; e = e * [1, 1, 0]; L = np.maximum(np.linalg.norm(e, axis=1), .2); m.turn(root, aa(unit(np.cross(up, e)), np.clip(l[:, [N.index(b) for b in q if b in N]].min(1) / L, -.25, .25) * w * .8))
+    return m
+def ground(m, r=2.):
+    """늘 땅에 닿아 있는 동작: 떠 있으면 내리고 묻히면 올린다."""
+    m.hip[:, 2] -= smooth(lowest(m), r); return settle(m, 1.5)
 def check(m):
     """미끄러짐(cm/s 평균·98%), 이음매(mm), 관절 각, 몸통 뚫림(cm, 프레임), 가장 낮은 점(cm), 손이 못 닿은 거리(cm), 비틀림."""
     P = m.fk(); I = m.info; v = I.get("speed", 0.) * A(I.get("dir", (1, 0))); yr = math.radians(I.get("turn", 0.)); sl = [0.]; at = lambda b: P[:, K.i[b]]; R = {}
     for d in "LR":
-        for q in K.piv: c = at("Foot_" + d) + mv(m.g("Foot_" + d), q); on = c[:, 2] < .006; dv = np.diff(c[:, :2], axis=0) * FPS + v + yr * np.stack([-c[:-1, 1], c[:-1, 0]], 1); sl += list(np.linalg.norm(dv[on[1:] & on[:-1]], axis=1))
+        for b, q in (("Foot_", K.piv[0]), ("Toe_", A([.02, 0, -K.piv[1][2] - K.ank]))): c = at(b + d) + mv(m.g(b + d), q); on = c[:, 2] < .006; dv = np.diff(c[:, :2], axis=0) * FPS + v + yr * np.stack([-c[:-1, 1], c[:-1, 0]], 1); sl += list(np.linalg.norm(dv[on[1:] & on[:-1]], axis=1))
     ang = lambda p, q, r: np.degrees(np.arccos(np.clip((unit(at(q) - at(p)) * unit(at(r) - at(q))).sum(1), -1, 1))); kn = [ang("UpperLeg_" + d, "LowerLeg_" + d, "Foot_" + d) for d in "LR"]; D = {d: np.max([depth(m, P, p, r) for p, r in armpts(P, d)[2:]], 0) for d in "LR"}; an = [np.degrees(np.arccos(np.clip((unit(at("LowerLeg_" + d) - at("Foot_" + d)) * m.g("Foot_" + d)[:, :, 0]).sum(1), -1, 1))) for d in "LR"]
     R["slip"] = [round(float(np.mean(sl)) * 100, 1), round(float(np.percentile(sl, 98)) * 100, 1)]; R["seam"] = round(float(np.linalg.norm(P[0] - P[-1], axis=1).max() * 1000), 1) if I.get("loop") else None; R["knee"] = [int(np.min(kn)), int(np.max(kn))]; R["ankle"] = [int(np.min(an)), int(np.max(an))]; R["elbow"] = [int(ang("UpperArm_" + d, "LowerArm_" + d, "Hand_" + d).max()) for d in "LR"]; R["wrist"] = [int(ang("LowerArm_" + d, "Hand_" + d, "Middle_1_" + d).max()) for d in "LR"]
     R["in"] = [(round(float(D[d].max() * 100), 1), int(D[d].argmax())) for d in "LR"]; z = lowest(m); R["low"] = [round(float(z.min() * 100), 1), round(float(z.max() * 100), 1)]; R["miss"] = [round(float(np.max(I.get("miss_" + d, 0)) * 100), 1) for d in "LR"]; R["tw"] = [int(I.get("twist_" + d, 0)) for d in "LR"]; R["acc"] = int(np.linalg.norm(np.diff(P, 2, axis=0), axis=2).max() * FPS ** 2); return R

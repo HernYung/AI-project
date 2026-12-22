@@ -68,7 +68,8 @@ namespace RPG.EditorTools
                 m.SetTexture("_BaseMap", Tex($"{name}_color.jpg")); m.SetTexture("_BumpMap", Tex($"{name}_normal.jpg")); m.EnableKeyword("_NORMALMAP");
                 var mask = Tex($"{name}_mask.png"); m.SetTexture("_MetallicGlossMap", mask); m.EnableKeyword("_METALLICSPECGLOSSMAP"); m.SetFloat("_Smoothness", 1f); m.SetTexture("_OcclusionMap", mask); m.EnableKeyword("_OCCLUSIONMAP"); m.SetFloat("_OcclusionStrength", name.StartsWith("kit_") || name.StartsWith("prop_") ? 1f : .6f);
             }
-            string path = $"{Dir}/M_{name}.mat"; AssetDatabase.DeleteAsset(path); AssetDatabase.CreateAsset(m, path);
+            string path = $"{Dir}/M_{name}.mat"; var old = AssetDatabase.LoadAssetAtPath<Material>(path); // 지우고 새로 만들면 이미 지어 둔 배가 재질을 잃어 분홍색이 된다
+            if (old == null) AssetDatabase.CreateAsset(m, path); else { m.name = old.name; EditorUtility.CopySerialized(m, old); UnityEngine.Object.DestroyImmediate(m); m = old; EditorUtility.SetDirty(m); }
             if (m.GetColor("_EmissionColor").maxColorComponent > 0f) { m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive; m.EnableKeyword("_EMISSION"); EditorUtility.SetDirty(m); } // 저장할 때 URP가 발광을 끄므로 뒤에 켠다
             return mats[name] = m;
         }
@@ -141,6 +142,7 @@ namespace RPG.EditorTools
             hab.anchors = Enumerable.Range(0, 4).Select(i => made[$"Hab_Anchor{i}"]).ToArray(); hab.jets = Enumerable.Range(0, 4).Select(i => made[$"Hab_Jet{i}"].gameObject).ToArray();
             var glow = new GameObject("Jet Glow").AddComponent<Light>(); glow.transform.SetParent(hab.transform, false); glow.transform.localPosition = Vector3.up * .3f; glow.type = LightType.Point; glow.color = new Color(.4f, .85f, 1f); glow.intensity = 9f; glow.range = 14f; hab.glow = glow;
             foreach (Transform t in new[] { hab.door, hab.ramp }) t.gameObject.AddComponent<HabControl>().module = hab;
+            GrowthCapsuleMaker.Make(hab.transform, new Vector3(0f, 2.47f, 5.2f), Quaternion.Euler(0f, 180f, 0f)); // 신체 강화 캡슐(임시 모형)
             hab.CaptureHome(); hab.ResetState(true); ship.SetPose(0f);
 
             foreach (var (name, c, s) in Rooms)

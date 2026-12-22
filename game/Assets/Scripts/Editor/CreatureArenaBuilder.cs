@@ -30,14 +30,14 @@ namespace RPG.EditorTools
             CreatureData[] all = CreatureAssembler.AllCreatures(); if (all.Length == 0) throw new InvalidOperationException("만들어진 생물이 없다. 먼저 CreatureAssembler.Build를 돌린다"); if (!File.Exists(WeaponRangeBuilder.ScenePath)) WeaponRangeBuilder.Build();
             Directory.CreateDirectory(Dir); AssetDatabase.Refresh(); var scene = EditorSceneManager.OpenScene(WeaponRangeBuilder.ScenePath);
             foreach (GameObject g in scene.GetRootGameObjects()) if (g.name == "Lanes" || g.name == "BlastZone" || g.name == "FireZone" || g.name == "Line") Object.DestroyImmediate(g);
-            var player = Object.FindFirstObjectByType<FirstPersonController>(); if (player == null) throw new InvalidOperationException("사격장에 플레이어가 없다"); if (!player.TryGetComponent(out PlayerHealth _)) player.gameObject.AddComponent<PlayerHealth>();
+            var player = Object.FindFirstObjectByType<FirstPersonController>(); if (player == null) throw new InvalidOperationException("사격장에 플레이어가 없다"); PlayerKit.Add(player.gameObject, PlayerKit.Arms.All);
             Cover(); Ground(); Board(all); EditorSceneManager.SaveScene(scene, ScenePath); AssetDatabase.SaveAssets(); Debug.Log($"[Creature] {ScenePath} 생성 완료: {all.Length}종"); // 다른 이름으로 저장하므로 사격장 장면은 그대로다
         }
 
         public static void BuildFromCommandLine()
         {
-            try { bool failed = CreatureAssembler.Build(Environment.GetEnvironmentVariable("RPG_STANDINS") == "1").Count > 0; Build(); if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("RPG_SHOTS"))) Shots(); if (failed) EditorApplication.Exit(2); }
-            catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+            try { bool failed = CreatureAssembler.Build(Environment.GetEnvironmentVariable("RPG_STANDINS") == "1").Count > 0; Build(); if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("RPG_SHOTS"))) Shots(); if (failed) RunMany.Exit(2); }
+            catch (Exception e) { Debug.LogException(e); RunMany.Exit(1); }
         }
 
         private static GameObject Box(string name, Transform parent, Vector3 at, Vector3 size, Material mat)
@@ -102,7 +102,7 @@ namespace RPG.EditorTools
 
         public static void ShotsFromCommandLine()
         {
-            try { Shots(); } catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+            try { Shots(); } catch (Exception e) { Debug.LogException(e); RunMany.Exit(1); }
         }
     }
 }

@@ -40,6 +40,7 @@ namespace RPG.Machines
 
         private void Start()
         {
+            RPG.Audio.WorldAudio.Track(this);
             body = ScriptableObject.CreateInstance<CreatureData>(); body.hideFlags = HideFlags.DontSave; body.id = name; body.flies = flies; body.altitude = altitude; body.height = height; body.length = length; body.radius = radius; body.walkSpeed = walkSpeed; body.runSpeed = topSpeed;
             body.acceleration = flies ? 7f : 5f; body.turnSpeed = flies ? 220f : 130f; body.tilt = flies ? 0.35f : 0.7f; mover = new CreatureMover(transform, body); loops = motion.Has("Work"); if (gun != null) barrage = new Barrage(motion, gun, muzzles, gameObject);
             sayWait = title + ": 기다리게 하기"; sayWork = title + ": 일 시키기"; sayFollow = title + ": 따라오게 하기"; Animate(true);

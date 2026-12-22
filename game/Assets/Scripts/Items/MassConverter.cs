@@ -1,6 +1,7 @@
 using System;
 using RPG.Interaction;
 using RPG.Weapons;
+using RPG.Effects;
 using UnityEngine;
 
 namespace RPG.Items
@@ -9,7 +10,7 @@ namespace RPG.Items
     /// 질량 변환 제작기(SYS-0006): 광석을 에너지로 풀어 담아 두고, 그 에너지를 물건으로 굳힌다. 만든 물건은 작업판 위에 놓인다. 거꾸로 물건을 풀어 에너지로 되돌리기도 한다.
     /// 만드는 동안 Progress가 프레임마다 0→1(풀 때는 1→0)로 나간다. 눈에 보이는 형체는 Forming이 그린다.
     /// </summary>
-    public class MassConverter : MonoBehaviour, IInteractable
+    public class MassConverter : MonoBehaviour, IInteractable, RPG.Core.ISaved
     {
         public enum State { Idle, Making, Breaking }
 
@@ -41,6 +42,8 @@ namespace RPG.Items
 
         private Forming form;
         private Pickup output;
+        /// <summary>작업판에 놓여 이 제작기가 저장하는 물건인가.</summary>
+        public bool Holds(Pickup p) => PlateBusy && output == p;
         private Recipe recipe;
         private Quaternion armRest;
         private float seconds, elapsed, swing, nextSpark;
@@ -51,6 +54,16 @@ namespace RPG.Items
         public string Prompt => Now == State.Idle ? say : sayBusy;
         public bool CanInteract => true;
         public void Interact(Interactor interactor) { if (interactor != null && interactor.TryGetComponent(out Inventory bag)) Opened?.Invoke(this, bag); }
+
+        // ---------- 저장 ----------
+        [Serializable] private class Saved { public float energy, elapsed; public State now; public string item = ""; public SavedStack made; }
+        public string Capture() => JsonUtility.ToJson(new Saved { energy = Energy, elapsed = elapsed, now = Now, item = Item != null ? Item.id : "", made = PlateBusy && output.Stack != null ? SavedStack.Of(output.Stack) : new SavedStack() });
+        /// <summary>하던 일은 그만큼 된 데서 이어 가고, 작업판에 남은 물건은 다시 놓는다.</summary>
+        public void Restore(string state)
+        {
+            var s = JsonUtility.FromJson<Saved>(state); Energy = Mathf.Clamp(s.energy, 0f, capacity); if (s.made.id.Length > 0) { Stack k = s.made.Back(); if (k != null) Lay(k, plate.position + Vector3.up * 0.2f, Quaternion.identity); }
+            ItemData d = s.now != State.Idle ? ItemBook.Find(s.item) : null; recipe = d != null ? RecipeTable.For(d) : null; if (recipe != null) { Set(s.now, d, s.now == State.Making ? recipe.seconds : recipe.seconds * RecipeTable.Rule("breakTime", 0.5f)); elapsed = s.elapsed; } EnergyChanged?.Invoke(this);
+        }
 
         // ---------- 에너지 ----------
         private void Gain(float amount) { Energy = Mathf.Clamp(Energy + amount, 0f, capacity); EnergyChanged?.Invoke(this); }
@@ -91,20 +104,23 @@ namespace RPG.Items
             if (Now != State.Making) return; Gain(recipe.energy * (1f - Filled + Filled * RecipeTable.Rule("recover", 0.6f))); foreach (ItemAmount m in recipe.materials) bag.Put(new Stack(m.item, m.count), true); End();
         }
 
-        private void Begin(State next, ItemData item, float time)
+        private void Begin(State next, ItemData item, float time) { Set(next, item, time); WeaponSounds.Play(SoundCue.Charge, plate.position, 0.2f); Started?.Invoke(this); }
+        private void Set(State next, ItemData item, float time)
         {
-            Now = next; Item = item; seconds = Mathf.Max(0.1f, time); elapsed = 0f; Filled = next == State.Making ? 0f : 1f; form = Forming.Create(item, plate); if (form != null) form.Fill(Filled); WeaponSounds.Play(SoundCue.Charge, plate.position, 0.2f); Started?.Invoke(this);
+            Now = next; Item = item; seconds = Mathf.Max(0.1f, time); elapsed = 0f; Filled = next == State.Making ? 0f : 1f; form = Forming.Create(item, plate); if (form != null) form.Fill(Filled);
         }
+        /// <summary>작업판에 물건을 놓는다.</summary>
+        private void Lay(Stack s, Vector3 at, Quaternion turn) { output = Pickup.Spawn(s, at, turn, Vector3.zero); if (output != null) output.GetComponent<Rigidbody>().isKinematic = true; }
         private void End() { if (form != null) Destroy(form.gameObject); form = null; Now = State.Idle; Finished?.Invoke(this); Item = null; Filled = 0f; }
 
         private void Update()
         {
             float want = Now == State.Idle ? 0f : 1f; if (arm != null && swing != want) { swing = Mathf.MoveTowards(swing, want, Time.deltaTime * 1.4f); arm.localRotation = armRest; arm.rotation = Quaternion.AngleAxis(armSwing * Mathf.SmoothStep(0f, 1f, swing), transform.up) * arm.rotation; }
             if (Now == State.Idle) return; elapsed += Time.deltaTime; float t = Mathf.Clamp01(elapsed / seconds); Filled = Now == State.Making ? t : 1f - t; Vector3 edge = plate.position + Vector3.up * 0.1f; if (form != null) { form.Fill(Filled); edge = form.Edge; }
-            Progress?.Invoke(this, Filled, edge);
+            Progress?.Invoke(this, Filled, edge); if (form != null) Fx.Matter(new Bounds(form.Center, new Vector3(0.3f, 0.3f, 0.3f)), edge.y, Time.deltaTime); // 빛 알갱이가 모여든다
             if (Time.time >= nextSpark && WeaponFx.I != null) { nextSpark = Time.time + 0.09f; WeaponFx.I.Flash(edge + new Vector3(UnityEngine.Random.Range(-0.12f, 0.12f), 0f, UnityEngine.Random.Range(-0.12f, 0.12f)), 0.1f, 0.12f, WeaponFx.Coil); WeaponFx.I.Glow(edge, 2.5f, 1.6f, 0.14f, WeaponFx.Coil); if (emitter != null) WeaponFx.I.Flash(emitter.position, 0.12f, 0.1f, WeaponFx.Coil); }
             if (t < 1f) return;
-            if (Now == State.Breaking) Gain(Worth(Item)); else { output = Pickup.Spawn(new Stack(Item, recipe.count), form != null ? form.Center : plate.position + Vector3.up * 0.2f, form != null ? form.transform.rotation : Quaternion.identity, Vector3.zero); if (output != null) output.GetComponent<Rigidbody>().isKinematic = true; WeaponSounds.Play(SoundCue.MagIn, plate.position, 0.2f); }
+            if (Now == State.Breaking) Gain(Worth(Item)); else { Lay(new Stack(Item, recipe.count), form != null ? form.Center : plate.position + Vector3.up * 0.2f, form != null ? form.transform.rotation : Quaternion.identity); WeaponSounds.Play(SoundCue.MagIn, plate.position, 0.2f); }
             End();
         }
     }

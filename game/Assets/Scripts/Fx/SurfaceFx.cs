@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace RPG.Effects
 {
@@ -45,10 +46,21 @@ namespace RPG.Effects
 
         private static Material Copy(Material from, Look look)
         {
-            var m = new Material(FxBank.I.surface) { name = from.name + "_fx", hideFlags = HideFlags.HideAndDontSave }; m.CopyPropertiesFromMaterial(from); m.renderQueue = -1; m.enableInstancing = false; if (from.shader == m.shader) return m;
+            var m = new Material(FxBank.I.surface) { name = from.name + "_fx", hideFlags = HideFlags.HideAndDontSave }; m.CopyPropertiesFromMaterial(from); Restore(m, from); m.renderQueue = -1; m.enableInstancing = false; if (from.shader == m.shader) return m;
             m.SetFloat("_HasMask", from.HasProperty("_MetallicGlossMap") && from.GetTexture("_MetallicGlossMap") != null ? 1f : 0f); m.SetFloat("_AlphaClip", from.IsKeywordEnabled("_ALPHATEST_ON") ? 1f : 0f); if (!from.IsKeywordEnabled("_EMISSION")) m.SetColor("_EmissionColor", Color.black);
             if (look == Look.Hive) { m.SetFloat("_Bio", 0.55f); m.SetFloat("_BioFlow", 0.5f); m.SetFloat("_Trans", 0.45f); m.SetFloat("_Wet", 0.55f); } else if (look == Look.Crystal) { m.SetFloat("_Crystal", 1f); m.SetFloat("_Wet", 0.2f); } else if (look == Look.Wet) { m.SetFloat("_Trans", 0.3f); m.SetFloat("_Wet", 0.8f); }
             return m;
+        }
+
+        /// <summary>원본에 없는 값은 베낄 때 0이 된다(_Build가 0이면 몸이 통째로 안 보인다). 효과 셰이더의 처음 값으로 되돌린다.</summary>
+        private static void Restore(Material m, Material from)
+        {
+            Shader s = m.shader;
+            for (int i = 0; i < s.GetPropertyCount(); i++)
+            {
+                int id = s.GetPropertyNameId(i); if (from.HasProperty(id)) continue; ShaderPropertyType type = s.GetPropertyType(i);
+                if (type == ShaderPropertyType.Float || type == ShaderPropertyType.Range) m.SetFloat(id, s.GetPropertyDefaultFloatValue(i)); else if (type == ShaderPropertyType.Color) m.SetColor(id, s.GetPropertyDefaultVectorValue(i)); else if (type == ShaderPropertyType.Vector) m.SetVector(id, s.GetPropertyDefaultVectorValue(i));
+            }
         }
 
         private void Take(Renderer[] all)

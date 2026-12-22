@@ -1,0 +1,88 @@
+{
+  "note": "임시 데이터. provisional이 true인 이름, 수치, 시작 선택지는 정사가 아니다. 열린 질문: Q-0002(사이오닉과 마법), Q-0005(생체형 적을 해킹할 수 있는가), Q-0007(성장 체계의 이름, 루트를 섞는가, 재료). mul을 적지 않으면 1배. maxRoots 0 = 루트를 마음대로 섞는다.",
+  "maxRoots": 0,
+  "surgerySeconds": 4.0,
+  "learnSeconds": 2.5,
+  "materials": [ { "id": "ore_energy", "name": "광석 에너지" } ],
+  "startStock": [ { "id": "ore_energy", "amount": 400 } ],
+  "startWares": [ "ware_leg_burst", "ware_arm_damper", "ware_eye_dark" ],
+  "roots": [
+    { "id": "psionic", "name": "사이오닉", "desc": "정신의 힘으로 싸운다.", "open": [ "Q-0002" ], "note": "마법과의 관계, 광석을 연료로 쓰는지는 정하지 않았다. 지금은 재사용 시간만 있다.", "provisional": true },
+    { "id": "mechanic", "name": "메카닉", "desc": "기계를 세우고 부려 싸운다.", "open": [], "note": "", "provisional": true },
+    { "id": "hacking", "name": "해킹", "desc": "남의 기계를 내 것으로 만든다.", "open": [ "Q-0005" ], "note": "대상은 기계와 로봇뿐. 생체형 군체에 통하는지는 정하지 않았다.", "provisional": true },
+    { "id": "force", "name": "무력", "desc": "몸과 무게로 밀어붙인다.", "open": [], "note": "", "provisional": true },
+    { "id": "cyberware", "name": "사이버웨어", "desc": "몸에 단 기계로 싸운다.", "open": [ "Q-0007" ], "note": "유전자 개조와 함께 할 수 있는지는 정하지 않았다. 지금은 막지 않는다.", "provisional": true },
+    { "id": "gene", "name": "유전자 개조", "desc": "바꾼 몸으로 버티고 싸운다.", "open": [ "Q-0007" ], "note": "", "provisional": true }
+  ],
+  "body": [
+    { "id": "skin", "name": "피부 강화", "desc": "살갗을 질기게 만든다. 맞을 때 덜 다친다.", "provisional": true, "levels": [
+      { "cost": [ { "id": "ore_energy", "amount": 20 } ], "mods": [ { "stat": "DamageTaken", "mul": 0.92 } ] },
+      { "cost": [ { "id": "ore_energy", "amount": 45 } ], "mods": [ { "stat": "DamageTaken", "mul": 0.84 } ] },
+      { "cost": [ { "id": "ore_energy", "amount": 90 } ], "mods": [ { "stat": "DamageTaken", "mul": 0.75 } ] } ] },
+    { "id": "muscle", "name": "근육 강화", "desc": "더 빨리 달리고, 더 높이 뛰고, 더 세게 친다.", "provisional": true, "levels": [
+      { "cost": [ { "id": "ore_energy", "amount": 20 } ], "mods": [ { "stat": "SprintSpeed", "mul": 1.06 }, { "stat": "JumpHeight", "mul": 1.1 }, { "stat": "MeleeDamage", "mul": 1.2 } ] },
+      { "cost": [ { "id": "ore_energy", "amount": 45 } ], "mods": [ { "stat": "SprintSpeed", "mul": 1.12 }, { "stat": "JumpHeight", "mul": 1.2 }, { "stat": "MeleeDamage", "mul": 1.4 } ] },
+      { "cost": [ { "id": "ore_energy", "amount": 90 } ], "mods": [ { "stat": "SprintSpeed", "mul": 1.18 }, { "stat": "JumpHeight", "mul": 1.35 }, { "stat": "MeleeDamage", "mul": 1.7 } ] } ] },
+    { "id": "bone", "name": "뼈 강화", "desc": "버티는 힘이 늘고, 맞아도 덜 밀린다.", "provisional": true, "levels": [
+      { "cost": [ { "id": "ore_energy", "amount": 20 } ], "mods": [ { "stat": "MaxHealth", "mul": 1.1 }, { "stat": "PushTaken", "mul": 0.85 } ] },
+      { "cost": [ { "id": "ore_energy", "amount": 45 } ], "mods": [ { "stat": "MaxHealth", "mul": 1.2 }, { "stat": "PushTaken", "mul": 0.7 } ] },
+      { "cost": [ { "id": "ore_energy", "amount": 90 } ], "mods": [ { "stat": "MaxHealth", "mul": 1.35 }, { "stat": "PushTaken", "mul": 0.5 } ] } ] },
+    { "id": "nerve", "name": "신경 강화", "desc": "손이 덜 떨린다. 총이 덜 튀고 덜 흔들린다.", "provisional": true, "levels": [
+      { "cost": [ { "id": "ore_energy", "amount": 20 } ], "mods": [ { "stat": "Recoil", "mul": 0.92 }, { "stat": "Sway", "mul": 0.92 } ] },
+      { "cost": [ { "id": "ore_energy", "amount": 45 } ], "mods": [ { "stat": "Recoil", "mul": 0.84 }, { "stat": "Sway", "mul": 0.84 } ] },
+      { "cost": [ { "id": "ore_energy", "amount": 90 } ], "mods": [ { "stat": "Recoil", "mul": 0.75 }, { "stat": "Sway", "mul": 0.75 } ] } ] },
+    { "id": "sense", "name": "감각 강화", "desc": "어두운 곳이 더 잘 보이고, 움직이는 생물의 기척이 어느 쪽인지 들린다.", "provisional": true, "levels": [
+      { "cost": [ { "id": "ore_energy", "amount": 20 } ], "mods": [ { "stat": "DarkSight", "add": 0.3 }, { "stat": "HearRange", "add": 12 } ] },
+      { "cost": [ { "id": "ore_energy", "amount": 45 } ], "mods": [ { "stat": "DarkSight", "add": 0.55 }, { "stat": "HearRange", "add": 20 } ] },
+      { "cost": [ { "id": "ore_energy", "amount": 90 } ], "mods": [ { "stat": "DarkSight", "add": 0.8 }, { "stat": "HearRange", "add": 30 } ] } ] },
+    { "id": "lung", "name": "폐 강화", "desc": "달려도 숨이 덜 차고, 독한 공기를 더 견딘다.", "provisional": true, "levels": [
+      { "cost": [ { "id": "ore_energy", "amount": 20 } ], "mods": [ { "stat": "Tiring", "mul": 0.8 }, { "stat": "PoisonTaken", "mul": 0.8 } ] },
+      { "cost": [ { "id": "ore_energy", "amount": 45 } ], "mods": [ { "stat": "Tiring", "mul": 0.6 }, { "stat": "PoisonTaken", "mul": 0.6 } ] },
+      { "cost": [ { "id": "ore_energy", "amount": 90 } ], "mods": [ { "stat": "Tiring", "mul": 0.4 }, { "stat": "PoisonTaken", "mul": 0.4 } ] } ] },
+    { "id": "heart", "name": "심장 강화", "desc": "다친 몸이 더 일찍, 더 빨리 낫는다.", "provisional": true, "levels": [
+      { "cost": [ { "id": "ore_energy", "amount": 20 } ], "mods": [ { "stat": "RegenRate", "mul": 1.2 }, { "stat": "RegenDelay", "mul": 0.9 } ] },
+      { "cost": [ { "id": "ore_energy", "amount": 45 } ], "mods": [ { "stat": "RegenRate", "mul": 1.45 }, { "stat": "RegenDelay", "mul": 0.8 } ] },
+      { "cost": [ { "id": "ore_energy", "amount": 90 } ], "mods": [ { "stat": "RegenRate", "mul": 1.8 }, { "stat": "RegenDelay", "mul": 0.65 } ] } ] }
+  ],
+  "slots": [
+    { "id": "eye", "name": "눈", "provisional": true },
+    { "id": "nerve", "name": "신경", "provisional": true },
+    { "id": "arm", "name": "팔", "provisional": true },
+    { "id": "torso", "name": "몸통", "provisional": true },
+    { "id": "leg", "name": "다리", "provisional": true }
+  ],
+  "wares": [
+    { "id": "ware_leg_burst", "name": "가속 다리", "slot": "leg", "ability": "dash", "desc": "종아리의 압축기가 한순간에 몸을 밀어낸다. 무거워서 평소 달리기는 조금 느려진다.", "provisional": true, "cost": [ { "id": "ore_energy", "amount": 30 } ], "mods": [ { "stat": "SprintSpeed", "mul": 0.97 } ] },
+    { "id": "ware_arm_damper", "name": "완충 팔", "slot": "arm", "ability": "", "desc": "팔꿈치의 유압 완충기가 반동을 먹는다. 주먹은 그만큼 둔해진다.", "provisional": true, "cost": [ { "id": "ore_energy", "amount": 30 } ], "mods": [ { "stat": "Recoil", "mul": 0.7 }, { "stat": "MeleeDamage", "mul": 0.8 } ] },
+    { "id": "ware_eye_dark", "name": "어둠눈", "slot": "eye", "ability": "", "desc": "빛을 모으는 눈. 그늘 속이 보이지만 겨눌 때 상이 조금 떨린다.", "provisional": true, "cost": [ { "id": "ore_energy", "amount": 30 } ], "mods": [ { "stat": "DarkSight", "add": 0.5 }, { "stat": "Sway", "mul": 1.1 } ] }
+  ],
+  "skills": [
+    { "id": "psi_push", "name": "염동 밀치기", "root": "psionic", "ability": "push", "desc": "앞에 있는 것을 한꺼번에 밀어낸다.", "provisional": true, "needs": [], "cost": [ { "id": "ore_energy", "amount": 30 } ] },
+    { "id": "psi_push_focus", "name": "밀치기 집중", "root": "psionic", "ability": "push", "desc": "밀치기가 더 세진다.", "provisional": true, "needs": [ "psi_push" ], "cost": [ { "id": "ore_energy", "amount": 50 } ], "power": 1.4 },
+    { "id": "mech_turret", "name": "포탑 설치", "root": "mechanic", "ability": "turret", "desc": "스스로 겨누고 쏘는 작은 포탑을 세운다.", "provisional": true, "needs": [], "cost": [ { "id": "ore_energy", "amount": 30 } ] },
+    { "id": "mech_turret_fast", "name": "빠른 조립", "root": "mechanic", "ability": "turret", "desc": "포탑을 더 자주 세운다.", "provisional": true, "needs": [ "mech_turret" ], "cost": [ { "id": "ore_energy", "amount": 50 } ], "cooldown": 0.65 },
+    { "id": "hack_seize", "name": "조종 빼앗기", "root": "hacking", "ability": "seize", "desc": "겨눈 기계나 로봇의 조종을 가져온다.", "provisional": true, "needs": [], "cost": [ { "id": "ore_energy", "amount": 30 } ] },
+    { "id": "hack_seize_fast", "name": "연결 단축", "root": "hacking", "ability": "seize", "desc": "다음 기계로 더 빨리 옮겨 간다.", "provisional": true, "needs": [ "hack_seize" ], "cost": [ { "id": "ore_energy", "amount": 50 } ], "cooldown": 0.5 },
+    { "id": "force_slam", "name": "지면 강타", "root": "force", "ability": "slam", "desc": "땅을 내리쳐 둘레의 적을 띄우고 다치게 한다.", "provisional": true, "needs": [], "cost": [ { "id": "ore_energy", "amount": 30 } ] },
+    { "id": "force_slam_hard", "name": "무게 싣기", "root": "force", "ability": "slam", "desc": "강타가 더 아프다. 뼈가 버텨야 한다.", "provisional": true, "needs": [ "force_slam", "bone:1" ], "cost": [ { "id": "ore_energy", "amount": 50 } ], "power": 1.5 },
+    { "id": "cyber_burst_tune", "name": "가속 조율", "root": "cyberware", "ability": "dash", "desc": "가속 다리를 더 자주 쓴다.", "provisional": true, "needs": [ "ware_leg_burst" ], "cost": [ { "id": "ore_energy", "amount": 50 } ], "cooldown": 0.6 },
+    { "id": "gene_hide", "name": "보호 피부", "root": "gene", "ability": "hide", "desc": "살갗을 잠시 굳혀 피해를 크게 줄이고, 상처를 조금 아물린다.", "provisional": true, "needs": [], "cost": [ { "id": "ore_energy", "amount": 30 } ] },
+    { "id": "gene_hide_quick", "name": "빠른 굳힘", "root": "gene", "ability": "hide", "desc": "보호 피부를 더 자주 쓴다.", "provisional": true, "needs": [ "gene_hide" ], "cost": [ { "id": "ore_energy", "amount": 50 } ], "cooldown": 0.7 }
+  ],
+  "abilities": [
+    { "id": "push", "name": "염동 밀치기", "kind": "Push", "provisional": true, "cooldown": 6, "power": 18, "range": 10, "angle": 35, "push": 7, "noise": 0.25 },
+    { "id": "turret", "name": "포탑 설치", "kind": "Turret", "provisional": true, "cooldown": 25, "power": 12, "range": 35, "seconds": 45, "noise": 0.15 },
+    { "id": "seize", "name": "조종 빼앗기", "kind": "Seize", "provisional": true, "cooldown": 8, "range": 25, "angle": 8, "seconds": 1.5 },
+    { "id": "slam", "name": "지면 강타", "kind": "Slam", "provisional": true, "cooldown": 9, "power": 60, "range": 5, "push": 2.5, "noise": 0.7 },
+    { "id": "dash", "name": "순간 가속", "kind": "Dash", "provisional": true, "cooldown": 4, "power": 24, "seconds": 0.22, "noise": 0.1 },
+    { "id": "hide", "name": "보호 피부", "kind": "Buff", "provisional": true, "cooldown": 20, "power": 15, "seconds": 7, "mods": [ { "stat": "DamageTaken", "mul": 0.45 } ] }
+  ],
+  "starts": [
+    { "id": "start_psionic", "name": "깨어난 정신", "desc": "염동 밀치기를 알고 시작한다.", "skill": "psi_push", "ware": "", "provisional": true },
+    { "id": "start_mechanic", "name": "정비 기술자", "desc": "포탑 설치를 알고 시작한다.", "skill": "mech_turret", "ware": "", "provisional": true },
+    { "id": "start_hacking", "name": "통신 기술자", "desc": "조종 빼앗기를 알고 시작한다.", "skill": "hack_seize", "ware": "", "provisional": true },
+    { "id": "start_force", "name": "광부", "desc": "지면 강타를 알고 시작한다.", "skill": "force_slam", "ware": "", "provisional": true },
+    { "id": "start_cyberware", "name": "이식 시험자", "desc": "가속 다리를 단 채 시작한다.", "skill": "", "ware": "ware_leg_burst", "provisional": true },
+    { "id": "start_gene", "name": "개조 시험자", "desc": "보호 피부를 알고 시작한다.", "skill": "gene_hide", "ware": "", "provisional": true }
+  ]
+}

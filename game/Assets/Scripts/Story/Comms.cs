@@ -45,7 +45,7 @@ namespace RPG.Story
         private void Update()
         {
             if (Save.Restoring) return; CommsRules c = StoryData.Comms; float dt = Time.deltaTime;
-            if (noise.isPlaying) { hiss -= dt; noise.volume = Mathf.MoveTowards(noise.volume, hiss > 0f ? 0.16f : 0f, dt * 0.4f); if (noise.volume <= 0f && hiss <= 0f) noise.Stop(); }
+            if (noise.isPlaying) { hiss -= dt; noise.volume = Mathf.MoveTowards(noise.volume, hiss > 0f ? 0.16f * RPG.Core.GameSettings.Volume(RPG.Core.SoundGroup.Voice) : 0f, dt * 0.4f); if (noise.volume <= 0f && hiss <= 0f) noise.Stop(); }
             if (!c.set || !Condition.All(c.startMet)) return;
             if (wait < 0f) { wait = c.firstGap; return; }
             wait -= dt; if (wait > 0f || Dialogue.I == null || Dialogue.I.Busy) return;

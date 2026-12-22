@@ -20,7 +20,7 @@ namespace RPG.EditorTools
             Shape("Bed", root, PrimitiveType.Cube, new Vector3(0, 1.1f, -.42f), new Vector3(.6f, 1.7f, .1f), dark, false);
             Transform lid = new GameObject("Lid").transform; lid.SetParent(root, false); lid.localPosition = new Vector3(-.6f, 1.25f, .5f); Material front = glass != null ? glass : plate; // 뚜껑은 왼쪽 경첩에서 열린다
             if (glass != null) Shape("Glass", lid, PrimitiveType.Cube, new Vector3(.6f, .15f, 0), new Vector3(1f, 1.7f, .03f), front, false); foreach (float y in new[] { -.95f, 1.05f }) Shape("Frame", lid, PrimitiveType.Cube, new Vector3(.6f, y, 0), new Vector3(1.2f, .14f, .08f), dark, false); foreach (float x in new[] { .06f, 1.14f }) Shape("Frame", lid, PrimitiveType.Cube, new Vector3(x, .05f, 0), new Vector3(.12f, 2.1f, .08f), dark, false);
-            Transform seat = new GameObject("Seat").transform; seat.SetParent(root, false); seat.localPosition = new Vector3(0, .2f, -.05f); var c = root.gameObject.AddComponent<GrowthCapsule>(); c.seat = seat; c.lid = lid; return c;
+            Transform seat = new GameObject("Seat").transform; seat.SetParent(root, false); seat.localPosition = new Vector3(0, .2f, -.05f); var fill = root.gameObject.AddComponent<BoxCollider>(); fill.center = new Vector3(0f, 1.25f, -.05f); fill.size = new Vector3(1.1f, 2.14f, .8f); /* 안을 채워 걸어 들어가 끼지 않고, 앞에 서서 보면 바로 잡힌다 */ var c = root.gameObject.AddComponent<GrowthCapsule>(); c.seat = seat; c.lid = lid; return c;
         }
 
         private static Material Ship(string name) => AssetDatabase.LoadAssetAtPath<Material>($"Assets/World/Props/ship/M_{name}.mat");

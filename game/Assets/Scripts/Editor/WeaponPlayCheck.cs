@@ -141,7 +141,7 @@ namespace RPG.EditorTools
         {
             Report("도는 동안 오류 기록 없음", errors == 0, errors == 0 ? "" : $"{errors}건, 처음: {firstError}"); Debug.Log($"[WeaponCheck] 끝: {(failed ? "실패한 항목이 있다" : "모두 통과")}");
             EditorApplication.update -= Tick; Application.logMessageReceived -= Listen; SessionState.SetBool(Key, false);
-            if (Application.isBatchMode) EditorApplication.Exit(failed ? 3 : 0);
+            if (Application.isBatchMode) RunMany.Exit(failed ? 3 : 0);
             else EditorApplication.ExitPlaymode();
         }
     }

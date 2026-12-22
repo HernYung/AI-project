@@ -43,7 +43,7 @@ namespace RPG.EditorTools
             if (!EditorApplication.isPlaying || Time.realtimeSinceStartup < waitUntil || Time.frameCount < 10) return; run ??= Steps(); bool more;
             try { more = run.MoveNext(); } catch (Exception e) { Debug.LogException(e); failed = true; more = false; }
             if (more) { waitUntil = Time.realtimeSinceStartup + (run.Current is float s ? s : 0f); return; }
-            Report("오류 기록이 없다", errors == 0, firstError ?? ""); SessionState.EraseBool(Key); EditorApplication.update -= Tick; EditorApplication.Exit(failed ? 1 : 0);
+            Report("오류 기록이 없다", errors == 0, firstError ?? ""); SessionState.EraseBool(Key); EditorApplication.update -= Tick; RunMany.Exit(failed ? 1 : 0);
         }
 
         /// <summary>지금 켜져 있는 소리 가운데 이름이 맞는 것의 음량. 없으면 -1.</summary>

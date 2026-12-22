@@ -67,7 +67,7 @@ namespace RPG.Growth
         {
             if (Now != Stage.Empty) return; Guest = g; body = g.GetComponent<CharacterController>(); look = g.GetComponent<FirstPersonController>(); health = g.GetComponent<PlayerHealth>(); arsenal = g.GetComponent<WeaponArsenal>(); eye = g.GetComponentInChildren<Camera>().transform;
             wasInvulnerable = health.Invulnerable; health.Invulnerable = true; if (look != null) look.enabled = false; gunBefore = arsenal != null ? arsenal.Index : -1; if (gunBefore >= 0) arsenal.EquipBare();
-            if (black == null) Build(); UiFocus.Push(); moved = false; Go(Stage.Entering); Cued?.Invoke(Cue.Enter, transform.position, 1f);
+            if (black == null) Build(); UiFocus.Push(); RPG.Core.Save.Hold(this); moved = false; Go(Stage.Entering); Cued?.Invoke(Cue.Enter, transform.position, 1f);
         }
 
         /// <summary>나온다. 시술 중에는 끝날 때까지 기다린다.</summary>
@@ -99,7 +99,7 @@ namespace RPG.Growth
         /// <summary>모든 것을 되돌리고 놓아 준다. 도중에 캡슐이 꺼져도 플레이어가 갇히지 않는다.</summary>
         private void Free()
         {
-            bool seated = Now == Stage.Inside || Now == Stage.Surgery || Now == Stage.Entering && moved || Now == Stage.Leaving && !moved; Now = Stage.Empty; operation = null; leave.Disable(); window.Show(false); black.style.opacity = 0f; if (blur != null) blur.weight = 0f; UiFocus.Pop();
+            bool seated = Now == Stage.Inside || Now == Stage.Surgery || Now == Stage.Entering && moved || Now == Stage.Leaving && !moved; Now = Stage.Empty; operation = null; leave.Disable(); window.Show(false); black.style.opacity = 0f; if (blur != null) blur.weight = 0f; UiFocus.Pop(); RPG.Core.Save.Release(this); // 안에 앉은 자리가 저장되지 않게 붙들어 두었다
             if (Guest == null) return; if (seated) Unseat(); health.Invulnerable = wasInvulnerable; if (look != null) look.enabled = true; if (gunBefore >= 0) arsenal.Equip(gunBefore); Guest = null;
         }
 

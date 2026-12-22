@@ -54,7 +54,7 @@ namespace RPG.EditorTools
 
         public static void RunWithStandIns()
         {
-            try { if (CreatureAssembler.Build(true).Count > 0) { EditorApplication.Exit(2); return; } Environment.SetEnvironmentVariable("RPG_STANDINS", "1"); SessionState.SetString(Key + ".Region", CreatureTrials.Region()); CreatureArenaBuilder.Build(); Run(); } catch (Exception e) { Debug.LogException(e); if (Application.isBatchMode) EditorApplication.Exit(1); }
+            try { if (CreatureAssembler.Build(true).Count > 0) { RunMany.Exit(2); return; } Environment.SetEnvironmentVariable("RPG_STANDINS", "1"); SessionState.SetString(Key + ".Region", CreatureTrials.Region()); CreatureArenaBuilder.Build(); Run(); } catch (Exception e) { Debug.LogException(e); if (Application.isBatchMode) RunMany.Exit(1); }
         }
 
         private static void Listen(string text, string trace, LogType type)
@@ -123,7 +123,7 @@ namespace RPG.EditorTools
                     if (spawned == 0) { if (t < 2f) return; Stand(new Vector3(0, .05f, -60)); player.maxHealth = 100f; player.Heal(100f); player.Invulnerable = false; AimAt(arsenal.View.Eye.position + Vector3.forward); pack.Clear(); pack.Add(CreatureWorld.Spawn(CreatureAssembler.Load("wild_stalker"), player.transform.position + new Vector3(0, 0, 3.5f), 180f)); pack.Add(CreatureWorld.Spawn(CreatureAssembler.Load("hive_warrior"), player.transform.position + new Vector3(3, 0, -2), 0f)); foreach (Creature c in pack) c.enabled = false; Look(); spawned = 1; mark = Time.time; return; }
                     if (spawned == 1) { if (t < .5f) return; foreach (Creature c in pack) player.TakeDamage(new DamageInfo { amount = 32f, point = player.Center, direction = Vector3.forward, source = c.gameObject }); spawned = 2; mark = Time.time; return; }
                     if (spawned == 2) { if (t < .15f) return; string dir = Environment.GetEnvironmentVariable("RPG_SHOTS"); if (string.IsNullOrEmpty(dir)) dir = Path.GetFullPath("Temp/CreatureShots"); Directory.CreateDirectory(dir); shot = $"{dir}/hud.png"; File.Delete(shot); ScreenCapture.CaptureScreenshot(shot); spawned = 3; return; }
-                    if (t < 3f) return; Debug.Log($"[CreatureCheck] 화면: {(File.Exists(shot) ? shot : "찍히지 않음")}, 화면 크기 {Screen.width}x{Screen.height}, OnGUI {(int)typeof(PlayerHealth).GetField("shownHealth", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(player)}"); Finish(); break;
+                    if (t < 3f) return; Debug.Log($"[CreatureCheck] 화면: {(File.Exists(shot) ? shot : "찍히지 않음")}, 화면 크기 {Screen.width}x{Screen.height}, 체력 {player.Health:F0}"); Finish(); break;
             }
         }
 
@@ -239,7 +239,7 @@ namespace RPG.EditorTools
         private static void Finish()
         {
             Report("도는 동안 오류 기록 없음", errors == 0, errors == 0 ? "" : $"{errors}건, 처음: {firstError}"); Debug.Log($"[CreatureCheck] 끝: {(failed ? "실패한 항목이 있다" : "모두 통과")}");
-            EditorApplication.update -= Tick; Application.logMessageReceived -= Listen; SessionState.SetBool(Key, false); if (Application.isBatchMode) EditorApplication.Exit(failed ? 3 : 0); else EditorApplication.ExitPlaymode();
+            EditorApplication.update -= Tick; Application.logMessageReceived -= Listen; SessionState.SetBool(Key, false); if (Application.isBatchMode) RunMany.Exit(failed ? 3 : 0); else EditorApplication.ExitPlaymode();
         }
     }
 }
