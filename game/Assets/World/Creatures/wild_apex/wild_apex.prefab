@@ -58,7 +58,7 @@ SkinnedMeshRenderer:
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 2100000, guid: 99a316100f365a640b07fd7f2711877a, type: 2}
-  - {fileID: 2100000, guid: 99a316100f365a640b07fd7f2711877a, type: 2}
+  - {fileID: 2100000, guid: 03dd9cf75fc6c0240b5ff0ac47e6fce3, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1604,6 +1604,7 @@ GameObject:
   - component: {fileID: 779253211303154521}
   - component: {fileID: 1081954177345530990}
   - component: {fileID: 721279214428582365}
+  - component: {fileID: 3479310030141631397}
   m_Layer: 2
   m_Name: wild_apex
   m_TagString: Untagged
@@ -1726,6 +1727,24 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RPG.Creatures.Creature
   data: {fileID: 11400000, guid: 60b296b84b880574899113dbfdc6b8f4, type: 2}
   body: {fileID: 779253211303154521}
+--- !u!114 &3479310030141631397
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5180797716688138648}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2d55fa7553e6e52479f68f4df0f79537, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Creatures.SwellGlow
+  bone: {fileID: 1871385958505704496}
+  skin: {fileID: 113156210878520371}
+  slot: 1
+  from: 1.2
+  to: 1.9
+  power: 5
 --- !u!1 &5292059278387392785
 GameObject:
   m_ObjectHideFlags: 0
@@ -1933,7 +1952,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6437437177496981137}
   serializedVersion: 2
-  m_LocalRotation: {x: -0.122820765, y: 0.06951496, z: -0.046615817, w: 0.98889315}
+  m_LocalRotation: {x: -0.12282077, y: 0.06951496, z: -0.04661582, w: 0.98889315}
   m_LocalPosition: {x: -0.00000024586916, y: 1.4051689, z: -0.00000017881393}
   m_LocalScale: {x: 1, y: 0.9999999, z: 0.99999994}
   m_ConstrainProportionsScale: 0

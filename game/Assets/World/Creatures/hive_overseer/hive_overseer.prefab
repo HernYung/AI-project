@@ -654,6 +654,7 @@ GameObject:
   - component: {fileID: 2456695795619578475}
   - component: {fileID: 5843494304624104236}
   - component: {fileID: 4564302773852061227}
+  - component: {fileID: 75580617005247669}
   m_Layer: 2
   m_Name: hive_overseer
   m_TagString: Untagged
@@ -775,6 +776,21 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RPG.Creatures.Creature
   data: {fileID: 11400000, guid: 17685c74e0f1c22488e0c83c61d64825, type: 2}
   body: {fileID: 2456695795619578475}
+--- !u!114 &75580617005247669
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2294478056750222888}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d73c6ccfa51ceb42813c64e73355356, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Creatures.GlowFlow
+  skin: {fileID: 5021362484424120540}
+  slots: 0100000002000000
+  speed: 0.35
 --- !u!1 &2392099577393885745
 GameObject:
   m_ObjectHideFlags: 0
@@ -2173,8 +2189,8 @@ SkinnedMeshRenderer:
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 2100000, guid: 710a2f929c65518429a2d0672c03516d, type: 2}
-  - {fileID: 2100000, guid: 8e0b96ce2a63b32458b268f00ebda94c, type: 2}
-  - {fileID: 2100000, guid: bf0cd8cab710b3f48b00082b33c9b865, type: 2}
+  - {fileID: 2100000, guid: b10b57ef2a44f6c43ab5c2a3a881d871, type: 2}
+  - {fileID: 2100000, guid: da0fa4cac47f61846b1b4d2ef074477e, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

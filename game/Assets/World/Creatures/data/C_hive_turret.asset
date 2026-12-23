@@ -15,7 +15,7 @@ MonoBehaviour:
   id: hive_turret
   displayName: "\uC0DD\uCCB4 \uD3EC\uD0D1"
   faction: 1
-  prefab: {fileID: 372232908531320528, guid: c381fa42d81f09049ab3647635bd54c0, type: 3}
+  prefab: {fileID: 1156034697723260792, guid: c1b3d64b3cbe0d1448923b39c9298219, type: 3}
   health: 520
   pierce: 0.8
   blast: 1.4
@@ -41,7 +41,7 @@ MonoBehaviour:
   hearing: 80
   smell: 8
   temper: 5
-  stealth: 0
+  stealth: 1
   territory: 60
   warnSeconds: 3
   leash: 130
@@ -88,6 +88,8 @@ MonoBehaviour:
   radius: 0.7
   clipWalk: 1
   clipRun: 1
-  hit1: 0.71999997
+  hit1: 0.28
   hit2: 0.9
   centered: 0
+  deathLie: 0
+  deathFall: 0
