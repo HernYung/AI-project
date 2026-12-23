@@ -1,0 +1,137 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da9ba89582cbf664f91b52a926514fa8, type: 3}
+  m_Name: Dam_FanBay_motion
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Machines.MotionData
+  parts:
+  - name: Dam_FanBay_Fan
+    pos: {x: -0, y: -0.019, z: 0.064}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  clips:
+  - name: Idle
+    length: 24
+    loop: 1
+    tracks:
+    - part: 0
+      linear: 1
+      posAt: []
+      rotAt:
+      - 0
+      - 24
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 360, z: 0}
+      scale: []
+    cueAt: []
+    cues: 
+    cuePoint: 
+  - name: Work
+    length: 3
+    loop: 1
+    tracks:
+    - part: 0
+      linear: 1
+      posAt: []
+      rotAt:
+      - 0
+      - 3
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 360, z: 0}
+      scale: []
+    cueAt: []
+    cues: 
+    cuePoint: 
+  - name: Start
+    length: 8
+    loop: 0
+    tracks:
+    - part: 0
+      linear: 1
+      posAt: []
+      rotAt:
+      - 0
+      - 0.4
+      - 1
+      - 2
+      - 3
+      - 4
+      - 5
+      - 6
+      - 7
+      - 8
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: -3, z: 0}
+      - {x: 0, y: 7.5, z: 0}
+      - {x: 0, y: 30, z: 0}
+      - {x: 0, y: 67.5, z: 0}
+      - {x: 0, y: 120, z: 0}
+      - {x: 0, y: 187.5, z: 0}
+      - {x: 0, y: 270, z: 0}
+      - {x: 0, y: 367.5, z: 0}
+      - {x: 0, y: 480, z: 0}
+      scale: []
+    cueAt:
+    - 0
+    - 0.4
+    - 1
+    cues: 040000000300000001000000
+    cuePoint: 000000000000000000000000
+  - name: Stop
+    length: 10
+    loop: 0
+    tracks:
+    - part: 0
+      linear: 1
+      posAt: []
+      rotAt:
+      - 0
+      - 1
+      - 2
+      - 3
+      - 4
+      - 5
+      - 6
+      - 7
+      - 8
+      - 9
+      - 10
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 114, z: 0}
+      - {x: 0, y: 216, z: 0}
+      - {x: 0, y: 306, z: 0}
+      - {x: 0, y: 384, z: 0}
+      - {x: 0, y: 450, z: 0}
+      - {x: 0, y: 504, z: 0}
+      - {x: 0, y: 546, z: 0}
+      - {x: 0, y: 576, z: 0}
+      - {x: 0, y: 594, z: 0}
+      - {x: 0, y: 600, z: 0}
+      scale: []
+    cueAt:
+    - 0
+    - 9.6
+    cues: 0400000003000000
+    cuePoint: 0000000000000000

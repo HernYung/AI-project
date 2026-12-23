@@ -101,14 +101,13 @@ GameObject:
   - component: {fileID: 5515346918350488382}
   - component: {fileID: 7128857562780306190}
   - component: {fileID: 4963985678578532221}
-  - component: {fileID: 3884265415941090201}
   m_Layer: 0
   m_Name: Sign_Off
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &5515346918350488382
 Transform:
   m_ObjectHideFlags: 0
@@ -181,28 +180,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!64 &3884265415941090201
-MeshCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2206940606983819799}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -5068500192354131595, guid: cce1f1ea3ae317648821a338fcb1d922, type: 3}
 --- !u!1 &2385333800942264166
 GameObject:
   m_ObjectHideFlags: 0
@@ -307,10 +284,10 @@ MonoBehaviour:
   solids:
   - {fileID: 4761021350385946441}
   - {fileID: 5033128654136877282}
-  - {fileID: 467842852596418973}
   - {fileID: 3553465539698382575}
   range: 91.7042
   reach: 5.910487
+  idles: 0
 --- !u!205 &8194476131030940429
 LODGroup:
   m_ObjectHideFlags: 0
@@ -319,28 +296,23 @@ LODGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3080421692978139234}
   serializedVersion: 2
-  m_LocalReferencePoint: {x: -0.066500396, y: 1.5749996, z: 0}
+  m_LocalReferencePoint: {x: -0.080500335, y: 1.5749996, z: 0}
   m_Size: 3.1499991
   m_FadeMode: 0
   m_AnimateCrossFading: 0
   m_LastLODIsBillboard: 0
   m_LODs:
-  - screenRelativeHeight: 0.006
+  - screenRelativeHeight: 0.035
     fadeTransitionWidth: 0
     renderers:
     - renderer: {fileID: 5507987400942227879}
     - renderer: {fileID: 3004508570785940112}
     - renderer: {fileID: 5490220045642010043}
     - renderer: {fileID: 6771345462120209605}
-    - renderer: {fileID: 608722827574754852}
     - renderer: {fileID: 4320666857940638378}
     - renderer: {fileID: 598339236395334034}
     - renderer: {fileID: 8012951556948372698}
-    - renderer: {fileID: 4963985678578532221}
     - renderer: {fileID: 1493011429800457861}
-    - renderer: {fileID: 2706151930822281419}
-    - renderer: {fileID: 2546239273704089906}
-    - renderer: {fileID: 3546839953022594596}
   m_Enabled: 1
 --- !u!114 &3887389956695266170
 MonoBehaviour:
@@ -354,7 +326,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 26af02577686b694f95fb3f578f66556, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RPG.Machines.Machine
-  title: cryo pod states
+  title: "\uB3D9\uBA74 \uC7A5\uCE58"
   motion: {fileID: 4823700025422412833}
   maxHealth: 0
   startsOn: 0
@@ -365,11 +337,7 @@ MonoBehaviour:
   - {fileID: 5507987400942227879}
   - {fileID: 1493011429800457861}
   - {fileID: 1493011429800457861}
-  - {fileID: 2706151930822281419}
-  - {fileID: 2706151930822281419}
-  - {fileID: 2546239273704089906}
-  - {fileID: 3546839953022594596}
-  glowSlots: 01000000010000000200000001000000020000000100000001000000
+  glowSlots: 010000000100000002000000
 --- !u!1 &3515682442417287290
 GameObject:
   m_ObjectHideFlags: 0
@@ -642,14 +610,13 @@ GameObject:
   - component: {fileID: 7686696555410825293}
   - component: {fileID: 4985600738854948351}
   - component: {fileID: 608722827574754852}
-  - component: {fileID: 467842852596418973}
   m_Layer: 0
   m_Name: Glass_Heavy
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &7686696555410825293
 Transform:
   m_ObjectHideFlags: 0
@@ -698,7 +665,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: d1808a1d190491e46a1ccb4c2e202710, type: 2}
+  - {fileID: 2100000, guid: c332d3e6b41d1824d8a53df3f43e3378, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -722,28 +689,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!64 &467842852596418973
-MeshCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4250795876196612413}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 8779709920296576028, guid: cce1f1ea3ae317648821a338fcb1d922, type: 3}
 --- !u!1 &4941005586998556629
 GameObject:
   m_ObjectHideFlags: 0
@@ -845,14 +790,13 @@ GameObject:
   - component: {fileID: 6876149979638104415}
   - component: {fileID: 4880637310896656345}
   - component: {fileID: 3546839953022594596}
-  - component: {fileID: 3186626801369039848}
   m_Layer: 0
   m_Name: Strips_Warn
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &6876149979638104415
 Transform:
   m_ObjectHideFlags: 0
@@ -926,28 +870,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!64 &3186626801369039848
-MeshCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6174732624264746076}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 7484990482997601162, guid: cce1f1ea3ae317648821a338fcb1d922, type: 3}
 --- !u!1 &6403905638187582783
 GameObject:
   m_ObjectHideFlags: 0
@@ -959,14 +881,13 @@ GameObject:
   - component: {fileID: 3729583791884390386}
   - component: {fileID: 8276839179267829048}
   - component: {fileID: 2706151930822281419}
-  - component: {fileID: 8884290912884479871}
   m_Layer: 0
   m_Name: Sign_Warn
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &3729583791884390386
 Transform:
   m_ObjectHideFlags: 0
@@ -1042,28 +963,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!64 &8884290912884479871
-MeshCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6403905638187582783}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 5413854448940321468, guid: cce1f1ea3ae317648821a338fcb1d922, type: 3}
 --- !u!1 &7145070359451485053
 GameObject:
   m_ObjectHideFlags: 0
@@ -1131,7 +1030,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: d1808a1d190491e46a1ccb4c2e202710, type: 2}
+  - {fileID: 2100000, guid: a51567057972c734794035ae83299c45, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

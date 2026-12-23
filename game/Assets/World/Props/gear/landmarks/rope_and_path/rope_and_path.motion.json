@@ -1,0 +1,450 @@
+{
+ "name": "rope_and_path",
+ "clips": {
+  "Idle": {
+   "length": 8,
+   "loop": true,
+   "tracks": {
+    "Path_Bridge_24": {
+     "rot": [
+      [
+       0,
+       [
+        0,
+        0,
+        0
+       ]
+      ],
+      [
+       1.6,
+       [
+        1.5,
+        0,
+        0
+       ]
+      ],
+      [
+       3.6,
+       [
+        -1.1,
+        0,
+        0
+       ]
+      ],
+      [
+       5.4,
+       [
+        0.8,
+        0,
+        0
+       ]
+      ],
+      [
+       6.9,
+       [
+        -0.4,
+        0,
+        0
+       ]
+      ],
+      [
+       8,
+       [
+        0,
+        0,
+        0
+       ]
+      ]
+     ]
+    }
+   },
+   "events": []
+  }
+ },
+ "items": {
+  "Path_Stakes_4m": {
+   "parts": [
+    "Path_Stakes_4m"
+   ],
+   "clips": {}
+  },
+  "Path_Stake": {
+   "parts": [
+    "Path_Stake"
+   ],
+   "clips": {}
+  },
+  "Path_Rail_3m": {
+   "parts": [
+    "Path_Rail_3m"
+   ],
+   "clips": {}
+  },
+  "Path_Rail_Bent": {
+   "parts": [
+    "Path_Rail_Bent"
+   ],
+   "clips": {}
+  },
+  "Path_Ladder_3m": {
+   "parts": [
+    "Path_Ladder_3m"
+   ],
+   "clips": {}
+  },
+  "Path_Ladder_6m": {
+   "parts": [
+    "Path_Ladder_6m"
+   ],
+   "clips": {}
+  },
+  "Path_Ledge_2m": {
+   "parts": [
+    "Path_Ledge_2m"
+   ],
+   "clips": {}
+  },
+  "Path_Ledge_Corner": {
+   "parts": [
+    "Path_Ledge_Corner"
+   ],
+   "clips": {}
+  },
+  "Path_Ledge_Broken": {
+   "parts": [
+    "Path_Ledge_Broken"
+   ],
+   "clips": {}
+  },
+  "Path_Step": {
+   "parts": [
+    "Path_Step"
+   ],
+   "clips": {}
+  },
+  "Path_Bridge_End": {
+   "parts": [
+    "Path_Bridge_End"
+   ],
+   "clips": {}
+  },
+  "Path_Bridge_24": {
+   "parts": [
+    "Path_Bridge_24"
+   ],
+   "clips": {
+    "Idle": {
+     "length": 8,
+     "loop": true,
+     "events": [],
+     "parts": [
+      "Path_Bridge_24"
+     ]
+    }
+   }
+  },
+  "Path_Sign_Danger": {
+   "parts": [
+    "Path_Sign_Danger"
+   ],
+   "clips": {}
+  },
+  "Path_Sign_Shelter": {
+   "parts": [
+    "Path_Sign_Shelter"
+   ],
+   "clips": {}
+  },
+  "Path_Sign_Water": {
+   "parts": [
+    "Path_Sign_Water"
+   ],
+   "clips": {}
+  },
+  "Path_Sign_Tower": {
+   "parts": [
+    "Path_Sign_Tower"
+   ],
+   "clips": {}
+  },
+  "Path_Sign_Mine": {
+   "parts": [
+    "Path_Sign_Mine"
+   ],
+   "clips": {}
+  },
+  "Path_Sign_Arrow": {
+   "parts": [
+    "Path_Sign_Arrow"
+   ],
+   "clips": {}
+  },
+  "Path_Cairn": {
+   "parts": [
+    "Path_Cairn"
+   ],
+   "clips": {}
+  },
+  "Path_Cairn_S": {
+   "parts": [
+    "Path_Cairn_S"
+   ],
+   "clips": {}
+  },
+  "Path_Anchor": {
+   "parts": [
+    "Path_Anchor"
+   ],
+   "clips": {}
+  }
+ },
+ "layouts": {
+  "bridge": [
+   [
+    "Path_Bridge_End",
+    -12,
+    0,
+    1.4
+   ],
+   [
+    "Path_Bridge_End",
+    12,
+    0,
+    1.4,
+    180
+   ],
+   [
+    "Path_Bridge_24",
+    0,
+    0,
+    1.4
+   ]
+  ],
+  "kit": [
+   [
+    "Path_Stakes_4m",
+    -10,
+    -5,
+    0
+   ],
+   [
+    "Path_Stakes_4m",
+    -6,
+    -5,
+    0
+   ],
+   [
+    "Path_Stake",
+    -4,
+    -5,
+    0
+   ],
+   [
+    "Path_Rail_3m",
+    -1.5,
+    -5,
+    0
+   ],
+   [
+    "Path_Rail_Bent",
+    1.8,
+    -5,
+    0
+   ],
+   [
+    "Path_Sign_Danger",
+    -10.0,
+    -8,
+    0
+   ],
+   [
+    "Path_Sign_Shelter",
+    -8.3,
+    -8,
+    0
+   ],
+   [
+    "Path_Sign_Water",
+    -6.6,
+    -8,
+    0
+   ],
+   [
+    "Path_Sign_Tower",
+    -4.9,
+    -8,
+    0
+   ],
+   [
+    "Path_Sign_Mine",
+    -3.2,
+    -8,
+    0
+   ],
+   [
+    "Path_Sign_Arrow",
+    -1.5,
+    -8,
+    0
+   ],
+   [
+    "Path_Cairn",
+    1.2,
+    -8,
+    0
+   ],
+   [
+    "Path_Cairn_S",
+    2.6,
+    -8.2,
+    0
+   ],
+   [
+    "Path_Ledge_2m",
+    6,
+    -5,
+    2.0
+   ],
+   [
+    "Path_Ledge_Broken",
+    8,
+    -5,
+    2.0
+   ],
+   [
+    "Path_Ledge_2m",
+    10,
+    -5,
+    2.0
+   ],
+   [
+    "Path_Ledge_Corner",
+    12,
+    -5,
+    2.0
+   ],
+   [
+    "Path_Ladder_3m",
+    5,
+    -5,
+    0
+   ],
+   [
+    "Path_Ladder_6m",
+    9,
+    -4.9,
+    0
+   ],
+   [
+    "Path_Anchor",
+    7,
+    -5,
+    7
+   ],
+   [
+    "Path_Step",
+    11.0,
+    -5,
+    0.5
+   ],
+   [
+    "Path_Step",
+    11.3,
+    -5,
+    0.85
+   ],
+   [
+    "Path_Step",
+    11.0,
+    -5,
+    1.2
+   ],
+   [
+    "Path_Step",
+    11.3,
+    -5,
+    1.5499999999999998
+   ]
+  ],
+  "signs": [
+   [
+    "Path_Stakes_4m",
+    -10,
+    -5,
+    0
+   ],
+   [
+    "Path_Stakes_4m",
+    -6,
+    -5,
+    0
+   ],
+   [
+    "Path_Stake",
+    -4,
+    -5,
+    0
+   ],
+   [
+    "Path_Rail_3m",
+    -1.5,
+    -5,
+    0
+   ],
+   [
+    "Path_Rail_Bent",
+    1.8,
+    -5,
+    0
+   ],
+   [
+    "Path_Sign_Danger",
+    -10.0,
+    -8,
+    0
+   ],
+   [
+    "Path_Sign_Shelter",
+    -8.3,
+    -8,
+    0
+   ],
+   [
+    "Path_Sign_Water",
+    -6.6,
+    -8,
+    0
+   ],
+   [
+    "Path_Sign_Tower",
+    -4.9,
+    -8,
+    0
+   ],
+   [
+    "Path_Sign_Mine",
+    -3.2,
+    -8,
+    0
+   ],
+   [
+    "Path_Sign_Arrow",
+    -1.5,
+    -8,
+    0
+   ],
+   [
+    "Path_Cairn",
+    1.2,
+    -8,
+    0
+   ],
+   [
+    "Path_Cairn_S",
+    2.6,
+    -8.2,
+    0
+   ]
+  ]
+ }
+}

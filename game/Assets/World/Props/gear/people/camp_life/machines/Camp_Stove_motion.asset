@@ -1,0 +1,172 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da9ba89582cbf664f91b52a926514fa8, type: 3}
+  m_Name: Camp_Stove_motion
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Machines.MotionData
+  parts:
+  - name: Stove_Lid
+    pos: {x: -0.061999917, y: 0.33199996, z: 0}
+    scale: {x: 100, y: 100, z: 100}
+    rot: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
+    move: {x: -0.70710677, y: 0, z: 0, w: 0.70710677}
+    unit: 1
+  - name: Stove_Kettle
+    pos: {x: 0, y: 0.197, z: 0}
+    scale: {x: 100, y: 100, z: 100}
+    rot: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
+    move: {x: -0.70710677, y: 0, z: 0, w: 0.70710677}
+    unit: 1
+  - name: Stove_Flame
+    pos: {x: 0, y: 0.142, z: 0}
+    scale: {x: 100, y: 100, z: 100}
+    rot: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
+    move: {x: -0.70710677, y: 0, z: 0, w: 0.70710677}
+    unit: 1
+  - name: Stove_Knob
+    pos: {x: -0.28999996, y: 0.205, z: 0.13}
+    scale: {x: 100, y: 100, z: 100}
+    rot: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
+    move: {x: -0.70710677, y: 0, z: 0, w: 0.70710677}
+    unit: 1
+  clips:
+  - name: Work
+    length: 1.2
+    loop: 1
+    tracks:
+    - part: 0
+      linear: 1
+      posAt: []
+      rotAt:
+      - 0
+      - 0.086
+      - 0.171
+      - 0.257
+      - 0.343
+      - 0.429
+      - 0.514
+      - 0.6
+      - 0.686
+      - 0.771
+      - 0.857
+      - 0.943
+      - 1.029
+      - 1.114
+      - 1.2
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: -3.377316, z: 0}
+      - {x: 0, y: -4.980823, z: 0}
+      - {x: 0, y: -3.9683392, z: 0}
+      - {x: 0, y: -0.8716339, z: 0}
+      - {x: 0, y: -2.6828647, z: 0}
+      - {x: 0, y: -4.828289, z: 0}
+      - {x: 0, y: -4.437835, z: 0}
+      - {x: 0, y: -1.7165747, z: 0}
+      - {x: 0, y: -1.9062525, z: 0}
+      - {x: 0, y: -4.5278916, z: 0}
+      - {x: 0, y: -4.7714252, z: 0}
+      - {x: 0, y: -2.5089464, z: 0}
+      - {x: 0, y: -1.0712627, z: 0}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    - part: 1
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 0.3
+      - 0.7
+      - 1.2
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0.5, y: 0.3, z: 0}
+      - {x: -0.4, y: 0.4, z: 0}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    - part: 2
+      linear: 1
+      posAt: []
+      rotAt: []
+      scaleAt:
+      - 0
+      - 0.1
+      - 0.2
+      - 0.3
+      - 0.4
+      - 0.5
+      - 0.6
+      - 0.7
+      - 0.8
+      - 0.9
+      - 1
+      - 1.1
+      - 1.2
+      pos: []
+      rot: []
+      scale:
+      - {x: 1, y: 1, z: 1}
+      - {x: 1.0024948, y: 0.96002346, z: 1.0940236}
+      - {x: 0.9950146, y: 0.9932709, z: 0.8299918}
+      - {x: 1.0074673, y: 1.0489435, z: 1.2133758}
+      - {x: 0.9900637, y: 0.94150937, z: 0.78419405}
+      - {x: 1.012388, y: 1.0289983, z: 1.1768326}
+      - {x: 0.98518157, y: 1.019849, z: 0.89606714}
+      - {x: 1.0172231, y: 0.944552, z: 1.011093}
+      - {x: 0.9804019, y: 1.0540384, z: 1.0838751}
+      - {x: 1.0219392, y: 0.98343897, z: 0.8372487}
+      - {x: 0.9757577, y: 0.96803004, z: 1.2104027}
+      - {x: 1.0265034, y: 1.0591627, z: 0.78231287}
+      - {x: 1, y: 1, z: 1}
+    cueAt:
+    - 0.5
+    cues: 01000000
+    cuePoint: 00000000
+  - name: Start
+    length: 1
+    loop: 0
+    tracks:
+    - part: 3
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 0.5
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: -130}
+      scale: []
+    - part: 2
+      linear: 0
+      posAt: []
+      rotAt: []
+      scaleAt:
+      - 0
+      - 0.55
+      - 0.65
+      - 1
+      pos: []
+      rot: []
+      scale:
+      - {x: 0.01, y: 0.01, z: 0.01}
+      - {x: 0.01, y: 0.01, z: 0.01}
+      - {x: 1.3, y: 1.3, z: 1.6}
+      - {x: 1, y: 1, z: 1}
+    cueAt:
+    - 0.55
+    cues: 00000000
+    cuePoint: 00000000
