@@ -1,6 +1,6 @@
 """모래잠복충(wild_burrower): 땅속에서 튀어나오는 긴 몸. 길이 5m, 굵기 0.8m. 세 갈래 입, 삽 같은 앞다리와 파는 다리 다섯 쌍, 꼬리 위로 솟은 숨관.
 사용: bash gb.sh creature_burrower.py 출력폴더 단계(clay | hi | full | anim) [텍스처 크기]"""
-import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from creature_soft import *
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from creature_soft import *; import creature_uvfix
 a_, OUT_, STEP, SIZE = args(); N_ = "wild_burrower"
 CH = [f"Tail_{i:02d}" for i in range(5, 0, -1)] + ["Hips"] + [f"Spine_{i:02d}" for i in range(1, 5)] + ["Neck_01", "Head"]                                      # 꼬리 끝 → 머리
 XJ = [-2.33, -1.93, -1.56, -1.19, -.82, -.45, -.06, .30, .65, 1.00, 1.33, 1.62, 1.95]; ZJ = [.10, .17, .23, .28, .32, .345, .36, .37, .375, .38, .39, .40, .40]
@@ -166,6 +166,15 @@ HI, tree = carve(B, *((relief, masks) if STEP != "clay" else (None, None)), __fi
 
 # ---------- 단단한 조각 ----------
 rj = random.Random(11)
+class Trunk:
+    """다리 위에 걸친 판이 다리 살을 따라 구겨지지 않게, 몸통 밖으로 벗어난 자리는 몸통 타원에 붙인다."""
+    def ray_cast(s, o, d, dist=9.):
+        h, m, *r = tree.ray_cast(o, d, dist); g = lambda p: math.hypot(p.y / float(RX(p.x)), (p.z - float(ZC(p.x))) / float(RZ(p.x)))
+        if h and g(h) < 1.12: return (h, m, *r)
+        for k in range(400):
+            p = o + d * (dist * k / 400)
+            if g(p) <= 1.03: return p, V((0, p.y / float(RX(p.x)) ** 2, (p.z - float(ZC(p.x))) / float(RZ(p.x)) ** 2)).normalized(), 0, 0
+        return h, m, 0, 0
 def sh(ch, s): q = [1 - ch * random.Random(s + j).random() for j in range(9)]; return lambda a: max(.12, 1 - abs(a) ** 3.2) ** .5 * q[int((a + 1) * 3.99)]
 x, i = 1.50, 0
 while x > -2.0:                                                                          # 등딱지: 어깨는 넓은 방패 몇 장, 꼬리로 갈수록 잘고 어긋난다. 하나는 빠지고 몇은 깨졌다
@@ -173,7 +182,7 @@ while x > -2.0:                                                                 
     if i != 5: plate(tree, (x0, jx(.045) * k, z + h), (jx(.05), jx(.10), 1), (1, jx(.13), 0), l * rj.uniform(.92, 1.08), (.74 - .30 * t) * k, (.034 - .014 * t) * k + .006, sb(x0), "shell", .060 - .034 * t, 6 if t < .5 else 4, 9 if t < .4 else 6, (.034 - .026 * t) * k, sh(.26, i * 10))
     for s in (1, -1):
         if (i, s) in ((3, -1), (8, 1), (11, -1)): continue
-        a = rad(20 + 22 * min(1, t * 1.6) + jx(5)); xs = x0 - l * (.12 if s > 0 else .34); r1, z1, h1 = float(RX(xs)), float(ZC(xs)), float(RZ(xs)); plate(tree, (xs, s * r1 * math.cos(a), z1 + h1 * math.sin(a)), (0, s * math.cos(a), math.sin(a)), (1, 0, jx(.16)), l * rj.uniform(.62, .92), (.38 - .10 * t) * k * rj.uniform(.8, 1.1), .020 * k + .006, sb(xs), "shell", .040 - .016 * t, 5 if t < .5 else 4, 6 if t < .5 else 5, 0., sh(.30, i * 10 + 5 * s + 5))
+        a = rad(20 + 22 * min(1, t * 1.6) + jx(5)); xs = x0 - l * (.12 if s > 0 else .34); r1, z1, h1 = float(RX(xs)), float(ZC(xs)), float(RZ(xs)); plate(Trunk() if (i, s) == (4, -1) else tree, (xs, s * r1 * math.cos(a), z1 + h1 * math.sin(a)), (0, s * math.cos(a), math.sin(a)), (1, 0, jx(.16)), l * rj.uniform(.62, .92), (.38 - .10 * t) * k * rj.uniform(.8, 1.1), .020 * k + .006, sb(xs), "shell", .040 - .016 * t, 5 if t < .5 else 4, 6 if t < .5 else 5, 0., sh(.30, i * 10 + 5 * s + 5))
     x -= l * .66; i += 1
 for i, x in enumerate(SEG):
     k = float(RX(x)) / .4

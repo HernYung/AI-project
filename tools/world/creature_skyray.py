@@ -63,7 +63,7 @@ B_ = {"Root": (None, (0, 0, 0), (.2, 0, 0)), "Hips": ("Root", (-.45, 0, .02), (-
       "Wing_L_01": ("Spine_01", SH, EL), "Wing_L_02": ("Wing_L_01", EL, WR), "Wing_L_03": ("Wing_L_02", WR, LM), "Wing_L_04": ("Wing_L_03", LM, TP), "WingB_L_01": ("Wing_L_02", WR, B1), "WingB_L_02": ("WingB_L_01", B1, B2), "WingC_L_01": ("Wing_L_01", EL, C1), "WingC_L_02": ("WingC_L_01", C1, C2),
       "Leg_BL_01": ("Hips", (-.26, .085, -.06), (-.13, .135, -.24)), "Leg_BL_02": ("Leg_BL_01", (-.13, .135, -.24), (-.33, .15, -.36)), "Leg_BL_03": ("Leg_BL_02", (-.33, .15, -.36), (-.27, .155, -.46)), "Leg_BL_04": ("Leg_BL_03", (-.27, .155, -.46), (-.19, .16, -.52))}
 for i, n in enumerate(TL): B_[n] = (TL[i - 1] if i else "Hips", TX[i], TX[i + 1])
-bones(B_); B = Body(.0046 if STEP != "clay" else .006); L = dict(sym=True); SP = ["Hips", "Spine_01"]; NK = ["Spine_01", "Neck_01", "Neck_02", "Head"]; HD = ["Head"]
+bones(B_); B = Body(.0054 if STEP != "clay" else .006); L = dict(sym=True); SP = ["Hips", "Spine_01"]; NK = ["Spine_01", "Neck_01", "Neck_02", "Head"]; HD = ["Head"]
 # 몸통: 용골처럼 깊은 가슴뼈, 납작하게 뒤로 빠지는 배
 B.tube([(.50, 0, .01), (.36, 0, .01), (.18, 0, 0), (-.05, 0, -.005), (-.25, 0, .005), (-.45, 0, .02), (-.60, 0, .02)], [(.080, .068), (.155, .095), (.195, .115), (.180, .102), (.135, .080), (.085, .060), (.055, .046)], .03, bones=SP)
 B.tube([(.40, 0, -.075), (.24, 0, -.135), (.05, 0, -.135), (-.14, 0, -.085)], [(.020, .035), (.026, .050), (.024, .045), (.014, .025)], .05, bones=SP)
@@ -121,7 +121,7 @@ HI, tree = carve(B, *((relief, masks) if STEP != "clay" else (None, None)), __fi
 # ---------- 단단한 조각과 막 ----------
 rj = random.Random(5)
 for p, r in CLAW: horn(p, [r, r * .8, r * .1], LB[3], "claw", 7, 3, .7, sym=True)
-horn([(.945, 0, -.086), (1.005, 0, -.094), (1.050, 0, -.116), (1.074, 0, -.150), (1.072, 0, -.186)], [.042, .040, .032, .020, .006], "Head", "beak", 18, 7, 1.65, ridge=.05); horn([(.985, 0, -.186), (1.03, 0, -.203), (1.045, 0, -.206), (1.060, 0, -.196)], [.024, .020, .013, .004], "Jaw", "beak", 14, 6, 1.9, ridge=.06)
+horn([(.945, 0, -.086), (1.005, 0, -.094), (1.050, 0, -.116), (1.074, 0, -.150), (1.072, 0, -.186)], [.042, .040, .032, .020, .006], "Head", "beak", 18, 7, 1.65, ridge=.02); horn([(.985, 0, -.186), (1.03, 0, -.203), (1.045, 0, -.206), (1.060, 0, -.196)], [.024, .020, .013, .004], "Jaw", "beak", 14, 6, 1.9, ridge=.02)
 eye((.8775, .198, -.043), .0145, (.75, .75, .05), "Head", True, 16); eye((.925, .040, -.055), .0080, (.35, 1, .25), "Head", True, 10)
 horn([(.835, .165, -.018), (.77, .225, -.010), (.70, .262, -.012), (.655, .272, -.022)], [.014, .012, .008, .001], "Head", "horn", 8, 3, .8, sym=True, ridge=.06)                                                          # 눈자루 뒤로 휜 뿔
 horn([V(WR) + V((.01, .0, .0)), V(WR) + V((.065, .025, .012)), V(WR) + V((.095, .035, -.030))], [.016, .012, .001], "Wing_L_02", "claw", 7, 3, .7, sym=True)                                                              # 날개 엄지 발톱
@@ -139,11 +139,11 @@ for s in (1, -1):
     sheet([[(-1.92, 0, .010 * s), (-2.02, 0, .035 * s), (-2.16, 0, .12 * s), (-2.27, 0, (.20 if s > 0 else .15) * s)], [(-2.10, 0, .008 * s), (-2.20, 0, .010 * s), (-2.32, 0, .009 * s), (-2.48, 0, .006 * s)]], [[(TL[5], 1)], [(TL[5], .2), (TL[6], 1)]], 6, 5, .30, 0, (0, 1, 0))
 DUST = ((172, 146, 112), .45)
 layers("body", [layer("hide", base=(122, 98, 76), alt=(90, 72, 58), dark=(46, 37, 32), light=(166, 140, 110), u=1.1), layer("hide", "blotch", base=(68, 53, 44), alt=(52, 41, 36), dark=(30, 25, 22), light=(104, 84, 66), spots=.2), layer("hide", "belly", base=(188, 172, 148), alt=(160, 142, 120), dark=(108, 88, 74), light=(210, 196, 172), spots=.2), layer("hide", "arm", base=(98, 72, 57), alt=(72, 53, 45), dark=(38, 29, 26), light=(140, 110, 86)), layer("hide", "shin", base=(92, 84, 74), alt=(70, 63, 56), dark=(34, 30, 28), grain=.0055), layer("hide", "bare2", base=(136, 94, 76), alt=(104, 66, 58), dark=(62, 38, 36), light=(170, 126, 102), grain=.0045, spots=.5, rough=.55), layer("hide", "scar", base=(186, 132, 110), alt=(156, 100, 84), grain=.004, spots=0., rough=.5), layer("flesh", "wet")], DUST, (-9, -8))
-layers("claw", [layer("horn", base=(72, 60, 48), tip=(24, 20, 18))]); layers("horn", [layer("horn", base=(116, 96, 74), tip=(46, 36, 30))]); layers("beak", [layer("horn", base=(104, 84, 62), tip=(30, 25, 22), u=3.2)], DUST, (-9, -8), cavity=.7); layers("membrane", [layer("membrane", base=(120, 86, 66), alt=(80, 57, 47), vein=(56, 31, 27), bands=((143, 108, 82), 2.6), u=2.6, rough=.62)], cavity=.2, edge=0.)
+layers("claw", [layer("horn", base=(72, 60, 48), tip=(24, 20, 18))]); layers("horn", [layer("horn", base=(116, 96, 74), tip=(46, 36, 30))]); layers("beak", [layer("horn", base=(104, 84, 62), tip=(34, 28, 24), u=1.5, rough=.74)], DUST, (-9, -8), cavity=.7); layers("membrane", [layer("membrane", base=(120, 86, 66), alt=(80, 57, 47), vein=(56, 31, 27), bands=((143, 108, 82), 2.6), u=2.6, rough=.62)], cavity=.2, edge=0.)
 HEAD = ((.93, 0, -.08), .33); VW = ("side", "front", "rear", "top"); EX = [("under", (-.2, 0, 0), (.5, -.7, -.8), 1.95), ("foot", (-.22, .15, -.42), (.8, 1, .2), .26), ("wing", (.2, .8, .12), (.3, .5, 1), .7), ("tail", (-2.15, 0, 0), (-.8, -1, .7), .45)]
 if STEP in ("clay", "hi"): look([HI] + PARTS, VW, HEAD, EX, STEP == "clay", 32, STEP)
 if STEP in ("clay", "hi") and "fast" not in a_: a_.append("film"); OUT_ = preview(HI, B, 9000, [((.93, 0, -.08), .22, .4)], .22); animate()
 if STEP in ("clay", "hi"): sys.exit()
-finish(HI, B, 18000, SIZE, [((.93, 0, -.08), .22, .4)], (), {"Head": 1.9, "Jaw": 1.9, "Neck": 1.3, "Leg": 1.2})
+finish(HI, B, 18000, SIZE, [((.93, 0, -.08), .22, .4), ((-.22, .15, -.45), .16, .45), ((-.22, -.15, -.45), .16, .45)], (), {"Head": 1.9, "Jaw": 1.9, "Neck": 1.3, "Leg": 1.2})
 look([bpy.data.objects["Mesh"]], VW, HEAD, EX, samples=48, tag="low", mats=False)
 animate()

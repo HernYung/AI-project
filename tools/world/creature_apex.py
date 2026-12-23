@@ -1,6 +1,6 @@
 """정글폭군(wild_apex): 정글의 꼭대기 포식자, 보스. 높이 5m, 길이 11m. 거대한 앞갈고리로 땅을 찍어 걷고, 어깨뼈 날 둘이 등 위로 솟았으며, 목 아래 북 주머니가 포효 때 부푼다.
 사용: bash gb.sh creature_apex.py 출력폴더 단계(clay 형태, hi 재질과 512 시험, full 굽기·동작·내보내기, anim 동작만) [텍스처 크기]"""
-import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from creature_kit import *; import creature_kit as K, creature_swell as W_
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from creature_kit import *; import creature_kit as K, creature_swell as W_, creature_uvfix
 a_ = sys.argv[sys.argv.index("--") + 1:]; OUT_, STEP = a_[0], a_[1]; SIZE = int(a_[2]) if len(a_) > 2 and a_[2].isdigit() else 4096
 AR = [f"Arm_L_{i:02d}" for i in range(1, 6)]; BL = [f"Leg_BL_{i:02d}" for i in range(1, 5)]; MUD = (74, 66, 46)
 # ---------- 동작 ----------

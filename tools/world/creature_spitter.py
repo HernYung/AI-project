@@ -1,6 +1,6 @@
 """산포체(hive_spitter): 군체의 살아 있는 박격포. 키 2.6m. 벌려 디딘 네 다리 위에 큰 산성 주머니를 싣고, 세운 목의 나팔 입으로 산성 덩어리를 곡사로 뿜는다.
 사용: bash gb.sh creature_spitter.py 출력폴더 단계 [텍스처 크기]   (단계: clay, hi, full, anim)"""
-import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from creature_brood import *
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from creature_brood import *; import creature_uvfix
 a_ = sys.argv[sys.argv.index("--") + 1:]; OUT_, STEP = a_[0], a_[1]; SIZE = int(a_[2]) if len(a_) > 2 and a_[2].isdigit() else 4096
 FL = [f"Leg_FL_{i:02d}" for i in range(1, 5)]; BL = [f"Leg_BL_{i:02d}" for i in range(1, 5)]
 #ANIM ---------- 동작 ----------
@@ -10,8 +10,8 @@ def animate():
     swell("Sac_01", *GU); follow("Neck", .06, .35)
     mark("Head", "Head", (.80, 0, 2.21)); mark("Mouth", "Head", (1.06, 0, 2.42)); mark("Fire", "Head", (1.18, 0, 2.51)); mark("Chest", "Spine_02", (.12, 0, 1.42)); mark("Sac", "Sac_01", (-.62, 0, 1.18)); [mark("Foot_" + n, f"Leg_{n}_04", (x, y, 0)) for n, x, y in (("FL", .90, .98), ("FR", .90, -.98), ("BL", -1.0, 1.03), ("BR", -1.0, -1.03))]
     def sac(o, w=0.):                                                                    # o: 0 쉼, 1 터질 듯 부풂, -1 쏟아 낸 뒤. w = 출렁임
-        q = {"Sac_01*": (.26 * o + w, .13 * o - w * .6, .24 * o + w), "Sac_01": (-3 * o, 0, 0)}
-        for i in range(4): k = max(o, -.5) * (1 - .10 * i); q[f"Rib_L_{i + 1:02d}"] = (0, 0, 21 * k); q[f"Rib_R_{i + 1:02d}"] = (0, 0, -21 * k)
+        q = {"Sac_01*": (.34 * o + w, .17 * o - w * .6, .31 * o + w), "Sac_01": (-3 * o, 0, 0)}
+        for i in range(4): k = max(o, -.5) * (1 - .10 * i); q[f"Rib_L_{i + 1:02d}"] = (0, 0, 26 * k); q[f"Rib_R_{i + 1:02d}"] = (0, 0, -26 * k)
         return q
     gulp = lambda *v: {f"{b}*": (.62 * a, .18 * a, .62 * a) for b, a in zip(GU, v)}
     jaw = lambda o: {"Jaw_L": (0, 34 * o, 0), "Jaw_R": (0, -34 * o, 0), "Jaw_01": (-34 * o, 0, 0), "Jaw_02": (22 * o, 0, 0)}
@@ -78,11 +78,11 @@ def leg(p, r, b, k=.04): B.tube(p, r, k, up=(1, 0, 0), bones=b, **L)
 A = lambda n, s, o=Z: tuple(BONES[n][1].lerp(BONES[n][2], s) + V(o))
 for C, sx, bd in ((FL, 1, "Spine_02"), (BL, -1, "Hips")):
     f = 1.24 if sx > 0 else 1.34; h, k, a, t, e = (BONES[b][1] for b in C + [C[3]]); e = BONES[C[3]][2]; m = lambda p, q, s, o=Z: tuple(p.lerp(q, s) + V(o)); o = V((sx * .75, .66, 0)).normalized()
-    B.tube([m(h, k, -.15), m(h, k, .25), m(h, k, .65), tuple(k)], [(.15 * f, .17 * f), (.14 * f, .165 * f), (.112 * f, .125 * f), (.105 * f, .105 * f)], .06, (0, 0, 1), bones=[bd] + C[:2], **L); leg([tuple(k), m(k, a, .22), m(k, a, .55), m(k, a, .85), tuple(a)], [(.105 * f, .108 * f), (.104 * f, .115 * f), (.078 * f, .084 * f), (.060 * f, .064 * f), (.068 * f, .070 * f)], C[:3]); leg([tuple(a), m(a, t, .5), tuple(t)], [(.068 * f, .070 * f), (.070 * f, .072 * f), (.095 * f, .095 * f)], C[1:4], .03)
+    B.tube([m(h, k, -.15), m(h, k, .25), m(h, k, .65), tuple(k)], [(.15 * f, .17 * f), (.14 * f, .165 * f), (.112 * f, .125 * f), (.105 * f, .105 * f)], .06, (0, 0, 1), bones=[bd] + C[:2], **L); leg([tuple(k), m(k, a, .22), m(k, a, .55), m(k, a, .85), tuple(a)], [(.105 * f, .108 * f), (.104 * f, .115 * f), (.078 * f, .084 * f), (.060 * f, .064 * f), (.068 * f, .070 * f)], C[:3]); leg([tuple(a), m(a, t, .4), (t.x, t.y, .135)], [(.068 * f, .070 * f), (.070 * f, .072 * f), (.095 * f, .095 * f)], C[1:4], .03)
     B.muscle(m(h, k, .0, (0, 0, .11)), m(h, k, 1.0, (0, 0, .07)), .085 * f, (0, 0, .035), .022, bones=C[:1], **L); B.muscle(m(h, k, .05, (sx * .10, 0, -.05)), m(h, k, .98, (sx * .05, -.03, -.05)), .075 * f, (sx * .03, 0, -.02), .022, bones=C[:1], **L); B.muscle(m(h, k, .05, (-sx * .10, .04, -.05)), m(h, k, .98, (-sx * .06, .03, -.05)), .075 * f, (-sx * .03, 0, -.02), .022, bones=C[:1], **L)
     q = lambda s, d, g: tuple(k.lerp(a, s) + d * g); w = o.cross(V((0, 0, 1)))
     for d, r, pk in ((o, .052, .3), (w, .058, .28), (-w, .058, .32), (-o, .062, .30)): B.muscle(q(.02, d, .07 * f), q(.93, d, .040), r * f, d * .024, .016, peak=pk, bones=C[1:2], **FX, **L)
-    B.ball(tuple(k + V((0, 0, .02))), (.115 * f, .115 * f, .110 * f), .03, bones=C[:2], **L); B.ball(tuple(a - o * .045), (.045, .045, .055), .02, bones=C[1:3], **L); B.ball((t.x, t.y, .085), (.135 * f, .135 * f, .085), .04, bones=[C[3]], **L); g = math.degrees(math.atan2(e.y - t.y, e.x - t.x)); toes(B, (t.x, t.y), [(g - 48, .27 * f, .058), (g, .30 * f, .064), (g + 48, .27 * f, .058), (g + 180, .19, .044)], C[3])
+    B.ball(tuple(k + V((0, 0, .02))), (.115 * f, .115 * f, .110 * f), .03, bones=C[:2], **L); B.ball(tuple(a - o * .045), (.045, .045, .055), .02, bones=C[1:3], **L); B.ball((t.x, t.y, .088), (.135 * f, .135 * f, .085), .04, bones=[C[3]], **L); g = math.degrees(math.atan2(e.y - t.y, e.x - t.x)); toes(B, (t.x, t.y), [(g - 48, .27 * f, .058), (g, .30 * f, .064), (g + 48, .27 * f, .058), (g + 180, .19, .044)], C[3])
 HI = B.mesh(); tree(HI)
 EC = eyes([(tuple(hp(-.035, .175, .110)), .021, (.6, 1, .5)), (tuple(hp(-.120, .200, .100)), .030, (.3, 1, .3)), (tuple(hp(-.215, .205, .090)), .025, (0, 1, .25)), (tuple(hp(-.300, .180, .075)), .018, (-.3, 1, .2))])
 KN = [BONES[c[1]][1] for c in (FL, BL)]; AN = [BONES[c[2]][1] for c in (FL, BL)]
@@ -97,36 +97,34 @@ sheet("croup", "Hips", [((-.28, 0, 1.51), (0, 0, 1), .22, .32, .010), ((-.46, 0,
 for i in range(4):
     b = f"Rib_L_{i + 1:02d}"; cx = (-.30, -.58, -.86, -1.12)[i]; ln = (104, 116, 104, 84)[i]; w = (.105, .118, .100, .074)[i]; R = []
     for t, q in ((0, .45), (.18, .85), (.42, 1.), (.68, .82), (.88, .45), (1., .08)): an = rad(20 + ln * t); x = cx - .035 * i * t; (ex, _, ez), (ea, eb, ec) = SE; f = max(.30, 1 - ((x - ex) / (ea + .16)) ** 2) ** .5; r = f / ((math.sin(an) / eb) ** 2 + (math.cos(an) / ec) ** 2) ** .5 + .050 + .016 * (i % 2); n = V((-.55 * (cx - ex) * -1 / ea * .6, math.sin(an), math.cos(an))); R.append(((x, r * math.sin(an), ez + r * math.cos(an)), tuple(n), w * q, .34))
-    for t, q in ((0, .45), (.18, .85), (.42, 1.), (.68, .82), (.88, .45), (1., .08)): an = rad(14 + ln * t); n = V((-.16 * (i - 1) - .10 * t * (i - .5), math.sin(an), math.cos(an))); R.append(((cx - .05 * i * t, 0, 1.20 if i < 3 else 1.14), n, w * q, .30, .022 + .010 * (i % 2)))
     SH[b] = shell(R, b, .020, 12, 5, keel=.016, inner=True, sym=True, tooth=.02)
 # 목 뒤 마디와 옆 판
 for i, (p, n, w, l, bn) in enumerate((((.45, 0, 1.56), (-.75, 0, .7), .200, .15, "Neck_01"), ((.565, 0, 1.70), (-.95, 0, .35), .178, .13, "Neck_02"), ((.630, 0, 1.83), (-1, 0, .2), .160, .12, "Neck_02"), ((.660, 0, 1.95), (-1, 0, .1), .148, .12, "Neck_03"), ((.670, 0, 2.06), (-1, 0, .1), .140, .11, "Neck_03"))): n = V(n).normalized(); u = V((n.z, 0, -n.x)); sheet(f"neck{i}", bn, [(tuple(V(p) + u * l * .55), n, w * .75, .19, .006), (p, n, w, .19, .010), (tuple(V(p) - u * l * .55), n, w * .70, .19, .016), (tuple(V(p) - u * l * .85), n, w * .12, .18, .022)], .016, 5, 6, keel=.016, lift=.014, lip=i in (0, 2))
-for i, (p, w, bn) in enumerate((((.50, 0, 1.58), .100, "Neck_01"), ((.625, 0, 1.80), .082, "Neck_02"), ((.670, 0, 2.02), .070, "Neck_03"))): u = (BONES[bn][2] - BONES[bn][1]).normalized(); sheet(f"nside{i}", bn, [(tuple(V(p) + u * .10), (.25, 1, 0), w * .5, .16, .006), (p, (.2, 1, 0), w, .17, .010), (tuple(V(p) - u * .10), (.1, 1, 0), w * .7, .17, .008), (tuple(V(p) - u * .15), (.1, 1, 0), w * .1, .17, .008)], .012, 6, 4, keel=.005, sym=True)
+for i, (p, w, bn) in enumerate((((.50, 0, 1.58), .100, "Neck_01"), ((.625, 0, 1.80), .082, "Neck_02"), ((.670, 0, 2.02), .070, "Neck_03"))): u = (BONES[bn][2] - BONES[bn][1]).normalized(); side = lambda q, n, g, lim=(.25, .22, .20)[i]: tuple(min(on(q, n, g), V(q) + V(n) * lim, key=lambda h: h.y)); SH[f"nside{i}"] = shell([(side(q, n, g), n, w * k, r) for q, n, k, r, g in ((V(p) + u * .10, (.25, 1, 0), .5, .16, .006), (V(p), (.2, 1, 0), 1, .17, .010), (V(p) - u * .10, (.1, 1, 0), .7, .17, .008), (V(p) - u * .15, (.1, 1, 0), .1, .17, .008))], bn, .012, 6, 4, keel=.005, sym=True)      # 앞다리까지 뻗지 않게 거리를 막는다
 # 머리: 뒤로 뻗은 지붕 판과 뺨 판, 그 틈에 눈. 입 둘레에 꽃잎 넷
 SH["hood"] = shell([(tuple(hp(q, 0, h)), tuple(uz + ax * k), w, r) for q, h, k, w, r in ((-.03, .205, .05, .085, .16), (-.14, .216, 0, .130, .18), (-.30, .246, -.12, .150, .19), (-.48, .290, -.18, .130, .19), (-.66, .322, -.20, .080, .15), (-.78, .334, -.2, .012, .1))], "Head", .024, 18, 7, keel=.026, inner=True)
 sheet("cheek", "Head", [(tuple(hp(q, 0, h)), (0, 1, 0) if q > -.3 else (-.35, 1, 0), w, .19, g) for q, h, w, g in ((-.02, -.06, .045, .008), (-.12, -.065, .085, .013), (-.24, -.07, .095, .018), (-.36, -.07, .070, .032), (-.46, -.07, .012, .055))], .018, 12, 5, keel=.007, inner=True, sym=True)
 
 def petal(key, bn, ang, w, out=0., sym=False):                                          # 오므린 꽃잎: 부풀었다 앞에서 모인다
     n = V((0, math.sin(rad(ang)), 0)) + uz * math.cos(rad(ang)); SH[key] = shell([(tuple(c0 + ax * x + n * (r + out)), tuple(n + ax * k), w * q, R) for x, r, k, q, R in ((-.09, .180, -.1, .55, .17), (.04, .202, 0, 1., .19), (.16, .188, .35, .95, .17), (.26, .140, .75, .60, .12), (.325, .070, 1.3, .10, .08))], bn, .016, 10, 5, keel=.010, inner=True, sym=sym, tooth=.02)
-    n = V((0, math.sin(rad(ang)), 0)) + uz * math.cos(rad(ang)); SH[key] = shell([(tuple(c0 + ax * x * l + n * r), tuple(n - ax * tl), w * q, R) for x, r, q, R, tl in ((-.10, .118, .55, .12, .1), (.22, .138, 1., .13, .15), (.55, .150, .95, .13, .1), (.82, .146, .58, .12, -.1), (1., .128, .08, .10, -.3))], bn, .015, 11, 6, keel=.009, inner=True, sym=sym, tooth=.025)
     v = ax.cross(n)
     for x, r, s in ((.13, .165, .55), (.22, .130, .35), (.13, .165, -.55), (.22, .130, -.35)): p = c0 + ax * x + n * (r + out) + v * w * s; horn([tuple(p), tuple(p - n * .024 + ax * .010), tuple(p - n * .050 + ax * .022)], [.0115, .009, .001], bn, "horn", 5, 1, sym=sym)
 petal("petU", "Jaw_02", 0, .108, .010); petal("petS", "Jaw_L", 58, .104, 0., True); petal("petT", "Jaw_L", 118, .104, .010, True); petal("petD", "Jaw_01", 180, .100, 0.)
 # 다리
 for C, sx, tg in ((FL, 1, "F"), (BL, -1, "B")):
     o = (sx * .75, .66, .1); f = 1.24 if sx > 0 else 1.34; a, b = BONES[C[0]][1:]; S = V((sx * .66, -.75, 0)) * sx
-    limb("fem" + tg, C[0], ((.12, .010, .060), (.34, .018, .130 * f), (.64, .018, .120 * f), (.90, .016, .078), (1.06, .014, .015)), (0, 0, 1), .022, 11, 6, keel=.018, lift=.016, sym=True); limb("femS" + tg, C[0], ((.30, .008, .030), (.50, .010, .075), (.78, .010, .062), (1.0, .010, .010)), (sx * 1, -.3, -.15), .015, 7, 4, sym=True)
+    limb("fem" + tg, C[0], ((.12, .010, .060), (.34, .018, .130 * f), (.64, .018, .120 * f), (.90, .016, .078), (1.06, .014, .015)), (0, 0, 1), .022, 11, 6, keel=.018, lift=.016, sym=True); sx > 0 and limb("femS" + tg, C[0], ((.30, .008, .030), (.50, .010, .075), (.78, .010, .062), (1.0, .010, .010)), (sx * 1, -.3, -.15), .015, 7, 4, sym=True)
     k = BONES[C[1]][1]; sheet("knee" + tg, C[1], [(tuple(k), (sx * .35, .3, 1), .045, .12, .012), (tuple(k + V((0, 0, -.02))), (sx * .75, .66, .45), .098 * f, .13, .020), (tuple(k + V((0, 0, -.10))), (sx * .75, .66, -.05), .100 * f, .13, .016), (tuple(k + V((0, 0, -.20))), (sx * .75, .66, -.1), .020, .12, .010)], .022, 8, 6, keel=.024, sym=True)
     limb("tibA" + tg, C[1], ((.17, .006, .040), (.27, .012, .100 * f), (.47, .012, .092 * f), (.66, .012, .060), (.74, .014, .010)), o, .020, 10, 5, keel=.016, lift=.014, sym=True); limb("tibB" + tg, C[1], ((.56, .006, .035), (.68, .009, .074 * f), (.88, .009, .068 * f), (1.02, .010, .014)), o, .017, 8, 5, keel=.013, lift=.010, sym=True)
     limb("calf" + tg, C[1], ((.10, .008, .030), (.28, .012, .080), (.52, .010, .066), (.78, .008, .012)), (-o[0], -o[1], 0), .015, 8, 4, keel=.006, sym=True)
-    t = BONES[C[3]][1]; d = V((BONES[C[3]][2].x - t.x, BONES[C[3]][2].y - t.y, 0)).normalized(); sheet("foot" + tg, C[3], [(tuple(V((t.x, t.y, .08)) - d * .05), (0, 0, 1), .060, .12, .008), (tuple(V((t.x, t.y, .08)) + d * .06), tuple(d * .4 + V(UP)), .098, .13, .010), (tuple(V((t.x, t.y, .07)) + d * .16), tuple(d * .55 + V(UP)), .055, .11, .010), (tuple(V((t.x, t.y, .06)) + d * .22), tuple(d * .6 + V(UP)), .010, .1, .010)], .016, 7, 6, keel=.010, sym=True)
+    t = BONES[C[3]][1]; d = V((BONES[C[3]][2].x - t.x, BONES[C[3]][2].y - t.y, 0)).normalized(); sheet("foot" + tg, C[3], [(tuple(V((t.x, t.y, .08)) + V((0, 0, .04)) + d * .01), tuple(d + V((0, 0, .9))), .060, .12, .008), (tuple(V((t.x, t.y, .08)) + d * .06), tuple(d * .4 + V(UP)), .098, .13, .010), (tuple(V((t.x, t.y, .07)) + d * .16), tuple(d * .55 + V(UP)), .055, .11, .010), (tuple(V((t.x, t.y, .06)) + d * .22), tuple(d * .6 + V(UP)), .010, .1, .010)], .016, 7, 6, keel=.010, sym=True)
 for c, d, r_ in EC: eye(c, r_, d, "Head", True, 9, .26, "EmitTeal")
 claws(7)
 glow_vein(SH["nape"], -.62, .62, (.46, -.06, -.14), .0062, both=True, n=16, seed=2); glow_vein(SH["hood"], -.74, .74, (.48, -.10, -.10), .0050, both=True, n=18, seed=3); glow_vein(SH["femB"], -.55, .62, (.30, .12, -.2), .0052, n=14, seed=4); glow_vein(SH["femF"], -.55, .62, (-.30, -.12, .2), .0050, n=14, seed=5)
-for i in (1, 2): glow_vein(SH[f"Rib_L_{i + 1:02d}"], -.55, .70, (.0, .10, .10), .0055, "EmitViolet", n=16, seed=7 + i)
+for i in (1, 2): glow_vein(SH[f"Rib_L_{i + 1:02d}"], -.62, .45, (.0, .06, .06), .0066, "EmitViolet", n=16, seed=7 + i)
 glow_dots(SH["croup"], [(-.35 + i * .26, s * (.52 - .10 * i), 1.1 - .18 * i) for i in range(4) for s in (1, -1)], .0082, "EmitViolet")
 paint(1.45, (.0, .8), [layer("flesh", "sac", base=(134, 56, 92), alt=(82, 26, 66), rough=.30, u=2.2)])
 if STEP in ("clay", "hi"): count(); view([HI] + PARTS, STEP, STEP == "clay"); sys.exit()
-finish(HI, B, 21000, SIZE, (), (FL[3], BL[3], flip(FL[3]), flip(BL[3])), {"Head": 1.25})
+finish(HI, B, 21000, SIZE, (), (FL[3], BL[3], flip(FL[3]), flip(BL[3])), {"Head": 1.25}, extrude=.042)
 view([bpy.data.objects["Mesh"]], "low", mats=False)
 animate()

@@ -22,7 +22,21 @@ def horn(*a, **k):
         if np.einsum("ij,ij->", q[:, 0], np.cross(q[:, 1], q[:, 2])) < 0: o.data.flip_normals()
 def sheet(key, bone, rows, t, nu, nv, **kw):
     """rows = [(살 속의 점, 바깥 방향, 반폭, 휜 반지름, 틈)…]."""
-    kw.setdefault("lip", bool(kw.get("lift"))); SH[key] = shell([(tuple(on(p, n, g)), n, w, r) for p, n, w, r, g in rows], bone, t, nu, nv, **kw); return SH[key]
+    kw.setdefault("lip", bool(kw.get("lift"))); up = all(abs(p[1]) + abs(n[1]) < 1e-6 and n[2] > 0 for p, n, *_ in rows)
+    SH[key] = shell([(tuple(on(p, n, g + (ridge_(p, n, w, r) if up else 0))), n, w, r) for p, n, w, r, g in rows], bone, t, nu, nv, **kw); return SH[key]
+def ridge_(p, n, w, r):
+    """등 가운데 판: 양옆 힘살이 가운데보다 높으면 그만큼 판을 올린다. 살이 판을 뚫고 나오지 않게."""
+    n = V(n).normalized(); d0 = (on(p, n) - V(p)).dot(n); m = 0.
+    for s in (.15, .3, .42, .55):
+        y = w * s; h = ST["t"].ray_cast(V((p[0], y, p[2])) + n * (d0 + .6 * w), -n, 1.2 * w)[0]
+        if h: m = max(m, (h - V(p)).dot(n) + r - math.sqrt(max(r * r - y * y, 0)) - d0)
+    return min(m, .20 * w)
+def check():
+    """굽기 전 검사: 땅 밑으로 내려간 판, 살에 묻힌 판, 살에서 뜬 판."""
+    s = max(o.location.z + getP(o)[:, 2].max() for o in PARTS); bad = [(o.name, round(float(getP(o)[:, 2].min()) * 1000)) for o in PARTS if getP(o)[:, 2].min() < -.004]; log("땅 밑 조각(mm)", bad)
+    for k, sh in SH.items():
+        P = getP(sh.o); N = getN(sh.o.data); T = ST["t"]; q = [T.find_nearest(V(p)) for p in P]; far = np.array([x[3] for x in q]); bur = np.mean([(V(p) - x[0]).dot(x[1]) < -.004 * s for p, x in zip(P, q)])
+        if bur > .45 or far.max() > .10 * s: log("판", k, "묻힘", round(float(bur), 2), "가장 뜬 곳(mm)", round(float(far.max()) * 1000))
 def limb(key, bone, rows, out, t, nu, nv, fit=1.1, to=None, **kw):
     """뼈를 감싸는 판. rows = [(뼈 위의 자리, 틈, 반폭)…]. 휜 정도는 살의 굵기를 따른다. to = 판이 붙을 뼈(부위 파괴용 갑각 뼈)."""
     a, b = BONES[bone][1], BONES[bone][2]; u = (b - a).normalized(); n = V(out); n = (n - u * n.dot(u)).normalized(); R = []
@@ -57,8 +71,8 @@ def masks(s, sinew=(), extra=None):
     return f
 def paint(u, dust_z, extra=(), wear=.95, dust=.42):
     """전사체와 같은 진홍 갑각, 뼈색 가장자리, 어두운 힘살."""
-    K.EMIT["EmitTeal"] = ((60, 225, 200), 1.5); K.EMIT["EmitViolet"] = ((150, 80, 255), 1.8)
-    layers("body", [layer("muscle", base=(66, 23, 31), alt=(24, 9, 15), light=(132, 82, 74), rough=.32, u=u), layer("muscle", "sinew", base=(164, 118, 98), alt=(110, 60, 52), light=(196, 164, 132), rough=.26, u=u), *extra, layer("flesh", "wet", base=(92, 24, 40), alt=(44, 9, 20), u=u)], edge=.25)
+    check(); K.EMIT["EmitTeal"] = ((60, 225, 200), 1.5); K.EMIT["EmitViolet"] = ((150, 80, 255), 1.8)
+    layers("body", [layer("muscle", base=(66, 23, 31), alt=(24, 9, 15), light=(132, 82, 74), rough=.38, u=u), layer("muscle", "sinew", base=(164, 118, 98), alt=(110, 60, 52), light=(196, 164, 132), rough=.26, u=u), *extra, layer("flesh", "wet", base=(92, 24, 40), alt=(44, 9, 20), u=u)], edge=.25)
     layers("shell", [layer("carapace", base=(112, 18, 25), alt=(50, 10, 17), edge=(182, 160, 124), rough=.46, wear=wear, u=u)], dust=((104, 78, 62), dust), dust_z=dust_z, cavity=.5, edge=.12)
     layers("horn", [layer("horn", base=(104, 40, 34), tip=(206, 186, 150), rough=.42, u=u)], edge=.2); layers("claw", [layer("horn", base=(70, 26, 26), tip=(196, 176, 140), rough=.38, u=u)], edge=.2, dust=((104, 78, 62), .3), dust_z=(0, dust_z[1] * .3)); layers("eye", [layer("eye", iris=(16, 58, 58), pupil=(3, 8, 10), white=(18, 10, 14), slit=.30, u=u)])
 def count(): log("조각 삼각형", {m: sum(len(tris(o.data)) for o in PARTS if o.data.materials[0].name == m) for m in {o.data.materials[0].name for o in PARTS}})
