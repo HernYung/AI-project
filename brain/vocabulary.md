@@ -46,7 +46,7 @@
 - 엔진: Godot, 고도, Unity, 유니티, Unreal, 언리얼, Three.js, engine
 - 범위: 스코프, DLC, 확장팩, 후속 업데이트, 차후, 나중에, scope
 - 개척지: 개척 기지, 정착지, 콜로니, colony, outpost, 거주 모듈
-- 위험 구역: 외부 위험 구역, 오염 지대, 둥지, 첨탑, danger zone
+- 위험 구역: 외부 위험 구역, 오염 지대, 둥지, 첨탑, 하이브, 본거지, danger zone, hive
 - 경로: 길, 동선, 큰길, 갈림길, route
 - 시작: 스타팅, 시작점, 시작 지역, 불시착, 추락, 착륙, 조난, crash landing
 - 황무지: 불모지, 사막, 황야, wasteland
@@ -62,3 +62,5 @@
 - 정글: 외계 정글, 밀림, 숲, jungle
 - 동면: 냉동 수면, 동면 장치, 크루, 크루원, 승무원, 동료 승무원, cryo, crew
 - 추진기: 노즐, 스러스터, 추진 장치, 부양 장치, thruster
+- 생존: 산소, 호흡, 대기, 허기, 식량, 배고픔, 헬멧, 투구, 우주복, 강화복, 작업복, survival, oxygen, helmet
+- 핵융합: 소형 핵융합, 배터리, 전원, 동력, 동력로, fusion, battery, power
