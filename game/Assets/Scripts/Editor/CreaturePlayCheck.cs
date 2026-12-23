@@ -49,7 +49,7 @@ namespace RPG.EditorTools
 
         public static void Run()
         {
-            EditorSceneManager.OpenScene(CreatureArenaBuilder.ScenePath); SessionState.SetBool(Key, true); EditorApplication.EnterPlaymode();
+            EditorSceneManager.OpenScene(CreatureArenaBuilder.ScenePath); SessionState.SetString(Key + ".Posture", string.Join(" / ", CreatureCatalog.All.Where(e => !e.structure).Select(CreatureAssembler.Posture).Where(s => s != ""))); SessionState.SetBool(Key, true); EditorApplication.EnterPlaymode();
         }
 
         public static void RunWithStandIns()
@@ -73,7 +73,7 @@ namespace RPG.EditorTools
             switch (step)
             {
                 case Step.Start:
-                    arsenal = Object.FindFirstObjectByType<WeaponArsenal>(); player = PlayerHealth.I; string placed = SessionState.GetString(Key + ".Region", "-"); if (placed != "-") Report("첫 지역 배치", placed == "", placed); Report("플레이어 체력이 있다", player != null, ""); if (player == null) { Finish(); return; }
+                    arsenal = Object.FindFirstObjectByType<WeaponArsenal>(); player = PlayerHealth.I; string placed = SessionState.GetString(Key + ".Region", "-"); if (placed != "-") Report("첫 지역 배치", placed == "", placed); string posture = SessionState.GetString(Key + ".Posture", "-"); Report("몸이 바로 서 있다(머리가 위, 발이 땅)", posture == "", posture); Report("플레이어 체력이 있다", player != null, ""); if (player == null) { Finish(); return; }
                     body = player.GetComponent<CharacterController>(); player.GetComponent<FirstPersonController>().enabled = false; arsenal.Scripted = true; for (int i = 0; i < arsenal.WeaponCount; i++) if (arsenal.DataAt(i).id == "rifle_gauss") arsenal.Equip(i); Creature.CorpseSeconds = 1f;
                     player.maxHealth = 1e5f; player.regenPerSecond = 0f; player.Heal(1e5f); Stand(new Vector3(-180, .05f, -120));
                     int own = 0; Vector3 from = arsenal.View.Eye.position; for (int a = 0; a <= 90; a += 5) for (int b = 0; b < 360; b += 15) if (Area.Ray(from, Quaternion.Euler(a, b, 0) * Vector3.forward, out RaycastHit self, 3f, arsenal.gameObject) && self.collider == player.Body) own++; /* 총이 쓰는 것과 같은 레이 */ Report("내려다보고 쏴도 제 몸에 맞지 않는다", own == 0, $"{own}줄이 제 몸에 걸림, 눈 높이 {from.y - player.transform.position.y:F2}m"); CreatureData ear = CreatureAssembler.Load("wild_stalker"); if (only != "" || ear == null || ear.prefab == null) { item = -1; Next(); break; }

@@ -40,7 +40,7 @@ namespace RPG.World
 
         private const float WrapShift = 4800f, SoundOfSpeed = 340f;
         private const int Drops = 7000, BoltPoints = 18;
-        private static readonly int WindId = Shader.PropertyToID("_RpgWind"), ShiftId = Shader.PropertyToID("_RpgWindShift"), FallId = Shader.PropertyToID("_Fall"), DropShiftId = Shader.PropertyToID("_Shift");
+        private static readonly int WindId = Shader.PropertyToID("_RpgWind"), FloraId = Shader.PropertyToID("_FloraWind"), ShiftId = Shader.PropertyToID("_RpgWindShift"), FallId = Shader.PropertyToID("_Fall"), DropShiftId = Shader.PropertyToID("_Shift");
         private WeatherMix from, to;
         private float fade = 1f, fadeSeconds = 1f, left, heading, nextStrike, boltUntil, thunderAt = -1f, thunderSize, nextLook;
         private Vector3 thunderFrom, rainShift, sandShift;
@@ -67,7 +67,7 @@ namespace RPG.World
 
         private void OnDestroy()
         {
-            if (I == this) { I = null; Now = Calm; Wind = Vector3.zero; Changing = false; Shader.SetGlobalVector(WindId, Vector4.zero); }
+            if (I == this) { I = null; Now = Calm; Wind = Vector3.zero; Changing = false; Shader.SetGlobalVector(WindId, Vector4.zero); Shader.SetGlobalVector(FloraId, Vector4.zero); }
             Destroy(rainMat); Destroy(sandMat); Destroy(boltMat); Destroy(drops);
         }
 
@@ -102,6 +102,7 @@ namespace RPG.World
             float t = Time.time; heading += (Mathf.PerlinNoise(t * 0.02f, 3f) - 0.5f) * 8f * dt; float gust = Mathf.PerlinNoise(t * 0.23f, 7f), speed = Now.wind * (1f + Now.gust * (gust - 0.45f)), a = heading * Mathf.Deg2Rad;
             Vector2 dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a)); Wind = new Vector3(dir.x, 0f, dir.y) * speed; Shift += dir * (speed * dt); Shift = new Vector2(Mathf.Repeat(Shift.x, WrapShift), Mathf.Repeat(Shift.y, WrapShift));
             Shader.SetGlobalVector(WindId, new Vector4(dir.x, dir.y, speed, Now.gust)); Shader.SetGlobalVector(ShiftId, Shift);
+            Shader.SetGlobalVector(FloraId, new Vector4(dir.x, dir.y, 0.15f + speed * 0.05f, Now.gust)); // RPG/Flora 식물: 맑은 날 0.26, 모래폭풍 1.1쯤
         }
 
         private void Fall(float dt)

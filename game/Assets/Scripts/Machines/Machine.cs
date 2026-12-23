@@ -42,7 +42,7 @@ namespace RPG.Machines
 
         private void Prepare()
         {
-            if (ready) return; ready = true; motion.Prepare(); if (Stays("Start") && (motion.Has("Stop") || !motion.Has("Open") && !motion.Has("Idle"))) openClip = "Start"; // 승강기, 두 겹 문
+            if (ready) return; ready = true; motion.Prepare(); if (Stays("Start") && (runs || !motion.Has("Idle") || !motion.Has("Work")) && (motion.Has("Stop") || !motion.Has("Open") && !motion.Has("Idle"))) openClip = "Start"; // 승강기, 두 겹 문. 쉬기와 일하기가 다 있으면 켜고 끄는 탈것이다(부양 바이크)
             opens = motion.Has(openClip); folds = motion.Has("Deploy"); works = motion.Has("Work"); uses = motion.Has("Use"); powered = !runs && openClip == "Open" && (works || motion.Has("Start") || motion.Has("Idle") && !opens && !folds);
             sayMoving = title + ": 움직이는 중"; bool lift = openClip == "Start"; sayOpen = title + (lift ? ": 보내기" : ": 열기"); sayClose = title + (lift ? ": 되돌리기" : ": 닫기"); sayOn = title + ": 켜기"; sayWork = title + ": 작동시키기"; sayOff = title + ": 끄기"; sayFold = title + ": 접기"; sayUnfold = title + ": 펼치기"; sayUse = title + ": 쓰기"; sayBroken = title + ": 부서짐"; say = title; Health = maxHealth;
         }

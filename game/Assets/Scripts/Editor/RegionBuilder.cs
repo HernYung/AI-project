@@ -29,14 +29,14 @@ namespace RPG.EditorTools
         private static readonly Color HazeColor = new Color(0.74f, 0.68f, 0.60f);
 
         [Serializable]
-        private class Region
+        internal class Region
         {
             public float size, hmax, water; public int heightRes, splatRes; public float[] lake, crash, door; public Site[] sites;
             public Vector3 At(string n) { Site s = sites.First(q => q.name == n); return new Vector3(s.x, Ground(s.x, s.z), s.z); }
         }
 
         [Serializable]
-        private class Site { public string name; public float x, z; }
+        internal class Site { public string name; public float x, z; }
 
         private static Region info;
         private static TerrainData data;
@@ -79,6 +79,12 @@ namespace RPG.EditorTools
         {
             try { Build(); Shots(); }
             catch (Exception e) { Debug.LogException(e); RunMany.Exit(1); }
+        }
+
+        /// <summary>다시 짓지 않고 저장된 장면에서 사진만 찍는다(RPG_SHOT_SET 묶음, RPG_SHOT_ONLY 이름을 쉼표로). 장면은 저장하지 않는다.</summary>
+        public static void Photos()
+        {
+            info = JsonUtility.FromJson<Region>(File.ReadAllText($"{Root}/Source~/region.json")); EditorSceneManager.OpenScene(ScenePath); data = UnityEngine.Object.FindFirstObjectByType<Terrain>().terrainData; shipInScene = UnityEngine.Object.FindFirstObjectByType<ShipController>(); habInScene = shipInScene.hab; Shots();
         }
 
         // ---------- 재질 ----------
@@ -132,42 +138,6 @@ namespace RPG.EditorTools
             var group = root.AddComponent<LODGroup>(); group.SetLODs(lods.ToArray()); group.RecalculateBounds(); Bounds b = WeaponAssembler.BoundsOf(root.transform.GetChild(0), null);
             var c = root.AddComponent<CapsuleCollider>(); c.radius = Mathf.Min(b.extents.x, b.extents.z) * .85f; c.height = b.size.y; c.center = b.center;
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{dir}/prefabs/Scatter_{name}.prefab"); UnityEngine.Object.DestroyImmediate(root); return prefab;
-        }
-
-        private static GameObject PropPrefab(string name, float[] lod, bool doubleSided, Action<GameObject, Bounds> addCollider)
-        {
-            string dir = $"{Props}/{name}", fbx = $"{dir}/{name}.fbx";
-            var mi = (ModelImporter)AssetImporter.GetAtPath(fbx);
-            mi.bakeAxisConversion = false; mi.materialImportMode = ModelImporterMaterialImportMode.None; mi.importAnimation = false;
-            mi.animationType = ModelImporterAnimationType.None; mi.isReadable = false; mi.SaveAndReimport();
-
-            var mat = new Material(Shader.Find("Universal Render Pipeline/Lit")) { enableInstancing = true };
-            mat.SetTexture("_BaseMap", Tex($"{dir}/{name}_color.png"));
-            mat.SetTexture("_BumpMap", Tex($"{dir}/{name}_normal.png")); mat.EnableKeyword("_NORMALMAP");
-            mat.SetTexture("_MetallicGlossMap", Tex($"{dir}/{name}_metallic.png")); mat.EnableKeyword("_METALLICSPECGLOSSMAP");
-            mat.SetFloat("_Smoothness", doubleSided ? 0.35f : 0.8f);
-            if (name == "boulder") mat.SetColor("_BaseColor", new Color(0.68f, 0.57f, 0.47f));
-            if (doubleSided) { mat.SetFloat("_Cull", 0f); mat.doubleSidedGI = true; }
-            Save(mat, $"{dir}/M_{name}.mat");
-
-            var root = new GameObject(name);
-            var meshes = AssetDatabase.LoadAllAssetsAtPath(fbx).OfType<Mesh>().OrderBy(m => m.name).ToArray();
-            var lods = new LOD[3];
-            for (int i = 0; i < 3; i++)
-            {
-                var part = new GameObject($"LOD{i}");
-                part.transform.SetParent(root.transform, false);
-                part.AddComponent<MeshFilter>().sharedMesh = meshes.First(m => m.name.EndsWith($"LOD{i}"));
-                var r = part.AddComponent<MeshRenderer>(); r.sharedMaterial = mat;
-                lods[i] = new LOD(lod[i], new Renderer[] { r });
-            }
-            var group = root.AddComponent<LODGroup>(); group.SetLODs(lods); group.RecalculateBounds();
-            Bounds b = meshes.First(m => m.name.EndsWith("LOD0")).bounds;
-            addCollider(root, b);
-            var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{dir}/{name}.prefab");
-            UnityEngine.Object.DestroyImmediate(root);
-            Debug.Log($"[Region] 물건 {name}: 크기 {b.size}, 바닥 {b.min.y:F2}");
-            return prefab;
         }
 
         private static Material Lit(string path, Texture2D color, Texture2D normal, float smooth, bool cutout, Color tint)
@@ -267,29 +237,29 @@ namespace RPG.EditorTools
             data.treePrototypes = new[] { new TreePrototype { prefab = firA }, new TreePrototype { prefab = mid[0] }, new TreePrototype { prefab = firC } };
             var protos = data.treePrototypes.ToList();
             foreach (string plant in new[] { "quiver", "deadtrunk" }) protos.Add(new TreePrototype { prefab = PlantPrefab(plant) });
-            protos.Add(new TreePrototype { prefab = PlantPrefab("quiver", "alien", new Color(0.66f, 0.54f, 0.88f)) }); // 문 쪽 지평선의 외계 정글: 크게 키우고 보랏빛으로 물들인 나무
             int more = protos.Count; protos.AddRange(mid.Skip(1).Concat(large).Select(p => new TreePrototype { prefab = p })); data.treePrototypes = protos.ToArray();
             int Rock(int i, float size) => size > 1.9f ? more + mid.Length - 1 + i % large.Length : i % mid.Length == 0 ? 1 : more + i % mid.Length - 1; // 큰 자리에는 큰 바위 모양
             var inst = new List<TreeInstance>();
-            foreach (var (file, proto) in new[] { ("trees", 0), ("rocks", 1), ("quiver", 3), ("dead", 4), ("alien", 5) })
+            foreach (var (file, proto) in new[] { ("trees", 0), ("rocks", 1), ("quiver", 3), ("dead", 4) })
             {
                 float[] f = Floats(file);
                 for (int i = 0; i < f.Length; i += 4)
-                    inst.Add(new TreeInstance { prototypeIndex = proto == 1 ? Rock(i / 4, f[i + 2]) : proto == 0 && (i / 4) % 9 > 3 ? 2 : proto, position = new Vector3(f[i] / info.size, 0, f[i + 1] / info.size), widthScale = f[i + 2], heightScale = f[i + 2], rotation = f[i + 3] * Mathf.Deg2Rad, color = Color.white, lightmapColor = Color.white });
+                    inst.Add(new TreeInstance { prototypeIndex = proto == 1 ? Rock(i / 4, f[i + 2]) : proto == 0 && (i / 4) % 9 > 3 ? 2 : proto, position = new Vector3(f[i] / info.size, Ground(f[i], f[i + 1]) / info.hmax, f[i + 1] / info.size), widthScale = f[i + 2], heightScale = f[i + 2], rotation = f[i + 3] * Mathf.Deg2Rad, color = Color.white, lightmapColor = Color.white });
             }
-            data.SetTreeInstances(inst.ToArray(), true);
+            FloraPlanter.Trees(data, info, w, protos, inst); data.treePrototypes = protos.ToArray(); // 문 쪽 지평선의 외계 정글, 황무지의 덤불, 물가
+            data.SetTreeInstances(inst.ToArray(), false); // 높이는 위에서 정했다: 가지에 매단 덩굴과 물에 뜬 잎이 땅에 붙지 않게
 
             // 풀
             var grass = GrassPrefab();
             data.SetDetailScatterMode(DetailScatterMode.InstanceCountMode);
-            data.detailPrototypes = new[] { new DetailPrototype { usePrototypeMesh = true, useInstancing = true, prototype = grass, renderMode = DetailRenderMode.VertexLit, minWidth = 0.8f, maxWidth = 1.5f, minHeight = 0.6f, maxHeight = 1.35f, noiseSpread = 0.2f, healthyColor = Color.white, dryColor = Color.white, alignToGround = 0.6f, density = 1f } };
+            var leaves = new List<DetailPrototype> { new DetailPrototype { usePrototypeMesh = true, useInstancing = true, prototype = grass, renderMode = DetailRenderMode.VertexLit, minWidth = 0.8f, maxWidth = 1.5f, minHeight = 0.6f, maxHeight = 1.35f, noiseSpread = 0.2f, healthyColor = Color.white, dryColor = Color.white, alignToGround = 0.6f, density = 1f } };
             int d = data.detailResolution; var map = new int[d, d]; var rnd = new System.Random(3);
             for (int z = 0; z < d; z++) for (int x = 0; x < d; x++)
             {
                 float g = w[z * s / d, x * s / d, 7];
                 if (g > 0.5f && rnd.NextDouble() < g) map[z, x] = 3 + rnd.Next(5);
             }
-            data.SetDetailLayer(0, 0, 0, map);
+            var layers = FloraPlanter.Details(leaves, map); data.detailPrototypes = leaves.ToArray(); for (int i = 0; i < layers.Count; i++) data.SetDetailLayer(0, 0, i, layers[i]);
 
             var go = Terrain.CreateTerrainGameObject(data); go.name = "Region01 Terrain";
             var t = go.GetComponent<Terrain>();
@@ -311,13 +281,14 @@ namespace RPG.EditorTools
             }
         }
 
-        private static float[] Floats(string name)
+        internal static float[] Floats(string name)
         {
             byte[] b = File.ReadAllBytes($"{Root}/Source~/{name}.bin"); var f = new float[b.Length / 4];
             Buffer.BlockCopy(b, 0, f, 0, b.Length); return f;
         }
 
-        private static float Ground(float x, float z) => data.GetInterpolatedHeight(x / info.size, z / info.size);
+        internal static float Size => info.size;
+        internal static float Ground(float x, float z) => data.GetInterpolatedHeight(x / info.size, z / info.size);
 
         private static GameObject GrassPrefab()
         {
@@ -406,15 +377,7 @@ namespace RPG.EditorTools
         // ---------- 명소, 플레이어, 하늘 ----------
         private static void PlaceLandmarks()
         {
-            void Mesh0(GameObject go, Bounds b) { foreach (var mf in go.GetComponentsInChildren<MeshFilter>()) if (mf.name == "LOD1") go.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh; }
-            var spire = PropPrefab("hive_spire", new[] { 0.5f, 0.2f, 0.001f }, false, Mesh0);
-            void Put(GameObject prefab, float x, float z, float yaw, float scale)
-            {
-                var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab); go.transform.SetPositionAndRotation(new Vector3(x, Ground(x, z), z), Quaternion.Euler(0, yaw, 0)); go.transform.localScale = Vector3.one * scale;
-            }
-            Vector3 b0 = info.At("base"), sp = info.At("spire");
-            PlaceCrash(b0, info.At("relay"));
-            Put(spire, sp.x, sp.z, 25, 1f);
+            PlaceCrash(info.At("base"), info.At("relay")); FloraPlanter.Solid(); TracePlacer.Place(info.At("relay")); // 교신 첨탑은 CreaturePlacer가 세운다(부술 수 있는 구조물)
         }
 
         private static readonly Dictionary<string, GameObject> crashParts = new Dictionary<string, GameObject>();
@@ -611,12 +574,12 @@ namespace RPG.EditorTools
             var hdr = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear); cam.targetTexture = hdr; // 8비트로 바로 그리면 밝은 빛이 1에서 잘린다
             var rt = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             Vector3 b0 = info.At("base"), relay = info.At("relay"), wreck = info.At("wreck");
-            float[] rd = Floats("roads");
+            string[] names = (Environment.GetEnvironmentVariable("RPG_SHOT_ONLY") ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries); float[] rd = Floats("roads");
             Vector3 Road(int line, float t) { int at = 1; for (int i = 0; i < line; i++) at += 1 + (int)rd[at] * 4; int k = at + 1 + Mathf.RoundToInt(t * ((int)rd[at] - 1)) * 4; return new Vector3(rd[k], Ground(rd[k], rd[k + 1]), rd[k + 1]); }
             void Follow(string name, int line, float t) { Vector3 p = Road(line, t), q = Road(line, Mathf.Min(1f, t + 0.12f)); Shot(name, p.x, p.z, 1.65f, q + Vector3.up * 4f); }
             void Shot(string name, float x, float z, float up, Vector3 look)
             {
-                cam.transform.position = new Vector3(x, Ground(x, z) + up, z); cam.transform.LookAt(look);
+                if (names.Length > 0 && !names.Contains(name)) return; cam.transform.position = new Vector3(x, Ground(x, z) + up, z); cam.transform.LookAt(look);
                 for (int i = 0; i < 4; i++) cam.Render(); // 지형 LOD와 풀이 자리 잡게 몇 번 그린다
                 Graphics.Blit(hdr, rt); var old = RenderTexture.active; RenderTexture.active = rt; var t = new Texture2D(1600, 900, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0); RenderTexture.active = old;
                 File.WriteAllBytes($"{dir}/{name}.jpg", t.EncodeToJPG(90)); Debug.Log($"[Region] 스크린샷 {name}");
@@ -661,6 +624,21 @@ namespace RPG.EditorTools
             if (Want("wreck")) // 추락 잔해가 놓인 양옆
             {
                 Free("w1_left", OnGround(S(-20f, 30f, 0)), S(-32f, -10f, 1f)); Free("w2_right", OnGround(S(20f, 30f, 0)), S(32f, -10f, 1f)); Free("w3_back", OnGround(S(-42f, -34f, 0)), S(-26f, 4f, 2f)); Follow("w4_road", 1, .3f); Follow("w5_road", 0, .5f);
+            }
+            if (Want("wild")) // 새로 놓은 것들: 정글, 황무지, 군체, 흔적, 배 안의 크루
+            {
+                Vector3 nest = info.At("nest"), spire = info.At("spire"), wing = info.At("wreck"), tower = info.At("relay"); Vector3 Low(float x, float z, float up = 3f) => new Vector3(x, Ground(x, z) + up, z);
+                Shot("x1_jungle", 290f, 290f, E, Low(275f, 253f)); Shot("x2_jungle", 302f, 164f, E, Low(274f, 136f)); Shot("x3_jungle", 326f, 220f, E, Low(295f, 197f)); Follow("x4_waste", 0, .3f); Follow("x4_waste_flat", 0, .1f); Follow("x4_waste_gate", 5, .6f); Follow("x5_waste", 4, .45f);
+                Shot("x6_spire", spire.x - 52f, spire.z - 46f, E, spire + Vector3.up * 9f); Shot("x7_nest", nest.x - 33f, nest.z - 19f, E, nest + Vector3.up * 2f); Shot("x8_far", spire.x - 283f, spire.z - 283f, E, spire + Vector3.up * 12f); Shot("x9_shore", wing.x - 60f, wing.z + 40f, E, Low(1200f, 1500f, 0f));
+                void Trunk(string n, string kind, float away, float up) // 나무 바로 앞: 껍질을 본다
+                {
+                    TreePrototype[] kinds = data.treePrototypes; int k = Array.FindIndex(kinds, p => p.prefab != null && p.prefab.name == kind); if (k < 0) { Debug.LogWarning($"[Region] 사진 {n}: {kind} 없음"); return; } var near = data.treeInstances.Where(t => t.prototypeIndex == k).OrderBy(t => (new Vector2(t.position.x, t.position.z) * info.size - new Vector2(290f, 230f)).sqrMagnitude).ToArray(); if (near.Length == 0) return;
+                    float x = near[0].position.x * info.size, z = near[0].position.z * info.size; Shot(n, x - away * .5f, z + away * .87f, E, new Vector3(x, Ground(x, z) + up, z));
+                }
+                Trunk("t1_buttress", "tree_buttress", 7f, 2.6f); Trunk("t2_buttress_near", "tree_buttress", 4.2f, 1.6f); Trunk("t3_fern", "tree_fern", 2.6f, 1.6f); Trunk("t4_paddle", "tree_paddle", 2.6f, 1.2f);
+                void See(string n, string what, float back, float up) { GameObject g = GameObject.Find("Traces/" + what); if (g == null) return; Vector3 at = g.transform.position, p = at + g.transform.forward * back + g.transform.right * back * .4f; Shot(n, p.x, p.z, E, at + Vector3.up * up); }
+                See("y1_rest", "Remain_Rest", -4.2f, .4f); See("y2_pack", "Remain_Pack", 3.4f, .3f); See("y3_grave", "Remain_Grave", 2.4f, .4f); See("y4_buried", "Remain_Buried", 4.2f, .2f); See("y5_helmet", "Remain_Helmet", 2.6f, .1f); See("y6_pod", "lost_pod_wreck", 9f, 1f); See("y8_drag", "Remain_Drag", 4.2f, .2f);
+                Shot("y7_camp", tower.x - 1f, tower.z + 15f, E, tower + new Vector3(-7f, 1f, 6f)); shipInScene.SetPose(1); Free("z1_cryo", S(-1.4f, 19.35f, FU + E), S(.8f, 21.2f, 10.7f)); Free("z2_crew", S(1.25f, 19.5f, FU + E), S(1.25f, 21f, 10.75f)); Free("z3_warn", S(1.9f, 19.5f, FU + E), S(2.5f, 21f, 10.6f)); shipInScene.SetPose(0);
             }
             if (Want("video")) Walkthrough(cam, dir, S, jungle);
             UnityEngine.Object.DestroyImmediate(cam.gameObject);

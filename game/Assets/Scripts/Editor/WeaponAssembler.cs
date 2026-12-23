@@ -25,7 +25,7 @@ namespace RPG.EditorTools
         private static readonly Dictionary<string, (Color color, float power)> Emit = new Dictionary<string, (Color, float)>
         {
             ["EmitCoil"] = (new Color32(150, 214, 255, 255), 9f), ["EmitWhite"] = (new Color32(255, 238, 214, 255), 6f), ["EmitAmber"] = (new Color32(255, 150, 40, 255), 6f),
-            ["EmitGreen"] = (new Color32(90, 255, 130, 255), 4f), ["EmitRed"] = (new Color32(255, 40, 24, 255), 6f), ["EmitCyan"] = (new Color32(110, 220, 255, 255), 5f), ["EmitCrystal"] = (new Color32(132, 200, 244, 255), 1.5f),
+            ["EmitGreen"] = (new Color32(90, 255, 130, 255), 4f), ["EmitRed"] = (new Color32(255, 40, 24, 255), 6f), ["EmitCyan"] = (new Color32(110, 220, 255, 255), 5f), ["EmitCrystal"] = (new Color32(132, 200, 244, 255), 1.5f), ["EmitTeal"] = (new Color32(110, 235, 215, 255), 4f), ["EmitViolet"] = (new Color32(170, 110, 255, 255), 4f), // 뒤의 둘은 군체(CreatureAssembler와 같은 값)
         };
         /// <summary>노리쇠가 뒤로 가는 거리(m). 모델마다 배출구 길이에 맞춰 정해 둔 값.</summary>
         private static readonly Dictionary<string, float> BoltTravel = new Dictionary<string, float> { ["pistol_gauss"] = .016f, ["smg_gauss"] = .030f, ["shotgun_breach"] = .042f, ["rifle_gauss"] = .05f, ["carbine_scout"] = .05f, ["lmg_support"] = .05f, ["sniper_marksman"] = .072f, ["sniper_rail"] = .09f, ["sniper_silent"] = .065f };
@@ -245,9 +245,10 @@ namespace RPG.EditorTools
         internal static GameObject Spawn(string fbx, bool clips = false)
         {
             var mi = (ModelImporter)AssetImporter.GetAtPath(fbx);
-            if (mi.materialImportMode != ModelImporterMaterialImportMode.ImportViaMaterialDescription || !mi.preserveHierarchy || mi.importAnimation != clips)
+            bool heavy = fbx.StartsWith(Gear + "/people/") || fbx.StartsWith(Gear + "/hive/"); // 조각이 촘촘한 것은 멀어지면 면을 줄인다
+            if (mi.materialImportMode != ModelImporterMaterialImportMode.ImportViaMaterialDescription || !mi.preserveHierarchy || mi.importAnimation != clips || heavy && !mi.generateMeshLods)
             {
-                mi.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription; mi.preserveHierarchy = true; mi.importAnimation = clips; mi.animationType = clips ? ModelImporterAnimationType.Legacy : ModelImporterAnimationType.None; mi.animationCompression = ModelImporterAnimationCompression.Off; mi.importCameras = mi.importLights = false; mi.isReadable = false;
+                mi.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription; mi.preserveHierarchy = true; mi.importAnimation = clips; mi.animationType = clips ? ModelImporterAnimationType.Legacy : ModelImporterAnimationType.None; mi.animationCompression = ModelImporterAnimationCompression.Off; mi.importCameras = mi.importLights = false; mi.isReadable = false; mi.generateMeshLods |= heavy;
                 mi.importNormals = ModelImporterNormals.Import; mi.importTangents = ModelImporterTangents.Import; mi.SaveAndReimport(); // 재질은 이름만 읽어 Paint가 바꿔 끼운다. 노멀은 블렌더에서 구운 접선 그대로
             }
             var inst = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(fbx)); inst.name = "Model"; inst.transform.position = Vector3.zero; return inst;
@@ -271,12 +272,19 @@ namespace RPG.EditorTools
             if (first) throw new InvalidOperationException($"{t.name}에 메시가 없다"); return b;
         }
 
-        /// <summary>FBX의 재질 이름을 보고 진짜 재질로 바꾼다: Emit*, Glass, Screen은 함께 쓰고 나머지는 이 물건의 구운 재질.</summary>
+        /// <summary>FBX의 재질 이름을 보고 진짜 재질로 바꾼다: Emit*, Glass, Screen은 함께 쓰고 Frost*는 이 물건의 서리 유리, 나머지는 구운 재질.</summary>
         internal static void Paint(GameObject inst, string dir, string set)
         {
             Material baked = Baked(dir, set);
             foreach (Renderer r in inst.GetComponentsInChildren<Renderer>(true))
-                r.sharedMaterials = r.sharedMaterials.Select(m => { string n = m == null ? "" : m.name.Split('.', ' ')[0]; return Emit.ContainsKey(n) || n == "Glass" || n == "Screen" ? Shared(n) : baked; }).ToArray();
+                r.sharedMaterials = r.sharedMaterials.Select(m => { string n = m == null ? "" : m.name.Split('.', ' ')[0]; return Emit.ContainsKey(n) || n == "Glass" || n == "Screen" ? Shared(n) : n.StartsWith("Frost") ? Frost(dir, set, n) : baked; }).ToArray();
+        }
+
+        /// <summary>서리 낀 유리: 색과 비치는 정도를 그림(세트_이름.png)에서 읽는다.</summary>
+        private static Material Frost(string dir, string set, string name)
+        {
+            string path = $"{dir}/{set}_{name}.png"; var ti = (TextureImporter)AssetImporter.GetAtPath(path); if (!ti.alphaIsTransparency || ti.maxTextureSize != 1024) { ti.alphaIsTransparency = true; ti.maxTextureSize = 1024; ti.textureCompression = TextureImporterCompression.CompressedHQ; ti.SaveAndReimport(); }
+            Material m = Asset($"{dir}/M_{set}_{name}.mat", "Universal Render Pipeline/Lit"); Transparent(m, false); m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(path)); m.SetColor("_BaseColor", Color.white); m.SetFloat("_Smoothness", .6f); EditorUtility.SetDirty(m); return m;
         }
 
         private static Texture2D Tex(string path)

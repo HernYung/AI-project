@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using RPG.Creatures;
 using RPG.Weapons;
 using UnityEngine;
@@ -17,9 +18,17 @@ namespace RPG.EditorTools
             public Action<CreatureData> set;
             /// <summary>남는 구역: 뱉기·폭발에 붙는다. acid 또는 spore.</summary>
             public string zone;
+            /// <summary>자세 검사: 몸이 원점(땅) 아래로 이만큼(m)까지는 괜찮다. 늘리는 종은 까닭을 Deep에 적는다.</summary>
+            public float Sunk => Deep.TryGetValue(id, out float m) ? m : .15f;
             /// <summary>구조물이면 하는 일과 내보내는 종.</summary>
             public bool structure; public HiveStructure.Work work; public string[] brood = Array.Empty<string>(); public int most; public float every, reach;
         }
+
+        /// <summary>땅속에 더 깊이 묻히는 것이 맞는 종.</summary>
+        private static readonly Dictionary<string, float> Deep = new Dictionary<string, float>
+        {
+            ["wild_lurker"] = .45f, // 밑동을 묻고 사는 붙박이: 늘 0.18m, 쓰러지면 0.38m
+        };
 
         public static readonly Entry[] All =
         {

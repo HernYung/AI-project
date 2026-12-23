@@ -17,7 +17,7 @@ namespace RPG.Creatures
         public Collider[] parts = Array.Empty<Collider>();
         public Renderer[] skins = Array.Empty<Renderer>();
         [Tooltip("P_Head에서 이 거리 안이 급소")] public float headRadius = 0.2f;
-        [Tooltip("머리가 돌아가는 각(도). 포탑은 180")] public float yawLimit = 70f, pitchLimit = 40f;
+        [Tooltip("머리가 돌아가는 각(도). 포탑은 180: neck의 첫째(받침)는 돌기만, 둘째는 위아래로만")] public float yawLimit = 70f, pitchLimit = 40f;
 
         /// <summary>덧씌우는 뼈. 화면 밖이라 동작이 자세를 새로 쓰지 않았으면 지난번 깨끗한 값으로 되돌린다(ViewModel.Look과 같은 방법).</summary>
         private struct Joint
@@ -105,19 +105,19 @@ namespace RPG.Creatures
 
         private void LateUpdate()
         {
-            float dt = Time.deltaTime; lookWeight = Mathf.MoveTowards(lookWeight, looking ? 1f : 0f, dt * 2.5f);
+            float dt = Time.deltaTime; bool mount = yawLimit >= 180f && neck.Length == 2; lookWeight = Mathf.MoveTowards(lookWeight, looking ? 1f : 0f, dt * 2.5f);
             if (flinch != 0f || flinchSpeed != 0f) { flinchSpeed += (-flinch * 220f - flinchSpeed * 18f) * Mathf.Min(dt, 0.03f); flinch += flinchSpeed * Mathf.Min(dt, 0.03f); if (Mathf.Abs(flinch) < 0.05f && Mathf.Abs(flinchSpeed) < 1f) flinch = flinchSpeed = 0f; }
             bool bend = Visible && (lookWeight > 0f && head != null && neck.Length > 0 || flinch != 0f); if (!bend && !bent || joints.Length == 0) return;
             for (int i = 0; i < joints.Length; i++) joints[i].Restore(); bent = bend; if (!bend) return;
-            Transform root = transform; Quaternion hurt = spine.Length > 0 ? Quaternion.AngleAxis(flinch / spine.Length, flinchAxis) : Quaternion.identity, turn = Quaternion.identity;
+            Transform root = transform; Quaternion tip = Quaternion.identity, hurt = spine.Length > 0 ? Quaternion.AngleAxis(flinch / spine.Length, flinchAxis) : Quaternion.identity, turn = Quaternion.identity;
             if (lookWeight > 0f && head != null && neck.Length > 0)
             {
                 Vector3 to = root.InverseTransformDirection(lookAt - head.position); float yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, rise = Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg;
                 if (Mathf.Abs(yaw) > yawLimit + 40f) yaw = rise = 0f; float k = 1f - Mathf.Exp(-6f * dt); // 뒤에 있으면 억지로 돌리지 않는다
                 lookYaw = yawLimit >= 180f ? Mathf.MoveTowardsAngle(lookYaw, yaw, 140f * dt) : Mathf.Lerp(lookYaw, Mathf.Clamp(yaw, -yawLimit, yawLimit), k); lookPitch = Mathf.Lerp(lookPitch, Mathf.Clamp(rise, -pitchLimit, pitchLimit), k);
-                float part = lookWeight / neck.Length; turn = Quaternion.AngleAxis(lookYaw * part, root.up) * Quaternion.AngleAxis(-lookPitch * part, root.right);
+                float part = lookWeight / neck.Length; if (mount) { turn = Quaternion.AngleAxis(lookYaw * lookWeight, root.up); tip = Quaternion.AngleAxis(-lookPitch * lookWeight, turn * root.right); } else turn = Quaternion.AngleAxis(lookYaw * part, root.up) * Quaternion.AngleAxis(-lookPitch * part, root.right);
             }
-            for (int i = 0; i < joints.Length; i++) { Transform t = joints[i].t; t.rotation = (i < spine.Length ? hurt : turn) * t.rotation; joints[i].Keep(); }
+            for (int i = 0; i < joints.Length; i++) { Transform t = joints[i].t; t.rotation = (i < spine.Length ? hurt : mount && i > spine.Length ? tip : turn) * t.rotation; joints[i].Keep(); }
         }
 
         // ---------- 보이기 ----------

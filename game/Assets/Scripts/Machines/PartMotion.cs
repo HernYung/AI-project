@@ -23,6 +23,7 @@ namespace RPG.Machines
         [Tooltip("움직이는 부품의 콜라이더. 비우면 플레이어를 살피지 않는다")] public Collider[] solids = Array.Empty<Collider>();
         [Tooltip("이보다 멀면 반복 동작을 멈춘다(m)")] public float range = 90f;
         [Tooltip("플레이어가 이 안에 있을 때만 끼임을 살핀다(m)")] public float reach = 4f;
+        [Tooltip("다루는 것이 없는 장식: 놓이면 스스로 Idle을 튼다")] public bool idles;
 
         /// <summary>검사용: 안 보여도 움직인다.</summary>
         public static bool AlwaysRun { get; set; }
@@ -44,6 +45,7 @@ namespace RPG.Machines
         private const float Skin = 0.03f;
 
         private void Awake() => Prepare();
+        private void Start() { if (idles) Play("Idle", Base); }
 
         public void Prepare()
         {

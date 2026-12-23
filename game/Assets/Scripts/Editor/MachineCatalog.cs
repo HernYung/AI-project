@@ -20,7 +20,7 @@ namespace RPG.EditorTools
     /// 움직이는 장비(gear/갈래/이름의 fbx + motion.json)를 쓸 수 있는 프리팹으로 만들고, 전시 장면을 짓고, 사진을 찍는다. 있는 것만 만든다.
     /// 뿌리는 앞 +Z(Blender의 +X), 위 +Y, 원점 = Blender 원점. 세트(부모 없는 물체 여럿)는 물건마다 나눈다. 결과: 폴더/machines/이름.prefab, 이름_motion.asset
     /// base·supply·field는 GearCatalog가 맡고, 그 가운데 motion.json이 있는 것과 포탑, tool_*만 여기서 한 번 더 만든다.
-    /// 명령줄: -executeMethod RPG.EditorTools.MachineCatalog.BuildFromCommandLine (사진 폴더 RPG_SHOTS, RPG_ONLY = 이름 일부를 쉼표로)
+    /// 명령줄: -executeMethod RPG.EditorTools.MachineCatalog.BuildFromCommandLine (사진 폴더 RPG_SHOTS, RPG_ONLY = 이름 일부를 쉼표로. 사진은 텍스처를 모두 올리므로 RPG_ONLY로 나눠 돌릴 때만 찍고, 장면에도 그것만 놓인다)
     /// </summary>
     public static class MachineCatalog
     {
@@ -30,6 +30,14 @@ namespace RPG.EditorTools
         private static readonly string[] Skip = { "arms", "hands", "data", "fx", "fp" }, Old = { "base", "supply", "field" };
         /// <summary>입거나 끼우는 것: 움직임만 붙이고 쓰임은 붙이지 않는다.</summary>
         private static readonly string[] Worn = { "wear", "mods", "parts" };
+        /// <summary>군체의 것과 사람의 흔적: 움직임만 있고 사람이 다루지 않는다. 군체의 체력과 싸움은 CreatureAssembler가 붙인다.</summary>
+        private static bool Still(string group, string dir) => group == "hive" || group == "people" && !dir.EndsWith("/lost_pod") && !dir.EndsWith("/cryo_pod_states");
+        /// <summary>물건 이름이 json에 없는 세트: 물건마다 맨 위 부품(붙은 것은 +).</summary>
+        private static readonly Dictionary<string, string> Told = new Dictionary<string, string>
+        {
+            ["camp_life"] = "Camp_Bag Camp_BagRoll Camp_Board Camp_Chair Camp_Dishes Camp_Flag+Flag_Cloth Camp_Lamp+Lamp_Crank Camp_Line+Line_Shirt+Line_SockA+Line_SockB+Line_Towel+Line_Trousers Camp_Overalls Camp_Photo Camp_Plant Camp_Recorder+ReelA+ReelB Camp_Stove+Stove_Flame+Stove_Kettle+Stove_Knob+Stove_Lid Camp_ToolRoll",
+            ["remains"] = "Remain_Rest+Rest_Rock Remain_Buried Remain_Drag Remain_Grave+Grave_Marker Remain_Helmet Remain_Pack", ["cryo_crew"] = "Crew_A Crew_B Crew_C Crew_D",
+        };
         private static readonly string[] Clips = { "Idle", "Work", "Start", "Stop", "Open", "Deploy", "Use", "Fire", "Reload", "Break", "Walk", "Fly", "Turn" };
         private static readonly string[] Main = { "Open", "Work", "Use", "Fire", "Walk", "Fly", "Deploy", "Start", "Turn", "Reload", "Break", "Idle" };
         private static readonly string Only = Environment.GetEnvironmentVariable("RPG_ONLY") ?? "";
@@ -38,12 +46,12 @@ namespace RPG.EditorTools
         [MenuItem("RPG/기계 프리팹 만들기")]
         public static void Build()
         {
-            AssetDatabase.Refresh(); int made = 0, same = 0, sets = 0; var failed = new List<string>(); string[] only = Only.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries); Directory.CreateDirectory(Notes);
+            AssetDatabase.Refresh(); int made = 0, same = 0; var failed = new List<string>(); string[] only = Only.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries); Directory.CreateDirectory(Notes);
             foreach (string dir in Folders().Where(d => only.Length == 0 || only.Any(d.Contains)))
             {
                 string stamp = Stamp(dir), note = $"{Notes}/{dir.Replace('/', '_').Replace(':', '_')}.txt"; if (File.Exists(note)) { string[] was = File.ReadAllLines(note); if (was[0] == stamp && was.Skip(1).All(File.Exists)) { same++; continue; } }
                 try { var paths = BuildSet(dir).Select(AssetDatabase.GetAssetPath).ToList(); made += paths.Count; File.WriteAllLines(note, paths.Prepend(stamp)); } catch (Exception e) { failed.Add(dir); Debug.LogError($"[Machine] {dir} 실패: {e.Message}\n{e.StackTrace}"); }
-                if (++sets % 4 == 0) { AssetDatabase.SaveAssets(); EditorUtility.UnloadUnusedAssetsImmediate(); } // 다 쥐고 있으면 텍스처가 8GB를 넘는다
+                AssetDatabase.SaveAssets(); EditorUtility.UnloadUnusedAssetsImmediate(); // 세트마다 내린다. 다 쥐고 있으면 텍스처가 8GB를 넘는다
             }
             AssetDatabase.SaveAssets(); EditorUtility.UnloadUnusedAssetsImmediate(); Debug.Log($"[Machine] 프리팹 {made}개, 바뀌지 않아 건너뜀 {same}세트, 실패 {failed.Count}: {string.Join(", ", failed)}");
         }
@@ -73,6 +81,7 @@ namespace RPG.EditorTools
             try
             {
                 if (paint && File.Exists($"{dir}/{id}_mask.png")) WeaponAssembler.Paint(inst, dir, id); string json = $"{dir}/{id}.motion.json"; var motion = File.Exists(json) ? (Dictionary<string, object>)Json.Read(File.ReadAllText(json)) : null; if (motion != null && !motion.ContainsKey("clips")) motion["clips"] = new Dictionary<string, object>(); // 물건 이름만 적힌 세트
+                if (Told.TryGetValue(id, out string told)) { motion ??= new Dictionary<string, object> { ["clips"] = new Dictionary<string, object>() }; motion["items"] = told.Split(' ').ToDictionary(i => i.Split('+')[0], i => (object)new Dictionary<string, object> { ["parts"] = i.Split('+').Cast<object>().ToList() }); }
                 if (motion != null) { var names = new HashSet<string>(inst.GetComponentsInChildren<Transform>(true).Select(t => t.name)); foreach (var c in (Dictionary<string, object>)motion["clips"]) foreach (string part in ((Dictionary<string, object>)((Dictionary<string, object>)c.Value)["tracks"]).Keys) if (!names.Contains(part)) Debug.LogError($"[Machine] {id}/{c.Key}: 부품 {part}이 FBX에 없다"); }
                 foreach (var (name, tops) in Items(inst.transform, id, motion))
                 {
@@ -121,8 +130,9 @@ namespace RPG.EditorTools
             {
                 motion = root.AddComponent<PartMotion>(); motion.data = data; motion.parts = data.parts.Select(p => by[p.name]).ToArray(); motion.points = FxPoints(by); motion.skins = root.GetComponentsInChildren<Renderer>(); motion.range = Mathf.Clamp(b.size.magnitude * 25f, 40f, 220f); motion.reach = b.extents.magnitude + b.center.magnitude + 2.5f;
             }
-            bool worn = Worn.Contains(group), turret = !worn && (by.ContainsKey("Yaw") || low.StartsWith("turret_")) && by.Keys.Any(k => k.StartsWith("P_Muzzle")), robot = !worn && (Has("Walk") || Has("Fly")), held = !turret && !robot && (low.StartsWith("tool_") || group == "tools" && b.size.magnitude < 1.9f && !by.Keys.Any(k => k.StartsWith("P_Use")));
-            Collider[] solids = Collide(root, model, b, motion, held); if (motion != null && !held && !robot) motion.solids = solids.Where(c => motion.parts.Any(p => c.transform.IsChildOf(p))).ToArray(); Fade(root, b); string title = Title(name);
+            bool sways = Still(group, dir) || low.StartsWith("path_bridge"), worn = Worn.Contains(group) || sways, turret = !worn && (by.ContainsKey("Yaw") || low.StartsWith("turret_")) && by.Keys.Any(k => k.StartsWith("P_Muzzle")), robot = !worn && (Has("Walk") || Has("Fly")), held = !turret && !robot && (low.StartsWith("tool_") || group == "tools" && b.size.magnitude < 1.9f && !by.Keys.Any(k => k.StartsWith("P_Use")));
+            if (motion != null && sways) motion.idles = Has("Idle"); /* 밧줄다리는 흔들릴 뿐 켜고 끌 것이 없다 */ if (name == "cryo_pod_states") foreach (string off in new[] { "Glass_Heavy", "Sign_Off", "Sign_Warn", "Strips_Warn" }) by[off].gameObject.SetActive(false); // 상태 조각이 겹쳐 있다: 비어 있고 멀쩡한 모습이 기본
+            Collider[] solids = low.StartsWith("hive_creep") ? Array.Empty<Collider>() : Collide(root, model, b, motion, held); if (motion != null && !held && !robot) motion.solids = solids.Where(c => !motion.idles && motion.parts.Any(p => c.transform.IsChildOf(p))).ToArray(); Fade(root, b); string title = Title(name);
             if (held) MakeTool(root, name, title, low, by, motion, solids, b);
             else if (robot) MakeRobot(root, name, low, title, by, motion, b, json, Has("Fly"), outDir);
             else if (motion != null && !worn)
@@ -137,7 +147,7 @@ namespace RPG.EditorTools
         private static readonly (string key, string title)[] Titles =
         {
             ("bunker", "벙커"), ("command", "지휘소"), ("comm_tower", "통신탑"), ("fuel_depot", "연료 저장소"), ("watchtower", "감시탑"), ("silo", "저장고"), ("reactor", "원자로"), ("chem_lab", "화학 실험대"), ("charging", "충전소"), ("decoy", "미끼 투사기"), ("recycler", "재활용기"), ("research", "연구대"), ("radar", "레이더"), ("repair_station", "수리소"), ("shield_generator", "방어막 발생기"), ("siren", "경보기"), ("teleport", "순간이동기"), ("weapon_bench", "무기 작업대"), ("laser_fence", "레이저 울타리"), ("med_pod", "치료 캡슐"), ("hydroponic", "수경 재배기"), ("drink", "음료 기계"), ("fridge", "냉장고"), ("chair", "의자"), ("desk", "책상"), ("builder", "건설 도구"), ("mule", "짐꾼 로봇"), ("crawler", "정찰 로봇"), ("sentry", "경비 로봇"),
-            ("turret", "포탑"), ("airlock", "에어록"), ("door", "문"), ("gate", "출입문"), ("hatch", "해치"), ("elevator", "승강기"), ("lift", "승강기"), ("crate", "상자"), ("chest", "상자"), ("locker", "사물함"), ("bunk", "침대"), ("bed", "침대"), ("drone", "드론"), ("robot", "로봇"), ("walker", "보행 로봇"),
+            ("cryo_pod", "동면 장치"), ("lost_pod", "탈출 캡슐"), ("turret", "포탑"), ("airlock", "에어록"), ("door", "문"), ("gate", "출입문"), ("hatch", "해치"), ("elevator", "승강기"), ("lift", "승강기"), ("crate", "상자"), ("chest", "상자"), ("locker", "사물함"), ("bunk", "침대"), ("bed", "침대"), ("drone", "드론"), ("robot", "로봇"), ("walker", "보행 로봇"),
             ("inject", "치료 주입기"), ("extinguish", "소화기"), ("flashlight", "손전등"), ("lamp", "전등"), ("lantern", "전등"), ("jackhammer", "천공기"), ("miner", "채광기"), ("drill", "천공기"), ("welder", "용접기"), ("cutter", "절단기"), ("scanner", "탐지기"), ("binocular", "쌍안경"), ("breaker", "파쇄기"), ("grapple", "갈고리 발사기"), ("hacker", "해킹 단말기"), ("medbeam", "치료 광선기"), ("tool_repair", "수리 도구"), ("sampler", "시료 채취기"), ("shovel", "접이식 삽"), ("mortar", "자동 박격포"), ("barrack", "막사"), ("greenhouse", "온실"), ("workshop", "작업장"), ("crusher", "광석 분쇄기"), ("assembler", "조립 로봇팔"), ("axe", "도끼"), ("furnace", "용광로"), ("smelter", "용광로"), ("press", "압착기"), ("generator", "발전기"), ("pump", "펌프"), ("crane", "기중기"),
         };
         /// <summary>모형 이름을 화면에 쓸 이름으로. 표에 없으면 이름 그대로.</summary>
@@ -202,7 +212,8 @@ namespace RPG.EditorTools
 
         private static void Fade(GameObject root, Bounds b)
         {
-            var g = root.AddComponent<LODGroup>(); g.SetLODs(new[] { new LOD(b.size.magnitude > 3f ? .006f : .012f, root.GetComponentsInChildren<Renderer>()) }); g.RecalculateBounds();
+            float size = b.size.magnitude, faces = root.GetComponentsInChildren<MeshFilter>(true).Sum(f => Enumerable.Range(0, f.sharedMesh.subMeshCount).Sum(i => (float)f.sharedMesh.GetIndexCount(i))) / 3f; // 작은데 촘촘한 것(우주복, 크루)은 일찍 끈다
+            var g = root.AddComponent<LODGroup>(); g.SetLODs(new[] { new LOD(size < 6f && faces > 15000f ? .035f : size > 3f ? .006f : .012f, root.GetComponentsInChildren<Renderer>()) }); g.RecalculateBounds();
         }
 
         /// <summary>발광 재질 자리를 모은다(꺼지면 어둡게).</summary>
@@ -289,7 +300,7 @@ namespace RPG.EditorTools
                 }
                 Close(); z += 6f;
             }
-            Player(); EditorSceneManager.SaveScene(scene, ScenePath); string dir = Environment.GetEnvironmentVariable("RPG_SHOTS"); if (string.IsNullOrEmpty(dir)) return; Directory.CreateDirectory(dir); Shots(dir, shots, items); EditorSceneManager.OpenScene(ScenePath);
+            Player(); EditorSceneManager.SaveScene(scene, ScenePath); string dir = Environment.GetEnvironmentVariable("RPG_SHOTS"); if (string.IsNullOrEmpty(dir) || Only.Length == 0) return; Directory.CreateDirectory(dir); Shots(dir, shots, items); EditorSceneManager.OpenScene(ScenePath);
         }
 
         internal static void Player()
@@ -335,7 +346,7 @@ namespace RPG.EditorTools
         public static void BuildFromCommandLine()
         {
             int mips = QualitySettings.globalTextureMipmapLimit;
-            try { Build(); QualitySettings.globalTextureMipmapLimit = 2; Scene(All()); } catch (Exception e) { Debug.LogException(e); RunMany.Exit(1); } // 모두 한 장면에 놓을 때는 텍스처를 1/4 크기로
+            try { QualitySettings.globalTextureMipmapLimit = 2; Build(); Scene(All().Where(p => Only.Length == 0 || Only.Split(',').Any(AssetDatabase.GetAssetPath(p).Contains)).ToList()); } catch (Exception e) { Debug.LogException(e); RunMany.Exit(1); } // 텍스처는 1/4 크기로 올린다. 프리팹에는 영향이 없다
             finally { if (Application.isBatchMode) { EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); EditorUtility.UnloadUnusedAssetsImmediate(); } QualitySettings.globalTextureMipmapLimit = mips; AssetDatabase.SaveAssets(); }
         }
 

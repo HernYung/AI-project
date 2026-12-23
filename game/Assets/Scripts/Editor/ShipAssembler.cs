@@ -100,14 +100,14 @@ namespace RPG.EditorTools
         public static GameObject BuildPrefab()
         {
             mats.Clear(); props.Clear(); var model = JsonUtility.FromJson<Model>(File.ReadAllText($"{Dir}/Source~/ship.json")); var meshes = Meshes(); var slots = model.meshes.ToDictionary(m => m.name, m => m.mats);
-            var made = new Dictionary<string, Transform>(); var root = new GameObject("Ship"); made["Ship"] = root.transform;
+            var made = new Dictionary<string, Transform>(); var root = new GameObject("Ship"); made["Ship"] = root.transform; int asleep = 0;
             foreach (Node n in model.nodes)
             {
                 if (n.name == "Ship") continue;
                 Transform t = new GameObject(n.name).transform; made[n.name] = t; t.SetParent(made[n.parent], false); t.localPosition = n.pos; t.localRotation = n.rot; t.localScale = n.kind == "light" ? Vector3.one : n.scale;
                 if (n.kind == "col" || n.kind == "btn") t.gameObject.AddComponent<BoxCollider>();
                 if (n.kind == "light") Lamp(t, n);
-                if (n.mesh.Length == 0) continue;
+                if (n.mesh.Length == 0 || n.mesh == "cryo" && Sleeper(t, asleep++)) continue;
                 t.gameObject.AddComponent<MeshFilter>().sharedMesh = meshes[n.mesh]; var r = t.gameObject.AddComponent<MeshRenderer>(); bool kit = n.kind == "kit";
                 r.sharedMaterials = kit ? slots[n.mesh].Select(Mat).ToArray() : new[] { Mat(HullSet(n.mesh)) };
                 if (meshes[n.mesh].subMeshCount != r.sharedMaterials.Length) throw new InvalidOperationException($"재질 수가 다르다: {n.mesh} {meshes[n.mesh].subMeshCount} / {r.sharedMaterials.Length}");
@@ -153,6 +153,23 @@ namespace RPG.EditorTools
             }
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{Dir}/Ship.prefab"); UnityEngine.Object.DestroyImmediate(root);
             Debug.Log($"[Region] 개척함: 물체 {model.nodes.Length}, 조명 {model.nodes.Count(n => n.kind == "light")}, 문 {model.nodes.Count(n => n.kind == "door")}, 고장 난 추진기 {rig.brokenPod}"); return prefab;
+        }
+
+        /// <summary>동면 장치마다 누가 자는가. 빈 값은 서리가 짙어 안이 보이지 않는 경고 상태다(CHR-0003: 일부 장치는 경고 상태).</summary>
+        private static readonly string[] Asleep = { "Crew_A", "Crew_B", "Crew_C", "Crew_D", "" };
+
+        /// <summary>동면 장치 하나를 상태 조각으로 세우고 자는 크루를 넣는다. 원점과 방향은 옛 장치(cryo)와 같다. 크루는 움직이지 않는다. 프리팹이 없으면 false(옛 장치를 그대로 쓴다).</summary>
+        private static bool Sleeper(Transform at, int i)
+        {
+            const string people = WeaponAssembler.Gear + "/people/"; string who = Asleep[i % Asleep.Length]; bool warn = who.Length == 0; var shell = AssetDatabase.LoadAssetAtPath<GameObject>(people + "cryo_pod_states/machines/cryo_pod_states.prefab"); var crew = warn ? null : AssetDatabase.LoadAssetAtPath<GameObject>($"{people}cryo_crew/machines/{who}.prefab");
+            if (shell == null || !warn && crew == null) { Debug.LogWarning("[Region] 동면 장치나 크루 프리팹이 없다. MachineCatalog를 먼저 돌린다"); return false; }
+            Transform Add(GameObject prefab, float cut) // 프리팹의 모형은 앞이 +Z가 되게 90도 돌아 있다. 되돌리면 장치와 맞는다. cut보다 작게 보이면 끈다
+            {
+                Transform t = UnityEngine.Object.Instantiate(prefab.transform.Find("Model").gameObject, at).transform; t.name = prefab.name; t.localPosition = Vector3.zero; t.localRotation = Quaternion.identity; foreach (Collider c in t.GetComponentsInChildren<Collider>(true)) UnityEngine.Object.DestroyImmediate(c);
+                Renderer[] all = t.GetComponentsInChildren<Renderer>(true); foreach (Renderer r in all) r.shadowCastingMode = ShadowCastingMode.Off; var g = t.gameObject.AddComponent<LODGroup>(); g.SetLODs(new[] { new LOD(cut, all) }); g.RecalculateBounds(); return t;
+            }
+            foreach (Transform t in Add(shell, .05f).GetComponentsInChildren<Transform>(true)) switch (t.name) { case "Glass_Heavy": case "Sign_Warn": case "Strips_Warn": t.gameObject.SetActive(warn); break; case "Glass_Light": case "Sign_OK": t.gameObject.SetActive(!warn); break; case "Sign_Off": case "Bed_Empty": t.gameObject.SetActive(false); break; }
+            if (!warn) Add(crew, .1f); return true;
         }
 
         /// <summary>옆 에어록 바깥문: 접히는 외판(plate)을 자식으로 두고 줄 넷을 단다. 판을 바라봐도 조작된다.</summary>

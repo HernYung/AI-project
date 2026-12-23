@@ -47,7 +47,19 @@ namespace RPG.EditorTools
 
         /// <summary>구조물 표: 종, 기준 자리, 안쪽과 바깥 반경, 수.</summary>
         private static readonly (string who, string site, float near, float far, int count)[] Built =
-        { ("hive_nest", "nest", 0, 22, 2), ("hive_egg", "nest", 10, 45, 10), ("hive_turret", "nest", 28, 50, 3), ("hive_wall", "nest", 32, 55, 6), ("hive_spire", "spire", 40, 55, 1), ("hive_turret", "spire", 25, 60, 2), ("hive_egg", "wreck", 8, 30, 4) };
+        { ("hive_nest", "nest", 0, 22, 2), ("hive_egg", "nest", 10, 45, 10), ("hive_turret", "nest", 28, 50, 3), ("hive_wall", "nest", 32, 55, 6), ("hive_spire", "spire", 0, 12, 1), ("hive_nest", "spire", 14, 24, 1), ("hive_egg", "spire", 1, 14, 9), ("hive_wall", "spire", 14, 26, 5), ("hive_turret", "spire", 10, 36, 2), ("hive_egg", "wreck", 8, 30, 4) };
+
+        /// <summary>첨탑은 함선 높이(약 23m)에 맞춘다. 모델은 24m다. 멀리서 보이는 상징은 나중에 하이브가 맡는다.</summary>
+        private const float SpireScale = .96f;
+        /// <summary>첨탑 자리의 반경은 이 밑동 가장자리부터 잰다. 안쪽에 놓으면 첨탑 속에 묻힌다.</summary>
+        private static float Foot(string site, string who) => site == "spire" && who != "hive_spire" ? 6.8f * SpireScale : 0f;
+
+        /// <summary>군체 자리의 장식(gear/hive의 기계 표 프리팹): 이름, 세트, 기준 자리, 안쪽과 바깥 반경, 수.</summary>
+        private static readonly (string name, string set, string site, float near, float far, int count)[] Dress =
+        {
+            ("hive_creep_large", "hive_creep", "spire", 0, 22, 14), ("hive_creep_strip", "hive_creep", "spire", 1, 26, 9), ("hive_creep_small", "hive_creep", "spire", 1, 34, 18), ("hive_egg_husk", "hive_egg", "spire", 2, 16, 5), ("hive_pillar", "hive_inner", "spire", 3, 18, 4), ("hive_pod_light", "hive_inner", "spire", 1, 16, 6),
+            ("hive_creep_large", "hive_creep", "nest", 6, 40, 9), ("hive_creep_strip", "hive_creep", "nest", 8, 48, 6), ("hive_creep_small", "hive_creep", "nest", 6, 52, 9), ("hive_egg_husk", "hive_egg", "nest", 12, 42, 4), ("hive_wall_broken", "hive_wall", "nest", 34, 52, 2), ("hive_pod_light", "hive_inner", "nest", 10, 38, 4), ("hive_creep_small", "hive_creep", "wreck", 6, 30, 5),
+        };
 
         private static Region info;
         private static Terrain ground;
@@ -61,8 +73,8 @@ namespace RPG.EditorTools
             GameObject old = GameObject.Find("Creatures"); if (old != null) Object.DestroyImmediate(old); Transform root = new GameObject("Creatures").transform; List<Vector4[]> roads = Lines("roads.bin"); int wet = Land(root), homes = 0, built = 0;
             foreach (var h in Homes) { Vector3 at = At(h.site); homes += Home(root, h.name, at.x + h.east, at.z + h.north, h.radius, h.who); }
             Vector4[] main = roads.OrderByDescending(Length).First(); foreach (var r in Roadside) { Vector3 at = Along(main, r.along, out Vector3 dir), side = Vector3.Cross(Vector3.up, dir) * (Aside * (homes % 2 == 0 ? 1f : -1f)); homes += Home(root, $"Road_{r.along:F0}", at.x + side.x, at.z + side.z, 45f, r.who); }
-            var random = new System.Random(41); foreach (var b in Built) built += Build(root, b.who, At(b.site), b.near, b.far, b.count, random);
-            Debug.Log($"[Creature] 지역 배치: 서식지 {homes}곳, 구조물 {built}개, 깊은 물 {wet}칸, 모델이 없어 건너뛴 종 {absent.Count}({string.Join(", ", absent)})");
+            var random = new System.Random(41); foreach (var b in Built) built += Build(root, b.who, At(b.site), b.near + Foot(b.site, b.who), b.far + Foot(b.site, b.who), b.count, random); int dressed = 0; foreach (var b in Dress) dressed += Decorate(root, b.name, b.set, At(b.site), b.near + Foot(b.site, b.name), b.far + Foot(b.site, b.name), b.count, random);
+            Debug.Log($"[Creature] 지역 배치: 서식지 {homes}곳, 구조물 {built}개, 장식 {dressed}개, 깊은 물 {wet}칸, 모델이 없어 건너뛴 종 {absent.Count}({string.Join(", ", absent)})");
         }
 
         private static Vector3 At(string site) { Site s = Array.Find(info.sites, x => x.name == site); if (s == null) throw new InvalidOperationException($"region.json에 {site} 자리가 없다"); return new Vector3(s.x, High(s.x, s.z), s.z); }
@@ -110,13 +122,26 @@ namespace RPG.EditorTools
             var h = new GameObject("Habitat_" + name).AddComponent<CreatureHabitat>(); h.transform.SetParent(root, false); h.transform.position = new Vector3(x, High(x, z), z); h.radius = radius; h.entries = list.ToArray(); return 1;
         }
 
+        /// <summary>부수거나 싸우지 않는 장식. 땅에 맞춰 기울인다.</summary>
+        private static int Decorate(Transform root, string name, string set, Vector3 at, float near, float far, int count, System.Random random)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{WeaponAssembler.Gear}/hive/{set}/machines/{name}.prefab"); if (prefab == null) { if (!absent.Contains(name)) absent.Add(name); return 0; } bool flat = set == "hive_creep"; int made = 0; Vector3 size = ground.terrainData.size;
+            var taken = flat ? new List<Vector3>() : root.GetComponentsInChildren<Creature>().Select(c => c.transform.position).Concat(root.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("Dress_")).Select(t => t.position)).ToList();
+            for (int i = 0; i < count * 60 && made < count; i++)
+            {
+                float a = (float)random.NextDouble() * Mathf.PI * 2f, r = Mathf.Lerp(near, far, Mathf.Pow((float)random.NextDouble(), 1.5f)), x = at.x + Mathf.Cos(a) * r, z = at.z + Mathf.Sin(a) * r; var p = new Vector3(x, High(x, z) - .02f, z); if (Wet(x, z) || Steep(x, z) > (flat ? 28f : 20f) || taken.Any(t => (t - p).magnitude < (flat ? 3.5f : 4.5f))) continue;
+                Vector3 up = ground.terrainData.GetInterpolatedNormal((x - ground.transform.position.x) / size.x, (z - ground.transform.position.z) / size.z); var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root); go.name = (flat ? "Creep_" : "Dress_") + name; go.transform.SetPositionAndRotation(p, Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0f, (float)random.NextDouble() * 360f, 0f)); taken.Add(p); made++;
+            }
+            return made;
+        }
+
         private static int Build(Transform root, string who, Vector3 at, float near, float far, int count, System.Random random)
         {
             CreatureData d = Ready(who); if (d == null) return 0; int made = 0; var taken = root.GetComponentsInChildren<Creature>().Select(c => c.transform.position).ToList();
             for (int i = 0; i < count * 60 && made < count; i++)
             {
                 float a = (float)random.NextDouble() * Mathf.PI * 2f, r = Mathf.Lerp(near, far, (float)random.NextDouble()), x = at.x + Mathf.Cos(a) * r, z = at.z + Mathf.Sin(a) * r; if (Wet(x, z) || Steep(x, z) > 22f) continue; var p = new Vector3(x, High(x, z) - .05f, z); if (taken.Any(t => (t - p).magnitude < d.radius + 5f)) continue;
-                var go = (GameObject)PrefabUtility.InstantiatePrefab(d.prefab, root); go.transform.SetPositionAndRotation(p, Quaternion.Euler(0f, (float)random.NextDouble() * 360f, 0f)); taken.Add(p); made++;
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(d.prefab, root); bool guards = who == "hive_wall" || who == "hive_turret"; go.transform.SetPositionAndRotation(p, Quaternion.Euler(0f, guards ? Mathf.Atan2(x - at.x, z - at.z) * Mathf.Rad2Deg : (float)random.NextDouble() * 360f, 0f)); if (who == "hive_spire") go.transform.localScale = Vector3.one * SpireScale; taken.Add(p); made++; // 방벽과 포탑은 바깥을 본다
             }
             if (made < count) Debug.LogWarning($"[Creature] {who}: 둘 자리가 모자라 {made}/{count}개만 두었다"); return made;
         }

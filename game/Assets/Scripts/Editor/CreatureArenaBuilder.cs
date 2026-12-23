@@ -85,17 +85,19 @@ namespace RPG.EditorTools
             var cam = new GameObject("ShotCam").AddComponent<Camera>(); cam.nearClipPlane = .03f; cam.farClipPlane = 2000f; cam.GetUniversalAdditionalCameraData().renderPostProcessing = true; var hdr = new RenderTexture(W, H, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear); var rt = new RenderTexture(W, H, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); var image = new Texture2D(W, H, TextureFormat.RGB24, false);
             void Snap(string name) { cam.targetTexture = hdr; for (int i = 0; i < 2; i++) cam.Render(); Graphics.Blit(hdr, rt); RenderTexture old = RenderTexture.active; RenderTexture.active = rt; image.ReadPixels(new Rect(0, 0, W, H), 0, 0); RenderTexture.active = old; File.WriteAllBytes($"{dir}/{name}.png", image.EncodeToPNG()); }
             cam.fieldOfView = 34f; cam.transform.position = new Vector3(4, 6, -14); cam.transform.LookAt(new Vector3(0, 1, 30)); Snap("arena_overview"); var stage = new Vector3(0, 0, -120); int count = 1;
+            string[] side = (Environment.GetEnvironmentVariable("RPG_SIDE") ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries); // 이 종만 똑바로 옆에서 찍는다(side_이름)
             foreach (CreatureData d in CreatureAssembler.AllCreatures())
             {
+                if (side.Length > 0 && !side.Contains(d.id)) continue;
                 var poses = new List<(CreatureClip clip, float at)> { (CreatureClip.Idle, .2f), (CreatureClip.Walk, .25f), (d.flies ? CreatureClip.Fly : CreatureClip.Run, .3f), (CreatureClip.Attack1, -d.hit1), (CreatureClip.Attack2, -d.hit2), (CreatureClip.Roar, .4f), (CreatureClip.Death, 1f) }; // 음수는 초
                 Bounds one = CreatureAssembler.BoundsOf(d.prefab.transform); float gap = Mathf.Max(one.size.x, one.size.z) * 1.12f; var made = new List<GameObject>(); AnimationClip[] clips = CreatureAssembler.Clips(d.prefab);
                 foreach (var (clip, when) in poses)
                 {
                     AnimationClip s = clips.FirstOrDefault(x => x.name.EndsWith("|" + clip) || x.name == clip.ToString()); if (s == null && clip != CreatureClip.Idle) continue;
-                    var go = Object.Instantiate(d.prefab, stage, Quaternion.identity); made.Add(go); if (s != null) s.SampleAnimation(go.GetComponentInChildren<Animation>().gameObject, when < 0f ? -when : when * s.length);
+                    var go = Object.Instantiate(d.prefab, stage, Quaternion.identity); made.Add(go); if (s != null) s.SampleAnimation(go.GetComponentInChildren<Animation>().gameObject, when < 0f ? -when : when * s.length); if (side.Length > 0) break; // 서 있는 모습만
                 }
-                float lift = d.centered ? d.height * .8f : 0f; for (int i = 0; i < made.Count; i++) made[i].transform.SetPositionAndRotation(stage + new Vector3((i - (made.Count - 1) / 2f) * gap, lift, 0), Quaternion.Euler(0, 140, 0)); // 비스듬히 앞모습
-                float span = made.Count * gap, fov = 24f, far = Mathf.Max(span * H / W, d.height * 1.35f) / 2f / Mathf.Tan(fov * .5f * Mathf.Deg2Rad) + gap * .5f; Vector3 mid = stage + Vector3.up * (lift + (d.centered ? 0f : d.height * .48f)); cam.fieldOfView = fov; cam.transform.position = mid + new Vector3(0, .22f, -1f).normalized * far; cam.transform.LookAt(mid); Snap("creature_" + d.id); count++; foreach (GameObject g in made) Object.DestroyImmediate(g);
+                float lift = d.centered ? d.height * .8f : 0f; for (int i = 0; i < made.Count; i++) made[i].transform.SetPositionAndRotation(stage + new Vector3((i - (made.Count - 1) / 2f) * gap, lift, 0), Quaternion.Euler(0, side.Length > 0 ? 90 : 140, 0)); // 비스듬히 앞모습
+                float span = made.Count * gap, fov = 24f, far = Mathf.Max(span * H / W, d.height * 1.35f) / 2f / Mathf.Tan(fov * .5f * Mathf.Deg2Rad) + gap * .5f; Vector3 mid = stage + Vector3.up * (lift + (d.centered ? 0f : d.height * .48f)); cam.fieldOfView = fov; cam.transform.position = mid + new Vector3(0, side.Length > 0 ? .02f : .22f, -1f).normalized * far; cam.transform.LookAt(mid); Snap((side.Length > 0 ? "side_" : "creature_") + d.id); count++; foreach (GameObject g in made) Object.DestroyImmediate(g);
             }
             Object.DestroyImmediate(hdr); Object.DestroyImmediate(rt); Object.DestroyImmediate(image); EditorSceneManager.OpenScene(ScenePath); Debug.Log($"[Creature] 사진 {count}장: {dir}");
         }
