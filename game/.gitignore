@@ -25,3 +25,10 @@ crashlytics-build.properties
 !/Assets/**
 !/Packages/**
 !/ProjectSettings/**
+
+# 위의 !/Assets/** 가 루트 규칙을 되살리므로 여기서 다시 막는다: 메타휴먼에서 온 인물(배포 조건 확인 전), 지형 중간 파일
+/Assets/World/Characters/Crew/
+/Assets/World/Characters/Crew.meta
+/Assets/World/Showcase/Characters/
+/Assets/World/Showcase/Characters.meta
+/Assets/World/**/Source~/
