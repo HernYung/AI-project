@@ -35,6 +35,14 @@ Material:
         m_Texture: {fileID: 2800000, guid: 0c8987d0a51ec5045b05c81a288c8cf5, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _MossBump:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MossMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _AlphaClip: 0
@@ -46,11 +54,13 @@ Material:
     - _Occlusion: 0.6
     - _Smoothness: 1
     - _TransStrength: 1.6
+    - _Trunk: 0
     - _UseMask: 1
     m_Colors:
     - _BaseColor: {r: 1.12, g: 1.12, b: 1.12, a: 1}
     - _GlowColor: {r: 0.02, g: 0.05, b: 0.02, a: 1}
     - _TransColor: {r: 1, g: 0.86, b: 0.62, a: 1}
+    - _TrunkTile: {r: 0.5, g: 1, b: 0, a: 13}
     - _WindDefault: {r: 0.8, g: 0.6, b: 0.35, a: 0.5}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

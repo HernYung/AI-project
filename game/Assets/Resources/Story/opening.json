@@ -25,7 +25,7 @@
     { "id": "opening", "title": "불시착", "source": "STY-0005", "start": ["opening.awake"], "first": ["panels"], "steps": [
       { "id": "panels", "text": "계기판의 경고를 확인한다", "hint": "함교 조종대의 화면을 하나씩 바라본다.", "mark": "console.comms",
         "done": ["console.drive|ship.left|hab.deploying", "console.comms|ship.left|hab.deploying", "console.life|ship.left|hab.deploying"], "next": ["outside"] },
-      { "id": "outside", "text": "문을 열고 밖으로 나간다", "hint": "승강기로 내려간다. 격납고의 하강 램프나 위층의 옆 에어록으로 나갈 수 있다.",
+      { "id": "outside", "text": "문을 열고 밖으로 나간다", "hint": "승강기로 내려가 식당 앞쪽의 옆 에어록에서 바깥문을 연다.",
         "done": ["ship.left"], "next": ["look"] },
       { "id": "look", "text": "주위를 둘러본다", "hint": "", "mark": "wasteland.seen",
         "done": ["wasteland.seen|+ship.entered"], "next": ["inspect"] },

@@ -42,7 +42,9 @@
     { "id": "heart", "name": "심장 강화", "desc": "다친 몸이 더 일찍, 더 빨리 낫는다.", "provisional": true, "levels": [
       { "cost": [ { "id": "ore_energy", "amount": 20 } ], "mods": [ { "stat": "RegenRate", "mul": 1.2 }, { "stat": "RegenDelay", "mul": 0.9 } ] },
       { "cost": [ { "id": "ore_energy", "amount": 45 } ], "mods": [ { "stat": "RegenRate", "mul": 1.45 }, { "stat": "RegenDelay", "mul": 0.8 } ] },
-      { "cost": [ { "id": "ore_energy", "amount": 90 } ], "mods": [ { "stat": "RegenRate", "mul": 1.8 }, { "stat": "RegenDelay", "mul": 0.65 } ] } ] }
+      { "cost": [ { "id": "ore_energy", "amount": 90 } ], "mods": [ { "stat": "RegenRate", "mul": 1.8 }, { "stat": "RegenDelay", "mul": 0.65 } ] } ] },
+    { "id": "adapt", "name": "공기 적응", "desc": "몸이 이 행성의 공기에 맞춰진다. 어디서나 헬멧을 벗을 수 있다.", "provisional": true, "levels": [
+      { "needs": [ "lung:3" ], "cost": [ { "id": "ore_energy", "amount": 120 } ], "mods": [ { "stat": "BreatheAny", "add": 1 } ] } ] }
   ],
   "slots": [
     { "id": "eye", "name": "눈", "provisional": true },

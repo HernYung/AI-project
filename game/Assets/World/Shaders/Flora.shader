@@ -1,6 +1,7 @@
 // 외계 식물·자연물 셰이더(URP 17, Forward+). 양면, 바람, 잎 투과빛, LOD 페이드, 그림자·깊이 패스.
 // 정점 색: R 줄기 휨, G 잎 떨림, B 위상, A 가림(메시에 구움). 마스크: R 투과, G 가림, B 은은한 빛, A 매끈함.
 // 재질: flora_leaf와 flora_far는 _ALPHATEST_ON을 켠다(_AlphaClip 1). flora_far는 노멀·마스크를 비운다.
+// _TRUNK(flora_trunk): UV 대신 물체 좌표로 세 방향에서 껍질을 비춘다. 뿌리가 벌어져도 1m당 무늬 수가 같다. 이끼는 위를 보는 면과 그늘에 덩어리로 앉는다.
 // 바람은 전역 값으로 한꺼번에 바꿀 수 있다: Shader.SetGlobalVector("_FloraWind", (방향 x, 방향 z, 세기, 돌풍)). 정하지 않으면(0) 재질의 _WindDefault를 쓴다.
 // 정적 배칭(Batching Static)을 켜면 바람이 틀어진다. 지형 나무·GPU 인스턴싱·SRP Batcher는 된다.
 Shader "RPG/Flora"
@@ -23,6 +24,10 @@ Shader "RPG/Flora"
         _WindDefault("바람 (방향 x, z, 세기, 돌풍)", Vector) = (0.8, 0.6, 0.35, 0.5)
         _BendMeters("줄기 휨 (R = 1에서 m)", Range(0, 3)) = 1.1
         _FlutterMeters("잎 떨림 (G = 1에서 m)", Range(0, 0.3)) = 0.05
+        [Toggle(_TRUNK)] _Trunk("줄기: 세 방향 투영", Float) = 0
+        _MossMap("이끼 색 (A 높이)", 2D) = "gray" {}
+        [Normal] _MossBump("이끼 노멀", 2D) = "bump" {}
+        _TrunkTile("1m당 무늬 (껍질, 이끼), 이끼 양, 이끼가 옅어지는 높이 m", Vector) = (0.5, 1, 0, 13)
         [Enum(UnityEngine.Rendering.CullMode)] _Cull("뒷면 버리기", Float) = 0
     }
 
@@ -45,12 +50,14 @@ Shader "RPG/Flora"
             float4 _WindDefault;
             half _BumpScale, _UseMask, _Smoothness, _Occlusion, _AlphaClip, _Cutoff, _TransStrength, _Cull;
             float _BendMeters, _FlutterMeters;
+            float4 _TrunkTile; half _Trunk;
         CBUFFER_END
         float4 _FloraWind;
 
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
         TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
         TEXTURE2D(_MaskMap); SAMPLER(sampler_MaskMap);
+        TEXTURE2D(_MossMap); TEXTURE2D(_MossBump);
 
         // 월드 자리에 바람을 더한다. 큰 물결은 땅 위를 흘러가고, 나무마다 뿌리 자리로 위상이 다르다.
         float3 FloraWind(float3 positionWS, float3 normalWS, float4 weight)
@@ -92,6 +99,7 @@ Shader "RPG/Flora"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma shader_feature_local_fragment _ALPHATEST_ON
+            #pragma shader_feature_local _TRUNK
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
@@ -119,6 +127,9 @@ Shader "RPG/Flora"
             {
                 float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float3 positionWS : TEXCOORD1; float3 normalWS : TEXCOORD2; float4 tangentWS : TEXCOORD3;
                 half4 fogAndVertexLight : TEXCOORD4; half occlusion : TEXCOORD5;
+                #if defined(_TRUNK)
+                    float3 trunkPos : TEXCOORD6; half3 trunkNormal : TEXCOORD7;
+                #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -134,6 +145,9 @@ Shader "RPG/Flora"
                 o.tangentWS = float4(n.tangentWS, v.tangentOS.w * GetOddNegativeScale());
                 o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
                 o.occlusion = v.color.a;
+                #if defined(_TRUNK)
+                    o.trunkPos = v.positionOS.xyz * length(float3(UNITY_MATRIX_M._m01, UNITY_MATRIX_M._m11, UNITY_MATRIX_M._m21)); o.trunkNormal = v.normalOS;
+                #endif
                 half fog = 0;
                 #if !defined(_FOG_FRAGMENT)
                     fog = ComputeFogFactor(o.positionCS.z);
@@ -141,6 +155,30 @@ Shader "RPG/Flora"
                 o.fogAndVertexLight = half4(fog, VertexLighting(o.positionWS, n.normalWS));
                 return o;
             }
+
+            #if defined(_TRUNK)
+            // 한 텍스처를 세 방향에서 비춰 섞는다. 결은 언제나 위아래다. 돌려주는 bump는 물체 좌표의 기울기.
+            half4 Around(TEXTURE2D_PARAM(map, sampler_map), TEXTURE2D_PARAM(bump, sampler_bump), float3 p, half3 w, float tile, out half3 slope)
+            {
+                float3 q = p * tile; half2 x = UnpackNormal(SAMPLE_TEXTURE2D(bump, sampler_bump, q.zy)).xy, y = UnpackNormal(SAMPLE_TEXTURE2D(bump, sampler_bump, q.xz)).xy, z = UnpackNormal(SAMPLE_TEXTURE2D(bump, sampler_bump, q.xy)).xy;
+                slope = half3(0, x.y, x.x) * w.x + half3(y.x, 0, y.y) * w.y + half3(z.x, z.y, 0) * w.z;
+                return SAMPLE_TEXTURE2D(map, sampler_map, q.zy) * w.x + SAMPLE_TEXTURE2D(map, sampler_map, q.xz) * w.y + SAMPLE_TEXTURE2D(map, sampler_map, q.xy) * w.z;
+            }
+
+            half3 Trunk(float3 p, half3 normalOS, half shade, out half3 albedo, out half cavity)
+            {
+                half3 w = pow(abs(normalOS), 5); w /= w.x + w.y + w.z; half3 barkSlope, mossSlope;
+                half4 bark = Around(TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap), TEXTURE2D_ARGS(_BumpMap, sampler_BumpMap), p, w, _TrunkTile.x, barkSlope);
+                half4 moss = Around(TEXTURE2D_ARGS(_MossMap, sampler_BaseMap), TEXTURE2D_ARGS(_MossBump, sampler_BumpMap), p, w, _TrunkTile.y, mossSlope);
+                half macro = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, float2((p.x + p.z) * 0.083 + 0.3, p.y * 0.061)).a;
+                half clump = SAMPLE_TEXTURE2D(_MossMap, sampler_BaseMap, float2((p.x - p.z) * 0.16, p.y * 0.11 + p.z * 0.07)).a;
+                half up = normalize(normalOS + barkSlope).y, low = saturate(1 - p.y / 5.5);
+                half m = 0.85 * saturate(up * 1.25 - 0.18) + 0.55 * (1 - shade) * low + 0.75 * (clump - 0.5) + 0.35 * (macro - 0.5) + 0.20 * low - 0.35 * bark.a + _TrunkTile.z;
+                m = saturate((m - 0.16) / 0.16) * saturate(1.25 - p.y / _TrunkTile.w);
+                albedo = lerp(bark.rgb * (0.78 + 0.5 * macro), moss.rgb, m); cavity = 0.55 + 0.45 * lerp(bark.a, moss.a, m);
+                return normalize(normalOS + (barkSlope * (1 - m) + mossSlope * m) * _BumpScale);
+            }
+            #endif
 
             // 잎 뒤에서 들어온 빛: 빛을 마주 볼 때 가장 밝다. 그림자 안에서는 빛나지 않는다.
             half3 Through(Light light, half3 normalWS, half3 viewWS, half3 albedo, half amount)
@@ -162,8 +200,13 @@ Shader "RPG/Flora"
                 half4 mask = lerp(half4(0.4, 1, 0, 0.1), SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, i.uv), _UseMask);
                 half3 nTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv), _BumpScale);
                 half face = front ? 1 : -1;
+                #if defined(_TRUNK)
+                    half3 albedo; half cavity; half3 n = TransformObjectToWorldNormal(Trunk(i.trunkPos, normalize(i.trunkNormal), i.occlusion, albedo, cavity));
+                    base.rgb = albedo; mask = half4(0, cavity, 0, 0.12); nTS = half3(0, 0, 1);
+                #else
                 float3 t = i.tangentWS.xyz, b = i.tangentWS.w * cross(i.normalWS, t);
                 half3 n = NormalizeNormalPerPixel(TransformTangentToWorld(nTS, half3x3(t, b, i.normalWS)));
+                #endif
                 #if defined(_ALPHATEST_ON)
                     n = normalize(lerp(n * face, n, 0.35));              // 잎은 뒷면도 잎더미의 둥근 빛을 조금 따른다
                 #else
