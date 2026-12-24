@@ -48,7 +48,7 @@ def animate():
     play("Death", 2.8 * 30 + 1); low = lowest(); mg = [(play("Death", f + 1), lowest() + (-low + (2.4 + low) * max(0, 1 - (f / 30 / FALL) ** 2)), f + 1)[1:] for f in range(85)]; log("Death 바닥 아래로(m, 프레임), 높이 2.4m에서 떨어질 때", min(mg)); st_ = K.stage; K.stage = lambda L, *a, **k: st_(L, GR, False, -2.4); film(["Idle", "Fly", "Dive", "Attack1", "Attack2", "Hit", "Death", "Roar"], 8, tag="film", zoom=.8, at=(0, 0, -.75)); K.stage = st_
     if "film" not in a_:
         for n, f, d in (("Idle", 30, (.9, -1, -.1)), ("Attack1", 20, (.8, -1, .1)), ("Attack1", 24, (.8, -1, .1)), ("Roar", 32, (.9, -1, .1)), ("Attack2", 20, (.5, -1, .1)), ("Death", 85, (.6, -1, .5))): play(n, f); gpu(48); c, R = stage([bpy.data.objects["Mesh"]], GR, human=False, z=low if n == "Death" else -2.0); shot(f"act_{n}{f}", c, d, R * (4.2 if n == "Death" else 5.4), (1400, 900))
-        W_.save(origin="center", radius=.7, height=.72, hoverHeight=2.2, deathGround=round(low, 3), deathFall=FALL)      # deathGround: Death 끝 자세에서 원점 아래 바닥의 높이
+        W_.save(origin="center", radius=.7, height=1.4, hoverHeight=2.2, deathGround=round(low, 3), deathFall=FALL)      # deathGround: Death 끝 자세에서 원점 아래 바닥의 높이
 if STEP == "anim": animate(); sys.exit()
 #END
 if STEP == "full" and resume("wild_sporebag", OUT_, SIZE): animate(); sys.exit()      # 굽다 멈췄으면 이어서

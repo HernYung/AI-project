@@ -7,14 +7,14 @@ A_ = lambda *v: np.array(v, float); rad = np.radians; unit = lambda v: v / (np.l
 
 # girth(cm) = 맨몸 둘레. 동면복이 2cm쯤 더한다. face: 바탕 얼굴을 맞출 비율(eye = 눈 너비/얼굴 너비, tilt = 눈꼬리 각도, jaw = 턱 너비/광대 너비, lip = 입술 두께/얼굴 높이)
 CREW = dict(
-    Crew_A=dict(sex="F", age=31, h=1.73, job="동력로 기술자", mood="침착하고 날렵하다", skin=(112, 74, 54), girth=dict(shoulder=43, chest=91, waist=70, hip=97, thigh=58, calf=37, arm=29, neck=33),
-        face=dict(shape="높은 광대, 갸름한 턱", ratio=1.42, eye=.235, tilt=6, jaw=.74, lip=.090, brow="길고 곧은 눈썹"), hair=dict(style="bob", color=(30, 24, 24), tip=(52, 38, 34)), tab=(196, 98, 34), extra="왼 팔뚝에 선량계, 무릎 보호대"),
-    Crew_B=dict(sex="F", age=29, h=1.67, job="의무관", mood="부드럽고 단정하다", skin=(214, 176, 156), girth=dict(shoulder=40, chest=86, waist=66, hip=93, thigh=55, calf=35.5, arm=27, neck=31.5),
-        face=dict(shape="긴 달걀형", ratio=1.46, eye=.245, tilt=3, jaw=.70, lip=.078, brow="완만한 활 눈썹"), hair=dict(style="long", color=(40, 34, 38), tip=(66, 56, 60)), tab=(200, 204, 200), extra="가슴 띠에 끼운 사진(지금 것 유지)"),
-    Crew_C=dict(sex="M", age=36, h=1.84, job="중장비·구조 기술자", mood="과묵하고 강인하다", skin=(176, 128, 100), girth=dict(shoulder=54, chest=116, waist=90, hip=104, thigh=65, calf=42, arm=42, neck=44),
-        face=dict(shape="각지고 넓은 턱, 깊은 눈썹뼈", ratio=1.34, eye=.215, tilt=1, jaw=.92, lip=.060, brow="굵고 낮은 눈썹, 짧은 수염 자국, 눈썹 흉터"), hair=dict(style="crop", color=(44, 34, 28), tip=(62, 48, 38)), tab=(186, 150, 40), extra="두꺼운 어깨 덧댐, 넓은 하네스"),
-    Crew_D=dict(sex="F", age=33, h=1.63, job="항법·통신 기술자", mood="밝고 당차다", skin=(206, 160, 134), girth=dict(shoulder=41.5, chest=95, waist=72, hip=102, thigh=61, calf=37.5, arm=30, neck=33),
-        face=dict(shape="하트형, 도톰한 볼", ratio=1.34, eye=.250, tilt=5, jaw=.78, lip=.096, brow="짧고 또렷한 눈썹, 옅은 주근깨"), hair=dict(style="wave", color=(98, 48, 30), tip=(150, 84, 52)), tab=(60, 136, 150), extra="손목의 실 팔찌(지금 것 유지)"))
+    Crew_A=dict(people="백인", sex="F", age=31, h=1.73, job="동력로 기술자", mood="침착하고 날렵하다", skin=(236, 194, 174), girth=dict(shoulder=43, chest=91, waist=70, hip=97, thigh=58, calf=37, arm=29, neck=33),
+        face=dict(shape="높은 광대, 갸름한 턱", ratio=1.42, eye=.235, tilt=6, jaw=.74, lip=.090, brow="길고 곧은 눈썹"), hair=dict(style="bob", color=(78, 54, 40), tip=(120, 86, 62)), tab=(196, 98, 34), extra="왼 팔뚝에 선량계, 무릎 보호대"),
+    Crew_B=dict(people="동아시아인", sex="F", age=29, h=1.67, job="의무관", mood="부드럽고 단정하다", skin=(238, 196, 170), girth=dict(shoulder=40, chest=86, waist=66, hip=93, thigh=55, calf=35.5, arm=27, neck=31.5),
+        face=dict(shape="긴 달걀형", ratio=1.46, eye=.245, tilt=3, jaw=.70, lip=.078, brow="완만한 활 눈썹"), hair=dict(style="long", color=(22, 18, 20), tip=(40, 32, 34)), tab=(200, 204, 200), extra="가슴 띠에 끼운 사진(지금 것 유지)"),
+    Crew_C=dict(people="백인", sex="M", age=36, h=1.84, job="중장비·구조 기술자", mood="과묵하고 강인하다", skin=(212, 158, 130), girth=dict(shoulder=54, chest=116, waist=90, hip=104, thigh=65, calf=42, arm=42, neck=44),
+        face=dict(shape="각지고 넓은 턱, 깊은 눈썹뼈", ratio=1.34, eye=.215, tilt=1, jaw=.92, lip=.060, brow="굵고 낮은 눈썹, 짧은 수염 자국"), hair=dict(style="crop", color=(62, 43, 31), tip=(104, 74, 52)), tab=(186, 150, 40), extra="두꺼운 어깨 덧댐, 넓은 하네스"),
+    Crew_D=dict(people="백인", sex="F", age=33, h=1.63, job="항법·통신 기술자", mood="밝고 당차다", skin=(240, 198, 178), girth=dict(shoulder=41.5, chest=95, waist=72, hip=102, thigh=61, calf=37.5, arm=30, neck=33),
+        face=dict(shape="하트형, 도톰한 볼", ratio=1.34, eye=.250, tilt=5, jaw=.78, lip=.096, brow="짧고 또렷한 눈썹"), hair=dict(style="wave", color=(98, 48, 30), tip=(150, 84, 52)), tab=(60, 136, 150), extra="손목의 실 팔찌(지금 것 유지)"))
 FROST = dict(face=.06, hairline=.25, lash=.35, hair=.30, suit=.60, suit_low=.80)                # 서리 세기. 얼굴은 결정 몇 개만, 피부색과 이목구비가 그대로 보여야 한다
 
 # ====================================================== 머리카락 ======================================================
