@@ -105,7 +105,7 @@ namespace RPG.EditorTools
         private static Vector3[] Forks(string tree)
         {
             if (forks.TryGetValue(tree, out var done)) return done; Transform part = AssetDatabase.LoadAssetAtPath<GameObject>($"{Flora}/{tree}/{tree}.prefab").transform.Find("LOD1"); Mesh mesh = part.GetComponent<MeshFilter>().sharedMesh; float tall = table[tree].height;
-            int bark = Array.FindIndex(part.GetComponent<MeshRenderer>().sharedMaterials, m => m.name.EndsWith("bark")); SubMeshDescriptor sub = mesh.GetSubMesh(Mathf.Max(0, bark));
+            int bark = Array.FindIndex(part.GetComponent<MeshRenderer>().sharedMaterials, m => m.name.EndsWith("trunk") || m.name.EndsWith("bark")); SubMeshDescriptor sub = mesh.GetSubMesh(Mathf.Max(0, bark));
             return forks[tree] = CreatureAssembler.Vertices(mesh).Skip(sub.firstVertex).Take(sub.vertexCount).Where(v => v.y > tall * .42f && v.y < tall * .85f && new Vector2(v.x, v.z).magnitude > tall * .1f).Where((v, i) => i % 7 == 0).ToArray();
         }
 
@@ -200,7 +200,8 @@ namespace RPG.EditorTools
         private static float Splat(float x, float z, int layer) { int n = ground.GetLength(0); return ground[Mathf.Clamp((int)(z / info.size * n), 0, n - 1), Mathf.Clamp((int)(x / info.size * n), 0, n - 1), layer]; }
         /// <summary>마른 땅인 정도: 모래와 자갈. 정글, 물든 땅, 물속은 아니다.</summary>
         private static float Bare(float x, float z) { float dry = Splat(x, z, 0) + Splat(x, z, 1) + Splat(x, z, 4); return At(x, z) > 0f || Splat(x, z, 5) > .15f || dry < .5f || Under(x, z) ? 0f : dry; }
-        private static bool Under(float x, float z) => x > info.lake[0] && x < info.lake[2] && z > info.lake[1] && z < info.lake[3] && RegionBuilder.Ground(x, z) < info.water + .3f || River(x, z);
+        /// <summary>호수나 강에 잠기는 자리. 호수 높이는 호수 안에서만 뜻이 있다(배는 호수보다 낮은 땅에 있다).</summary>
+        internal static bool Under(float x, float z) => info != null && (x > info.lake[0] && x < info.lake[2] && z > info.lake[1] && z < info.lake[3] && RegionBuilder.Ground(x, z) < info.water + .3f || River(x, z));
         private static bool River(float x, float z) { foreach (Vector4[] line in rivers) foreach (Vector4 a in line) { float dx = a.x - x, dz = a.y - z, reach = a.w * .85f; if (dx * dx + dz * dz < reach * reach) return true; } return false; }
         private static float Steep(float x, float z) => data.GetSteepness(x / info.size, z / info.size);
         private static float Clump(float x, float z, float size) => Mathf.Clamp01((Mathf.PerlinNoise(x / size + 31.7f, z / size + 7.3f) - .3f) * 2.2f);
@@ -215,10 +216,10 @@ namespace RPG.EditorTools
             return best;
         }
 
-        /// <summary>배와 거주 모듈, 중계탑, 군체의 둥지와 첨탑 자리는 비운다.</summary>
+        /// <summary>배와 거주 모듈, 개척선 잔해, 군체의 둥지와 첨탑 자리는 비운다.</summary>
         private static bool Clear(float x, float z, float body)
         {
-            foreach (RegionBuilder.Site s in info.sites) { float keep = s.name switch { "base" => 46f, "hab" => 19f, "relay" => 15f, "spire" => 24f, "nest" => 24f, _ => 0f }; if (keep > 0f && new Vector2(s.x - x, s.z - z).magnitude < keep + body) return false; }
+            foreach (RegionBuilder.Site s in info.sites) { float keep = s.name switch { "base" => 46f, "hab" => 19f, "relay" => 20f, "spire" => 24f, "nest" => 24f, _ => 0f }; if (keep > 0f && new Vector2(s.x - x, s.z - z).magnitude < keep + body) return false; }
             return x > 3f && z > 3f && x < info.size - 3f && z < info.size - 3f;
         }
 
@@ -241,14 +242,21 @@ namespace RPG.EditorTools
         // ---------- 재질과 프리팹 ----------
         private static Material Mat(string k)
         {
-            string a = $"{Flora}/_atlas/flora_{k}"; bool cut = k == "leaf" || k == "far"; string color = a + (cut ? "_color.png" : "_color.jpg");
+            string a = $"{Flora}/_atlas/flora_{k}"; bool cut = k == "leaf" || k == "far"; bool trunk = k == "trunk"; string color = a + (cut || trunk ? "_color.png" : "_color.jpg");
             void Import(string path, bool srgb, bool normal, int size)
             {
                 var t = (TextureImporter)AssetImporter.GetAtPath(path); var type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default; bool keep = cut && srgb; if (t.textureType == type && t.sRGBTexture == srgb && t.maxTextureSize == size && t.anisoLevel == 4 && t.mipMapsPreserveCoverage == keep && t.streamingMipmaps) return;
                 t.textureType = type; t.sRGBTexture = srgb; t.maxTextureSize = size; t.anisoLevel = 4; t.wrapMode = TextureWrapMode.Repeat; t.streamingMipmaps = true; t.mipMapsPreserveCoverage = keep; if (keep) { t.alphaIsTransparency = false; t.alphaTestReferenceValue = .4f; } t.SaveAndReimport(); // 멀어져도 잎이 성기지 않게
             }
             Import(color, true, false, 4096); string at = $"{Flora}/_atlas/M_flora_{k}.mat"; var m = AssetDatabase.LoadAssetAtPath<Material>(at); if (m == null) { m = new Material(Shader.Find("RPG/Flora")); AssetDatabase.CreateAsset(m, at); } m.enableInstancing = true; m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(color));
-            if (k == "far") m.SetFloat("_UseMask", 0f); else { Import(a + "_normal.jpg", false, true, 4096); Import(a + "_mask.png", false, false, 2048); m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(a + "_normal.jpg")); m.SetTexture("_MaskMap", AssetDatabase.LoadAssetAtPath<Texture2D>(a + "_mask.png")); }
+            if (k == "far") m.SetFloat("_UseMask", 0f);
+            else if (trunk)
+            {
+                // 굵은 나무 줄기: UV를 쓰지 않는다. 색의 A가 높이라 그대로 두고, 이끼를 따로 단다
+                string moss = $"{Flora}/_atlas/flora_moss"; Import(a + "_normal.png", false, true, 4096); Import(moss + "_color.png", true, false, 4096); Import(moss + "_normal.png", false, true, 4096); m.SetFloat("_Trunk", 1f); m.EnableKeyword("_TRUNK"); m.SetFloat("_UseMask", 0f);
+                m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(a + "_normal.png")); m.SetTexture("_MossMap", AssetDatabase.LoadAssetAtPath<Texture2D>(moss + "_color.png")); m.SetTexture("_MossBump", AssetDatabase.LoadAssetAtPath<Texture2D>(moss + "_normal.png"));
+            }
+            else { Import(a + "_normal.jpg", false, true, 4096); Import(a + "_mask.png", false, false, 2048); m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(a + "_normal.jpg")); m.SetTexture("_MaskMap", AssetDatabase.LoadAssetAtPath<Texture2D>(a + "_mask.png")); }
             m.SetFloat("_Smoothness", cut ? .1f : 1f); m.SetFloat("_Occlusion", .6f); m.SetFloat("_TransStrength", 1.6f); m.SetColor("_BaseColor", cut ? new Color(1.22f, 1.25f, 1.18f) : new Color(1.12f, 1.12f, 1.12f)); /* 잎 그림이 어두워 우거진 그늘이 검게 뭉개진다: 잎을 밝히고 가림을 덜어 낸다 */ if (cut) { m.SetFloat("_AlphaClip", 1f); m.EnableKeyword("_ALPHATEST_ON"); m.SetOverrideTag("RenderType", "TransparentCutout"); m.renderQueue = (int)RenderQueue.AlphaTest; } EditorUtility.SetDirty(m); return m;
         }
 
@@ -277,7 +285,7 @@ namespace RPG.EditorTools
 
         private static MeshRenderer Part(MeshRenderer[] src, Transform root, int lod)
         {
-            mats ??= new[] { "bark", "earth", "leaf", "far" }.ToDictionary(k => k, Mat); MeshRenderer from = src.First(r => r.name.EndsWith($"LOD{lod}")); var part = new GameObject($"LOD{lod}"); part.transform.SetParent(root, false); part.AddComponent<MeshFilter>().sharedMesh = from.GetComponent<MeshFilter>().sharedMesh;
+            mats ??= new[] { "bark", "earth", "leaf", "far", "trunk" }.ToDictionary(k => k, Mat); MeshRenderer from = src.First(r => r.name.EndsWith($"LOD{lod}")); var part = new GameObject($"LOD{lod}"); part.transform.SetParent(root, false); part.AddComponent<MeshFilter>().sharedMesh = from.GetComponent<MeshFilter>().sharedMesh;
             var made = part.AddComponent<MeshRenderer>(); made.sharedMaterials = from.sharedMaterials.Select(m => mats[mats.Keys.First(k => m.name.Contains("flora_" + k))]).ToArray(); return made;
         }
     }

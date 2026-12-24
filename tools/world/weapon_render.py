@@ -6,7 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys
 os.environ.setdefault("SUIT_LIB", "C:/Users/USER/AppData/Local/Temp/claude/s/441074826103/scratchpad/surface/lib") and sys.path.insert(0, os.environ["SUIT_LIB"])      # 강화복 도구를 고치는 중일 때 고정한 사본을 쓴다
 import importlib; sys.modules.pop("worksuit_render", None); import worksuit_render as R
 from worksuit_render import V, Matrix, rgb, N, log, rad
-PARTS = ("Frame", "Trigger", "Magazine", "Bolt"); AT = Matrix.Translation((0, 0, 1.40)); T0 = time.time()
+PARTS = ("Frame", "Trigger", "Magazine", "Bolt", "Bit", "Head", "Lid", "Wing", "Keys", "Knob", "Latch", "Ant"); AT = Matrix.Translation((0, 0, 1.40)); T0 = time.time()
 R.METAL.update(steel2=((150, 150, 144), .30), copper2=((120, 84, 62), .42), burnt=((78, 70, 62), .46)); R.SOFT.update(wrap=((52, 46, 37), .90), lens=((14, 26, 34), .06)); R.GLOW.update(glow=((186, 214, 238), .17), glow2=((170, 212, 240), .7))
 bump = lambda d, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((d - a) / (b - a), 0, 1))
 def spec(out): import json; return json.load(open(out + "/spec.json"))
@@ -39,7 +39,8 @@ def gun(out, M=AT, parts=PARTS):
     R.mats(); [grime(m) for m in bpy.data.materials if m.node_tree and not m.get("grime") and m.name.split(".")[0] in {**R.PAINT, **R.METAL, **R.SOFT} and m.name != "lens" and any(m.name in q.data.materials for q in O)]; return O
 c = (.15, 0, 1.475)
 VIEW = dict(L=(c, (-.10, 1, .10), 2.7, 85, (1700, 760)), R=(c, (.10, -1, .10), 2.7, 85, (1700, 760)), Q=((.18, 0, 1.47), (1, .85, .28), 2.3, 85, (1500, 950)), B=((.12, 0, 1.47), (-1, .55, .62), 2.0, 70, (1500, 950)),
-    n1=((.05, 0, 1.46), (-.12, 1, .16), .95, 70, (1400, 900)), n2=((.36, 0, 1.47), (.35, 1, .22), .85, 70, (1400, 900)), n3=((.05, 0, 1.46), (.25, -1, .16), .95, 70, (1400, 900)), n4=((.52, 0, 1.48), (1, .55, .12), .70, 70, (1400, 900)), n5=((.03, 0, 1.38), (.35, 1, .02), .80, 70, (1300, 950)), n6=((-.14, 0, 1.50), (-.55, 1, .30), .95, 70, (1400, 900)), sil=(c, (0, 1, 0), 2.7, 85, (1700, 760)))
+    n1=((.05, 0, 1.46), (-.12, 1, .16), .95, 70, (1400, 900)), n2=((.36, 0, 1.47), (.35, 1, .22), .85, 70, (1400, 900)), n3=((.05, 0, 1.46), (.25, -1, .16), .95, 70, (1400, 900)), n4=((.52, 0, 1.48), (1, .55, .12), .70, 70, (1400, 900)), n5=((.03, 0, 1.38), (.35, 1, .02), .80, 70, (1300, 950)), n6=((-.14, 0, 1.50), (-.55, 1, .30), .95, 70, (1400, 900)), sil=(c, (0, 1, 0), 2.7, 85, (1700, 760)),
+    w1=(c, (.35, -1, .75), 1.9, 70, (1400, 1100)), w2=(c, (0, -.75, 1), 1.5, 70, (1400, 1100)), w3=(c, (-.7, 1, .5), 1.9, 70, (1400, 1100)), h1=(c, (1, .8, .3), 1.8, 70, (1100, 1300)), h2=(c, (-1, .8, .5), 1.8, 70, (1100, 1300)))
 def make(out):
     """켜 둔 Blender 안에서 형태를 다시 만든다(든 파이썬이 같다)."""
     import worksuit_build as wb; wb.H_ = float(os.environ.get("SUIT_H", ".0014")); wb.T0 = time.time(); g = importlib.import_module(os.environ.get("MOD", "weapon_build")); importlib.reload(sys.modules["weapon_build"]); importlib.reload(g); g.build(out, g.PARTS, g.SPEC, None, g.SHIFT)

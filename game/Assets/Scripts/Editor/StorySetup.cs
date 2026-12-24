@@ -14,8 +14,8 @@ namespace RPG.EditorTools
     public static class StorySetup
     {
         private const string Dir = "Assets/World/Story";
-        /// <summary>배 안 정비실에 놓아 둘 첫 무기의 물건 이름(ItemTable의 id). 비우면 놓지 않는다. 시작 무기(Q-0013)가 정해지면 여기만 적는다.</summary>
-        private const string FirstWeapon = "";
+        /// <summary>무기고(아래층 정비실 뒤의 창고)에 놓아 둘 첫 무기의 물건 이름(ITM-0002). 문을 열면 정면의 공구 수레 위에 보인다.</summary>
+        private const string FirstWeapon = "pistol_gauss";
 
         public static Opening Place(ShipController ship, Vector3 relay, Vector3 jungle)
         {
@@ -48,14 +48,15 @@ namespace RPG.EditorTools
             var call = Child(array, "Call", Vector3.zero, Quaternion.identity).gameObject.AddComponent<StoryPoint>(); call.prompt = "개척단 호출"; call.lockedPrompt = "통신 어레이: 손상"; call.needs = new[] { "comms.repaired" }; call.raise = "comms.call"; call.rest = 60f;
             var repair = array.gameObject.AddComponent<StoryPoint>(); repair.prompt = "통신 어레이: 부품 교체"; repair.lockedPrompt = "통신 어레이: 교체 부품 필요"; repair.needs = new[] { "craft.made" }; repair.raise = "comms.repaired"; repair.then = call;
 
-            // ---------- 중계탑: 배의 통신을 고친 뒤에 살릴 수 있다 ----------
-            GameObject mast = GameObject.Find("RelayTower"); while (mast != null && mast.transform.parent != null && mast.transform.parent.name.StartsWith("RelayTower")) mast = mast.transform.parent.gameObject; // 안의 모형도 같은 이름이라 뿌리를 찾는다. RegionBuilder가 세운다. 검사 장면에는 없다
-            if (mast != null) { var link = mast.AddComponent<StoryPoint>(); link.prompt = "중계탑: 다시 연결"; link.lockedPrompt = "중계탑: 우주선 통신 어레이부터 고쳐야 한다"; link.donePrompt = "중계탑: 작동 중"; link.needs = new[] { "comms.repaired" }; link.raise = "relay.restored"; link.sound = "machine/power_on"; }
+            // ---------- 함께 떨어진 개척선 조각: 우리 배의 통신을 고친 뒤 신호 증폭기를 떼어 내면 함선 통신에 바로 이어진다(STY-0007). 저장 파일 때문에 안쪽 이름은 relay 그대로 둔다 ----------
+            GameObject bow = WreckPlacer.NearPiece(relay) ?? GameObject.Find(WreckPlacer.NearName); // 땅이 없는 검사 장면은 같은 이름의 상자를 쓴다
+            if (bow != null) { var link = bow.AddComponent<StoryPoint>(); link.prompt = "신호 증폭기: 떼어 내기"; link.lockedPrompt = "신호 증폭기: 우주선 통신 어레이부터 고쳐야 한다"; link.donePrompt = "신호 증폭기: 떼어 냈음"; link.needs = new[] { "comms.repaired" }; link.raise = "relay.restored"; link.sound = "machine/power_on"; }
 
             // ---------- 줍는 기록과 첫 무기 ----------
             Physics.SyncTransforms();
             Log(inside, "log.mess", 1f, 12.85f, ShipAssembler.UpperFloor, 24f, 0.1f); Log(inside, "log.cryo", 2.3f, 19.9f, ShipAssembler.UpperFloor, -15f); Log(inside, "log.workshop", -2.1f, 12.7f, ShipAssembler.LowerFloor, 80f); // 식탁, 동면실 걸상, 정비실 걸상
-            if (FirstWeapon.Length > 0) Weapon(inside, FirstWeapon, -2.1f, 12.7f, ShipAssembler.LowerFloor, 0f);
+            Armory(inside); if (FirstWeapon.Length > 0) Weapon(inside, FirstWeapon, 0f, 18.6f, ShipAssembler.LowerFloor, 75f, true);
+            UseSetup.Place(ship, relay);
             return opening;
         }
 
@@ -71,11 +72,18 @@ namespace RPG.EditorTools
             var box = t.gameObject.AddComponent<BoxCollider>(); box.center = new Vector3(0f, 0.13f, 0f); box.size = new Vector3(0.3f, 0.3f, 0.24f); t.gameObject.AddComponent<LogPickup>().logId = id;
         }
 
+        /// <summary>무기고의 총 자리: 배의 다른 방에서도 쓰는 공구 수레. 창고 문 정면, 선반 앞에 선다.</summary>
+        private static void Armory(Transform parent)
+        {
+            var cart = (GameObject)PrefabUtility.InstantiatePrefab(ShipAssembler.KitProp("cart"), parent); cart.name = "Armory Cart"; cart.transform.localPosition = ShipAssembler.Local(0f, 18.62f, ShipAssembler.LowerFloor + 0.03f); cart.transform.localRotation = Quaternion.identity; cart.transform.localScale = Vector3.one * .8f;
+            foreach (var r in cart.GetComponentsInChildren<Renderer>()) { r.shadowCastingMode = ShadowCastingMode.Off; r.forceMeshLod = 0; } Physics.SyncTransforms();
+        }
+
         /// <summary>가구 위에 물건 하나를 놓는다.</summary>
-        private static void Weapon(Transform parent, string id, float x, float y, float floor, float yaw)
+        internal static void Weapon(Transform parent, string id, float x, float y, float floor, float yaw, bool lay = false)
         {
             GameObject prefab = Resources.Load<GameObject>("Items/World/" + id); Vector3 from = parent.TransformPoint(ShipAssembler.Local(x, y, floor + 1.5f)); if (prefab == null || !Physics.Raycast(from, -parent.up, out RaycastHit hit, 1.6f, ~0, QueryTriggerInteraction.Ignore)) { Debug.LogWarning($"[Story] {id}: 놓지 못했다"); return; }
-            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent); go.transform.rotation = parent.rotation * Quaternion.Euler(0f, yaw, 0f); go.transform.position = hit.point; go.transform.position += Vector3.up * (hit.point.y + 0.01f - WeaponAssembler.BoundsOf(go.transform, null).min.y);
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent); go.transform.rotation = parent.rotation * Quaternion.Euler(0f, yaw, lay ? 90f : 0f); go.transform.position = hit.point; go.transform.position += Vector3.up * (hit.point.y + 0.01f - WeaponAssembler.BoundsOf(go.transform, null).min.y);
         }
 
         private static Material Glow(string name, Color color)

@@ -56,7 +56,7 @@ namespace RPG.Story
     public class CommsRules
     {
         public bool set; public string[] start; [NonSerialized] public Condition[] startMet;
-        [Tooltip("품질: 고장, 수리 뒤, 중계탑을 살리면 더함, 높은 곳에서 더함, 폭풍이 뺌, 받을 때마다 흔들림")] public float broken, repaired, relay, height, storm, wobble;
+        [Tooltip("품질: 고장, 수리 뒤, 개척선 조각의 신호 증폭기를 떼면(relay) 더함, 높은 곳에서 더함, 폭풍이 뺌, 받을 때마다 흔들림")] public float broken, repaired, relay, height, storm, wobble;
         [Tooltip("높이 덕을 보기 시작하는 높이와 다 보는 높이(기지에서 m)")] public float heightFrom, heightTo;
         [Tooltip("교신 사이(초), 처음, 부른 뒤 기다림")] public float gapMin, gapMax, firstGap, callWait;
         [Tooltip("이만큼 들으면 알아들은 것으로 친다")] public float understood;

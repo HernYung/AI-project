@@ -1,3 +1,4 @@
+using RPG.Creatures;
 using UnityEngine;
 
 namespace RPG.Weapons
@@ -7,7 +8,7 @@ namespace RPG.Weapons
     {
         public static Ballistics I { get; private set; }
 
-        private struct Bullet { public Vector3 at, dir, trail; public float travelled, damage; public int pierce; public WeaponData data; public GameObject source; public IDamageable last; }
+        private struct Bullet { public Vector3 at, dir, trail; public float travelled, damage; public int pierce; public WeaponData data; public GameObject source; public IDamageable last; public int zones; }
         private readonly Bullet[] live = new Bullet[256];
         private int count;
 
@@ -34,19 +35,28 @@ namespace RPG.Weapons
             for (int guard = 0; guard < 12 && left > 0f; guard++)
             {
                 if (!Area.Ray(b.at, b.dir, out RaycastHit hit, left, b.source)) { b.at += b.dir * left; b.travelled += left; break; }
-                b.travelled += hit.distance; left -= hit.distance + 0.02f; IDamageable target = hit.collider.GetComponentInParent<IDamageable>();
-                if (target != null && !ReferenceEquals(target, b.last)) // 한 몸의 여러 콜라이더는 한 번만
+                b.travelled += hit.distance; left -= hit.distance + 0.02f; IDamageable target = hit.collider.GetComponentInParent<IDamageable>(); bool stop = target == null;
+                float far = Mathf.InverseLerp(b.data.range * 0.4f, b.data.range, b.travelled), amount = b.damage * Mathf.Lerp(1f, 0.5f, far); bool fresh = target != null && !ReferenceEquals(target, b.last);
+                if (target is Creature beast && b.data.damageType == DamageType.Pierce && !beast.Built) // 살아 있는 몸: 부위마다 뚫는지 따진다. 힘이 남으면 팔을 지나 가슴까지 간다
                 {
-                    float far = Mathf.InverseLerp(b.data.range * 0.4f, b.data.range, b.travelled);
-                    target.TakeDamage(new DamageInfo { amount = b.damage * Mathf.Lerp(1f, 0.5f, far), type = b.data.damageType, point = hit.point, direction = b.dir, source = b.source });
+                    if (fresh) { if (b.last != null && b.pierce-- <= 0) { b.at = hit.point; alive = false; break; } b.zones = 0; b.last = target; StatusEffects.Apply(beast, b.data.status, b.data.statusSeconds, b.data.statusPerSecond, b.source); }
+                    float rest = beast.Shot(new DamageInfo { amount = amount, type = b.data.damageType, point = hit.point, direction = b.dir, source = b.source }, hit.collider, amount * b.data.speed / 500f, (b.zones & 1 << (int)beast.ZoneAt(hit.collider)) == 0, out Creature.Zone zone);
+                    b.zones |= 1 << (int)zone; b.damage *= rest; stop = rest < 0.05f;
+                }
+                else
+                {
+                if (fresh) // 한 몸의 여러 콜라이더는 한 번만
+                {
+                    target.TakeDamage(new DamageInfo { amount = amount, type = b.data.damageType, point = hit.point, direction = b.dir, source = b.source });
                     StatusEffects.Apply((Component)target, b.data.status, b.data.statusSeconds, b.data.statusPerSecond, b.source); b.last = target;
+                }
+                if (!stop) { stop = b.pierce-- <= 0; b.damage *= 0.75f; }
                 }
                 if (hit.rigidbody != null && !hit.rigidbody.isKinematic) hit.rigidbody.AddForceAtPosition(b.dir * (b.damage * 0.1f), hit.point, ForceMode.Impulse);
                 if (WeaponFx.I != null) WeaponFx.I.Impact(hit.point, hit.normal, b.damage);
                 RPG.Audio.Impacts.Hit(hit, b.damage);
                 b.at = hit.point + b.dir * 0.02f;
-                if (target == null || b.pierce-- <= 0) { b.at = hit.point; alive = false; break; }
-                b.damage *= 0.75f;
+                if (stop) { b.at = hit.point; alive = false; break; }
             }
             if (WeaponFx.I != null) WeaponFx.I.Tracer(b.trail, b.at, b.data);
             b.trail = b.at; return alive;

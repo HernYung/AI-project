@@ -179,7 +179,7 @@ namespace RPG.Weapons
         private bool Busy => equip < 1f || wanted != index || View.Acting != null && View.Acting != "Inspect";
 
         public void Kick(WeaponData data) => View.Kick(data);
-        public void Reload() { if (Current != null && !Throwing) { if (View.Acting == "Inspect") View.StopAct(); if (View.Acting == null) Current.StartReload(); } }
+        public void Reload() { if (Current != null && !Throwing) { if (View.ActingKind == "Inspect") View.StopAct(); if (View.Acting == null) Current.StartReload(); } }
 
         private void LateUpdate()
         {
@@ -193,11 +193,11 @@ namespace RPG.Weapons
             if (wanted >= 0 && !Can(wanted)) EquipBare(); // 내려놓거나 상자에 넣은 총
             // 내리고(0) 바꿔 들고(1) 올린다
             bool stowing = wanted != index; if (stowing) { equip = Mathf.MoveTowards(equip, 0f, dt / StowSeconds); if (equip <= 0f) { Swap(); stowing = false; } } else equip = Mathf.MoveTowards(equip, 1f, dt / HandClips.Draw(View.Style, false).length);
-            bool ready = equip >= 0.95f && !stowing; if (ready && View.Acting == "Inspect" && (held || aiming)) View.StopAct(); ready &= View.Acting == null;
+            bool ready = equip >= 0.95f && !stowing; if (ready && View.ActingKind == "Inspect" && (held || aiming)) View.StopAct(); ready &= View.Acting == null;
 
             View.Look(dt); Gun gun = Current;
             if (gun != null) { bool canAim = aiming && ready && !gun.Reloading; View.Aim(canAim, gun.data, dt); gun.Tick(held && ready, pressed && ready, View.Eye, View.Aiming, dt); }
-            else if (item == null) { if (pressed) Bash(); if (aiming && View.Acting == null && equip >= 1f) View.Act("Block"); else if (!aiming && View.Acting == "Block") View.StopAct(); }
+            else if (item == null || RPG.Machines.HeldTool.InHand != null && RPG.Machines.HeldTool.InHand.kind == RPG.Machines.HeldTool.Kind.Melee) { if (pressed && item == null) Bash(); if (aiming && View.Acting == null && equip >= 1f) View.Act("Block"); else if (!aiming && View.ActingKind == "Block") View.StopAct(); }
             View.Pose(dt, equip, stowing, controller != null ? controller.velocity : Vector3.zero, look == null || look.IsGrounded);
             if (look != null) look.LookScale = gun != null && View.Aiming > 0.5f ? 1f / gun.data.zoom : 1f; // 확대한 만큼 시점을 느리게
         }

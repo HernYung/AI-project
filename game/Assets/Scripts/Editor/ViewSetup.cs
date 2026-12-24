@@ -34,7 +34,7 @@ namespace RPG.EditorTools
             foreach (string d in new[] { "Assets/Resources/View", Out, BodyDir + "/view" }) Directory.CreateDirectory(d); AssetDatabase.Refresh();
             var bank = AssetDatabase.LoadAssetAtPath<ViewBank>(BankFile); if (bank == null) { bank = ScriptableObject.CreateInstance<ViewBank>(); AssetDatabase.CreateAsset(bank, BankFile); }
             Body(bank); Visors(bank); Terminal(bank); Hands(bank); Cabins(bank);
-            EditorUtility.SetDirty(bank); AssetDatabase.SaveAssets(); Debug.Log($"[View] 끝: 동작 {bank.motions.Length}, 투구 {bank.helmets.Length}, 물건 {bank.props.Length}, 조종석 {bank.cabins.Length}");
+            EditorUtility.SetDirty(bank); AssetDatabase.SaveAssets(); Debug.Log($"[View] 끝: 동작 {bank.motions.Length}, 헬멧 {bank.helmets.Length}, 물건 {bank.props.Length}, 조종석 {bank.cabins.Length}");
         }
         public static void BuildFromCommandLine() { try { Build(); } catch (Exception e) { Debug.LogException(e); RunMany.Exit(1); } }
 
@@ -108,7 +108,7 @@ namespace RPG.EditorTools
         private static GameObject Keep(GameObject root) { try { return PrefabUtility.SaveAsPrefabAsset(root, $"{Out}/{root.name}.prefab"); } finally { Object.DestroyImmediate(root); } }
         private static Vector3 Flip(Vector3 v) => new Vector3(-v.x, v.y, v.z);
 
-        // ---------- 투구 ----------
+        // ---------- 헬멧 ----------
         private static void Visors(ViewBank bank)
         {
             Material glass = Mat("M_VisorGlass", "RPG/VisorGlass"); foreach (var (slot, file, linear) in new[] { ("_BreathMap", "mark_breath", false), ("_DustMap", "mark_dust", false), ("_RainMap", "mark_rain", true), ("_CrackMap", "mark_crack", true) }) glass.SetTexture(slot, Mark($"{Fp}/visor_marks/{file}.png", linear)); EditorUtility.SetDirty(glass);

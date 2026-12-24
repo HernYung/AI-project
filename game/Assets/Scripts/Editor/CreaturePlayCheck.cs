@@ -93,7 +93,7 @@ namespace RPG.EditorTools
                     if (one == null) { if (!E.structure) { Report($"{E.name}: 살아 있다", false, "맞기도 전에 사라졌다"); Next(); return; } } else Watch(); bool seen = Seen(t); if (!seen && t < 30f) return; Judge(t); break;
 
                 case Step.Equip: // 다시 세워야 하면(스스로 터진 것) 세우고 쏜다
-                    if (t < .4f || arsenal.Switching) return; player.Invulnerable = true; arsenal.Refill(); if (one == null || one.Dead) one = CreatureWorld.Spawn(D, player.transform.position + Vector3.forward * Range(E, D), 180f); one.Weaken(250f); life0 = one.Health; Go(Step.Shoot); break;
+                    if (t < .4f || arsenal.Switching) return; string fit = D.frontArmor > .3f ? "sniper_rail" : "rifle_gauss"; if (arsenal.Current.data.id != fit) for (int i = 0; i < arsenal.WeaponCount; i++) if (arsenal.DataAt(i).id == fit) { arsenal.Equip(i); return; } player.Invulnerable = true; arsenal.Refill(); if (one == null || one.Dead) one = CreatureWorld.Spawn(D, player.transform.position + Vector3.forward * Range(E, D), 180f); one.Weaken(250f); life0 = one.Health; Go(Step.Shoot); break;
 
                 case Step.Shoot:
                     bool dead = one == null || one.Dead; if (!dead && t < 45f) { Gun gun = arsenal.Current; if (gun.Rounds == 0 && !gun.Reloading) { arsenal.Refill(); arsenal.Reload(); } AimAt(E.structure ? one.transform.position + Vector3.up * Mathf.Min(1.2f, E.height * .4f) : one.body.Chest); arsenal.ScriptAim = true; arsenal.ScriptFire = !one.Buried && t > .5f; return; }
@@ -164,7 +164,7 @@ namespace RPG.EditorTools
         {
             arsenal.ScriptFire = arsenal.ScriptAim = false; for (int i = CreatureWorld.All.Count - 1; i >= 0; i--) Object.Destroy(CreatureWorld.All[i].gameObject); one = ally = null; do item++; while (item < CreatureCatalog.All.Length && (D == null || D.prefab == null || only != "" && Array.IndexOf(only.Split(','), E.id) < 0)); spawned = 0;
             if (item >= CreatureCatalog.All.Length) { Stand(new Vector3(20, .05f, -60)); Go(Step.Fall); return; }
-            player.Invulnerable = false; if (player.TryGetComponent(out StatusEffects s)) s.Clear(); Stand(new Vector3(-150f + item * 13f, .05f, -120f)); player.SetStart(player.transform.position, Quaternion.identity); player.Heal(1e5f); health0 = player.Health; startGap = 0f; minGap = float.PositiveInfinity; rise = 0f; engaged = warned = hurt = called = jammed = false;
+            player.Invulnerable = false; if (player.TryGetComponent(out StatusEffects s)) s.Clear(); Stand(new Vector3(-150f + item * 13f, .05f, -120f)); player.SetStart(player.transform.position, Quaternion.identity); player.Treat(); player.Heal(1e5f); health0 = player.Health; startGap = 0f; minGap = float.PositiveInfinity; rise = 0f; engaged = warned = hurt = called = jammed = false;
             Vector3 at = player.transform.position + Vector3.forward * Range(E, D); one = CreatureWorld.Spawn(D, at, 180f); if (D.attacks.Length > 0 && Harmless(D)) { CreatureData friend = CreatureAssembler.Load("hive_runner"); if (friend != null) ally = CreatureWorld.Spawn(friend, at + Vector3.forward * 45f, 0f); } Go(Step.Meet);
         }
 

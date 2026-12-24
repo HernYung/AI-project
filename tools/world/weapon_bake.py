@@ -8,10 +8,10 @@ def peak():
     c = C(); c.cb = ctypes.sizeof(c); ctypes.windll.kernel32.GetCurrentProcess.restype = ctypes.c_void_p; ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.c_void_p(ctypes.windll.kernel32.GetCurrentProcess()), ctypes.byref(c), c.cb); return round(c.pw / 2**30, 2), round(c.ppage / 2**30, 2)
 def lap(k, t): TM[k] = round(time.time() - t, 1); log(k, TM[k], "초, 최대 메모리(GB) 실제/커밋", *peak())
 def low(out, p):
-    d = np.load(f"{out}/low/p_{p}.npz"); me = bpy.data.meshes.new(p); G = d["G"]; me.from_pydata(d["V"].tolist(), [], d["F"][G < 2].tolist()); me.materials.append(bpy.data.materials.get("BAKED") or bpy.data.materials.new("BAKED")); me.materials.append(bpy.data.materials.get("EmitCoil") or bpy.data.materials.new("EmitCoil")); me.polygons.foreach_set("material_index", G[G < 2].astype(np.int32)); me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); me.validate(); me.set_sharp_from_angle(angle=math.radians(42)); o = bpy.data.objects.new("LOW_" + p, me); bpy.context.scene.collection.objects.link(o)
+    d = np.load(f"{out}/low/p_{p}.npz"); me = bpy.data.meshes.new(p); G = d["G"]; G = np.minimum(G, 1) if GL.get("nopip") else G; me.from_pydata(d["V"].tolist(), [], d["F"][G < 2].tolist()); me.materials.append(bpy.data.materials.get("BAKED") or bpy.data.materials.new("BAKED")); me.materials.append(bpy.data.materials.get("EmitCoil") or bpy.data.materials.new("EmitCoil")); me.polygons.foreach_set("material_index", G[G < 2].astype(np.int32)); me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); me.validate(); me.set_sharp_from_angle(angle=math.radians(42)); o = bpy.data.objects.new("LOW_" + p, me); bpy.context.scene.collection.objects.link(o)
     for i in range(2, int(G.max()) + 1): f = d["F"][G == i]; u, q = np.unique(f, return_inverse=True); m = bpy.data.meshes.new(f"Pip_{i - 2:02d}"); m.from_pydata(d["V"][u].tolist(), [], q.reshape(-1, 3).tolist()); m.materials.append(me.materials[1]); PIPS.append(m)
     return o
-PIPS = []
+PIPS = []; GL = {}
 def pick(L, act=None):
     bpy.ops.object.select_all(action="DESELECT")
     for o in L: o.hide_set(False); o.select_set(True)
@@ -27,7 +27,7 @@ def tap(m, kind):
         else: v = i.default_value; col.default_value = tuple(v) if hasattr(v, "__len__") else (v, v, v, 1)
     t.links.new(e.outputs[0], out.inputs[0])
 def bake(out, name, dst, size, mod):
-    PIPS.clear(); S = R.reset(12); S.cycles.use_denoising = False; S.cycles.max_bounces = 2; os.makedirs(dst, exist_ok=True); t = time.time(); H = W.gun(out, W.AT, mod.PARTS); off = {k: Matrix.Translation(v) for k, v in getattr(mod, "APART", dict(Magazine=(0, 0, -.5), Bolt=(0, .5, 0), Trigger=(0, -.5, 0))).items()}
+    PIPS.clear(); S = R.reset(12); S.cycles.use_denoising = False; S.cycles.max_bounces = 2; os.makedirs(dst, exist_ok=True); t = time.time(); H = W.gun(out, W.AT, mod.PARTS); GL.clear(); GL.update(nopip=getattr(mod, "NOPIP", False)); off = {k: Matrix.Translation(v) for k, v in getattr(mod, "APART", dict(Magazine=(0, 0, -.5), Bolt=(0, .5, 0), Trigger=(0, -.5, 0))).items()}
     lab = [o for o in H if "_label" in o.name]; H = [o for o in H if o not in lab]; L = [low(out, p) for p in mod.PARTS]
     for o in H + lab + L: k = o.name.replace("LOW_", "").split("_label")[0].split(".")[0]; o.matrix_world = off.get(k, Matrix()) @ W.AT
     lap("불러오기", t); t = time.time(); pick(L); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=.0012); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(rotate=True, margin=.0012); bpy.ops.object.mode_set(mode="OBJECT"); a = 0
@@ -68,6 +68,12 @@ def ship(L, IM, name, dst, mod):
     e = bpy.data.materials["EmitCoil"]; n = N(e); n.bsdf(Base_Color=rgb(*R.GLOW["glow"][0]), Emission_Color=rgb(*R.GLOW["glow"][0]), Emission_Strength=R.GLOW["glow"][1]); by = {}
     for o in L: k = o.name[4:]; o.name = o.data.name = k; by[k] = o; p = V(mod.PIVOT.get(k, (0, 0, 0))); o.data.transform(Matrix.Translation(-p)); o.matrix_world = Matrix.Translation(p); o.hide_render = False; bpy.context.view_layer.objects.active = o; bpy.ops.object.material_slot_remove_unused()
     for o in L[1:]: o.parent = L[0]; o.matrix_parent_inverse.identity()
+    for k, v in getattr(mod, "PARENT", {}).items(): by[k].parent = by[v]; by[k].matrix_parent_inverse.identity(); by[k].location = V(mod.PIVOT[k]) - V(mod.PIVOT[v])
+    for k, v in getattr(mod, "EMIT", {}).items(): m = e.copy(); m.name = v; [setattr(s, "material", m) for s in by[k].material_slots if s.material == e]      # 게임이 이름을 보고 빛을 정한다
+    for k, v in getattr(mod, "SCREENS", {}).items():                                         # 화면 면: 재질 Screen, UV는 화면 하나가 0~1 전부
+        sc = bpy.data.materials.get("Screen") or bpy.data.materials.new("Screen"); P, F = [], []
+        for c, u, w_, a, b_ in v: c, u, w_ = V(c) - V(mod.PIVOT.get(k, (0, 0, 0))), V(u).normalized(), V(w_).normalized(); i = len(P); P += [c - u * a / 2 - w_ * b_ / 2, c + u * a / 2 - w_ * b_ / 2, c + u * a / 2 + w_ * b_ / 2, c - u * a / 2 + w_ * b_ / 2]; F.append((i, i + 1, i + 2, i + 3))
+        me = bpy.data.meshes.new("Screen"); me.from_pydata(P, [], F); me.materials.append(sc); u = me.uv_layers.new(name=by[k].data.uv_layers[0].name); [setattr(l, "uv", ((0, 0), (1, 0), (1, 1), (0, 1))[i % 4]) for i, l in enumerate(u.data)]; q = bpy.data.objects.new("scr", me); bpy.context.scene.collection.objects.link(q); q.matrix_world = by[k].matrix_world; bpy.context.view_layer.update(); q.matrix_world = by[k].matrix_world; pick([q, by[k]], by[k]); bpy.ops.object.join()
     M = []
     for m in PIPS: q = bpy.data.objects.new(m.name, m); bpy.context.scene.collection.objects.link(q); c = np.array([v.co for v in m.vertices]).mean(0); m.transform(Matrix.Translation(-V(c))); q.parent = L[0]; q.location = c; M.append(q)
     for k, p in mod.POINTS.items(): q = bpy.data.objects.new("P_" + k, None); bpy.context.scene.collection.objects.link(q); q.empty_display_size = .01; q.parent = L[0]; q.location = p; M.append(q)

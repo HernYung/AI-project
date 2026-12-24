@@ -36,6 +36,8 @@ namespace RPG.Items
         public static event Action<ItemData> Used;
         /// <summary>숨쉬기·설치 규칙이 생기면 여기에 넣는다. true를 돌려주면 하나 줄어든다.</summary>
         public static Func<ItemData, bool> Consume { get; set; }
+        /// <summary>지금 쓰면 안 되는 까닭을 돌려준다(헬멧을 쓰고 먹기). null이면 써도 된다.</summary>
+        public static Func<ItemData, string> Stops { get; set; }
         /// <summary>손에 들고 쓰는 동작이 맡는다(ItemHands). true면 동작이 끝날 때 Use를 부른다.</summary>
         public static Func<Stack, bool> Perform { get; set; }
         /// <summary>플레이어가 쓰라고 했다: 동작이 있으면 동작으로, 없으면 바로.</summary>
@@ -57,7 +59,7 @@ namespace RPG.Items
         private bool refit;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ClearStatics() { I = null; Taken = Dropped = null; Used = null; Consume = null; Perform = null; Said = null; }
+        private static void ClearStatics() { I = null; Taken = Dropped = null; Used = null; Consume = null; Perform = null; Stops = null; Said = null; }
 
         private void Awake()
         {
@@ -130,14 +132,14 @@ namespace RPG.Items
         /// <summary>물건을 쓴다. 쓰였으면 true.</summary>
         public bool Use(Stack s)
         {
-            ItemData item = s.item; bool done = false;
+            ItemData item = s.item; bool done = false; string stop = Stops?.Invoke(item); if (stop != null) { Say(stop); return false; }
             switch (item.use)
             {
                 case ItemUse.Equip: done = Equip(item); break;
                 case ItemUse.Hold: done = Hold(s); break;
                 case ItemUse.Throw: done = Throw(item); if (done) Store.Remove(item, 1); break;
                 case ItemUse.Load: if (Loads(item)) { arsenal.AddAmmo(item.ammo, item.rounds); Store.Remove(item, 1); done = true; } break;
-                case ItemUse.Eat: case ItemUse.Drink: case ItemUse.Heal: PlayerHealth hp = PlayerHealth.I; if (hp == null || hp.Dead || hp.Health >= hp.maxHealth) { Say(item.use == ItemUse.Heal ? "다친 곳이 없다" : "지금은 필요 없다"); return false; } hp.Heal(item.heal); Store.Remove(item, 1); done = true; break;
+                case ItemUse.Eat: case ItemUse.Drink: case ItemUse.Heal: PlayerHealth hp = PlayerHealth.I; if (hp == null || hp.Dead || hp.Health >= hp.maxHealth && !(item.use == ItemUse.Heal && hp.Wounded)) { Say(item.use == ItemUse.Heal ? "다친 곳이 없다" : "지금은 필요 없다"); return false; } hp.Heal(item.heal); if (item.use == ItemUse.Heal) hp.Treat(Mathf.Clamp01(item.heal / 45f)); Store.Remove(item, 1); done = true; break;
                 case ItemUse.Wear: done = Wear(s); break;
                 case ItemUse.Breathe: case ItemUse.Place: if (Consume != null && Consume(item)) { done = true; if (item.rounds > 1 && ++s.used < item.rounds) { Say($"{item.displayName}: {item.rounds - s.used}발 남음"); break; } s.used = 0; Store.Remove(item, 1); } break; // 여러 번 쓰는 것은 다 쓰면 하나가 준다
             }

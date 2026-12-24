@@ -99,9 +99,9 @@ namespace RPG.EditorTools
 
             kind = ItemKind.Wear;
             Wear("supply_helmet", "기본 헬멧", 1.5f, WearSlot.Head, "작업용 헬멧. 턱 가리개까지 잠근다.", 0f, "supplies:Sup_Helmet");
-            Wear("helmet_scout", "정찰 투구", 0.9f, WearSlot.Head, "얇고 시야가 넓다. 막는 힘은 약하다.");
-            Wear("helmet_heavy", "중장 투구", 3.8f, WearSlot.Head, "두꺼운 앞판에 감지기 셋이 박혔다. 무겁고 답답하다.");
-            Wear("helmet_engineer", "정비 투구", 2.1f, WearSlot.Head, "안전모에 정화통, 용접 차광판, 이마등을 달았다.");
+            Wear("helmet_scout", "정찰 헬멧", 0.9f, WearSlot.Head, "얇고 시야가 넓다. 막는 힘은 약하다.");
+            Wear("helmet_heavy", "중장 헬멧", 3.8f, WearSlot.Head, "두꺼운 앞판에 감지기 셋이 박혔다. 무겁고 답답하다.");
+            Wear("helmet_engineer", "정비 헬멧", 2.1f, WearSlot.Head, "안전모에 정화통, 용접 차광판, 이마등을 달았다.");
             Wear("chest_light", "경량 조끼", 4.5f, WearSlot.Chest, "앞뒤로 판 한 장씩. 뛰기 좋고 옆구리가 빈다.");
             Wear("chest_heavy", "중장 흉갑", 14f, WearSlot.Chest, "앞문 두 짝을 가운데 바퀴로 잠근다. 혼자 입는 데 1분쯤 걸린다.");
             Wear("shoulder_pair", "어깨 장갑", 3.2f, WearSlot.Shoulder, "겹판 셋이 팔을 따라 접힌다. 한 쌍으로 쓴다.");
@@ -111,7 +111,7 @@ namespace RPG.EditorTools
             Wear("cloak_unit", "위장 장치", 2.2f, WearSlot.LowBack, "등허리에 붙인다. 날개가 벌어지면 투사 렌즈가 켜진다.");
             Wear("pack_basic", "배낭", 2.4f, WearSlot.Back, "천 배낭. 위에 깔개를 말아 얹었다.", 20f, "supplies:Sup_Backpack");
             Wear("pack_cargo", "짐 지게", 9f, WearSlot.Back, "두 팔이 짐을 붙잡는다. 많이 지는 대신 몸놀림이 둔해진다.", 45f);
-            Wear("pack_oxygen", "산소 배낭", 7.5f, WearSlot.Back, "흰 통 둘과 숨주머니. 마스크는 오른쪽 어깨로 넘어온다.");
+            Wear("pack_oxygen", "산소 배낭", 7.5f, WearSlot.Back, "흰 통 둘과 숨주머니. 공기 만드는 기계에 통째로 끼우면 오래 간다.");
             Wear("pack_jet", "분사 배낭", 16f, WearSlot.Back, "연료를 태워 몸을 띄운다. 착지할 자리를 먼저 본다.");
             Wear("pack_shield", "보호막 배낭", 13f, WearSlot.Back, "등 뒤 고리가 돌며 보호막을 만든다. 도는 동안 고리를 만지지 않는다.");
             Wear("pack_drone", "드론 거치대", 8f, WearSlot.Back, "소형 드론 한 대를 지고 다니며 띄운다.");
@@ -151,7 +151,7 @@ namespace RPG.EditorTools
             Add("syringe", "응급 주사", 0.08f, 10, "supplies:Sup_Syringe", "허벅지에 놓는다. 잇달아 놓지 않는다.", d => { d.use = ItemUse.Heal; d.heal = 25f; });
             Add("ration", "전투 식량", 0.5f, 10, "supplies:Sup_Ration", "데우지 않아도 먹을 수 있다. 데우면 조금 낫다.", d => { d.use = ItemUse.Eat; d.heal = 15f; }); // 임시 값
             Add("water", "물통", 1.1f, 6, "supplies:Sup_Water", "마실 물 1리터. 빈 통은 버리지 않는다.", d => { d.use = ItemUse.Drink; d.heal = 5f; }); // 임시 값
-            Add("oxygen", "산소통", 3.8f, 3, "supplies:Sup_Oxygen", "마스크 호스에 끼운다. 바늘이 붉은 칸이면 바꾼다.", d => d.use = ItemUse.Breathe);
+            Add("oxygen", "산소통", 3.8f, 3, "supplies:Sup_Oxygen", "공기 만드는 기계에 끼우는 충전재. 바늘이 붉은 칸이면 바꾼다.");
             Add("fuel_can", "연료통", 9.5f, 2, "supplies:Sup_Fuel", "차량과 발전기용. 뚜껑을 끝까지 잠근다.");
             Add("battery_pack", "휴대 전지", 2.2f, 6, "supplies:Sup_Battery", "도구와 등에 꽂는 규격 전지.");
             Add("toolbox", "공구함", 6.8f, 1, "supplies:Sup_Toolbox", "렌치, 드라이버, 소켓. 쓴 공구는 제자리에 둔다.");

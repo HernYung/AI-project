@@ -30,8 +30,8 @@ namespace RPG.Core
             [Tooltip("0 끔, 1 작게, 2 보통, 3 크게")] public int subtitle = 2;
             public ColorAid color = ColorAid.Off;
             [Tooltip("화면 흔들림 0~1")] public float shake = 1f;
-            [Tooltip("투구 안쪽 테두리를 보인다")] public bool visor = true;
-            [Tooltip("투구 유리의 김·물방울·먼지·금 0~1")] public float glass = 1f;
+            [Tooltip("헬멧 안쪽 테두리를 보인다")] public bool visor = true;
+            [Tooltip("헬멧 유리의 김·물방울·먼지·금 0~1")] public float glass = 1f;
             [Tooltip("바꾼 조작 키")] public List<Key> keys = new List<Key>();
         }
         [Serializable] public class Key { public string id, path; }
@@ -94,7 +94,7 @@ namespace RPG.Core
         // ---------- 화질 ----------
         private static void Remember()
         {
-            if (known) return; known = true; assigned = QualitySettings.renderPipeline; original = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset; lod = QualitySettings.lodBias; mips = QualitySettings.globalTextureMipmapLimit; sync = QualitySettings.vSyncCount;
+            if (known) return; known = true; assigned = QualitySettings.renderPipeline; original = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset; lod = QualitySettings.lodBias; mips = Application.isEditor ? QualitySettings.globalTextureMipmapLimit : 0; /* 빌드할 때 메모리를 아끼려고 낮춘 값이 실행 파일에 남지 않게 */ sync = QualitySettings.vSyncCount;
         }
 
         private static void Quality(int level)

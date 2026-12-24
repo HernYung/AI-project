@@ -55,7 +55,7 @@ namespace RPG.Machines
 
         private void Start()
         {
-            RPG.Audio.WorldAudio.Track(this);
+            RPG.Audio.WorldAudio.Track(this); RPG.World.Gadgets.Dress(this);
             if (startsOpen && opens) { Opened = true; motion.Snap(openClip, PartMotion.Hold, 1f); }
             if (startsFolded && folds) { Folded = true; motion.Snap("Deploy", PartMotion.Hold, 0f); }
             if (powered && !startsOn) motion.Snap("Stop", PartMotion.Action, 1f); // 꺼진 모습

@@ -92,6 +92,8 @@ class Kit:
             for a, b, x, y in ((.007, h + .014, w / 2, 0), (.007, h + .014, -w / 2, 0), (w + .014, .007, 0, h / 2), (w + .014, .007, 0, -h / 2)): s.m("dark", slab(a, b, .008, .0018), T(x, y, -.002))
             [s.cap(T(i * w / 2, j * h / 2, .006), .0024) for i in (-1, 1) for j in (-1, 1)]
     def hatch(s, M, w, h, m="paint2", t=.006, k=.008, lab=None):
+        if LOW == 0 and lab is not None and w > .06:                                          # 손잡이가 솟아 굽기 껍질을 벗어난다: 모양으로 둔다
+            s.m(m, slab(w, h, t, .0018, k), M); s.m("steel", tube(np.array([(-w * .30, 0, t - .004), (-w * .30, 0, t + .011), (-w * .22, 0, t + .015), (w * .22, 0, t + .015), (w * .30, 0, t + .011), (w * .30, 0, t - .004)]), .0036, 10), M); return
         if LOW >= 0: return
         with s.at(M):
             s.raw("black", *slab(w + .005, h + .005, .0012, 0, k)); s.raw(m, *slab(w, h, t, .0018, k)); [s.cap(T(i * (w / 2 - .010), j * (h / 2 - .010), t), .0036) for i in (-1, 1) for j in (-1, 1)]
@@ -109,7 +111,10 @@ class Kit:
             W = (W - M[:3, 3]) @ M[:3, :3]; P = np.stack([x, y, np.clip(W[:, 2], -.02, .02) + .0007], 1)
         with s.at(M): fl = np.linalg.det(s.X[-1][:3, :3]) < 0; u = i.ravel(); s.raw(f"label{k}", P, F, tone=np.float32((nx - u if fl else u) + j.ravel() / ny * .5))
     def lamp(s, M, r=.028, m="lamp", guard=True):
-        if LOW >= 0: return s.m("dark", lathe([(r * .9, -.02), (r * 1.28, -.004), (r * 1.26, r * .70), (r * 1.0, r * .70), (r * .97, r * .46), (.0008, r * .6)], 36), M)
+        if LOW >= 0:                                                                            # 전구는 오목한 컵 안에 두어 옆에서는 안 보인다
+            s.m("dark", lathe([(r * .9, -.02), (r * 1.28, -.004), (r * 1.26, r * .70), (r * 1.0, r * .70), (r * .97, r * .40), (r * .55, r * .10), (.0008, r * .12)], 36), M)
+            if guard and LOW == 0: [s.m("steel", tube(np.array([(q * r * .5, -r * 1.18, r * .5), (q * r * .5, -r * .8, r * .95), (q * r * .5, r * .8, r * .95), (q * r * .5, r * 1.18, r * .5)]), .0026, 8), M) for q in (-1, 1)]
+            return
         with s.at(M):
             s.raw("dark", *lathe([(r * .9, -.02), (r * 1.25, -.004), (r * 1.30, r * .55), (r * 1.22, r * .70), (r * 1.06, r * .70), (r * 1.0, r * .40), (r * .97, -.003)], 36)); s.raw("chrome", *lathe([(r * .99, r * .42), (r * .6, r * .10), (r * .3, 0)], 32)[:1], lathe([(r * .99, r * .42), (r * .6, r * .10), (r * .3, 0)], 32)[1][:64]); s.raw(m, *lathe([(r * .34, 0), (r * .34, r * .22), (r * .2, r * .30)], 24)); s.raw("glass", *lathe([(r * .99, r * .46), (r * .7, r * .56), (r * .3, r * .60)], 32))
             if guard: [s.m("steel", tube(curve([(k * r * .5, -r * 1.18, r * .5), (k * r * .5, -r * .8, r * .95), (k * r * .5, r * .8, r * .95), (k * r * .5, r * 1.18, r * .5)]), .0026, 8)) for k in (-1, 1)]

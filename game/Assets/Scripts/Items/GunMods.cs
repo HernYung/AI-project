@@ -13,7 +13,7 @@ namespace RPG.Items
     {
         private Gun gun;
         private WeaponData tuned;
-        private Vector3 sight, muzzle;
+        private Vector3 sight, muzzle; private Transform ownSight; // 총에 원래 달린 조준경: 조준경 부착물을 달면 숨긴다
         private Renderer[] magazine = Array.Empty<Renderer>();
         private readonly List<GameObject> models = new List<GameObject>();
 
@@ -21,14 +21,14 @@ namespace RPG.Items
 
         public static void Apply(Gun gun, WeaponData normal, List<ItemData> mods, WeaponMounts mounts)
         {
-            GunMods m = gun.GetComponent<GunMods>(); if (m == null) { if (mods == null || mods.Count == 0) return; m = gun.gameObject.AddComponent<GunMods>(); m.gun = gun; m.sight = gun.model.sight.localPosition; m.muzzle = gun.model.muzzle.localPosition; if (gun.model.magazine != null) m.magazine = gun.model.magazine.GetComponentsInChildren<Renderer>(true); }
+            GunMods m = gun.GetComponent<GunMods>(); if (m == null) { if (mods == null || mods.Count == 0) return; m = gun.gameObject.AddComponent<GunMods>(); m.gun = gun; foreach (Transform t in gun.GetComponentsInChildren<Transform>(true)) if (t.name == "OwnSight") m.ownSight = t; m.sight = gun.model.sight.localPosition; m.muzzle = gun.model.muzzle.localPosition; if (gun.model.magazine != null) m.magazine = gun.model.magazine.GetComponentsInChildren<Renderer>(true); }
             m.Clear(normal); if (mods == null || mods.Count == 0 || mounts == null) return; m.tuned = Tuned(normal, mods); gun.data = m.tuned; foreach (ItemData mod in mods) { ModMount at = mounts.Find(mod); if (at != null) m.Show(mod, at); }
         }
 
         private void Clear(WeaponData normal)
         {
             foreach (GameObject g in models) if (g != null) { g.SetActive(false); Destroy(g); } models.Clear(); foreach (Renderer r in magazine) if (r != null) r.enabled = true;
-            gun.model.sight.localPosition = sight; gun.model.muzzle.localPosition = muzzle; gun.data = normal; if (tuned != null) Destroy(tuned); tuned = null;
+            if (ownSight != null) ownSight.gameObject.SetActive(true); gun.model.sight.localPosition = sight; gun.model.muzzle.localPosition = muzzle; gun.data = normal; if (tuned != null) Destroy(tuned); tuned = null;
         }
 
         private void Show(ItemData mod, ModMount at)
@@ -37,7 +37,7 @@ namespace RPG.Items
             GameObject g = Instantiate(shape.gameObject, transform, false); g.name = mod.id; g.transform.localPosition = at.at; g.transform.localRotation = Quaternion.Euler(at.turn); models.Add(g);
             foreach (Renderer r in g.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             foreach (Transform t in g.GetComponentsInChildren<Transform>(true)) if (at.slot == ModSlot.Sight && t.name.StartsWith("P_Sight", StringComparison.Ordinal)) gun.model.sight.position = t.position; else if (at.slot == ModSlot.Muzzle && t.name.StartsWith("P_Muzzle", StringComparison.Ordinal)) gun.model.muzzle.position = t.position;
-            if (!swaps) return; g.transform.SetParent(gun.model.magazine, true); if (Has(mod, ModAxis.Magazine)) foreach (Renderer r in magazine) r.enabled = false; // 장전할 때 함께 빠진다
+            if (at.slot == ModSlot.Sight && ownSight != null) ownSight.gameObject.SetActive(false); if (!swaps) return; g.transform.SetParent(gun.model.magazine, true); if (Has(mod, ModAxis.Magazine)) foreach (Renderer r in magazine) r.enabled = false; // 장전할 때 함께 빠진다
         }
 
         private static bool Has(ItemData mod, ModAxis axis) { foreach (ModEffect e in mod.effects) if (e.axis == axis) return true; return false; }

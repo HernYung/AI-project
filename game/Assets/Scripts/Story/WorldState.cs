@@ -16,7 +16,7 @@ namespace RPG.Story
         [Serializable] private struct Left { public string id; public int n; }
         [Serializable] private class Saved
         {
-            public bool sky, bag, arms; public int day, weather; public float hour; public List<string> fog = new List<string>(); public string growth = "";
+            public bool sky, bag, arms, bare; public int day, weather; public float hour; public List<string> fog = new List<string>(); public string growth = "";
             public List<SavedStack> items = new List<SavedStack>(), worn = new List<SavedStack>(); public List<Left> rounds = new List<Left>(), bombs = new List<Left>(); public List<string> quick = new List<string>(); public List<int> ammo = new List<int>();
             public string[] codex = Array.Empty<string>(); public List<Pickup.Saved> loose = new List<Pickup.Saved>();
         }
@@ -24,7 +24,7 @@ namespace RPG.Story
 
         public string Capture()
         {
-            var s = new Saved(); if (DayCycle.I != null) { s.sky = true; s.day = DayCycle.I.Day; s.hour = DayCycle.I.Hour; s.weather = Weather.I != null ? (int)Weather.I.Kind : -1; }
+            var s = new Saved { bare = RPG.FirstPerson.SuitHelmet.Bare }; if (DayCycle.I != null) { s.sky = true; s.day = DayCycle.I.Day; s.hour = DayCycle.I.Hour; s.weather = Weather.I != null ? (int)Weather.I.Kind : -1; }
             if (CampFog.I != null) CampFog.I.Save(s.fog); if (PlayerGrowth.I != null) s.growth = JsonUtility.ToJson(PlayerGrowth.I.State);
             s.codex = CreatureCodex.Save(); var makers = FindObjectsByType<MassConverter>(FindObjectsSortMode.None);
             foreach (Pickup p in Pickup.Loose) if (p.Stack != null && !Array.Exists(makers, m => m.Holds(p))) s.loose.Add(p.State());
@@ -41,7 +41,7 @@ namespace RPG.Story
 
         public void Restore(string state)
         {
-            var s = JsonUtility.FromJson<Saved>(state); if (s.sky && DayCycle.I != null) { DayCycle.I.Restore(s.day, s.hour); if (s.weather >= 0 && Weather.I != null) Weather.I.Set((WeatherKind)s.weather, true); }
+            var s = JsonUtility.FromJson<Saved>(state); RPG.FirstPerson.SuitHelmet.Set(s.bare); if (s.sky && DayCycle.I != null) { DayCycle.I.Restore(s.day, s.hour); if (s.weather >= 0 && Weather.I != null) Weather.I.Set((WeatherKind)s.weather, true); }
             if (CampFog.I != null) CampFog.I.Load(s.fog); if (s.growth.Length > 0 && PlayerGrowth.I != null) PlayerGrowth.I.Load(JsonUtility.FromJson<GrowthState>(s.growth));
             CreatureCodex.Load(s.codex); foreach (Pickup.Saved l in s.loose) { Stack k = l.stack.Back(); if (k == null) continue; Pickup p = Pickup.Spawn(k, l.at, l.turn, Vector3.zero); if (p != null) p.Place(l); }
             Inventory bag = Inventory.I; if (!s.bag || bag == null) return;

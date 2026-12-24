@@ -80,7 +80,7 @@ namespace RPG.FirstPerson
             foreach (Renderer r in t.GetComponentsInChildren<Renderer>(true)) { Material[] m = r.sharedMaterials; int k = Array.FindIndex(m, x => x != null && x.name == "M_TerminalScreen"); if (k < 0) continue; if (glass == null) glass = new Material(m[k]); m[k] = glass; r.sharedMaterials = m; } if (glass != null) glass.SetTexture("_BaseMap", shown);
             host = new GameObject("WristTerminal Page"); host.SetActive(false); host.transform.SetParent(transform, false); doc = host.AddComponent<UIDocument>(); doc.panelSettings = panel;
             sheet = Ui.Box(null, "root"); sheet.styleSheets.Add(style); if (UiPanel.Font != null) sheet.style.unityFontDefinition = FontDefinition.FromSDFFont(UiPanel.Font); sheet.style.paddingLeft = sheet.style.paddingRight = 28; sheet.style.paddingTop = 20;
-            life = Line("체력", out lifeText); air = Line("산소", out airText); Label head = Ui.Text(sheet, "목표", "text muted"); head.style.marginTop = 14; head.style.fontSize = 24; goal = Ui.Text(sheet, "", "text"); goal.style.fontSize = 28; goal.style.maxHeight = 104; goal.style.overflow = Overflow.Hidden;
+            life = Line("체력", out lifeText); VisualElement breath = Ui.Box(sheet, "row between"); Ui.Text(breath, "공기", "text").style.fontSize = 28; airText = Ui.Text(breath, "", "text"); airText.style.fontSize = 28; Label head = Ui.Text(sheet, "목표", "text muted"); head.style.marginTop = 14; head.style.fontSize = 24; goal = Ui.Text(sheet, "", "text"); goal.style.fontSize = 28; goal.style.maxHeight = 104; goal.style.overflow = Overflow.Hidden;
         }
         private VisualElement Line(string name, out Label value)
         {
@@ -90,8 +90,8 @@ namespace RPG.FirstPerson
         /// <summary>보이는 값이 바뀌었을 때만 다시 그린다. 막대는 5%씩 움직인다.</summary>
         private void Read()
         {
-            if (host == null) return; PlayerHealth hp = PlayerHealth.I; float body = hp != null ? hp.Health / Mathf.Max(1f, hp.maxHealth) : 1f; int l = Mathf.CeilToInt(body * 20f), a = Mathf.CeilToInt(SuitAir.Level * 20f); string g = Hud.Goal; if (l == lifeWas && a == airWas && string.Equals(g, goalWas)) return;
-            lifeWas = l; airWas = a; goalWas = g; lifeText.text = l * 5 + "%"; airText.text = a * 5 + "%"; goal.text = g.Length > 0 ? g : "없음"; Ui.Fill(life, l * 0.05f); Ui.Fill(air, a * 0.05f); life.parent.EnableInClassList("warn", body < Critical); air.parent.EnableInClassList("warn", SuitAir.Level < Critical);
+            if (host == null) return; PlayerHealth hp = PlayerHealth.I; float body = hp != null ? hp.Health / Mathf.Max(1f, hp.maxHealth) : 1f; int l = Mathf.CeilToInt(body * 20f), a = (SuitHelmet.Bare ? 2 : 0) + (RPG.World.Air.Breathable(view.Eye.position) ? 1 : 0); string g = Hud.Goal; if (l == lifeWas && a == airWas && string.Equals(g, goalWas)) return;
+            lifeWas = l; airWas = a; goalWas = g; lifeText.text = l * 5 + "%"; airText.text = a >= 2 ? "헬멧 벗음" : a == 1 ? "숨 쉴 수 있음" : "헬멧 필요"; goal.text = g.Length > 0 ? g : "없음"; Ui.Fill(life, l * 0.05f); life.parent.EnableInClassList("warn", body < Critical);
             host.SetActive(true); doc.rootVisualElement.Add(sheet); drawing = DrawFrames; Drawn++;
         }
     }

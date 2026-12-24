@@ -68,6 +68,7 @@ namespace RPG.UI
         public static void Mark(string id, Vector3 at, string name, bool goal = false) { if (I != null) i.compass.Set(id, null, at, name, goal); }
         /// <summary>움직이는 것을 표시한다. 사라지면 표시도 저절로 지워진다.</summary>
         public static void Mark(string id, Transform follow, string name, bool goal = false) { if (I != null && follow != null) i.compass.Set(id, follow, follow.position, name, goal); }
+        public static void EachMark(System.Action<Vector3, string, bool> show) { if (i != null) i.compass.Each(show); }
         public static void Unmark(string id) { if (i != null) i.compass.Remove(id); }
         /// <summary>맞은 쪽을 가리킨다. power 0~1.</summary>
         public static void Hurt(Vector3 from, float power) { if (I == null) return; ref Hit h = ref i.hits[i.nextHit]; h.from = from; h.at = Time.time; h.power = Mathf.Clamp01(power); i.nextHit = (i.nextHit + 1) % i.hits.Length; }
@@ -138,10 +139,10 @@ namespace RPG.UI
         private void Body(float now, float dt, bool on)
         {
             PlayerHealth p = PlayerHealth.I; if (p == null) { Fade(edge, ref flashShown, 0f); Fade(dark, ref darkShown, 0f); return; }
-            if (lastHealth < 0f) lastHealth = p.Health; if (p.Health < lastHealth) { flash = Mathf.Clamp01(flash + 0.25f + (lastHealth - p.Health) / p.maxHealth); healthAt = now; } else if (p.Health < p.maxHealth) healthAt = now; lastHealth = p.Health; flash = Mathf.MoveTowards(flash, 0f, Time.deltaTime * 1.6f);
+            if (lastHealth < 0f) lastHealth = p.Health; if (p.Health < lastHealth) { flash = Mathf.Clamp01(flash + 0.25f + (lastHealth - p.Health) / p.maxHealth); healthAt = now; } else if (p.Health < p.maxHealth || p.Wounded) healthAt = now; lastHealth = p.Health; flash = Mathf.MoveTowards(flash, 0f, Time.deltaTime * 1.6f);
             if (p.Dead != dead) { dead = p.Dead; diedAt = now; if (!dead) { flash = 0f; for (int k = 0; k < hits.Length; k++) hits[k].at = -99f; } }
             float low = 1f - p.Health / p.maxHealth; Fade(edge, ref flashShown, Hidden ? 0f : Mathf.Clamp01(flash * 0.8f + Mathf.InverseLerp(0.45f, 1f, low) * (0.65f + 0.2f * Mathf.Sin(now * 5f)))); Fade(dark, ref darkShown, dead ? Mathf.Clamp01((now - diedAt) / (p.respawnSeconds * 0.7f)) : 0f);
-            if (!on) return; int v = Mathf.CeilToInt(p.Health); if (v != healthKey) { healthKey = v; healthText.text = v.ToString(); Ui.Fill(healthFill, 1f - low); health.EnableInClassList("low", low > 0.65f); }
+            if (!on) return; int v = Mathf.CeilToInt(p.Health); int key = v * 16 + (p.Bleeding > 0f ? 1 : 0) + (p.LegHurt > 0.3f ? 2 : 0) + (p.ArmHurt > 0.3f ? 4 : 0) + (p.Pressing ? 8 : 0); if (key != healthKey) { healthKey = key; healthText.text = v + (p.Pressing ? "  지혈 중" : p.Bleeding > 0f ? "  출혈" : "") + (p.LegHurt > 0.3f ? "  다리 부상" : "") + (p.ArmHurt > 0.3f ? "  팔 부상" : ""); Ui.Fill(healthFill, 1f - low); health.EnableInClassList("low", low > 0.65f); }
             Ease(health, ref healthShow, !dead && now - healthAt < HealthSeconds, dt); Vector3 ahead = eye.forward; ahead.y = 0f;
             for (int k = 0; k < hits.Length; k++)
             {
@@ -164,7 +165,7 @@ namespace RPG.UI
             if (g != null)
             {
                 int left = arsenal.Ammo(g.data.ammo), key = g.Rounds * 100000 + left * 2 + (g.Reloading ? 1 : 0); bool few = g.Rounds <= Mathf.Max(1, g.data.magazine / 5);
-                if (key != ammoKey || g.data != gunShown) { if (g.data != gunShown) { gunShown = g.data; gunName.text = g.data.displayName; tossAt = real; } ammoKey = key; ammoAt = real; rounds.text = g.Rounds.ToString(); spare.text = g.Reloading ? $"/ {left}  장전 중" : $"/ {left}"; rounds.EnableInClassList("low", few); }
+                if (key != ammoKey || g.data != gunShown) { if (g.data != gunShown) { gunShown = g.data; gunName.text = g.data.displayName; tossAt = real; } ammoKey = key; ammoAt = real; rounds.text = g.Rounds.ToString(); spare.text = $"/ {left}"; gunName.text = g.data.displayName + (g.Reloading ? "  장전 중" : g.Rounds <= 0 && left > 0 ? "  R 장전" : ""); /* 탄 수 줄에 붙이면 숫자가 밀려 헬멧 등과 겹친다 */ rounds.EnableInClassList("low", few); }
                 if (few || g.Reloading || aiming > 0.5f) ammoAt = real;
             }
             Ease(ammo, ref ammoShow, g != null && real - ammoAt < AmmoSeconds, dt); if (arsenal == null || arsenal.Grenade == null) return;
@@ -186,14 +187,14 @@ namespace RPG.UI
         private void Driving(float now, float dt)
         {
             Ease(drive, ref driveShow, car != null, dt); if (car == null) return;
-            int v = Mathf.RoundToInt(Mathf.Abs(car.Speed) * 3.6f); if (v != speedKey) { speedKey = v; speed.text = $"{v} km/h"; } bool help = now - driveAt < DriveHelp; if (help != helping) { helping = help; Ui.Show(driveKeys, help); }
+            int v = Mathf.RoundToInt(Mathf.Abs(car.Speed) * 3.6f); if (v != speedKey) { speedKey = v; speed.text = $"{v} km/h"; } if (car.flight != null && car.flight.kind == CraftFlight.Kind.Lift) { int h = Mathf.RoundToInt(car.flight.Height); if (h != heightKey) { heightKey = h; speed.text = $"{v} km/h · {h} m"; } } bool help = now - driveAt < DriveHelp; if (help != helping) { helping = help; Ui.Show(driveKeys, help); }
         }
-        private bool helping = true;
+        private bool helping = true; private int heightKey = -1;
 
         private void WriteKeys()
         {
             if (car == null) return; string L(string id) => GameInput.Label(id);
-            driveKeys.text = $"{car.displayName}\n{(GameInput.Pad ? "왼쪽 스틱" : $"{L("Forward")}/{L("Back")} 앞뒤 · {L("Left")}/{L("Right")} 돌기")} · {L("Crab")} 옆걸음 · {L("Brake")} 멈추기 · {L("Lamp")} 전조등 · {L("Ramp")} 램프{(car.arms.Length > 0 ? $" · {L("Arms")} 작업 팔" : "")} · {L("Interact")} 내리기";
+            driveKeys.text = $"{car.displayName}\n{(GameInput.Pad ? "왼쪽 스틱" : $"{L("Forward")}/{L("Back")} 앞뒤 · {L("Left")}/{L("Right")} 돌기")} · {(car.crabs ? L("Crab") + " 옆걸음 · " : "")}{L("Brake")} {(car.flight != null && car.flight.kind == CraftFlight.Kind.Lift ? "떠오르기 · " + L("Sink") + " 내려가기" : "멈추기")} · {L("Lamp")} 전조등 · {L("Ramp")} 램프{(car.arms.Length > 0 ? $" · {L("Arms")} 작업 팔" : car.rig != null && car.rig.ToolName.Length > 0 ? $" · {L("Arms")} {car.rig.ToolName}" : "")} · {L("Interact")} 내리기";
         }
 
         // ---------- 자막과 알림 ----------

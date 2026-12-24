@@ -167,6 +167,10 @@ def redo(name, out, motion, info, views, films):
             return R
         R = lows(); print("G Break 땅 뚫기 전", name, *min(a for a, _ in R)); e = H.get("ease", "smooth"); P, Q = H["pos"], H.get("rot")
         M["Break"]["tracks"]["HullBody"] = dict(ease="linear", pos=[(round(t, 4), tuple(round(v, 5) for v in mk.value(P, t, e, (0, 0, 0)) + V((0, 0, max(0, -a[0]))))) for t, (a, _) in zip(T, R)], rot=[(round(t, 4), tuple(round(v, 3) for v in mk.value(Q, t, e, (0, 0, 0)))) for t in T])   # 닿은 만큼 몸을 들어 올린다
+        if "Cargo" in bpy.data.objects:                                                                 # 구르는 짐도 닿은 만큼 들어 올린다(몸의 기울기를 되돌려서)
+            R = lows(); C = M["Break"]["tracks"]["Cargo"]; e = C.get("ease", "smooth"); up = [V((0, 0, max(0, -b[0]))) for _, b in R]; K = []
+            for t, u in zip(T, up): mk.pose(M, "Break", t); bpy.context.view_layer.update(); K.append((round(t, 4), tuple(round(v, 5) for v in mk.value(C["pos"], t, e, (0, 0, 0)) + bpy.data.objects["Cargo"].parent.matrix_world.to_3x3().inverted() @ u)))
+            M["Break"]["tracks"]["Cargo"] = dict(ease="linear", pos=K, rot=[(round(t, 4), tuple(round(v, 3) for v in mk.value(C["rot"], t, e, (0, 0, 0)))) for t in T])
         R = lows(); print("G Break 고친 뒤", name, *min(a for a, _ in R), "짐", min((b for _, b in R if b), default="-")); mk.pose(M, None, 0)
     mk.write(out, name, M, {k: v for k, v in info.items() if k[0] != "_"}); check(name, M, info, "hover" not in info)
     if views: preview(out, name, views, res=(1000, 800))

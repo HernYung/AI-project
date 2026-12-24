@@ -24,7 +24,7 @@ namespace RPG.EditorTools
         // ship_kit.py·gear_kit.py의 EMIT과 같은 표: sRGB 색과 세기
         private static readonly Dictionary<string, (Color color, float power)> Emit = new Dictionary<string, (Color, float)>
         {
-            ["EmitCoil"] = (new Color32(150, 214, 255, 255), 9f), ["EmitWhite"] = (new Color32(255, 238, 214, 255), 6f), ["EmitAmber"] = (new Color32(255, 150, 40, 255), 6f),
+            ["EmitCoil"] = (new Color32(150, 214, 255, 255), 9f), ["EmitWhite"] = (new Color32(255, 238, 214, 255), 6f), ["EmitAmber"] = (new Color32(255, 150, 40, 255), 6f), ["EmitDot"] = (new Color32(255, 84, 6, 255), 1.4f),
             ["EmitGreen"] = (new Color32(90, 255, 130, 255), 4f), ["EmitRed"] = (new Color32(255, 40, 24, 255), 6f), ["EmitCyan"] = (new Color32(110, 220, 255, 255), 5f), ["EmitCrystal"] = (new Color32(132, 200, 244, 255), 1.5f), ["EmitTeal"] = (new Color32(110, 235, 215, 255), 4f), ["EmitViolet"] = (new Color32(170, 110, 255, 255), 4f), // 뒤의 둘은 군체(CreatureAssembler와 같은 값)
         };
         /// <summary>노리쇠가 뒤로 가는 거리(m). 모델마다 배출구 길이에 맞춰 정해 둔 값.</summary>
@@ -37,7 +37,7 @@ namespace RPG.EditorTools
             ("pistol_gauss", "가우스 제식 권총", d => { Base(d, 1, FireMode.Semi, AmmoType.Light, 28, 400, 14, 1.5f); Shape(d, 520, 90, 1.6f, .25f, 1.1f, .35f, .035f, 1.25f); d.hip = new Vector3(.09f, -.13f, .48f); }),
             ("smg_gauss", "가우스 기관단총", d => { Base(d, 1, FireMode.Auto, AmmoType.Light, 15, 900, 36, 1.9f); Shape(d, 480, 80, 2.4f, .7f, .38f, .28f, .014f, 1.25f); }),
             ("shotgun_breach", "돌입 산탄총", d => { Base(d, 2, FireMode.Semi, AmmoType.Shell, 13, 75, 7, 3.6f); Shape(d, 380, 45, .6f, .3f, 3.6f, .8f, .07f, 1.2f); d.pellets = 10; d.pelletSpread = 5f; }),
-            ("rifle_gauss", "가우스 제식 소총", d => { Base(d, 3, FireMode.Auto, AmmoType.Rifle, 26, 620, 32, 2.3f); Shape(d, 850, 260, 2f, .22f, .55f, .3f, .02f, 1.5f); }),
+            ("rifle_gauss", "가우스 제식 소총", d => { Base(d, 3, FireMode.Auto, AmmoType.Rifle, 26, 620, 32, 2.3f); Shape(d, 850, 260, 2f, .22f, .55f, .3f, .02f, 1.5f); d.hip = new Vector3(.12f, -.15f, .46f); }),
             ("carbine_scout", "정찰 소총", d => { Base(d, 3, FireMode.Burst, AmmoType.Rifle, 24, 950, 27, 2f); Shape(d, 780, 200, 1.7f, .18f, .5f, .2f, .017f, 1.9f); }),
             ("lmg_support", "지원 기관총", d => { Base(d, 3, FireMode.Auto, AmmoType.Rifle, 27, 720, 100, 4.6f); Shape(d, 850, 280, 3.2f, .5f, .6f, .5f, .02f, 1.3f); d.spreadMax = 4f; d.aimTime = .32f; }),
             ("sniper_marksman", "지정사수 소총", d => { Base(d, 4, FireMode.Semi, AmmoType.Heavy, 70, 200, 10, 2.6f); Shape(d, 950, 500, 3f, .04f, 1.9f, .4f, .04f, 4f); Scope(d, .28f); d.pierce = 1; }),
@@ -118,7 +118,7 @@ namespace RPG.EditorTools
                 Transform Point(string n) { Transform from = Opt("P_" + n); if (from == null) return null; var p = new GameObject("Point_" + n).transform; p.SetParent(root.transform, false); p.position = from.position; return p; }
                 m.muzzle = Point("Muzzle"); m.breech = Point("Breech"); m.sight = Point("Sight"); m.handL = Point("HandL"); m.eject = Point("Eject"); m.pilot = Point("Pilot"); m.exhaust = Point("Exhaust");
                 if (m.sight.localPosition.z > m.muzzle.localPosition.z) Debug.LogWarning($"[Weapon] {id}: P_Sight가 총구보다 앞에 있다");
-                m.trigger = Opt("Trigger"); m.magazine = Opt("Magazine"); m.bolt = Opt("Bolt"); m.pump = Opt("Pump"); m.cylinder = Opt("Cylinder");
+                m.sightBore = Opt("OwnSightBore"); m.sightFront = Opt("SightFront"); m.trigger = Opt("Trigger"); m.magazine = Opt("Magazine"); m.bolt = Opt("Bolt"); m.pump = Opt("Pump"); m.cylinder = Opt("Cylinder");
                 if (m.bolt != null) m.boltTravel = BoltTravel.TryGetValue(id, out float back) ? back : Mathf.Clamp(BoundsOf(m.bolt, root.transform).size.z * .45f, .015f, .06f);
                 if (m.pump != null) m.pumpTravel = Mathf.Clamp(BoundsOf(m.pump, root.transform).size.z * .4f, .04f, .1f);
                 if (m.magazine != null) // P_MagOut은 탄창 원점이 옮겨 갈 자리다
@@ -131,7 +131,7 @@ namespace RPG.EditorTools
                 var coils = new List<Renderer>(); var slots = new List<int>();
                 foreach (Renderer r in inst.GetComponentsInChildren<Renderer>(true).Except(m.pips)) for (int i = 0; i < r.sharedMaterials.Length; i++) if (r.sharedMaterials[i] == m.pipOn) { coils.Add(r); slots.Add(i); }
                 m.coils = coils.ToArray(); m.coilSlots = slots.ToArray();
-                Transform screen = Point("Screen"); if (screen != null) { screen.localPosition += Vector3.back * .0015f; m.display = screen.gameObject.AddComponent<SegmentDisplay>(); screen.GetComponent<MeshRenderer>().sharedMaterial = m.pipOn; }
+                Transform screen = Point("Screen"); if (screen != null) { screen.localRotation = Quaternion.Euler(id == "rifle_gauss" ? 58f : 0f, 0f, 0f); /* 소총 화면은 위로 누웠다 */ screen.localPosition += screen.localRotation * Vector3.back * (id == "rifle_gauss" ? .0006f : .0015f); if (m.bolt != null && Opt("P_Screen").IsChildOf(m.bolt)) screen.SetParent(m.bolt, true); /* 화면이 슬라이드에 붙은 권총은 함께 물러난다 */ m.display = screen.gameObject.AddComponent<SegmentDisplay>(); screen.GetComponent<MeshRenderer>().sharedMaterial = m.pipOn; }
 
                 WeaponData data = LoadOrMake<WeaponData>($"{DataDir}/W_{id}.asset", d => { d.id = id; d.displayName = title; defaults(d); d.singleLoad = m.magazine == null && (id == "shotgun_breach" || id == "launcher_grenade"); });
                 m.chambers = data.magazine; gun.data = data; if (data.shot == ShotKind.Launch) { GrenadeData round = Round(id == "launcher_rocket", turn); if (data.projectile == null) data.projectile = round; }

@@ -34,6 +34,8 @@ namespace RPG.UI
             Pin p = list.Find(x => x.id == id); if (p == null) { p = new Pin { id = id, icon = Ui.Box(pins, "pin") }; list.Add(p); }
             p.follow = follow; p.at = at; p.name = name; p.goal = goal; p.meters = -1; p.icon.EnableInClassList("goal", goal); if (goal) p.icon.BringToFront(); shownYaw = float.NaN;
         }
+        /// <summary>찍힌 것을 하나씩 준다(지도 창).</summary>
+        public void Each(System.Action<Vector3, string, bool> show) { foreach (Pin p in list) if (ReferenceEquals(p.follow, null) || p.follow != null) show(ReferenceEquals(p.follow, null) ? p.at : p.follow.position, p.name, p.goal); }
         public void Remove(string id) { int i = list.FindIndex(x => x.id == id); if (i >= 0) RemoveAt(i); }
         private void RemoveAt(int i) { if (named == list[i]) { named = null; caption.text = ""; } list[i].icon.RemoveFromHierarchy(); list.RemoveAt(i); }
         public void Clear() { for (int i = list.Count - 1; i >= 0; i--) RemoveAt(i); }

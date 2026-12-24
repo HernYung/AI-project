@@ -30,6 +30,8 @@ namespace RPG.Weapons
         public sealed class Beat { public float t; public string name; public Vector3 push, turn; }
 
         public readonly string name;
+        /// <summary>갈래를 뺀 동작 이름. Shield.Block이면 Block.</summary>
+        public readonly string kind;
         /// <summary>적어 둔 길이(초). 실제 길이는 부르는 쪽이 정한다.</summary>
         public readonly float length;
         public bool loop;
@@ -43,7 +45,7 @@ namespace RPG.Weapons
         /// <summary>손에 드는 소품(탄, 수류탄) 이름.</summary>
         public string prop;
 
-        public HandClip(string name, float length) { this.name = name; this.length = length; }
+        public HandClip(string name, float length) { this.name = name; this.length = length; kind = name.Substring(name.LastIndexOf('.') + 1); }
 
         // ---------- 적기 ----------
         public HandClip Loop() { loop = true; return this; }

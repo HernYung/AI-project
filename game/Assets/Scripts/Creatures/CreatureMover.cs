@@ -34,12 +34,14 @@ namespace RPG.Creatures
         public Collider Wall { get; private set; }
         /// <summary>깊은 물에 들어가지 않는다.</summary>
         public bool Dry { get; set; }
+        /// <summary>다친 다리나 날개 때문에 느려진 비율. 1 = 멀쩡함.</summary>
+        public float Pace { get; set; } = 1f;
 
         // ---------- 땅 ----------
         /// <summary>want(수평 속도)로 걷는다. 멈춰 있으면 face를 본다. straight = 돌진: 장애물을 돌아가지 않는다. guided = 길찾기가 준 자리로 간다: 스스로 비켜 갈 각을 찾지 않는다. cheap = 멀리 있다: 드물게 살핀다.</summary>
         public void Walk(float dt, Vector3 want, Vector3 face, bool cheap, bool straight = false, bool guided = false)
         {
-            Wall = null; float wish = want.magnitude, now = Time.time; bool go = wish > 0.05f; Vector3 dir = go ? want / wish : new Vector3(face.x, 0f, face.z); Blocked = false;
+            Wall = null; float wish = want.magnitude * Pace, now = Time.time; bool go = wish > 0.05f; Vector3 dir = go ? want / wish : new Vector3(face.x, 0f, face.z); Blocked = false;
             if (go && !straight)
             {
                 if (now < escapeUntil) dir = escape;
@@ -186,7 +188,7 @@ namespace RPG.Creatures
         /// <summary>goal로 날아간다. 땅에서 clear만큼은 떨어지고, 앞이 막히면 위로 넘는다.</summary>
         public void Fly(float dt, Vector3 goal, float wish, Vector3 face, float clear, bool cheap)
         {
-            Vector3 at = root.position, to = goal - at; float dist = to.magnitude, now = Time.time; Vector3 want = dist > 0.05f ? to / dist * Mathf.Min(wish, dist * 1.6f) : Vector3.zero;
+            wish *= Pace; Vector3 at = root.position, to = goal - at; float dist = to.magnitude, now = Time.time; Vector3 want = dist > 0.05f ? to / dist * Mathf.Min(wish, dist * 1.6f) : Vector3.zero;
             if (now >= nextSteer)
             {
                 nextSteer = now + (cheap ? 0.5f : 0.15f); floor = CreatureWorld.Ground(at, 1f, 300f, out RaycastHit g) ? g.point.y : float.NegativeInfinity; avoid = Vector3.zero; float v = velocity.magnitude;

@@ -27,6 +27,8 @@ namespace RPG.World
 
         private Matrix4x4 ToBox => Matrix4x4.TRS(center, Quaternion.identity, size).inverse * transform.worldToLocalMatrix;
         public bool Contains(Vector3 p) { Vector3 q = transform.InverseTransformPoint(p) - center; return Mathf.Abs(q.x) * 2f < size.x && Mathf.Abs(q.y) * 2f < size.y && Mathf.Abs(q.z) * 2f < size.z; }
+        /// <summary>그 자리를 품은 실내 상자. 없으면 null.</summary>
+        public static Indoor Room(Vector3 p) { foreach (Indoor i in all) if (i.blocksFog && i.Contains(p)) return i; return null; }
         public static bool Inside(Vector3 p) { foreach (Indoor i in all) if (i.blocksFog && i.Contains(p)) return true; return false; }
 
         /// <summary>DayCycle이 매 프레임 부른다.</summary>

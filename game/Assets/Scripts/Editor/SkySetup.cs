@@ -19,7 +19,7 @@ namespace RPG.EditorTools
         // 안개 구역: 자리 이름, 보이는 이름, 반지름, 처음부터 걷힘. 무엇으로 걷는지는 정해지지 않았다(LVL-0005)
         private static readonly (string id, string name, float radius, bool open)[] Zones =
         {
-            ("base", "불시착 지점", 250f, true), ("farm", "버려진 농장", 190f, false), ("mine", "광산", 230f, false), ("relay", "중계탑", 230f, false), ("jungle", "외계 정글", 260f, false),
+            ("base", "불시착 지점", 250f, true), ("farm", "버려진 농장", 190f, false), ("mine", "광산", 230f, false), ("relay", "개척선 잔해", 230f, false), ("jungle", "외계 정글", 260f, false),
             ("gate", "관문", 240f, false), ("wreck", "잔해", 260f, false), ("nest", "둥지", 230f, false), ("spire", "첨탑", 320f, false),
         };
 
@@ -29,7 +29,7 @@ namespace RPG.EditorTools
             var old = GameObject.Find("Sky and Weather"); if (old != null) UnityEngine.Object.DestroyImmediate(old);
             if (AssetDatabase.LoadAssetAtPath<SkyData>(DataPath) == null) AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<SkyData>(), DataPath); var data = AssetDatabase.LoadAssetAtPath<SkyData>(DataPath);
             var info = JsonUtility.FromJson<Region>(File.ReadAllText("Assets/World/Region01/Source~/region.json")); Terrain land = Terrain.activeTerrain; Physics.SyncTransforms();
-            Vector3 At(string n) { Site s = info.sites.First(q => q.name == n); var p = new Vector3(s.x, 0f, s.z); if (land != null) p.y = land.SampleHeight(p) + land.transform.position.y; return p; }
+            Vector3 At(string n) { Site s = info.sites.First(q => q.name == n); var p = new Vector3(s.x, 0f, s.z); if (land != null) p.y = land.SampleHeight(p) + land.transform.position.y; if (n == "base" && UnityEngine.Object.FindFirstObjectByType<RPG.World.ShipController>() is { hasSite: true } c) p.y = c.SiteGround; return p; }
 
             var go = new GameObject("Sky and Weather"); var day = go.AddComponent<DayCycle>(); day.data = data; day.sun = RenderSettings.sun; var weather = go.AddComponent<Weather>(); weather.data = data; weather.jungleCenter = At("jungle"); weather.jungleRadius = 260f;
             var fog = go.AddComponent<CampFog>(); fog.mapSize = info.size; fog.floor = At("base").y + 6f; fog.areas = Zones.Select(z => new CampFog.Area { id = z.id, displayName = z.name, radius = z.radius, open = z.open, center = At(z.id) }).ToArray();
@@ -38,10 +38,7 @@ namespace RPG.EditorTools
             var ship = UnityEngine.Object.FindFirstObjectByType<ShipController>(); int lamps = 0;
             if (ship != null)
             {
-                foreach (ReflectionProbe p in ship.GetComponentsInChildren<ReflectionProbe>(true)) // 방의 비침 상자 = 실내 상자. 벽 두께만큼 넓혀 이어 붙인다
-                {
-                    if (!p.TryGetComponent(out Indoor room)) room = p.gameObject.AddComponent<Indoor>(); bool under = p.name.EndsWith("Under"); room.center = p.center; room.size = p.size + (under ? Vector3.zero : Vector3.one * 0.5f); room.blocksFog = !under;
-                }
+                Rooms(ship);
                 day.outdoorProbes = ship.GetComponentsInChildren<ReflectionProbe>(true).Where(p => p.name.EndsWith("Under")).ToArray();
                 foreach (NightLight n in ship.GetComponentsInChildren<NightLight>(true)) UnityEngine.Object.DestroyImmediate(n.gameObject);
                 Vector3 S(float x, float y, float z) => ship.transform.TransformPoint(ShipAssembler.Local(x, y, z));
@@ -50,9 +47,7 @@ namespace RPG.EditorTools
                 if (ship.hab != null) { Transform h = ship.hab.transform; Flood(h, h.TransformPoint(new Vector3(0f, 5.2f, -14f)), h.TransformPoint(new Vector3(0f, 5.2f, 0f)), h.TransformPoint(new Vector3(0f, 0f, -11f)), 40f, 20f, 110f); } // 거주 모듈 문 앞
                 Bounds hull = Box(ship.gameObject); Beacon("Ship Beacon", new Vector3(ship.transform.position.x, hull.max.y + 0.5f, ship.transform.position.z), 0.45f, ship.transform);
             }
-            Transform mast = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).FirstOrDefault(t => t.name.StartsWith("RelayTower")); Vector3 top = At("relay") + Vector3.up * 20f; if (mast != null) { Bounds b = Box(mast.gameObject); top = new Vector3(b.center.x, b.max.y + 0.4f, b.center.z); }
-            Beacon("Relay Beacon", top, 1f, go.transform); // 안개 너머로 비쳐 길잡이가 된다(LVL-0005)
-            Debug.Log($"[Sky] 구역 {fog.areas.Length}, 투광등 {lamps}, 중계탑 불빛 높이 {top.y - At("relay").y:F0}m"); return;
+            Debug.Log($"[Sky] 구역 {fog.areas.Length}, 투광등 {lamps}"); return;
 
             // 벽에 다는 등: from에서 toward로 재어 처음 닿는 벽에 붙이고 look을 비춘다
             void Flood(Transform parent, Vector3 from, Vector3 toward, Vector3 look, float power, float range, float angle)
@@ -72,6 +67,15 @@ namespace RPG.EditorTools
         }
 
         private static Bounds Box(GameObject g) { Renderer[] all = g.GetComponentsInChildren<Renderer>(); Bounds b = all.Length > 0 ? all[0].bounds : new Bounds(g.transform.position, Vector3.one); foreach (Renderer r in all) b.Encapsulate(r.bounds); return b; }
+
+        /// <summary>방의 비침 상자 = 실내 상자. 벽 두께만큼 넓혀 이어 붙인다. 안개를 막고, 헬멧을 벗을 수 있는 자리가 된다.</summary>
+        internal static void Rooms(ShipController ship)
+        {
+            foreach (ReflectionProbe p in ship.GetComponentsInChildren<ReflectionProbe>(true))
+            {
+                if (!p.TryGetComponent(out Indoor room)) room = p.gameObject.AddComponent<Indoor>(); bool under = p.name.EndsWith("Under"); room.center = p.center; room.size = p.size + (under ? Vector3.zero : Vector3.one * 0.5f); room.blocksFog = !under;
+            }
+        }
 
         private static Material Glow(string name, Color color, Vector4 shape)
         {

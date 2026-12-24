@@ -1,4 +1,4 @@
-"""다른 개척함에서 떨어진 탈출정(m): lost_pod(멀쩡함, 문 Open), lost_pod_wreck(부서짐). people_build.py가 부른다. 길이 5m, 두 사람 자리."""
+"""다른 개척함에서 떨어진 탈출정(m): lost_pod_wreck(부서짐). 멀쩡한 탈출정 lost_pod는 폐기했다(STY-0007). people_build.py가 부른다. 길이 5m, 두 사람 자리."""
 from people_kit import *
 ROWS = [(-2.05, .62, .58, .22), (-1.72, .92, .88, .34), (-.95, 1.08, 1.04, .42), (.95, 1.10, 1.06, .42), (1.70, .98, .94, .36), (2.02, .84, .80, .28)]; ZC = 1.30          # x, 반폭, 반높이, 모따기. 가운데 높이
 D0, D1 = -.12, .86                                                                                                    # 문틀 x
@@ -102,5 +102,4 @@ def lost(w):
         t = ENV["TAG"]; stage(out, name, ground=(120, 96, 72)); L_ = bpy.data.lights.new("IN", "POINT"); L_.energy = 14; L_.shadow_soft_size = .25; l_ = bpy.data.objects.new("IN", L_); bpy.context.scene.collection.objects.link(l_); l_.location = (.55, 0, 1.75); q = V((-.3, 0, 1.0)); set_ = lambda s: (mk.pose(mo, "Open", s) if mo else None, bpy.context.view_layer.update()); snap(f"{out}/{t}_a.jpg", q, (.75, -1, .35), 9.5, 50, (1200, 800)); snap(f"{out}/{t}_b.jpg", q, (-.9, .8, .4), 9.5, 50, (1200, 800)); set_(3.6); snap(f"{out}/{t}_c.jpg", (.1, -.2, 1.2), (.15, -1, .12), 4.6, 40, (1200, 800)); snap(f"{out}/{t}_d.jpg", (-.2, -.1, 1.15), (.95, -.35, .25), 1.45, 20, (1200, 800))
         if mo: [(set_(s), snap(f"{out}/{t}_open{i}.jpg", (0, -.2, 1.2), (.5, -1, .25), 6.5, 50, (900, 600))) for i, s in enumerate((1.0, 1.7, 2.6))]; mk.pose(mo, None, 0)
     return P, kw, mo, shots
-def lost_pod(): return lost(False)
 def lost_pod_wreck(): return lost(True)

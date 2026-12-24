@@ -42,13 +42,13 @@ namespace RPG.Machines
         public int Uses { get; private set; }
         public bool Lit => lamp != null && lamp.enabled;
 
-        private const float WorkEvery = 0.15f, HealAmount = 45f;
+        private const float WorkEvery = 0.15f, HealAmount = 45f, TouchAfter = 0.2f, CutEvery = 0.84f; // 도는 도구(절단기, 파쇄기): 누른 뒤 날이 닿기까지, 누르고 있을 때 다음 피해까지(손도끼 한 번과 같다. Use 동작이 있으면 그 길이)
         private Transform eye, home;
         private WeaponArsenal arsenal;
         private ViewModel view;
         private CharacterController body;
         private InputAction use, drop;
-        private float nextWork, hitAt;
+        private float nextWork, hitAt, letGo;
         private int back;
         private bool working, due, ready;
         private string sayTake;
@@ -119,9 +119,14 @@ namespace RPG.Machines
             }
             else
             {
-                working = hold; bool busy = due || view != null && view.Acting != null || motion != null && motion.Busy(PartMotion.Action);
-                if (press && !busy && (charges == 0 || Left > 0)) { float length = motion != null ? motion.Length("Use") : 0f; if (length > 0f) motion.Play("Use", PartMotion.Action); bool swing = view != null && view.Act(kind == Kind.Medic ? "Inject" : kind == Kind.Melee ? "Primary" : "Press"); due = true; hitAt = Time.time + (swing && kind == Kind.Melee ? 1.5f : length > 0f ? length * 0.45f : 0.12f); }
+                working = hold; bool busy = due || view != null && view.Acting != null || motion != null && motion.Busy(PartMotion.Action) || kind == Kind.Melee && Time.time < nextWork;
+                if (press && !busy && (charges == 0 || Left > 0)) { float length = motion != null ? motion.Length("Use") : 0f; if (length > 0f) motion.Play("Use", PartMotion.Action); bool swing = view != null && view.Act(kind == Kind.Medic ? "Inject" : kind == Kind.Melee ? "Primary" : "Press"); bool loops = swing && kind == Kind.Melee && view.ActLoops; due = true; hitAt = Time.time + (loops ? TouchAfter : swing && kind == Kind.Melee ? 1.5f : length > 0f ? length * 0.45f : 0.12f); if (loops) { nextWork = hitAt + Mathf.Max(CutEvery, length); letGo = hitAt + 0.35f; } }
                 if (due && Time.time >= hitAt) { due = false; Uses++; if (charges > 0) Left--; Act(1f); }
+                if (letGo > 0f && !due) // 도는 도구: 누르고 있으면 일정한 간격으로 이어지고, 떼면 손을 놓는다. 이 손동작은 저절로 끝나지 않아 놓아주지 않으면 다시 못 쓴다
+                {
+                    if (hold && Time.time >= nextWork) { float length = motion != null ? motion.Length("Use") : 0f; if (length > 0f) motion.Play("Use", PartMotion.Action); nextWork += Mathf.Max(CutEvery, length); letGo = Time.time + 0.35f; Uses++; Act(1f); }
+                    else if (!hold && Time.time >= letGo) { letGo = 0f; if (view != null && view.ActLoops) view.StopAct(); if (motion != null) motion.Stop(PartMotion.Action, 0.3f); }
+                }
             }
             if (live && drop.WasPressedThisFrame()) Drop();
         }
@@ -135,7 +140,7 @@ namespace RPG.Machines
                     if (!hit) break; bool ore = Ore(h.collider); Fx.Mine(h.point, h.normal, ore);
                     if (ore) Mined?.Invoke(h.collider, h.point); else Hurt(h, dir, power * seconds, DamageType.Pierce); break;
                 case Kind.Melee: if (!hit) break; if (fx != null) fx.Impact(h.point, h.normal, power); WeaponSounds.Play(SoundCue.Bounce, h.point, 0.15f); Hurt(h, dir, power, DamageType.Pierce); break;
-                case Kind.Medic: if (PlayerHealth.I != null) PlayerHealth.I.Heal(HealAmount); if (fx != null) fx.Puff(at, eye.up * 0.3f, 0.06f, 0.4f, WeaponFx.Screen); WeaponSounds.Play(SoundCue.Hiss, at, 0.05f); break;
+                case Kind.Medic: if (PlayerHealth.I != null) { PlayerHealth.I.Heal(HealAmount); PlayerHealth.I.Treat(); } if (fx != null) fx.Puff(at, eye.up * 0.3f, 0.06f, 0.4f, WeaponFx.Screen); WeaponSounds.Play(SoundCue.Hiss, at, 0.05f); break;
                 case Kind.Extinguisher: Douse(at, dir, hit ? h.distance : far); break;
                 case Kind.Lamp: if (lamp != null) lamp.enabled = !lamp.enabled; WeaponSounds.Play(SoundCue.Bolt, at, 0.03f); break;
                 case Kind.Welder:

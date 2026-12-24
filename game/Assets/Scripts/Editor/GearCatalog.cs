@@ -102,6 +102,12 @@ namespace RPG.EditorTools
             Debug.Log($"[Gear] 사진 {shots.Count}장"); EditorSceneManager.OpenScene(ScenePath);
         }
 
+        /// <summary>몇 묶음만 다시 만들고(물건, 기계 프리팹) 손 자리를 다시 굽는다. 환경 변수 GEAR_SETS = supply/tool_miner,supply/tool_flashlight. 진열 장면은 건드리지 않는다.</summary>
+        public static void RebuildFromCommandLine()
+        {
+            try { AssetDatabase.Refresh(); foreach (string set in (Environment.GetEnvironmentVariable("GEAR_SETS") ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) { BuildSet(set); MachineCatalog.BuildSet($"{WeaponAssembler.Gear}/{set}"); } AssetDatabase.SaveAssets(); HandGripBaker.Bake(); AssetDatabase.SaveAssets(); } catch (Exception e) { Debug.LogException(e); RunMany.Exit(1); }
+        }
+
         public static void BuildFromCommandLine()
         {
             try { Scene(Build()); } catch (Exception e) { Debug.LogException(e); RunMany.Exit(1); }

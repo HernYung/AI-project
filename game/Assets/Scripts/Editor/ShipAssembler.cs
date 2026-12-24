@@ -17,13 +17,15 @@ namespace RPG.EditorTools
     {
         public const string Dir = "Assets/World/Props/ship";
         /// <summary>바닥 높이: 격납고(아래층), 위층, 뒤쪽 동력 구역, 함교. ship_build.py의 FL, FU, FS, FB.</summary>
-        public const float LowerFloor = 5.6f, UpperFloor = 9.2f, SternFloor = 6.8f, BridgeFloor = 18.9f, RampHinge = 2.98f, RampReach = 12.2f;
+        public const float LowerFloor = 5.6f, UpperFloor = 9.2f, SternFloor = 6.8f, BridgeFloor = 18.9f, CargoY = -3.25f, CargoSill = 6.28f, RampHinge = 2.98f, RampReach = 12.2f; // Ramp*는 옛 배 밑 문 치수: RegionBuilder가 새 문으로 바뀌면 지운다
         /// <summary>우주선 모델 좌표(Blender: x 오른쪽, y 앞, z 위, 땅 z=0)를 Unity 로컬로.</summary>
         public static Vector3 Local(float x, float y, float z) => new Vector3(-x, z, -y);
 
-        [Serializable] private class Model { public Node[] nodes; public MeshInfo[] meshes; public float habFloor, habFace, rampTilt; }
+        [Serializable] private class Model { public Node[] nodes; public MeshInfo[] meshes; public CoverInfo[] doors; public GearInfo[] gear; public float[] podStow; public float habFloor, habFace, rampTilt; }
         [Serializable] private class Node { public string name, mesh, parent, kind; public float data; public Vector3 pos, scale; public Quaternion rot; }
         [Serializable] private class MeshInfo { public string name; public string[] mats; }
+        [Serializable] private class CoverInfo { public string node; public Vector3 lift, slide, axis; public float angle; }
+        [Serializable] private class GearInfo { public float up, down, sole; }
 
         private static readonly Dictionary<string, Material> mats = new Dictionary<string, Material>();
         private static readonly Dictionary<string, GameObject> props = new Dictionary<string, GameObject>();
@@ -60,13 +62,31 @@ namespace RPG.EditorTools
             var m = new Material(Shader.Find("Universal Render Pipeline/Lit")) { enableInstancing = true };
             if (Emit.TryGetValue(name, out var e)) { m.SetColor("_BaseColor", e.color); m.SetFloat("_Smoothness", .5f); m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", e.color.linear * e.power); }
             else if (name == "Cable") { m.SetColor("_BaseColor", new Color(.10f, .10f, .10f)); m.SetFloat("_Metallic", .6f); m.SetFloat("_Smoothness", .45f); }
+            else if (name.StartsWith("dmg_")) // 덧붙이는 자국(그을음, 긁힘, 흙): 외피 위에 살짝 뜬 투명 껍질
+            {
+                Clear(m, Color.white, 1f, name == "dmg_scrape" ? .45f : .08f); m.SetFloat("_Metallic", name == "dmg_scrape" ? .6f : 0f); m.SetFloat("_BlendModePreserveSpecular", 0f); m.renderQueue = (int)RenderQueue.Transparent - (name == "dmg_dirt" ? 30 : name == "dmg_scrape" ? 20 : 10);
+                var t = Tex($"{name}_color.png"); var ti = (TextureImporter)AssetImporter.GetAtPath($"{Dir}/{name}_color.png"); if (!ti.alphaIsTransparency || ti.wrapMode != TextureWrapMode.Clamp) { ti.alphaIsTransparency = true; ti.wrapMode = TextureWrapMode.Clamp; ti.SaveAndReimport(); }
+                m.SetTexture("_BaseMap", t);
+            }
+            else if (name == "flame") // 분사 불꽃: 위아래로 옅어지는 투명 그림 + 발광
+            {
+                Clear(m, Color.white, 1f, 0f); m.SetFloat("_BlendModePreserveSpecular", 0f); m.SetFloat("_Cull", (float)CullMode.Off);
+                var t = Tex("pod_flame_color.png"); var ti = (TextureImporter)AssetImporter.GetAtPath($"{Dir}/pod_flame_color.png"); if (!ti.alphaIsTransparency || ti.wrapMode != TextureWrapMode.Clamp) { ti.alphaIsTransparency = true; ti.wrapMode = TextureWrapMode.Clamp; ti.SaveAndReimport(); }
+                m.SetTexture("_BaseMap", t); m.EnableKeyword("_EMISSION"); m.SetTexture("_EmissionMap", t); m.SetColor("_EmissionColor", Color.white * 6f);
+            }
+            else if (name == "char" || name == "melt") // 탄 속과 녹은 가장자리: 추락 잔해의 탄 판 텍스처를 빌린다
+            {
+                Texture2D B(string k) => AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/World/Props/crash/ShipBurnt_{k}"); m.SetTexture("_BaseMap", B("color.jpg")); m.SetTexture("_BumpMap", B("normal.jpg")); m.EnableKeyword("_NORMALMAP"); m.SetTexture("_MetallicGlossMap", B("metallic.png")); m.EnableKeyword("_METALLICSPECGLOSSMAP");
+                m.SetColor("_BaseColor", (name == "char" ? new Color(.07f, .062f, .058f) : new Color(.42f, .36f, .33f)).gamma); m.SetFloat("_Smoothness", name == "char" ? .35f : 1f); if (name == "char") m.SetFloat("_Cull", (float)CullMode.Off);
+            }
             else if (name == "Glass") Clear(m, new Color(.03f, .045f, .05f).gamma, .45f, .92f);
             else if (name == "Frost") Clear(m, new Color(.45f, .62f, .68f).gamma, .35f, .75f);
             else if (name == "Screen") { var t = Tex("Screens.png"); m.SetColor("_BaseColor", Color.black); m.SetFloat("_Smoothness", .5f); m.EnableKeyword("_EMISSION"); m.SetTexture("_EmissionMap", t); m.SetColor("_EmissionColor", Color.white * 1.6f); }
             else
             {
-                m.SetTexture("_BaseMap", Tex($"{name}_color.jpg")); m.SetTexture("_BumpMap", Tex($"{name}_normal.jpg")); m.EnableKeyword("_NORMALMAP");
-                var mask = Tex($"{name}_mask.png"); m.SetTexture("_MetallicGlossMap", mask); m.EnableKeyword("_METALLICSPECGLOSSMAP"); m.SetFloat("_Smoothness", 1f); m.SetTexture("_OcclusionMap", mask); m.EnableKeyword("_OCCLUSIONMAP"); m.SetFloat("_OcclusionStrength", name.StartsWith("kit_") || name.StartsWith("prop_") ? 1f : .6f);
+                string set = name == "bay" || name == "raw" ? "plate" : name; if (name == "raw") m.SetColor("_BaseColor", new Color(1.9f, 1.9f, 1.85f).gamma); /* raw = 찢긴 단면의 맨 금속 */ if (name == "bay") m.SetColor("_BaseColor", new Color(.42f, .42f, .42f).gamma); // bay = 다리 칸 속: 그늘진 plate
+                m.SetTexture("_BaseMap", Tex($"{set}_color.jpg")); m.SetTexture("_BumpMap", Tex($"{set}_normal.jpg")); m.EnableKeyword("_NORMALMAP");
+                var mask = Tex($"{set}_mask.png"); m.SetTexture("_MetallicGlossMap", mask); m.EnableKeyword("_METALLICSPECGLOSSMAP"); m.SetFloat("_Smoothness", 1f); m.SetTexture("_OcclusionMap", mask); m.EnableKeyword("_OCCLUSIONMAP"); m.SetFloat("_OcclusionStrength", set.StartsWith("kit_") || name.StartsWith("prop_") ? 1f : .6f);
             }
             string path = $"{Dir}/M_{name}.mat"; var old = AssetDatabase.LoadAssetAtPath<Material>(path); // 지우고 새로 만들면 이미 지어 둔 배가 재질을 잃어 분홍색이 된다
             if (old == null) AssetDatabase.CreateAsset(m, path); else { m.name = old.name; EditorUtility.CopySerialized(m, old); UnityEngine.Object.DestroyImmediate(m); m = old; EditorUtility.SetDirty(m); }
@@ -86,11 +106,11 @@ namespace RPG.EditorTools
         public static Dictionary<string, Mesh> Meshes()
         {
             var d = new Dictionary<string, Mesh>();
-            foreach (string f in new[] { "ship_hull", "ship_kit", "vehicles" })
+            foreach (string f in new[] { "ship_hull", "ship_extra", "ship_kit", "vehicles" })
             {
                 string path = $"{Dir}/{f}.fbx"; var mi = (ModelImporter)AssetImporter.GetAtPath(path);
-                if (mi.materialImportMode != ModelImporterMaterialImportMode.None || !mi.generateMeshLods)
-                { mi.materialImportMode = ModelImporterMaterialImportMode.None; mi.importAnimation = false; mi.animationType = ModelImporterAnimationType.None; mi.isReadable = false; mi.generateMeshLods = true; mi.SaveAndReimport(); }
+                if (mi.materialImportMode != ModelImporterMaterialImportMode.None || mi.generateMeshLods != (f == "ship_hull"))
+                { mi.materialImportMode = ModelImporterMaterialImportMode.None; mi.importAnimation = false; mi.animationType = ModelImporterAnimationType.None; mi.isReadable = false; mi.generateMeshLods = f == "ship_hull"; /* 단순화는 멀리서 보는 외피만. 실내 벽판과 얇은 판은 깨진다 */ mi.SaveAndReimport(); }
                 foreach (var mf in AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponentsInChildren<MeshFilter>(true)) d[mf.name.Substring(2)] = mf.sharedMesh;
             }
             return d;
@@ -108,25 +128,39 @@ namespace RPG.EditorTools
                 if (n.kind == "col" || n.kind == "btn") t.gameObject.AddComponent<BoxCollider>();
                 if (n.kind == "light") Lamp(t, n);
                 if (n.mesh.Length == 0 || n.mesh == "cryo" && Sleeper(t, asleep++)) continue;
-                t.gameObject.AddComponent<MeshFilter>().sharedMesh = meshes[n.mesh]; var r = t.gameObject.AddComponent<MeshRenderer>(); bool kit = n.kind == "kit";
-                r.sharedMaterials = kit ? slots[n.mesh].Select(Mat).ToArray() : new[] { Mat(HullSet(n.mesh)) };
+                t.gameObject.AddComponent<MeshFilter>().sharedMesh = meshes[n.mesh]; var r = t.gameObject.AddComponent<MeshRenderer>(); bool kit = n.kind == "kit", ext = n.kind == "ext"; // ext = 바깥에 덧붙인 조각(받침, 다리 칸, 피해)
+                r.sharedMaterials = kit || ext ? slots[n.mesh].Select(Mat).ToArray() : new[] { Mat(HullSet(n.mesh)) };
                 if (meshes[n.mesh].subMeshCount != r.sharedMaterials.Length) throw new InvalidOperationException($"재질 수가 다르다: {n.mesh} {meshes[n.mesh].subMeshCount} / {r.sharedMaterials.Length}");
-                if (kit) r.shadowCastingMode = ShadowCastingMode.Off; // 실내는 외피가 해를 가린다
+                if (ext && slots[n.mesh].All(m => m.StartsWith("dmg_") || m == "flame" || m.StartsWith("Emit"))) r.shadowCastingMode = ShadowCastingMode.Off;
+                if (kit) r.forceMeshLod = 0; /* 실내 부품은 단순화하면 벽판이 뿔처럼 깨진다(식당 문 옆). 가까이서만 보므로 원래 모양으로 그린다 */ if (n.name.StartsWith("Dmg_") || n.name.StartsWith("Pod") && n.name.EndsWith("_Mount")) r.forceMeshLod = 0; /* 찢긴 얇은 판도 같은 까닭 */ if (kit) r.shadowCastingMode = ShadowCastingMode.Off; // 실내는 외피가 해를 가린다
             }
-            foreach (var r in made["Ramp"].GetComponentsInChildren<MeshRenderer>().Concat(made["Side"].GetComponentsInChildren<MeshRenderer>())) r.shadowCastingMode = ShadowCastingMode.On;
+            foreach (var r in made["BellyDeck"].GetComponentsInChildren<MeshRenderer>().Concat(made["Side"].GetComponentsInChildren<MeshRenderer>())) r.shadowCastingMode = ShadowCastingMode.On;
 
             // ---------- 움직이는 부품 ----------
             var rig = root.AddComponent<ShipRig>(); int Count(string p) => Enumerable.Range(0, 9).TakeWhile(i => made.ContainsKey(p + i)).Count();
-            rig.legs = Enumerable.Range(0, Count("Leg")).Select(i => { Transform P(string n) => made[$"Leg{i}_{n}"]; return new ShipRig.Leg { mount = P("mount"), thigh = P("thigh"), link = P("link"), shin = P("shin"), foot = P("foot"), mainCylinder = P("pcyl"), mainRod = P("prod"), ankleCylinder = P("scyl"), ankleRod = P("srod") }; }).ToArray();
+            rig.legs = Enumerable.Range(0, Count("Leg")).Select(i => { Transform P(string n) => made[$"Leg{i}_{n}"]; return new ShipRig.Leg { mount = P("mount"), thigh = P("thigh"), link = P("link"), shin = P("shin"), foot = P("foot"), mainCylinder = P("pcyl"), mainRod = P("prod"), ankleCylinder = P("scyl"), ankleRod = P("srod"), up = model.gear[i].up, down = model.gear[i].down, sole = model.gear[i].sole }; }).ToArray();
+            rig.covers = model.doors.Select(d => new ShipRig.Cover { part = made[d.node], lift = d.lift, slide = d.slide, axis = d.axis, angle = d.angle }).ToArray(); rig.podStow = model.podStow;
             rig.pods = Enumerable.Range(0, Count("Pod")).Select(i => made[$"Pod{i}_Body"]).ToArray(); rig.turrets = Enumerable.Range(0, Count("Turret")).Select(i => made[$"Turret{i}_Yaw"]).ToArray(); rig.guns = Enumerable.Range(0, rig.turrets.Length).Select(i => made[$"Turret{i}_Gun"]).ToArray(); rig.radar = made["Radar"];
+            Transform[] Tilt(string part) => !made.ContainsKey($"Pod0_{part}0") ? new Transform[0] : Enumerable.Range(0, rig.pods.Length * 2).Select(k => made[$"Pod{k / 2}_{part}{k % 2}"]).ToArray(); rig.tiltCyls = Tilt("Cyl"); rig.tiltRods = Tilt("Rod"); rig.tiltEyes = rig.tiltRods.Select(t => t.localPosition).ToArray();
+            rig.flames = Enumerable.Range(0, rig.pods.Length).Select(i => made[$"Pod{i}_Flame"]).ToArray();
             rig.brokenPod = Array.FindIndex(rig.pods, p => p.parent.localPosition.x > 0f && p.parent.localPosition.z > 0f); rig.CaptureHome(); // 왼쪽 뒤 추진기가 고장 나 있다
 
-            var ship = root.AddComponent<ShipController>(); ship.rig = rig; ship.ramp = made["Ramp"]; ship.rampExt = made["Ramp_Ext"]; ship.interior = made["Interior"].gameObject; ship.CaptureHome();
+            var ship = root.AddComponent<ShipController>(); ship.rig = rig; ship.ramp = made["Cargo_Ramp"]; ship.leaf = made["Cargo_Leaf"]; ship.rampSlides = Enumerable.Range(0, 4).Select(i => made[$"Cargo_Slide{i}"]).ToArray();
+            ship.leafCyls = new[] { made["Cargo_Strut0_Cyl"], made["Cargo_Strut1_Cyl"] }; ship.leafRods = new[] { made["Cargo_Strut0_Rod"], made["Cargo_Strut1_Rod"] }; ship.leafTops = ship.leafCyls.Select(t => t.localPosition).ToArray(); ship.leafEnds = new[] { new Vector3(-.45f, -.78f, 1.9f), new Vector3(-.45f, -.78f, -1.9f) };
+            { var skin = ship.leaf.gameObject.AddComponent<MeshCollider>(); skin.convex = true; skin.sharedMesh = ship.leaf.GetComponent<MeshFilter>().sharedMesh; } // 외판은 비스듬한 판이다. 상자로 두르면 들어 올렸을 때 모서리가 1.4m 처져 탐사차가 걸린다
+            foreach (Transform t in ship.rampSlides) { Bounds b = t.GetComponent<MeshFilter>().sharedMesh.bounds; var box = t.gameObject.AddComponent<BoxCollider>(); box.center = b.center; box.size = b.size; } // 경사판 첫 장은 Col.cargoramp
+            ship.interior = made["Interior"].gameObject; ship.CaptureHome();
+            Transform[] Named(string p) => made.Where(k => k.Key.StartsWith(p)).Select(k => k.Value).ToArray(); ship.damage = Named("Dmg_"); ship.sound = Named("Fix_"); foreach (Transform t in ship.sound) t.gameObject.SetActive(false); // 처음에는 부서진 모습
+            for (int i = 0; i < rig.pods.Length; i++) { var c = made[$"Pod{i}_Mount"]; var box = c.gameObject.AddComponent<BoxCollider>(); Bounds b = c.GetComponent<MeshFilter>().sharedMesh.bounds; box.center = b.center; box.size = Vector3.Scale(b.size, new Vector3(1f, .75f, .75f)); }
             var lift = made["Lift"].gameObject.AddComponent<ShipLift>(); lift.gate = made["LiftGate"]; lift.lowHeight = model.nodes.First(n => n.name == "Lift").data; lift.CaptureHome();
             foreach (Node n in model.nodes.Where(n => n.kind == "door")) { var d = made[n.name].gameObject.AddComponent<ShipDoor>(); d.right = made[n.name + "_R"]; d.left = made[n.name + "_L"]; d.pads = new Renderer[] { made[n.name + "_Pad0"].GetComponent<MeshRenderer>(), made[n.name + "_Pad1"].GetComponent<MeshRenderer>() }; d.lampSlot = Array.IndexOf(slots["doorpad"], "EmitGreen"); d.lampMaterials = new[] { Mat("EmitGreen"), Mat("EmitAmber"), Mat("EmitRed") }; }
-            var side = SideHatch(root.transform, made["Side"], made["SideGate"]); ship.side = side;
+            var side = SideHatch(root.transform, made["Side"], made["SideGate"], new[] { made["Side_Ext0"], made["Side_Ext1"] }); side.ship = ship; ship.side = side; side.visor = made["Side_Visor"];
+            side.strutCyls = new[] { made["Side_Strut0_Cyl"], made["Side_Strut1_Cyl"] }; side.strutRods = new[] { made["Side_Strut0_Rod"], made["Side_Strut1_Rod"] }; foreach (Transform t in side.strutCyls.Concat(side.strutRods)) t.SetParent(side.transform, true);
+            side.strutTops = side.strutCyls.Select(t => t.localPosition).ToArray(); side.strutEnds = new[] { new Vector3(.06f, .95f, .86f), new Vector3(.06f, .95f, -.86f) }; side.CaptureHome();
+            var gear = new GameObject("Btn.gear").transform; gear.SetParent(made["Btn.test"].parent, false); gear.gameObject.AddComponent<BoxCollider>(); made["Btn.gear"] = gear; // 점검 단추 자리를 둘로 나눠 가운데 쪽을 이륙 준비로 쓴다
+            { Transform t = made["Btn.test"]; Vector3 size = t.localScale, at = t.localPosition; float half = size.x * .5f, dir = Mathf.Sign(at.x); size.x = half - .02f; t.localScale = gear.localScale = size; t.localPosition = at + Vector3.right * dir * half * .5f; gear.localPosition = at - Vector3.right * dir * half * .5f; }
             void Button(string node, ShipButton.Kind kind) { var b = made[node].gameObject.AddComponent<ShipButton>(); b.ship = ship; b.lift = lift; b.hatch = side; b.kind = kind; }
-            Button("Ramp", ShipButton.Kind.Door); Button("RampConsole", ShipButton.Kind.Door); Button("Btn.deploy", ShipButton.Kind.Deploy); Button("Btn.test", ShipButton.Kind.Test); Button("Lift", ShipButton.Kind.Lift); Button("CallLow", ShipButton.Kind.CallLow); Button("CallHigh", ShipButton.Kind.CallHigh); Button("SidePad", ShipButton.Kind.SideHatch);
+            Button("Cargo_Leaf", ShipButton.Kind.Door); Button("Col.cargoramp", ShipButton.Kind.Door); Button("RampConsole", ShipButton.Kind.Door); Button("Btn.deploy", ShipButton.Kind.Deploy); Button("Btn.test", ShipButton.Kind.Test); Button("Lift", ShipButton.Kind.Lift); Button("CallLow", ShipButton.Kind.CallLow); Button("CallHigh", ShipButton.Kind.CallHigh); Button("SidePad", ShipButton.Kind.SideHatch); Button("Btn.gear", ShipButton.Kind.Gear);
             for (int i = 0; i < rig.legs.Length; i++) // 다리: 부딪히는 상자. 바라보면 밖에서도 램프를 내릴 수 있다
             {
                 foreach (Transform t in new[] { rig.legs[i].shin, rig.legs[i].foot, rig.legs[i].link })
@@ -151,6 +185,7 @@ namespace RPG.EditorTools
                 Vector3 mid = name == "Under" ? new Vector3(0, 0, 2.4f) : name == "Lobby" || name == "Reactor" || name == "Aft" ? new Vector3(0, name == "Reactor" ? -15.06f : name == "Aft" ? -22.8f : c.y, c.z) : c; // 찍는 자리는 물체를 피하고 상자는 방에 맞춘다
                 p.mode = ReflectionProbeMode.Custom; p.boxProjection = true; p.center = Local(mid.x, mid.y, mid.z) - Local(c.x, c.y, c.z); p.size = new Vector3(s.x, s.z, s.y); p.blendDistance = .15f; p.importance = name == "Under" ? 1 : 2; p.resolution = 128; p.hdr = true; p.nearClipPlane = .1f; p.farClipPlane = 60f;
             }
+            BenchDressing.Apply(root.transform);
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{Dir}/Ship.prefab"); UnityEngine.Object.DestroyImmediate(root);
             Debug.Log($"[Region] 개척함: 물체 {model.nodes.Length}, 조명 {model.nodes.Count(n => n.kind == "light")}, 문 {model.nodes.Count(n => n.kind == "door")}, 고장 난 추진기 {rig.brokenPod}"); return prefab;
         }
@@ -173,7 +208,7 @@ namespace RPG.EditorTools
         }
 
         /// <summary>옆 에어록 바깥문: 접히는 외판(plate)을 자식으로 두고 줄 넷을 단다. 판을 바라봐도 조작된다.</summary>
-        private static ShipSideHatch SideHatch(Transform root, Transform plate, Transform gate)
+        private static ShipSideHatch SideHatch(Transform root, Transform plate, Transform gate, Transform[] slides)
         {
             var side = new GameObject("SideHatch").AddComponent<ShipSideHatch>(); side.transform.SetParent(root, false); side.plate = plate; side.gate = gate; plate.SetParent(side.transform, true);
             Vector3 hinge = plate.localPosition; side.cableTops = new Vector3[4]; side.cableEnds = new Vector3[4]; side.cables = new Transform[4];
@@ -182,7 +217,15 @@ namespace RPG.EditorTools
                 float z = i % 2 == 0 ? -.84f : .84f; bool outer = i < 2; side.cableTops[i] = hinge + new Vector3(outer ? .35f : .02f, outer ? 2f : .05f, z); side.cableEnds[i] = new Vector3(0f, outer ? 1.9f : .1f, z);
                 var cable = GameObject.CreatePrimitive(PrimitiveType.Cylinder); UnityEngine.Object.DestroyImmediate(cable.GetComponent<Collider>()); cable.name = $"Cable{i}"; cable.transform.SetParent(side.transform, false); cable.GetComponent<MeshRenderer>().sharedMaterial = Mat("Cable"); side.cables[i] = cable.transform;
             }
-            side.CaptureHome(); return side;
+            foreach (Transform t in slides) { Bounds b = t.GetComponent<MeshFilter>().sharedMesh.bounds; var box = t.gameObject.AddComponent<BoxCollider>(); box.center = b.center; box.size = b.size; }
+            side.slides = slides; side.CaptureHome(); return side;
+        }
+
+        /// <summary>배 프리팹이 없거나 모델보다 오래됐는가. 다시 만들면 안쪽 물체의 번호가 바뀌어, 먼저 지은 장면이 배 안의 부품을 잃는다(동면 장치 뚜껑). 그래서 지역이 만들고 체험 장면은 그대로 쓴다. 환경 변수 RPG_SHIP=1이면 늘 다시 만든다.</summary>
+        public static bool Stale()
+        {
+            string path = $"{Dir}/Ship.prefab"; if (!File.Exists(path) || Environment.GetEnvironmentVariable("RPG_SHIP") == "1") return true; DateTime made = File.GetLastWriteTimeUtc(path);
+            return Directory.GetFiles(Dir, "ship*.fbx").Concat(Directory.GetFiles($"{Dir}/Source~", "*.json")).Any(f => File.GetLastWriteTimeUtc(f) > made);
         }
 
         /// <summary>실내 모듈 메시 하나의 재질 목록.</summary>
@@ -209,7 +252,7 @@ namespace RPG.EditorTools
             Directory.CreateDirectory(dir);
             foreach (var p in ship.GetComponentsInChildren<ReflectionProbe>())
             {
-                string path = $"{dir}/{p.name.Replace(' ', '_')}.exr"; bool ok = Lightmapping.BakeReflectionProbe(p, path); AssetDatabase.ImportAsset(path);
+                string path = $"{dir}/{p.name.Replace(' ', '_')}.exr"; bool ok = Lightmapping.BakeReflectionProbe(p, path); AssetDatabase.ImportAsset(path); if (AssetImporter.GetAtPath(path) is TextureImporter ti && ti.textureShape != TextureImporterShape.TextureCube) { ti.textureShape = TextureImporterShape.TextureCube; ti.SaveAndReimport(); } // 처음 굽는 폴더에서는 2D로 들어올 때가 있다
                 p.customBakedTexture = AssetDatabase.LoadAssetAtPath<Texture>(path); EditorUtility.SetDirty(p); PrefabUtility.RecordPrefabInstancePropertyModifications(p); // 적어 두지 않으면 저장한 장면에서 빠진다
                 Debug.Log($"[Region] 비침 {p.name}: {(ok && p.customBakedTexture != null ? "완료" : "실패")}");
             }

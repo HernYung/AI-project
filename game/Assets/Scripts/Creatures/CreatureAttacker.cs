@@ -45,7 +45,7 @@ namespace RPG.Creatures
             Vector3 to = p.Feet - self.transform.position; to.y = 0f; float off = to.sqrMagnitude > 0.04f ? Vector3.Angle(self.Mover.Heading, to) : 0f, score = 0f; int best = -1;
             for (int i = 0; i < ready.Length; i++)
             {
-                CreatureAttack a = d.attacks[i]; if (now < ready[i] || gap < a.minRange || gap > a.range || a.clip == CreatureClip.Emerge || !a.Ranged && !mayClose || !seen && a.kind != AttackKind.Melee) continue;
+                CreatureAttack a = d.attacks[i]; if (now < ready[i] || gap < a.minRange || gap > a.range || a.clip == CreatureClip.Emerge || !a.Ranged && !mayClose || !seen && a.kind != AttackKind.Melee) continue; if (self.Pace < 0.6f && (a.kind == AttackKind.Leap || a.kind == AttackKind.Charge)) continue; // 다리를 다치면 뛰거나 돌진하지 못한다
                 if (!d.Rooted && !d.flies && off > (a.kind == AttackKind.Melee ? 55f : 25f)) continue; // 먼저 몸을 돌린다
                 float s = a.weight * Random.Range(0.3f, 1f); if (s > score) { score = s; best = i; }
             }
@@ -145,7 +145,7 @@ namespace RPG.Creatures
             ICreatureTarget p = self.Target; if (p == null || p.Dead) return false; float gap = self.Mover.Gap(p); if (gap > reach) return false;
             Vector3 chest = self.body.Chest, to = p.Center - chest, flat = p.Center - self.transform.position; flat.y = 0f; if (!d.Rooted && gap > 0.3f && Vector3.Angle(self.Mover.Heading, flat) > angle) return false;
             if (Physics.Linecast(chest, p.Center, out RaycastHit wall, CreatureWorld.Solid, QueryTriggerInteraction.Ignore) && !wall.collider.transform.IsChildOf(p.Thing.transform) && !wall.collider.transform.IsChildOf(self.transform)) return false;
-            to = to.sqrMagnitude > 0.01f ? to.normalized : self.Mover.Heading; p.TakeDamage(new DamageInfo { amount = a.damage, type = a.type, point = p.Center - to * 0.3f, direction = to, source = self.gameObject });
+            to = to.sqrMagnitude > 0.01f ? to.normalized : self.Mover.Heading; p.TakeDamage(new DamageInfo { amount = a.damage * self.Grip, type = a.type, point = p.Center - to * 0.3f, direction = to, source = self.gameObject });
             if (!p.Dead) StatusEffects.Apply((Component)p, a.status, a.statusSeconds, a.statusPerSecond, self.gameObject); if (a.push > 0f && !p.Dead) p.Push((flat.sqrMagnitude > 0.01f ? flat.normalized : self.Mover.Heading) * a.push); return true;
         }
 
@@ -160,7 +160,7 @@ namespace RPG.Creatures
         private void Loose(CreatureAttack a, ICreatureTarget p)
         {
             bool lob = a.kind == AttackKind.Spit; Vector3 from = self.body.Muzzle, aim = lob ? p.Feet : p.Center + Vector3.up * 0.2f, lead = p.Velocity; lead.y = 0f; aim += lead * (Vector3.Distance(from, aim) / Mathf.Max(1f, a.speed) * 0.6f);
-            Vector3 v = lob ? CreatureShots.Lob(from, aim, a.speed) : (aim - from).normalized * a.speed; Vector2 off = Random.insideUnitCircle * a.spread;
+            Vector3 v = lob ? CreatureShots.Lob(from, aim, a.speed) : (aim - from).normalized * a.speed; Vector2 off = Random.insideUnitCircle * (a.spread + (1f - self.Grip) * 8f); // 팔을 다치면 겨눔이 흐트러진다
             CreatureShots.Fire(a, from, Quaternion.AngleAxis(off.x, Vector3.up) * Quaternion.AngleAxis(off.y, Vector3.Cross(Vector3.up, v).normalized) * v, self.gameObject, p as Creature);
         }
 

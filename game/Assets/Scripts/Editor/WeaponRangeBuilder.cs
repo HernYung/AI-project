@@ -89,11 +89,11 @@ namespace RPG.EditorTools
             if (!plain) t.label = Text("0", root.transform, new Vector3(0, 2.05f, 0), .35f); return t;
         }
 
-        private static void Lanes()
+        internal static Transform Lanes()
         {
             var root = new GameObject("Lanes").transform; (float x, float z)[] spots = { (-1.5f, 10), (1.5f, 10), (-3f, 25), (3f, 25), (0, 50), (-5f, 75), (5f, 100), (0, 150) };
             foreach (var (x, z) in spots) { Target($"Target_{z}m", new Vector3(x, 0, z)).transform.SetParent(root, true); Box("Sign", root, new Vector3(x + 1.1f, .4f, z), new Vector3(.9f, .5f, .05f), Dark); Text($"{z}m", root, new Vector3(x + 1.1f, .4f, z - .04f), Mathf.Clamp(z * .012f, .2f, .5f)); }
-            Target("Mover_18m", new Vector3(-9, 0, 18), 3f).transform.SetParent(root, true); RangeTarget fast = Target("Mover_35m", new Vector3(9, 0, 35), 4f); fast.speed = 6f; fast.transform.SetParent(root, true);
+            Target("Mover_18m", new Vector3(-9, 0, 18), 3f).transform.SetParent(root, true); RangeTarget fast = Target("Mover_35m", new Vector3(9, 0, 35), 4f); fast.speed = 6f; fast.transform.SetParent(root, true); return root;
         }
 
         private static void Zones()

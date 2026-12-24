@@ -31,12 +31,12 @@ namespace RPG.EditorTools
         /// <summary>입거나 끼우는 것: 움직임만 붙이고 쓰임은 붙이지 않는다.</summary>
         private static readonly string[] Worn = { "wear", "mods", "parts" };
         /// <summary>군체의 것과 사람의 흔적: 움직임만 있고 사람이 다루지 않는다. 군체의 체력과 싸움은 CreatureAssembler가 붙인다.</summary>
-        private static bool Still(string group, string dir) => group == "hive" || group == "people" && !dir.EndsWith("/lost_pod") && !dir.EndsWith("/cryo_pod_states");
+        private static bool Still(string group, string dir) => group == "hive" || group == "people" && !dir.EndsWith("/cryo_pod_states");
         /// <summary>물건 이름이 json에 없는 세트: 물건마다 맨 위 부품(붙은 것은 +).</summary>
         private static readonly Dictionary<string, string> Told = new Dictionary<string, string>
         {
             ["camp_life"] = "Camp_Bag Camp_BagRoll Camp_Board Camp_Chair Camp_Dishes Camp_Flag+Flag_Cloth Camp_Lamp+Lamp_Crank Camp_Line+Line_Shirt+Line_SockA+Line_SockB+Line_Towel+Line_Trousers Camp_Overalls Camp_Photo Camp_Plant Camp_Recorder+ReelA+ReelB Camp_Stove+Stove_Flame+Stove_Kettle+Stove_Knob+Stove_Lid Camp_ToolRoll",
-            ["remains"] = "Remain_Rest+Rest_Rock Remain_Buried Remain_Drag Remain_Grave+Grave_Marker Remain_Helmet Remain_Pack", ["cryo_crew"] = "Crew_A Crew_B Crew_C Crew_D",
+            ["cryo_crew"] = "Crew_A Crew_B Crew_C Crew_D",
         };
         private static readonly string[] Clips = { "Idle", "Work", "Start", "Stop", "Open", "Deploy", "Use", "Fire", "Reload", "Break", "Walk", "Fly", "Turn" };
         private static readonly string[] Main = { "Open", "Work", "Use", "Fire", "Walk", "Fly", "Deploy", "Start", "Turn", "Reload", "Break", "Idle" };

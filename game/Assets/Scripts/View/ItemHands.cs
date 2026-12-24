@@ -9,7 +9,7 @@ using UnityEngine;
 namespace RPG.FirstPerson
 {
     /// <summary>
-    /// 먹기, 마시기, 산소통 끼우기, 조명탄, 신호기를 손에 들고 쓴다. 동작이 정한 때에 물건이 쓰이고(Inventory.Use), 끝나면 들고 있던 것을 다시 든다.
+    /// 먹기, 마시기, 조명탄, 신호기를 손에 들고 쓴다. 동작이 정한 때에 물건이 쓰이고(Inventory.Use), 끝나면 들고 있던 것을 다시 든다.
     /// 그 전에 맞거나 무기를 꺼내거나 창을 열면 그만두고 물건은 줄지 않는다. 손에 들 수 없는 때(차 안, 도구를 못 내려놓을 때)는 전처럼 바로 쓴다.
     /// </summary>
     [DefaultExecutionOrder(80)]
@@ -27,8 +27,6 @@ namespace RPG.FirstPerson
                 .LE(0, -26, -50, 18, 0, 0, 40).LE(.28f, -5, -13, 45, -10, -30, 60, "Grab", true).LE(.75f, -13, -11, 42, -10, -40, 50, "Grab").LE(1.2f, -28, -48, 20, 0, 0, 40).B(.45f, "Tear", -.08f, .05f, 0, 0, 0, 10).B(2.15f, "Bite", 0, .10f, 0, -10) },
             ["water"] = new Way { does = 2.0f, clip = new HandClip("Item.water", 2.9f).W(0, 0, 0, 0, stop: true).W(.35f, -7, 2, -6, 6, -8, 0).W(.70f, -7, 2, -6, 4, -8, 0).W(1.10f, -11, 5, -20, -50, 0, 0, true).W(1.90f, -11, 6, -20, -66, 0, 0, true).W(2.35f, -7, 1, -8, 0, -6, 0).W(2.9f, 0, 0, 0, stop: true)
                 .LE(0, -26, -50, 18, 0, 0, 40).LE(.24f, -4, -4, 45, 10, -30, 70, "Point", true).LE(.45f, -10, -2, 42, 0, -36, 60, "Point").LE(.8f, -28, -48, 20, 0, 0, 40).B(1.3f, "Gulp", 0, .06f, 0, -6).B(1.65f, "Gulp", 0, .06f, 0, -6) },
-            ["oxygen"] = new Way { does = 2.05f, clip = new HandClip("Item.oxygen", 3.0f).W(0, 0, 0, 0, stop: true).W(.30f, -9, 3, -8, 10, -14, 4, true).W(.78f, -9, 3, -8, 10, -14, 6).W(1.35f, -9, -2, -10, 16, -14, 4).W(2.02f, -9, 3, -8, 8, -14, 4, true).W(2.55f, -9, 3, -8, 8, -14, 4).W(3f, 0, 0, 0, stop: true)
-                .LE(0, -26, -50, 18, 0, 0, 40).LE(.14f, -7, -2, 36, -12, -60, 50, "Hook", true).LE(.40f, -7, -3.5f, 35.5f, -12, -60, 50, "Hook", true).LE(.78f, -7, -3.5f, 35.5f, -12, -60, 50, "Hook").LE(1.35f, -7, -8.5f, 33.5f, -12, -60, 50, "Hook").LE(2.02f, -7, -3.5f, 35.5f, -12, -60, 50, "Hook", true).LE(2.62f, -7, -2, 36, -12, -60, 50, "Hook", true).LE(3f, -28, -50, 20, 0, 0, 40).B(.38f, "Lever", 0, -.08f, 0, 10).B(2.02f, "Seat", 0, -.30f, 0, 24).B(2.62f, "Lever", 0, .08f, 0, -10) },
             ["flares"] = new Way { does = 2.15f, gone = 2.15f, clip = new HandClip("Item.flares", 2.6f).W(0, 0, 0, 0, stop: true).W(.30f, -8, 2, -5, 8, -8, 0).W(.92f, -8, 2, -5, 6, -8, 2).W(1.25f, 2, 9, 4, -8, 0, -6).W(1.55f, 2, 8, 4, -6, 0, -6).W(1.92f, 10, 10, -16, -52, 6, -8, true).W(2.15f, -4, 7, 20, 34, 0, 4).W(2.6f, -4, -40, 0, 50, 0, 0, true)
                 .LE(0, -26, -50, 18, 0, 0, 40).LE(.26f, -4, -5, 45, 0, -34, 70, "Grab", true).LE(.62f, -8, 0, 42, 0, -34, 60, "Grab").LE(.90f, -5, -4, 44, 0, -34, 70, "Grab", true).LE(1.2f, -28, -48, 20, 0, 0, 40).B(.92f, "Strike", .10f, .06f, 0, -8, 10, 0).B(2.15f, "Toss", 0, 0, .3f, 26) },
             ["beacon"] = new Way { does = 2.2f, gone = 2.2f, clip = new HandClip("Item.beacon", 2.7f).W(0, 0, 0, 0, stop: true).W(.30f, -7, 3, -4, 6, -8, 0).W(1.55f, -7, 3, -4, 6, -8, 0, true).W(2.20f, -8, -34, 8, 26, 0, 0, true).W(2.7f, 0, -50, 0, 20, 0, 0, true).B(1.2f, "On", 0, .03f, 0, -4).B(2.2f, "Down", 0, -.2f, 0, 14) },
@@ -52,7 +50,7 @@ namespace RPG.FirstPerson
         /// <summary>손에 들고 쓰기 시작한다. false면 부른 쪽이 바로 쓴다.</summary>
         private bool Begin(Stack s)
         {
-            if (stack != null) return true; ItemData item = s.item; GameObject prefab = view.Bank.PropOf(item.id); PlayerHealth hp = PlayerHealth.I; WeaponArsenal a = view.Arsenal; if (prefab == null || !ways.TryGetValue(item.id, out Way w) || !view.OnFoot || !a.isActiveAndEnabled) return false;
+            if (stack != null) return true; ItemData item = s.item; GameObject prefab = view.Bank.PropOf(item.id); PlayerHealth hp = PlayerHealth.I; WeaponArsenal a = view.Arsenal; if (prefab == null || !ways.TryGetValue(item.id, out Way w) || !view.OnFoot || !a.isActiveAndEnabled || Inventory.Stops?.Invoke(item) != null) return false;
             if (item.use == ItemUse.Eat || item.use == ItemUse.Drink ? hp == null || hp.Dead || hp.Health >= hp.maxHealth : !view.CanUse(item)) return false; // 쓸모없으면 Inventory가 까닭을 말한다
             if (TryGetComponent(out ItemScreens screens)) screens.Close(); if (UiFocus.Busy) return false; tool = bag.InHand; before = a.Index; if (tool != null) bag.Stow(); if (HeldTool.InHand != null) { if (tool != null) bag.Use(tool); return false; }
             if (!made.TryGetValue(item.id, out held) || held == null) { held = Instantiate(prefab, a.View.Mount, false); held.name = item.id; made[item.id] = held; foreach (Renderer r in held.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }

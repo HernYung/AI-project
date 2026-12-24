@@ -23,6 +23,10 @@ namespace RPG.Weapons
         public float Scope { get; private set; }
         /// <summary>지금 하는 동작의 이름(없으면 null).</summary>
         public string Acting => act?.name;
+        /// <summary>든 물건 갈래를 뺀 지금 동작: Block, Inspect …</summary>
+        public string ActingKind => act?.kind;
+        /// <summary>끝없이 도는 동작(뚫기, 자르기)인가. StopAct을 부를 때까지 이어진다.</summary>
+        public bool ActLoops => act != null && act.loop;
         /// <summary>동작 갈래: 든 물건의 Handholds.style, 맨손은 "Bare".</summary>
         public string Style { get; private set; } = "Bare";
         /// <summary>동작의 박자(탄창 빠짐, 맞음, 놓음 등)가 지날 때 이름을 알린다.</summary>
@@ -63,10 +67,25 @@ namespace RPG.Weapons
             if (armsPrefab != null) { arms = Instantiate(armsPrefab, Eye, false).GetComponent<ArmsRig>(); arms.Prepare(Eye); }
         }
 
+        // ---------- 숫자창 빛 ----------
+        /// <summary>숫자창과 잔량등이 총과 손에 비치는 빛의 세기: 뒤(창 위), 앞(총열 위 가장자리). 밤에만 다 켜지고 실내는 반, 낮의 바깥은 끈다. 1m 안쪽만 닿아 밤 풍경은 밝아지지 않는다.</summary>
+        public static Vector2 Glow = new Vector2(0.020f, 0.020f);
+        private Light glowBack, glowFront; private float glowDark;
+        private static readonly int GlowId = Shader.PropertyToID("_EmissionColor");
+        private Light MakeGlow(string n, float range) { var l = new GameObject(n).AddComponent<Light>(); l.transform.SetParent(Mount, false); l.type = LightType.Point; l.range = range; l.shadows = LightShadows.None; l.enabled = false; return l; }
+        private void PlaceGlow()
+        {
+            if (glowBack == null) { glowBack = MakeGlow("GlowBack", 0.7f); glowFront = MakeGlow("GlowFront", 0.6f); } bool on = model != null && (model.pips.Length > 0 || model.display != null); glowBack.enabled = glowFront.enabled = on; if (!on) return;
+            Vector3 c = Vector3.zero; if (model.display != null) c = root.InverseTransformPoint(model.display.transform.position); else foreach (Renderer p in model.pips) c += root.InverseTransformPoint(p.transform.position) / model.pips.Length;
+            Color tint = Color.white; if (model.pipOn != null && model.pipOn.HasProperty(GlowId)) { tint = model.pipOn.GetColor(GlowId); tint /= Mathf.Max(0.001f, tint.maxColorComponent); tint = Color.Lerp(tint, Color.white, 0.55f); tint.a = 1f; } glowBack.color = glowFront.color = tint;
+            Vector3 tip = model.muzzle != null ? root.InverseTransformPoint(model.muzzle.position) : c + Vector3.forward * 0.4f; glowBack.transform.localPosition = c + new Vector3(-0.05f, 0.09f, -0.05f); glowFront.transform.localPosition = new Vector3(-0.10f, tip.y + 0.16f, Mathf.Lerp(c.z, tip.z, 0.75f));
+        }
+        private void GlowNow() { if (glowBack == null || !glowBack.enabled) return; glowDark = Mathf.MoveTowards(glowDark, RPG.World.DayCycle.I != null && RPG.World.DayCycle.I.Night ? 1f : 0.5f * Mathf.Clamp01(RPG.World.Indoor.Amount), Time.deltaTime); float seen = glowDark * (1f - 0.7f * Aiming); glowBack.intensity = Glow.x * seen; glowFront.intensity = Glow.y * seen; }
+
         // ---------- 무엇을 들었나 ----------
         public void SetGun(Gun g)
         {
-            Take(g.transform, g.TryGetComponent(out Handholds h) ? h : null); gun = g; model = g.model; if (holds == null) Style = "Rifle"; sight = root.InverseTransformPoint(model.sight.position); hold = Hold(g.data.hip, sight); holdTurn = Vector3.zero;
+            Take(g.transform, g.TryGetComponent(out Handholds h) ? h : null); gun = g; model = g.model; if (holds == null) Style = "Rifle"; sight = root.InverseTransformPoint(model.sight.position); hold = Hold(g.data.hip, sight); holdTurn = Vector3.zero; PlaceGlow();
         }
 
         /// <summary>도구·근접 무기를 든다. item은 Mount의 자식으로 옮겨지고, Handholds가 있어야 손이 맞는다(없으면 기본 손잡이로 쥔다).</summary>
@@ -80,7 +99,7 @@ namespace RPG.Weapons
 
         private void Take(Transform t, Handholds h)
         {
-            if (model != null) model.RestParts(); gun = null; model = null; root = t; holds = h; Style = h != null && !string.IsNullOrEmpty(h.style) ? h.style : Style; act = null; aimLinear = Aiming = Scope = 0f; if (cam != null) cam.fieldOfView = baseFov;
+            if (model != null) model.RestParts(); gun = null; model = null; if (glowBack != null) glowBack.enabled = glowFront.enabled = false; root = t; holds = h; Style = h != null && !string.IsNullOrEmpty(h.style) ? h.style : Style; act = null; aimLinear = Aiming = Scope = 0f; if (cam != null) cam.fieldOfView = baseFov;
             if (t != null) { if (t.parent != Mount) t.SetParent(Mount, false); t.localPosition = Vector3.zero; t.localRotation = Quaternion.identity; }
         }
 
@@ -141,7 +160,7 @@ namespace RPG.Weapons
             float calm = Mathf.Lerp(1f, 0.12f, Aiming); Vector3 eye = -sight + (hip - hold) * 0.05f;
             at = Vector3.Lerp(hip, eye, Aiming) + clipPos + bump * calm + Vector3.back * (push * Mathf.Lerp(1f, 0.6f, Aiming));
             turn = Quaternion.Slerp(Quaternion.Euler(hipTurn), Quaternion.Euler(sway.y * 0.1f, sway.x * 0.1f, 0f), Aiming) * Quaternion.Euler(tilt * calm) * clipTurn * Quaternion.Euler(holdTurn) * Quaternion.Euler(-push * 40f * Mathf.Lerp(1f, 0.15f, Aiming), 0f, 0f);
-            Mount.localPosition = at; Mount.localRotation = turn; ShowAll(Scope < 0.5f); if (Scope >= 0.5f) return;
+            Mount.localPosition = at; Mount.localRotation = turn; ShowAll(Scope < 0.5f); if (model != null) model.LookThrough(Aiming > 0.7f); GlowNow(); if (Scope >= 0.5f) return;
             if (clip != null) MoveParts(clip, t); if (arms == null) return;
             Solve(clip, clip?.right, t, false, right, oldRight, keep); Solve(clip, clip?.left, t, true, left, oldLeft, keep); PullTrigger();
             arms.Place(false, right.pos, right.rot, right.fingers); arms.Place(true, left.pos, left.rot, left.fingers);

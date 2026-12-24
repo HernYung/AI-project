@@ -13,6 +13,8 @@ namespace RPG.Weapons
         [Header("부품(없으면 비움)")]
         public Transform trigger;
         public Transform magazine, bolt, pump, cylinder;
+        [Tooltip("조준경 안쪽(통 벽과 렌즈). 눈을 대는 동안 숨겨 앞이 보이게 한다.")] public Transform sightBore;
+        [Tooltip("조준경 구멍으로 비치는 총 앞부분. 제 조준경으로 눈을 댈 때만 숨긴다.")] public Transform sightFront;
         public Renderer[] pips;
         public Material pipOn, pipOff;
         public SegmentDisplay display;
@@ -117,6 +119,11 @@ namespace RPG.Weapons
             for (int i = 0; i < coils.Length; i++) coils[i].SetPropertyBlock(coilLit ? block : null, coilSlots[i]);
         }
 
+        public void LookThrough(bool on)
+        {
+            if (sightBore != null && sightBore.gameObject.activeSelf == on) sightBore.gameObject.SetActive(!on); if (sightFront == null || sightBore == null) return;
+            bool hide = on && sightBore.parent.gameObject.activeInHierarchy; if (sightFront.gameObject.activeSelf == hide) sightFront.gameObject.SetActive(!hide);
+        }
         public void ShowMagazine(bool on) { if (magazine != null && magazine.gameObject.activeSelf != on) magazine.gameObject.SetActive(on); }
     }
 }

@@ -1,13 +1,15 @@
 """강화복 손이 총을 쥔 자세를 최소제곱으로 푼다. 총을 속이 찬 부피로 바꿔 재므로 손가락이 겹친 껍질 속에 묻히지 않는다.
 solve(총폴더, 강화복폴더, "R"/"L", 처음 값 C, 목표) → 손과 마디의 변환(총 좌표)과 worksuit_fp.solve에 줄 C. weapon_fp.py가 부른다."""
-import numpy as np; from scipy import ndimage as nd; from scipy.optimize import least_squares; from scipy.spatial.transform import Rotation as Ro
+import os, numpy as np; from scipy import ndimage as nd; from scipy.optimize import least_squares; from scipy.spatial.transform import Rotation as Ro
 FG = ("Index", "Middle", "Ring", "Little"); K0 = dict(Index=(-32, -26, -14), Middle=(-33, -28, -15), Ring=(-35, -30, -16), Little=(-37, -33, -17)); un = lambda v: np.asarray(v, float) / np.linalg.norm(v)
 def surf(V, T, n, seed=1):
     a, b, c = V[T[:, 0]], V[T[:, 1]], V[T[:, 2]]; A = np.linalg.norm(np.cross(b - a, c - a), axis=1); r = np.random.default_rng(seed); i = r.choice(len(T), n, p=A / A.sum()); u = np.sqrt(r.random(n)); v = r.random(n); return a[i] * (1 - u)[:, None] + b[i] * (u * (1 - v))[:, None] + c[i] * (u * v)[:, None]
 def solid(gun, lo=(-.32, -.10, -.18), hi=(.50, .11, .17), h=.0015):
     """겉과의 거리(밖 +, 속 -)를 돌려주는 함수"""
     P = []
-    for p, n in (("Frame", 6000000), ("Magazine", 600000), ("Trigger", 300000), ("Bolt", 600000)): d = np.load(f"{gun}/p_{p}.npz"); F = d["F"]; P.append(surf(d["V"].astype(float), np.concatenate([F[:, :3], F[:, [0, 2, 3]]]), n))
+    for p, n in (("Frame", 6000000), ("Magazine", 600000), ("Trigger", 300000), ("Bolt", 600000), ("Head", 1500000)):
+        if not os.path.exists(f"{gun}/p_{p}.npz"): continue
+        d = np.load(f"{gun}/p_{p}.npz"); F = d["F"]; P.append(surf(d["V"].astype(float), np.concatenate([F[:, :3], F[:, [0, 2, 3]]]), n))
     P = np.concatenate(P); lo = np.array(lo); S = ((np.array(hi) - lo) / h).astype(int); i = np.floor((P - lo) / h).astype(int); i = i[((i >= 0) & (i < S)).all(1)]; o = np.zeros(S, bool); o[tuple(i.T)] = 1
     L, _ = nd.label(~nd.binary_dilation(o, iterations=3)); k = np.unique(np.concatenate([L[:, 0].ravel(), L[:, -1].ravel()])); s = o | ~nd.binary_dilation(np.isin(L, k[k > 0]), iterations=3); D = ((nd.distance_transform_edt(~s) - nd.distance_transform_edt(s)) * h + h * .45).astype(np.float32)
     return lambda q: nd.map_coordinates(D, ((q - lo) / h - .5).T, order=1, mode="nearest")

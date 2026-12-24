@@ -58,7 +58,7 @@ namespace RPG.Creatures
 
         private void Awake()
         {
-            serial = serials++; Health = data.health; Mover = new CreatureMover(transform, data) { Dry = !data.flies }; attacker = new CreatureAttacker(this); body.Prepare(data);
+            serial = serials++; Health = data.health; Mover = new CreatureMover(transform, data) { Dry = !data.flies }; attacker = new CreatureAttacker(this); body.Prepare(data); MapWounds();
             if (data.faction == Faction.Hive) SurfaceFx.Dress(body.skins, SurfaceFx.Look.Hive); if (!data.flies && !data.Rooted && data.radius > 0.45f) FootDust.On(gameObject, Mathf.Max(0.7f, data.length * 0.5f), data.radius * 0.5f, Mathf.Clamp(data.radius * 2f, 1.5f, 3f)); // 군체 겉모습, 큰 몸의 발먼지
             Settle(transform.position, 0); orbit = Random.Range(0f, 360f); Hunger = Random.Range(0.4f, 0.75f); lastThink = Time.time; nextThink = Time.time + Random.value * 0.3f;
             if (data.stealth == Stealth.None) { Go(State.Idle); return; }
@@ -81,7 +81,7 @@ namespace RPG.Creatures
         // ---------- 돌기 ----------
         private void Update()
         {
-            float now = Time.time; if (hurt > 0f && now >= nextNumber) ShowHurt(); if (Dead) { Rot(now, Time.deltaTime); return; }
+            float now = Time.time; if (hurt > 0f && now >= nextNumber) ShowHurt(); if (Dead) { Rot(now, Time.deltaTime); return; } Bleed(now); if (Dead) return;
             if (now < sleepUntil) return;
             PlayerHealth p = PlayerHealth.I; float far = p != null ? Vector3.Distance(transform.position, p.transform.position) : 100f;
             if (far > SleepRange && !Engaged && !Mover.Airborne) { sleepUntil = now + Random.Range(0.8f, 1.3f); body.Move(0f, false); lastThink = now; pending = 0f; return; }
@@ -372,7 +372,13 @@ namespace RPG.Creatures
             if (direct) body.Flinch(hit.direction, Mathf.Clamp(amount / data.health * 5f, 0.1f, 1f));
             if (direct && amount > data.health * 0.14f && data.radius < 1.1f && now >= nextStagger && !Mover.Airborne && body.Has(CreatureClip.Hit)) // 크게 맞으면 하던 공격이 끊긴다
             { nextStagger = now + 2f; if (Now == State.Attack) { attacker.Cancel(); Fight(); } pauseUntil = now + Mathf.Min(body.Play(CreatureClip.Hit, 0.06f), 0.7f); }
-            if (by != null) { Struck(by, now); return; } if (mine && Rival != null) { Rival = null; if (Now == State.Attack) { attacker.Cancel(); body.Release(); } Go(State.Idle); }
+            if (by != null) { Struck(by, now); return; } Provoke(mine, now);
+        }
+
+        /// <summary>맞고 나서 할 일을 정한다: 쏜 쪽을 알아채고 덤비거나 달아난다.</summary>
+        private void Provoke(bool mine, float now)
+        {
+            if (mine && Rival != null) { Rival = null; if (Now == State.Attack) { attacker.Cancel(); body.Release(); } Go(State.Idle); }
             if (!mine || data.Rooted && data.attacks.Length == 0) return;
             sleepUntil = calmUntil = 0f; aware = 1f; provokedAt = lastSeen = now; lastPos = PlayerHealth.I.transform.position;
             if (Now == State.Chase || Now == State.Circle || Now == State.Attack || Now == State.Retreat) return;

@@ -133,9 +133,17 @@ namespace RPG.Machines
             for (int i = 0; i < layers.Length; i++) { ref Layer l = ref layers[i]; if (l.on && !l.keep && !data.clips[l.clip].loop && (l.speed > 0f && l.at >= data.clips[l.clip].length || l.speed < 0f && l.at <= 0f)) Stop(i, 0.15f); }
         }
 
+        /// <summary>자료에 있는데 이어지지 않은 부품의 이름. 다 이어져 있으면 null.</summary>
+        public string Unlinked()
+        {
+            if (data == null) return "자료 없음"; if (parts.Length != data.parts.Length) return $"부품 {parts.Length}개, 자료 {data.parts.Length}개";
+            for (int i = 0; i < parts.Length; i++) if (parts[i] == null) return data.parts[i].name; return null;
+        }
+        private bool broken;
+
         private void Apply(float dt)
         {
-            int n = parts.Length;
+            int n = parts.Length; if (broken) return; for (int i = 0; i < n; i++) if (parts[i] == null) { broken = true; enabled = false; Debug.LogError($"[Motion] {name}: 부품 {Unlinked()}이(가) 이어지지 않아 움직임을 끈다", this); return; } // 프레임마다 오류를 쌓지 않게 한 번만 알린다
             for (int i = 0; i < n; i++)
             {
                 Vector3 pos = Vector3.zero, scale = Vector3.one; Quaternion rot = driven[i] ? Turn(drive[i]) : Quaternion.identity;
@@ -224,7 +232,7 @@ namespace RPG.Machines
                 case FxCue.Spark: Fx.Impact(at, up, SurfaceKind.Metal, 0.7f); break;
                 case FxCue.Steam: Fx.Steam(at, up); break;
                 case FxCue.Flash: Fx.Flash(at, 0.4f, 0.09f, Fx.Coil, 1.3f); Fx.Shine(at, 4f, 4f, 0.14f, WeaponFx.Coil); break;
-                case FxCue.Thud: Fx.Step(at, Vector3.up, SurfaceKind.Rock, 5f, 1.6f, Vector3.zero); break;
+                case FxCue.Thud: if (Camera.main != null && (Camera.main.transform.position - at).sqrMagnitude < 1f) break; /* 손목 단말처럼 눈앞에서 열리는 것은 소리만: 먼지가 화면을 가린다 */ Fx.Step(at, Vector3.up, SurfaceKind.Rock, 5f, 1.6f, Vector3.zero); break;
                 case FxCue.Beep: fx.Flash(at, 0.07f, 0.12f, WeaponFx.Coil); break;
             }
         }

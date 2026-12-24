@@ -21,7 +21,7 @@ namespace RPG.EditorTools
                 Need<ViewModel>(player).Configure(player.GetComponentInChildren<Camera>(), AssetDatabase.LoadAssetAtPath<GameObject>(WeaponAssembler.ArmsPrefab)); Need<WeaponArsenal>(player).Configure(WeaponAssembler.AllWeapons(), WeaponAssembler.AllGrenades());
             }
             if (mortal) { Need<PlayerHealth>(player); Need<PlayerGrowth>(player); } // 능력과 감각은 PlayerGrowth가 데려온다
-            var so = new SerializedObject(Need<Inventory>(player)); so.FindProperty("ownedOnly").boolValue = arms == Arms.Owned; so.ApplyModifiedPropertiesWithoutUndo(); Need<ItemScreens>(player); Need<RPG.FirstPerson.PlayerView>(player); // 몸, 투구, 손목 단말기, 조종석
+            var so = new SerializedObject(Need<Inventory>(player)); so.FindProperty("ownedOnly").boolValue = arms == Arms.Owned; so.ApplyModifiedPropertiesWithoutUndo(); Need<ItemScreens>(player); Need<RPG.FirstPerson.PlayerView>(player); // 몸, 헬멧, 손목 단말기, 조종석
         }
 
         private static T Need<T>(GameObject on) where T : Component => on.TryGetComponent(out T had) ? had : on.AddComponent<T>();

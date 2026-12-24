@@ -114,10 +114,10 @@ namespace RPG.EditorTools
         /// <summary>총, 자리, 맞는 부착물, 자리의 위치. 위치가 없으면 모형에서 잰다. 적힌 값은 mods_build.py의 FIT(눈으로 맞춰 본 값)에서 왔다.</summary>
         private static readonly (string gun, ModSlot slot, string[] mods, Vector3? at)[] Fits =
         {
-            ("rifle_gauss", ModSlot.Sight, Optics, new Vector3(0, .1515f, .07f)), ("rifle_gauss", ModSlot.Muzzle, new[] { "suppressor", "compensator", "barrel_long", "overcharge" }, new Vector3(0, .086f, .563f)),
-            ("rifle_gauss", ModSlot.Under, new[] { "grip_v", "grip_angled", "laser", "light", "bipod", "launcher", "shield" }, new Vector3(0, -.0135f, .345f)), ("rifle_gauss", ModSlot.Magazine, new[] { "mag_ext", "mag_drum", "mag_clip" }, new Vector3(0, 0, .129f)),
+            ("rifle_gauss", ModSlot.Sight, Optics, new Vector3(0, .153f, .16f)), ("rifle_gauss", ModSlot.Muzzle, new[] { "suppressor", "compensator", "barrel_long", "overcharge" }, new Vector3(0, .086f, .604f)),
+            ("rifle_gauss", ModSlot.Under, new[] { "grip_v", "grip_angled", "laser", "light", "bipod", "launcher", "shield" }, new Vector3(0, -.027f, .345f)), ("rifle_gauss", ModSlot.Magazine, new[] { "mag_ext", "mag_drum", "mag_clip" }, new Vector3(0, 0, .149f)),
             ("rifle_gauss", ModSlot.Side, new[] { "cooler" }, new Vector3(.051f, .093f, .39f)), ("rifle_gauss", ModSlot.Stock, new[] { "battery" }, new Vector3(-.046f, .097f, -.178f)),
-            ("pistol_gauss", ModSlot.Sight, new[] { "reflex" }, new Vector3(0, .0505f, .075f)), ("pistol_gauss", ModSlot.Muzzle, new[] { "suppressor_light" }, new Vector3(0, .027f, .197f)), ("pistol_gauss", ModSlot.Under, new[] { "laser" }, new Vector3(0, .004f, .178f)), ("pistol_gauss", ModSlot.Magazine, new[] { "mag_ext_pistol" }, Vector3.zero),
+            ("pistol_gauss", ModSlot.Sight, new[] { "reflex" }, new Vector3(0, .0615f, .055f)), ("pistol_gauss", ModSlot.Muzzle, new[] { "suppressor_light" }, new Vector3(0, .030f, .214f)), ("pistol_gauss", ModSlot.Under, new[] { "laser" }, new Vector3(0, -.029f, .170f)), ("pistol_gauss", ModSlot.Magazine, new[] { "mag_ext_pistol" }, Vector3.zero),
             ("shotgun_breach", ModSlot.Sight, new[] { "reflex", "ironsight" }, new Vector3(0, .094f, .05f)), ("shotgun_breach", ModSlot.Muzzle, new[] { "choke" }, new Vector3(0, .05f, .492f)),
             ("smg_gauss", ModSlot.Sight, Close, null), ("smg_gauss", ModSlot.Muzzle, new[] { "suppressor_light" }, null),
             ("carbine_scout", ModSlot.Sight, new[] { "reflex", "ironsight", "scope2", "scope4", "thermal" }, null), ("carbine_scout", ModSlot.Muzzle, new[] { "suppressor", "compensator" }, null), ("carbine_scout", ModSlot.Under, new[] { "grip_v", "grip_angled", "laser", "light" }, null),
@@ -179,7 +179,7 @@ namespace RPG.EditorTools
                 else { var plate = new GameObject("Point_Plate").transform; plate.SetParent(root.transform, false); plate.position = tool.position + Vector3.down * .05f; plate.rotation = root.transform.rotation * Quaternion.Euler(0, 45, 0); var c = root.AddComponent<MassConverter>(); c.plate = plate; c.emitter = tool; c.arm = Named("Arm"); PrefabUtility.SaveAsPrefabAsset(root, ConverterPath); }
                 Object.DestroyImmediate(root);
             }
-            Crate(Model("storage_crate_large"), CratePath, "대형 보관함", 600f, 0f); Crate(Model("living_quarters:Footlocker"), FootlockerPath, "개인 상자", 80f, .85f);
+            Crate(Model("storage_crate_large"), CratePath, "대형 보관함", 600f, 0f); Crate(Model("living_quarters:Footlocker"), FootlockerPath, "개인 상자", 80f, .95f);
         }
 
         private static void Crate(GameObject source, string path, string title, float limit, float longest)

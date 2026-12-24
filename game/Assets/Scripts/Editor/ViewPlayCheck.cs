@@ -25,7 +25,7 @@ using Object = UnityEngine.Object;
 namespace RPG.EditorTools
 {
     /// <summary>
-    /// 주인공 몸과 시점을 실제 플레이로 검사한다: 몸과 그림자, 걸음 섞기, 눈 가림, 투구와 유리, 설정 끄기, 손목 단말기, 물건 쓰기와 그만두기, 조종석, 가까운 자름면.
+    /// 주인공 몸과 시점을 실제 플레이로 검사한다: 몸과 그림자, 걸음 섞기, 눈 가림, 헬멧와 유리, 설정 끄기, 손목 단말기, 물건 쓰기와 그만두기, 조종석, 가까운 자름면.
     /// RPG_SHOTS가 있으면 사진을 찍는다. ViewBank가 없거나 RPG_REBUILD=1이면 먼저 만든다. 끝나면 만든 장면을 지운다.
     /// 명령줄(-quit 없이, -nographics 없이): -executeMethod RPG.EditorTools.ViewPlayCheck.Run
     /// </summary>
@@ -88,7 +88,7 @@ namespace RPG.EditorTools
         {
             wasFocus = InputSystem.settings.backgroundBehavior; wasEditor = InputSystem.settings.editorInputBehaviorInPlayMode; InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView; keys = InputSystem.AddDevice<Keyboard>("CheckKeys"); GameSettings.File = "Temp/view_settings.json";
             view = Object.FindFirstObjectByType<PlayerView>(); Report("플레이어에 시점이 붙었다", view != null && view.Bank != null); if (view == null || view.Bank == null) yield break; man = view.transform; eye = view.Eye; body = man.GetComponent<PlayerBody>(); visor = man.GetComponent<Visor>(); wrist = man.GetComponent<WristTerminal>(); hands = man.GetComponent<ItemHands>(); cockpit = man.GetComponent<Cockpit>(); bag = Inventory.I; arsenal = view.Arsenal; screens = man.GetComponent<ItemScreens>(); Cursor.lockState = CursorLockMode.Locked;
-            view.Cam.aspect = 16f / 9f; /* 창 없이 돌면 화면이 4:3이라 16:9 사진에서 투구가 좁게 찍힌다 */ Report("가까운 자름면", view.Cam.nearClipPlane <= .041f, $"{view.Cam.nearClipPlane}m, 깊이 뒤집기 {SystemInfo.usesReversedZBuffer}"); yield return Far();
+            view.Cam.aspect = 16f / 9f; /* 창 없이 돌면 화면이 4:3이라 16:9 사진에서 헬멧가 좁게 찍힌다 */ Report("가까운 자름면", view.Cam.nearClipPlane <= .041f, $"{view.Cam.nearClipPlane}m, 깊이 뒤집기 {SystemInfo.usesReversedZBuffer}"); yield return Far();
             yield return Body(); yield return Helmet(); yield return Terminal(); yield return Items(); yield return Cars();
         }
 
@@ -110,7 +110,7 @@ namespace RPG.EditorTools
             }
             Stand(new Vector3(-60, 0, -60)); Press(UnityEngine.InputSystem.Key.Space); yield return .25f; Report("뛰면 뜬다", !view.Grounded); if (body.Has("JumpAir") || body.Has("JumpStart")) Report("뛰는 동작", (body.Has("JumpAir") ? body.Weight("JumpAir") : 0f) + (body.Has("JumpStart") ? body.Weight("JumpStart") : 0f) > .4f); Shot("body_jump"); yield return Clear("뛰기"); Press(); yield return 1f;
             Press(UnityEngine.InputSystem.Key.C); yield return .1f; Press(); Look(55f); yield return .8f; Report("C를 누르면 앉는다", view.Legs.Crouching && eye.localPosition.y < 1.1f && man.GetComponent<CharacterController>().height < 1.3f, $"눈 {eye.localPosition.y:F2}m"); if (body.Has("CrouchIdle")) Report("눈이 내려오면 앉는다", body.Weight("CrouchIdle") > .7f); yield return Clear("앉기", body.Has("CrouchIdle")); Shot("body_crouch"); Press(UnityEngine.InputSystem.Key.C); yield return .1f; Press(); Look(0f); yield return .6f; Report("다시 누르면 일어선다", !view.Legs.Crouching && Mathf.Abs(eye.localPosition.y - 1.65f) < .02f, $"눈 {eye.localPosition.y:F2}m");
-            PlayerFeel.Move = 0f; yield return .2f; Report("연출 동안 몸과 투구가 감춰진다", !body.Shown && !visor.Shown); PlayerFeel.Move = 1f; yield return 1f; Report("연출이 끝나면 돌아온다", body.Shown && visor.Shown);
+            PlayerFeel.Move = 0f; yield return .2f; Report("연출 동안 몸과 헬멧가 감춰진다", !body.Shown && !visor.Shown); PlayerFeel.Move = 1f; yield return 1f; Report("연출이 끝나면 돌아온다", body.Shown && visor.Shown);
         }
 
         /// <summary>0.4초 동안 목이 눈보다 뒤와 아래에 있는가.</summary>
@@ -119,16 +119,16 @@ namespace RPG.EditorTools
             float near = -9f, high = -9f, end = Time.time + .4f; while (Time.time < end) { yield return null; Vector3 n = body.Neck, e = eye.localPosition; near = Mathf.Max(near, n.z - e.z); high = Mathf.Max(high, n.y - e.y); } string note = $"목은 눈보다 {-near * 100f:F0}cm 뒤, {-high * 100f:F0}cm 아래"; if (strict) Report(when + ": 몸이 눈을 가리지 않는다", near < -.10f && high < -.06f, note); else Pass($"{when}: {note}");
         }
 
-        // ---------- 투구 ----------
+        // ---------- 헬멧 ----------
         private static IEnumerator Helmet()
         {
-            Report("기본 투구", visor.Shown && visor.Worn == view.Bank.helmets[0].item, visor.Worn); GameSettings.Now.glass = 1f; yield return .5f; Shot("visor_clean"); Color[] clean = Pixels(580, 310, 120, 100);
+            Report("기본 헬멧", visor.Shown && visor.Worn == view.Bank.helmets[0].item, visor.Worn); GameSettings.Now.glass = 1f; yield return .5f; Shot("visor_clean"); Color[] clean = Pixels(580, 310, 120, 100);
             foreach (var (name, b, r, d, c) in new[] { ("breath", 1f, 0f, 0f, 0f), ("rain", 0f, 1f, 0f, 0f), ("dust", 0f, 0f, 1f, 0f), ("crack1", 0f, 0f, 0f, 1f), ("crack2", 0f, 0f, 0f, 2f), ("crack3", 0f, 0f, 0f, 3f) })
             {
                 visor.Set(b, r, d, c); yield return null; Color[] now = Pixels(580, 310, 120, 100); float diff = 0f; for (int i = 0; i < now.Length; i++) diff += Mathf.Abs(now[i].grayscale - clean[i].grayscale); diff /= now.Length; Report($"유리 {name}: 가운데는 옅다", diff < .06f, $"밝기 차이 {diff:F3}"); visor.Set(b, r, d, c); yield return null; Shot("visor_" + name);
             }
             visor.Set(0, 0, 0, 0); PlayerHealth hp = PlayerHealth.I; Hurt(hp.maxHealth * .5f); yield return .4f; Report("다치면 금이 간다", visor.CrackStage == 1, $"{visor.CrackStage}단계, 체력 {hp.Health:F0}"); Hurt(hp.maxHealth * .4f); yield return .4f; Report("많이 다치면 3단계", visor.CrackStage == 3); Shot("visor_hurt"); hp.Heal(1000f); yield return .3f; Report("나으면 아문다", visor.CrackStage == 0);
-            foreach (ViewBank.Helmet h in view.Bank.helmets.Skip(1)) { ItemData item = ItemBook.Find(h.item); if (item == null) { Pass("없는 투구 " + h.item); continue; } bag.Store.Add(item, 1); bag.Wear(bag.Store.Find(item)); yield return 1.2f; Report("투구를 바꾸면 테두리가 바뀐다", visor.Worn == h.item, h.item); Shot("visor_" + h.item); } bag.TakeOff(WearSlot.Head);
+            foreach (ViewBank.Helmet h in view.Bank.helmets.Skip(1)) { ItemData item = ItemBook.Find(h.item); if (item == null) { Pass("없는 헬멧 " + h.item); continue; } bag.Store.Add(item, 1); bag.Wear(bag.Store.Find(item)); yield return 1.2f; Report("헬멧를 바꾸면 테두리가 바뀐다", visor.Worn == h.item, h.item); Shot("visor_" + h.item); } bag.TakeOff(WearSlot.Head);
             GameSettings.Now.visor = false; GameSettings.Now.glass = 0f; visor.Set(1, 1, 1, 3); yield return null; yield return null; Report("설정에서 테두리와 유리를 끈다", !Rings().Any(r => r.enabled), $"켜진 것 {Rings().Count(r => r.enabled)}"); GameSettings.Now.visor = true; GameSettings.Now.glass = 1f; visor.Set(0, 0, 0, 0); yield return .2f;
             yield return .8f; foreach (float fov in new[] { 55f, 100f }) { GameSettings.Now.fov = fov; view.Cam.fieldOfView = fov; yield return .1f; Shot($"visor_fov{fov:F0}"); } GameSettings.Now.fov = 70f; view.Cam.fieldOfView = 70f;
         }
@@ -139,7 +139,7 @@ namespace RPG.EditorTools
         {
             if (wrist == null || !wrist.enabled || !screens.Usable) { Report("손목 단말기", false, "단말기나 UI/Panel이 없다"); yield break; } arsenal.Equip(0); yield return 1.5f; Hud.Objective("발전기에 전원을 넣는다"); int drawn = wrist.Drawn;
             Press(UnityEngine.InputSystem.Key.Tab); yield return null; yield return null; Press(); yield return .15f; Report("소지품 키를 누르면 먼저 팔을 든다", wrist.Raised && screens.Open == ItemScreens.Page.None); yield return .2f; Vector3 at = view.Cam.WorldToViewportPoint(wrist.Model.position); Report("단말기가 화면 안에 온다", at.z > .1f && at.x > .1f && at.x < .9f && at.y > .05f && at.y < .8f, $"{at:F2}"); Shot("wrist_up");
-            yield return .5f; Report("그다음 창이 열린다", screens.Open == ItemScreens.Page.Bag); Shot("wrist_open"); Report("단말기 화면을 그렸다", wrist.Drawn == drawn + 1, $"{wrist.Drawn - drawn}번"); Save(wrist.Screen as RenderTexture, "wrist_page"); Report("단말기 화면에 글이 있다", Inked(wrist.Screen as RenderTexture) > .01f, $"그려진 넓이 {Inked(wrist.Screen as RenderTexture) * 100f:F1}%"); Facing(); int same = wrist.Drawn; yield return 1.5f; Report("그대로면 다시 그리지 않는다", wrist.Drawn == same); SuitAir.Set(.4f); yield return .8f; Report("값이 바뀌면 다시 그린다", wrist.Drawn == same + 1); Save(wrist.Screen as RenderTexture, "wrist_page_low");
+            yield return .5f; Report("그다음 창이 열린다", screens.Open == ItemScreens.Page.Bag); Shot("wrist_open"); Report("단말기 화면을 그렸다", wrist.Drawn == drawn + 1, $"{wrist.Drawn - drawn}번"); Save(wrist.Screen as RenderTexture, "wrist_page"); Report("단말기 화면에 글이 있다", Inked(wrist.Screen as RenderTexture) > .01f, $"그려진 넓이 {Inked(wrist.Screen as RenderTexture) * 100f:F1}%"); Facing(); int same = wrist.Drawn; yield return 1.5f; Report("그대로면 다시 그리지 않는다", wrist.Drawn == same); RPG.World.Air.Force = RPG.World.Air.Kind.Ship; yield return .8f; Report("값이 바뀌면 다시 그린다", wrist.Drawn == same + 1); Save(wrist.Screen as RenderTexture, "wrist_page_low");
             screens.Close(); yield return .6f; Report("창을 닫으면 팔을 내린다", !wrist.Raised && arsenal.View.Acting == null); yield return .5f;
         }
 
@@ -162,18 +162,18 @@ namespace RPG.EditorTools
         // ---------- 물건 쓰기 ----------
         private static IEnumerator Items()
         {
-            if (hands == null) { Report("물건 쓰기", false, "ItemHands가 없다"); yield break; } PlayerHealth hp = PlayerHealth.I; hp.regenPerSecond = 0f; Look(0f); arsenal.Equip(0); yield return 1.2f;
-            foreach (string id in new[] { "ration", "water", "oxygen", "flares", "beacon" })
+            if (hands == null) { Report("물건 쓰기", false, "ItemHands가 없다"); yield break; } PlayerHealth hp = PlayerHealth.I; hp.regenPerSecond = 0f; Look(0f); arsenal.Equip(0); yield return 1.2f; RPG.World.Air.Force = RPG.World.Air.Kind.Ship; SuitHelmet.Set(true); /* 헬멧을 벗어야 먹는다. 벗고 쓰기는 AirPlayCheck가 본다 */
+            foreach (string id in new[] { "ration", "water", "flares", "beacon" })
             {
-                ItemData item = Of(id); if (id == "flares" && item.use != ItemUse.Place) { Pass("신호탄: ItemCatalog를 다시 만들면 쓸 수 있다"); continue; } bag.Store.Add(item, 2); if (hp.Health > 60f) Hurt(40f); SuitAir.Set(.4f); yield return .3f; int left = bag.Store.Count(item); float life = hp.Health; bool asked = bag.Ask(bag.Store.Find(item)); Report(id + ": 손에 든다", asked && hands.Using == item && bag.Store.Count(item) == left);
+                ItemData item = Of(id); if (id == "flares" && item.use != ItemUse.Place) { Pass("신호탄: ItemCatalog를 다시 만들면 쓸 수 있다"); continue; } bag.Store.Add(item, 2); if (hp.Health > 60f) Hurt(40f); yield return .3f; int left = bag.Store.Count(item); float life = hp.Health; bool asked = bag.Ask(bag.Store.Find(item)); Report(id + ": 손에 든다", asked && hands.Using == item && bag.Store.Count(item) == left);
                 yield return Until(() => arsenal.View.Acting != null && arsenal.View.Acting.StartsWith("Item."), 3f); string clip = arsenal.View.Acting; Report(id + ": 동작이 돈다", clip == "Item." + id, clip ?? "없음"); yield return .5f; Shot($"use_{id}_a"); yield return .75f; Shot($"use_{id}_b"); yield return .55f; Shot($"use_{id}_c"); Report(id + ": 동작이 끝나기 전에는 줄지 않는다", bag.Store.Count(item) == left);
-                yield return Until(() => hands.Using == null, 3f); Report(id + ": 쓰였다", (id == "flares" ? bag.Store.Count(item) == left && bag.Store.Find(item).used == 1 : bag.Store.Count(item) == left - 1) && (id == "oxygen" ? SuitAir.Level > .99f : id == "ration" || id == "water" ? hp.Health > life : Object.FindFirstObjectByType<Lit>() != null)); yield return 1.3f; Report(id + ": 들던 무기로 돌아온다", arsenal.Index == 0); if (id == "beacon") { Pickup set = Pickup.Loose.LastOrDefault(p => p.Standing); Report("표지등: 세워 둔 것으로 적힌다", set != null); if (set != null) { var kept = JsonUtility.FromJson<Pickup.Saved>(JsonUtility.ToJson(set.State())); Object.Destroy(set.gameObject); yield return null; Pickup again = Pickup.Spawn(kept.stack.Back(), kept.at, kept.turn, Vector3.zero); again.Place(kept); yield return .2f; Report("표지등: 저장에서 돌아와도 불이 켜진다", again.GetComponent<Lit>() != null && (again.transform.position - kept.at).magnitude < .1f); } } if (id == "flares" || id == "beacon") { Look(30f); yield return .2f; Shot($"use_{id}_after"); Look(0f); foreach (Lit l in Object.FindObjectsByType<Lit>(FindObjectsSortMode.None)) Object.Destroy(l.gameObject); }
+                yield return Until(() => hands.Using == null, 3f); Report(id + ": 쓰였다", (id == "flares" ? bag.Store.Count(item) == left && bag.Store.Find(item).used == 1 : bag.Store.Count(item) == left - 1) && (id == "ration" || id == "water" ? hp.Health > life : Object.FindFirstObjectByType<Lit>() != null)); yield return 1.3f; Report(id + ": 들던 무기로 돌아온다", arsenal.Index == 0); if (id == "beacon") { Pickup set = Pickup.Loose.LastOrDefault(p => p.Standing); Report("표지등: 세워 둔 것으로 적힌다", set != null); if (set != null) { var kept = JsonUtility.FromJson<Pickup.Saved>(JsonUtility.ToJson(set.State())); Object.Destroy(set.gameObject); yield return null; Pickup again = Pickup.Spawn(kept.stack.Back(), kept.at, kept.turn, Vector3.zero); again.Place(kept); yield return .2f; Report("표지등: 저장에서 돌아와도 불이 켜진다", again.GetComponent<Lit>() != null && (again.transform.position - kept.at).magnitude < .1f); } } if (id == "flares" || id == "beacon") { Look(30f); yield return .2f; Shot($"use_{id}_after"); Look(0f); foreach (Lit l in Object.FindObjectsByType<Lit>(FindObjectsSortMode.None)) Object.Destroy(l.gameObject); }
             }
             foreach (bool shot in new[] { true, false })
             {
                 ItemData food = Of("ration"); if (bag.Store.Count(food) == 0) bag.Store.Add(food, 2); if (hp.Health > 80f) Hurt(30f); yield return .3f; int left = bag.Store.Count(food); bag.Ask(bag.Store.Find(food)); yield return Until(() => arsenal.View.Acting == "Item.ration", 3f); yield return .4f; if (shot) Hurt(5f); else arsenal.Equip(1); yield return null; yield return null; string how = shot ? "맞으면" : "무기를 꺼내면"; Report(how + " 그만두고 줄지 않는다", hands.Using == null && bag.Store.Count(food) == left); yield return 1.6f; Report(how + " 무기가 손에 있다", arsenal.Index == (shot ? 0 : 1), $"{arsenal.Index}");
             }
-            hp.Heal(1000f); yield return null; ItemData full = Of("ration"); int had = bag.Store.Count(full); Report("멀쩡하면 먹지 않는다", !bag.Ask(bag.Store.Find(full)) && hands.Using == null && bag.Store.Count(full) == had);
+            hp.Heal(1000f); yield return null; ItemData full = Of("ration"); int had = bag.Store.Count(full); Report("멀쩡하면 먹지 않는다", !bag.Ask(bag.Store.Find(full)) && hands.Using == null && bag.Store.Count(full) == had); SuitHelmet.Set(false); yield return .3f;
         }
 
         // ---------- 조종석 ----------
@@ -183,7 +183,7 @@ namespace RPG.EditorTools
             foreach (VehicleController car in cars)
             {
                 ViewBank.Cabin cabin = view.Bank.cabins.FirstOrDefault(c => car.GetComponentsInChildren<Transform>(true).Any(t => t.name == c.replaces)); if (cabin == null) { Report(car.name + ": 맞는 조종석", false); continue; } Renderer rough = car.GetComponentsInChildren<Renderer>(true).FirstOrDefault(r => r.name == cabin.replaces);
-                car.Board(man.GetComponent<FirstPersonController>(), man.GetComponent<Interactor>()); yield return 2.6f; Report(car.name + ": 조종석이 붙고 거친 것은 꺼진다", cockpit.Now != null && cockpit.Now.activeInHierarchy && (rough == null || rough.forceRenderingOff)); Report(car.name + ": 몸은 감추고 투구는 남는다", !body.Shown && visor.Shown); eye.localRotation = Quaternion.Euler(18, 0, 0); yield return null; Shot(car.name + "_still"); if (cockpit.Now == null) { car.Leave(true); continue; }
+                car.Board(man.GetComponent<FirstPersonController>(), man.GetComponent<Interactor>()); yield return 2.6f; Report(car.name + ": 조종석이 붙고 거친 것은 꺼진다", cockpit.Now != null && cockpit.Now.activeInHierarchy && (rough == null || rough.forceRenderingOff)); Report(car.name + ": 몸은 감추고 헬멧는 남는다", !body.Shown && visor.Shown); eye.localRotation = Quaternion.Euler(18, 0, 0); yield return null; Shot(car.name + "_still"); if (cockpit.Now == null) { car.Leave(true); continue; }
                 PartMotion m = cockpit.Now.GetComponent<PartMotion>(); string name = cabin.controls.First(c => c.stick || c.part == "Yoke" || c.part == "Bars").part; Transform wheel = m.parts[m.data.Part(name)]; Quaternion rest = wheel.localRotation; car.Command = new Vector3(1f, 1f, 0f); yield return .8f; float turned = Quaternion.Angle(rest, wheel.localRotation); Report(car.name + $": {name}이 돈다", turned > 5f && cockpit.Steer > .9f, $"{turned:F0}도"); Shot(car.name + "_right"); car.Command = new Vector3(-1f, .3f, 0f); yield return 1f; Report(car.name + ": 반대로도 돈다", cockpit.Steer < -.9f); Shot(car.name + "_left");
                 car.Command = Vector3.zero; yield return 2f; car.Leave(true); yield return .3f; Report(car.name + ": 내리면 되돌아온다", cockpit.Now == null && (rough == null || !rough.forceRenderingOff) && body.Shown && PlayerState.Riding == null);
             }

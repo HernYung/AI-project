@@ -129,10 +129,10 @@ namespace RPG.EditorTools
             Vector3 none = Vector3.zero;
             return id switch
             {
-                "pistol_gauss" => ("Pistol", none, new[] { L("Fore", null, new Vector3(-.02f, -.055f, .022f), new Vector3(.93f, 0, -.30f), new Vector3(.30f, -.12f, 1f)), Cup(-.125f, -.028f), Over(.052f, .000f) }),
+                "pistol_gauss" => ("Pistol", none, new[] { L("Fore", null, new Vector3(-.02f, -.055f, .022f), new Vector3(.93f, 0, -.30f), new Vector3(.30f, -.12f, 1f)), Cup(-.128f, -.030f), Over(.062f, -.040f) }),
                 "smg_gauss" => ("Smg", none, new[] { Post(-.02f, -.030f, .135f), Side(-.014f, -.085f, .135f), Slap(-.112f, .13f), Over(.075f, .125f) }),
                 "shotgun_breach" => ("Shotgun", new Vector3(-.012f, -.046f, .160f), new[] { Under("Pump", -.016f, .300f) }),
-                "rifle_gauss" => ("Rifle", none, new[] { Under(null, -.014f, .340f), Side(-.029f, -.112f, .135f), Slap(-.158f, .132f), LeftKnob(-.064f, .092f, .103f) }),
+                "rifle_gauss" => ("Rifle", none, new[] { Under(null, -.027f, .340f), Side(-.027f, -.105f, .160f), Slap(-.153f, .160f), LeftKnob(-.080f, .106f, .112f) }),
                 "carbine_scout" => ("Bullpup", none, new[] { Post(-.02f, -.035f, .110f), Side(-.019f, -.070f, -.152f), Slap(-.109f, -.155f), LeftKnob(-.041f, .082f, -.033f) }),
                 "lmg_support" => ("Lmg", none, new[] { Under(null, .006f, .375f), Cup(-.157f, .205f), Slap(-.157f, .205f), RightKnob(.071f, .097f, .114f) }),
                 "sniper_marksman" => ("Marksman", none, new[] { Under(null, -.003f, .355f), Cup(-.120f, .146f), Slap(-.120f, .146f), RightKnob(.043f, .072f, .032f) }),

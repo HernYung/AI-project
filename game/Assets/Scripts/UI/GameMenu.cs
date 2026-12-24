@@ -139,7 +139,7 @@ namespace RPG.UI
                     Label sample = null; void Size() { for (int k = 1; k <= 3; k++) sample.EnableInClassList("size-" + k, k == d.subtitle); Ui.Show(sample, d.subtitle > 0); }
                     Choice(list, "자막 크기", () => Sizes[d.subtitle], s => { d.subtitle = Mathf.Clamp(d.subtitle + s, 0, 3); GameSettings.Apply(); Size(); }); sample = Ui.Text(list, "자막은 이 크기로 나옵니다.", "subtitle-text sample"); Size();
                     Choice(list, "색각 보정", () => Aids[(int)d.color], s => { d.color = (ColorAid)Mathf.Clamp((int)d.color + s, 0, 3); GameSettings.Apply(); }); Slide(list, "화면 흔들림", 0f, 1f, 0.1f, () => d.shake, v => d.shake = v, Percent);
-                    Choice(list, "투구 테두리", () => d.visor ? "보임" : "숨김", s => { d.visor = !d.visor; GameSettings.Apply(); }); Slide(list, "투구 유리의 김과 얼룩", 0f, 1f, 0.1f, () => d.glass, v => d.glass = v, Percent); break;
+                    Choice(list, "헬멧 테두리", () => d.visor ? "보임" : "숨김", s => { d.visor = !d.visor; GameSettings.Apply(); }); Slide(list, "헬멧 유리의 김과 얼룩", 0f, 1f, 0.1f, () => d.glass, v => d.glass = v, Percent); break;
             }
             VisualElement foot = Ui.Box(body, "row between foot"); Ui.Button(foot, "뒤로", GoBack);
             if (tab == 3) Ui.Button(foot, "키를 처음 값으로", () => Confirm("조작 키를 모두 처음 값으로 되돌릴까요?", "되돌리기", () => { GameInput.ResetAll(); GoBack(); })); else Ui.Button(foot, "설정을 처음 값으로", () => Confirm("조작 키를 뺀 모든 설정을 처음 값으로 되돌릴까요?", "되돌리기", () => { GameSettings.Defaults(); GoBack(); }));

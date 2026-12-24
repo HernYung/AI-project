@@ -6,9 +6,9 @@ namespace RPG.Growth
 {
     /// <summary>
     /// 성장이 바꾸는 능력치. 원래 수치(걷는 속도, 총의 반동)는 각 부품이 그대로 갖고, 여기는 거기에 곱하는 배율이다(기본 1).
-    /// DarkSight(어두운 곳 밝기 0~1)와 HearRange(기척이 들리는 거리 m)만 기본 0인 양이다.
+    /// DarkSight(어두운 곳 밝기 0~1)와 HearRange(기척이 들리는 거리 m), BreatheAny(0보다 크면 밖의 공기로 숨 쉰다)만 기본 0인 양이다.
     /// </summary>
-    public enum Stat { MaxHealth, DamageTaken, PoisonTaken, PushTaken, RegenRate, RegenDelay, MoveSpeed, SprintSpeed, JumpHeight, MeleeDamage, Recoil, Sway, Tiring, DarkSight, HearRange }
+    public enum Stat { MaxHealth, DamageTaken, PoisonTaken, PushTaken, RegenRate, RegenDelay, MoveSpeed, SprintSpeed, JumpHeight, MeleeDamage, Recoil, Sway, Tiring, DarkSight, HearRange, BreatheAny }
 
     /// <summary>능력치 하나를 바꾸는 줄. 값 = (기본값 + add의 합) × mul의 곱.</summary>
     [Serializable]
@@ -36,7 +36,7 @@ namespace RPG.Growth
         public event Action Changed;
 
         public StatSheet() { for (int i = 0; i < Count; i++) basis[i] = now[i] = Default((Stat)i); }
-        public static float Default(Stat stat) => stat == Stat.DarkSight || stat == Stat.HearRange ? 0f : 1f;
+        public static float Default(Stat stat) => stat == Stat.DarkSight || stat == Stat.HearRange || stat == Stat.BreatheAny ? 0f : 1f;
 
         public float this[Stat stat] => now[(int)stat];
         public void SetBase(Stat stat, float value) { basis[(int)stat] = value; Refresh(); }

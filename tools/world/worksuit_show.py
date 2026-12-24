@@ -20,18 +20,22 @@ def head_light(H):
     for e, c, p in ((1., (.80, .92, 1), (.15, 0, 2.135)), (.7, (1, .86, .7), (.155, .04, 1.955))): g = bpy.data.objects.new("g", bpy.data.lights.new("g", "POINT")); g.data.energy = e; g.data.shadow_soft_size = .02; g.data.color = c; g.location = H @ V(p); bpy.context.scene.collection.objects.link(g)
 def seat(z=.61, x=-.42):
     bpy.ops.mesh.primitive_cube_add(size=1, location=(x, 0, z / 2)); o = bpy.context.object; o.scale = (.52, .56, z); o.data.materials.append(bpy.data.materials.get("dark") or bpy.data.materials.new("dark"))
+def GUNM(): R.METAL.update(steel2=((150, 150, 144), .30), copper2=((120, 84, 62), .42), burnt=((78, 70, 62), .46)); R.SOFT.update(wrap=((52, 46, 37), .90), lens=((14, 26, 34), .06)); R.GLOW.update(glow=((186, 214, 238), .17), glow2=((170, 212, 240), .7))
 def game(o, t, S):
     """게임용 확인: 내보낸 FBX를 그대로 읽어 동작의 한 장면을 그린다. FBX의 뼈가 셈한 자세(motion.npz)와 맞는지도 잰다."""
     d = t["dir"] if ":" in t["dir"] else f"{o}/{t['dir']}"; bpy.ops.import_scene.fbx(filepath=d + "/Suit.fbx"); rig = next(x for x in bpy.data.objects if x.type == "ARMATURE"); want = t.get("lod", "LOD0"); act = {a.name.split("|")[1] if "|" in a.name else a.name: a for a in bpy.data.actions}; log("동작", len(act), sorted(act)[:30]); Z = np.load(d + "/motion.npz"); on = [str(x) for x in Z["order"]]
     for ob in [x for x in bpy.data.objects if x.type == "MESH"]:
         if want not in ob.name: bpy.data.objects.remove(ob); continue
         k = ob.data.materials[0].name.split(".")[0]; m = bpy.data.materials.new("G_" + k); n = N(m); tx = lambda q, cs: n("TexImage", image=(lambda i: (setattr(i.colorspace_settings, "name", cs), i)[1])(bpy.data.images.load(f"{d}/{k}_{q}.png", check_existing=True))); sp = n.t.nodes.new("ShaderNodeSeparateColor"); n.t.links.new(tx("orm", "Non-Color"), sp.inputs[0]); n.bsdf(Base_Color=n.mix(n.mul(n.f("SUBTRACT", 1., sp.outputs[0]), .55), tx("color", "sRGB"), (0, 0, 0, 1)), Roughness=sp.outputs[1], Metallic=sp.outputs[2], Normal=n("NormalMap", i_1=tx("normal", "Non-Color")), Emission_Color=tx("emit", "sRGB"), Emission_Strength=7.); ob.data.materials[0] = m; log(ob.name, len(ob.data.polygons), "뼈 묶음", len(ob.vertex_groups))
-    R.stage(); rig.animation_data.use_nla = False
+    GN = []
+    if t.get("gun"): GUNM(); GN = [R.load(t["gun"], p) for p in ("Frame", "Trigger", "Magazine", "Bolt")]; GN = [x for x in bpy.data.objects if x.name.split("_label")[0].split(".")[0] in ("Frame", "Trigger", "Magazine", "Bolt")]; R.mats()
+    R.stage(); rig.animation_data.use_nla = False; em = bpy.data.objects.new("turn", None); bpy.context.scene.collection.objects.link(em); em.rotation_euler.z = math.pi / 2; rig.parent = em      # FBX의 앞(-Y)을 만든 좌표의 앞(+X)으로
     for c, u, views in t["poses"]:
         a = act[c]; rig.animation_data.action = a; rig.animation_data.action_slot = a.slots[0]; T_ = Z["t_" + c]; k = int(round(u * (len(T_) - 1))); f = a.frame_range[0] + T_[k] * 30; S.frame_set(int(f), subframe=f % 1); bpy.context.view_layer.update(); er = []
         for i, b in enumerate(on):
             pb = rig.pose.bones.get(b)
             if pb: P = Z["P_" + c][k][i]; er.append((np.linalg.norm(np.array(rig.matrix_world @ pb.head) - (P[:3, :3] @ Z["head"][i] + P[:3, 3])) * 1000, b))
+        for x in GN: x.hide_render = not c.startswith("Rifle"); x.matrix_world = M4(Z["P_" + c][k][on.index("Weapon")])
         er.sort(reverse=True); log(c, u, "뼈", len(er), "자리 오차 최대(mm)", round(er[0][0], 2), er[0][1])
         for v in views: R.shot(f"{o}/{t['name']}_{c}_{v[0]}.jpg", *v[1:], t.get("rs", 1.))
 def strip(o, t, d, P, S):
@@ -62,7 +66,7 @@ def job(o, t):
         for p in P: R.load(d, p)
         if t.get("seat"): seat()
         if t.get("weapon"):                                                                  # 새 총 조각도 같이 그린다(강화복에 없는 재질만 더한다)
-            R.METAL.update(steel2=((150, 150, 144), .30), copper2=((120, 84, 62), .42), burnt=((78, 70, 62), .46)); R.SOFT.update(wrap=((52, 46, 37), .90), lens=((14, 26, 34), .06)); R.GLOW.update(glow=((186, 214, 238), .17), glow2=((170, 212, 240), .7))
+            GUNM()
             for p in ("Frame", "Trigger", "Magazine", "Bolt"): R.load(d, p)
         R.stage(); R.mats()
         if t.get("gun"): g = json.load(open(f"{d}/gun.json")); gun(g.get("asset", t["gun"]), g["at"], g["R"])

@@ -9,8 +9,8 @@ using UnityEngine;
 namespace RPG.FirstPerson
 {
     /// <summary>
-    /// 투구 안쪽 테두리와 유리. 카메라에 붙어 걸음과 고개를 조금 늦게 따라온다. 입은 투구에 따라 테두리가 바뀐다.
-    /// 유리의 김은 달린 숨과 추위, 물방울과 먼지는 날씨, 금은 체력이 정한다. 테두리의 다섯 등은 산소, 경고등은 체력이다.
+    /// 헬멧 안쪽 테두리와 유리. 카메라에 붙어 걸음과 고개를 조금 늦게 따라온다. 입은 헬멧에 따라 테두리가 바뀐다.
+    /// 유리의 김은 달린 숨과 추위, 물방울과 먼지는 날씨, 금은 체력이 정한다. 테두리의 다섯 등은 늘 켜져 있고(산소는 줄지 않는다) 경고등은 체력이다. 벗으면(SuitHelmet) 위로 사라진다.
     /// </summary>
     [DefaultExecutionOrder(60)]
     public class Visor : MonoBehaviour
@@ -34,7 +34,9 @@ namespace RPG.FirstPerson
         private Transform root;
         private Frame[] frames;
         private Frame frame;
-        private Material glass;
+        private Material glass, soft;
+        private Renderer softRing;
+        private readonly System.Collections.Generic.List<Mesh> opened = new System.Collections.Generic.List<Mesh>();
         private readonly float[] sent = { -1f, -1f, -1f, -1f, -1f };
         private float drop = 1f, tired, clock, step, lookAt;
         private int pips = -1, picked = -1;
@@ -45,11 +47,11 @@ namespace RPG.FirstPerson
         public void Setup(PlayerView v)
         {
             view = v; frames = new Frame[v.Bank.helmets.Length]; if (frames.Length == 0) { enabled = false; return; }
-            root = new GameObject("Visor").transform; root.SetParent(v.Eye, false); lastTurn = v.Eye.rotation; drop = PlayerFeel.Locked ? 0f : 1f; Pick();
+            root = new GameObject("Visor").transform; root.SetParent(v.Eye, false); lastTurn = v.Eye.rotation; drop = PlayerFeel.Locked ? 0f : 1f; Soften(); Pick();
         }
         private void OnEnable() { if (root != null) root.gameObject.SetActive(true); }
         private void OnDisable() { if (root != null) root.gameObject.SetActive(false); }
-        private void OnDestroy() { if (glass != null) Destroy(glass); if (root != null) Destroy(root.gameObject); }
+        private void OnDestroy() { foreach (Mesh m in opened) Destroy(m); if (glass != null) Destroy(glass); if (soft != null) { Destroy(softRing.GetComponent<MeshFilter>().sharedMesh); Destroy(soft); } if (root != null) Destroy(root.gameObject); }
 
         private void Pick()
         {
@@ -59,9 +61,36 @@ namespace RPG.FirstPerson
 
         private Frame Make(GameObject prefab)
         {
-            if (prefab == null) return null; var f = new Frame { go = Instantiate(prefab, root, false) }; f.motion = f.go.GetComponent<PartMotion>(); Renderer[] all = f.go.GetComponentsInChildren<Renderer>(true); f.warn = Array.Find(all, r => r.name == "Warn");
+            if (prefab == null) return null; var f = new Frame { go = Instantiate(prefab, root, false) }; Open(f.go, prefab.name); f.motion = f.go.GetComponent<PartMotion>(); Renderer[] all = f.go.GetComponentsInChildren<Renderer>(true); f.warn = Array.Find(all, r => r.name == "Warn");
             f.glass = Array.FindAll(all, r => r.name == "Glass"); f.shell = Array.FindAll(all, r => r.name != "Glass" && r.name != "Warn"); f.pips = Array.FindAll(all, r => r.name.StartsWith("Pip_", StringComparison.Ordinal)); Array.Sort(f.pips, (a, b) => string.CompareOrdinal(a.name, b.name)); f.lit = Array.ConvertAll(f.pips, r => r.sharedMaterial); if (f.warn != null) f.warn.enabled = false;
             if (f.glass.Length > 0) { if (glass == null) glass = new Material(f.glass[0].sharedMaterial); foreach (Renderer r in f.glass) r.sharedMaterial = glass; } return f;
+        }
+
+        [Serializable] private class Opening { public float k; public float[] b, B; }
+        /// <summary>모델의 창은 화면의 3분의 1을 가린다. 눈에서 본 방향마다 창 가(b)를 화면 끝 가까이(B)로 밀고 그 바깥 두께를 k배로 눌러, 모양과 등은 남기고 15% 아래만 가리게 한다. 표는 tools/world/visor_open.py가 만든다.</summary>
+        private void Open(GameObject go, string name)
+        {
+            TextAsset text = Resources.Load<TextAsset>("View/" + name.Replace("visor_frame_", "visor_open_")); if (text == null) return; Opening o = JsonUtility.FromJson<Opening>(text.text); int n = o.b.Length; Matrix4x4 eye = go.transform.worldToLocalMatrix; const float Wide = 1.24482f, Tall = 0.70021f;
+            foreach (MeshFilter mf in go.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.name == "Glass" || !mf.sharedMesh.isReadable) continue; Mesh m = Instantiate(mf.sharedMesh); opened.Add(m); Vector3[] v = m.vertices; Matrix4x4 to = eye * mf.transform.localToWorldMatrix, back = to.inverse;
+                for (int i = 0; i < v.Length; i++)
+                {
+                    Vector3 p = to.MultiplyPoint3x4(v[i]); if (p.z < 0.002f) continue; float x = p.x / p.z / Wide, y = p.y / p.z / Tall, q = Mathf.Sqrt(x * x + y * y); if (q < 0.05f) continue;
+                    float a = Mathf.Repeat(Mathf.Atan2(y, x) / (Mathf.PI * 2f), 1f) * n; int e = (int)a % n, g = (e + 1) % n; float t = a - (int)a, edge = Mathf.Lerp(o.b[e], o.b[g], t), far = Mathf.Lerp(o.B[e], o.B[g], t), k = (q >= edge ? far + (q - edge) * o.k : far - (edge - q) * (q < edge * 0.5f ? 1f : 0f)) / q;
+                    p.x *= k; p.y *= k; v[i] = back.MultiplyPoint3x4(p);
+                }
+                m.vertices = v; m.RecalculateBounds(); mf.sharedMesh = m;
+            }
+        }
+
+        /// <summary>눈앞 10cm의 테두리는 초점이 맞지 않는다: 화면 가장자리만 덮는 고리가 그 안의 가까운 것을 흐리고 어둡게 한다. 화면 그림과 깊이를 읽지 못하는 품질에서는 쓰지 않는다.</summary>
+        private void Soften()
+        {
+            var urp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset; Shader s = Resources.Load<Shader>("View/VisorSoft"); if (s == null || urp == null || !urp.supportsCameraOpaqueTexture || !urp.supportsCameraDepthTexture) return;
+            const float In = 0.72f; var m = new Mesh { name = "VisorSoft" }; m.vertices = new[] { new Vector3(-1f, -1f), new Vector3(1f, -1f), new Vector3(1f, 1f), new Vector3(-1f, 1f), new Vector3(-In, -In), new Vector3(In, -In), new Vector3(In, In), new Vector3(-In, In) };
+            m.triangles = new[] { 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7 }; m.bounds = new Bounds(Vector3.zero, Vector3.one * 1000f);
+            var g = new GameObject("Soft"); g.layer = view.Eye.gameObject.layer; g.transform.SetParent(root, false); g.AddComponent<MeshFilter>().sharedMesh = m; soft = new Material(s); softRing = g.AddComponent<MeshRenderer>(); softRing.sharedMaterial = soft; softRing.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; softRing.receiveShadows = false; softRing.enabled = false;
         }
 
         private void Shell() { frameOn = GameSettings.Now.visor; foreach (Renderer r in frame.shell) r.enabled = frameOn; }
@@ -69,7 +98,7 @@ namespace RPG.FirstPerson
         private void LateUpdate()
         {
             float dt = Mathf.Min(Time.deltaTime, 0.1f); clock += dt; if (clock > lookAt) { lookAt = clock + 0.25f; Pick(); } if (frame == null) return;
-            bool held = PlayerFeel.Locked; if (held) drop = 0f; float scope = view.Arsenal != null ? view.Arsenal.View.Scope : 0f; bool on = !held && scope < 0.5f; if (frame.go.activeSelf != on) { frame.go.SetActive(on); lastTurn = view.Eye.rotation; } Read(dt); if (!on) return;
+            bool held = PlayerFeel.Locked; if (held) drop = 0f; float scope = view.Arsenal != null ? view.Arsenal.View.Scope : 0f; float seal = SuitHelmet.Seal; bool on = !held && scope < 0.5f && seal > 0.001f; if (frame.go.activeSelf != on) { frame.go.SetActive(on); lastTurn = view.Eye.rotation; } Read(dt); if (softRing != null && softRing.enabled != (on && frameOn)) softRing.enabled = on && frameOn; if (!on) return;
             if (drop < 1f) { if (drop == 0f && frame.motion != null) frame.motion.Play("Start", PartMotion.Action, 1f, false, 0f, true); drop = Mathf.MoveTowards(drop, 1f, dt / DropSeconds); }
             if (frameOn != GameSettings.Now.visor) Shell(); if (frame.motion != null && !frame.motion.Playing(PartMotion.Base)) frame.motion.Play("Idle", PartMotion.Base); Place(dt); Lights(); Glass();
         }
@@ -77,16 +106,16 @@ namespace RPG.FirstPerson
         /// <summary>화면 비율과 시야각이 달라도 테두리가 가장자리에 붙게 늘린다. 조준해서 확대하면 그대로 밖으로 밀려난다.</summary>
         private void Place(float dt)
         {
-            float tall = Mathf.Tan(GameSettings.Now.fov * 0.5f * Mathf.Deg2Rad) / 0.70021f * 1.045f, shake = PlayerFeel.Shake; root.localScale = new Vector3(tall * view.Cam.aspect * 0.5625f, tall, 1f); // 모델은 세로 70도, 16:9에 맞춰 만들었다. 조금 키워 테두리 위 틈으로 하늘이 새지 않게 한다
+            float tall = Mathf.Tan(GameSettings.Now.fov * 0.5f * Mathf.Deg2Rad) / 0.70021f, shake = PlayerFeel.Shake; root.localScale = new Vector3(tall * view.Cam.aspect * 0.5625f, tall, 1f); // 모델은 세로 70도, 16:9에 맞춰 만들었다
             Quaternion now = view.Eye.rotation; Vector3 d = (Quaternion.Inverse(lastTurn) * now).eulerAngles; lastTurn = now; lag = Vector2.ClampMagnitude(Vector2.Lerp(lag - new Vector2(Mathf.DeltaAngle(0f, d.x), Mathf.DeltaAngle(0f, d.y)) * 0.05f, Vector2.zero, 1f - Mathf.Exp(-9f * dt)), 0.8f);
             Vector3 v = view.OnFoot && view.Grounded ? view.Velocity : Vector3.zero; v.y = 0f; float speed = v.magnitude, k = Mathf.Clamp01(speed / 4.5f) * shake; step = Mathf.Repeat(step + dt * Mathf.Lerp(6f, 11f, Mathf.InverseLerp(2f, 7.5f, speed)), Mathf.PI * 2f);
-            float up = 1f - drop, late = step - 0.5f; root.localPosition = new Vector3(Mathf.Sin(late) * 0.0006f * k, Mathf.Abs(Mathf.Cos(late)) * -0.0009f * k + up * up * 0.14f, 0f); root.localRotation = Quaternion.Euler(lag.x * shake, lag.y * shake, Mathf.Sin(late) * 0.12f * k);
+            float up = 1f - Mathf.Min(drop, SuitHelmet.Seal), late = step - 0.5f; root.localPosition = new Vector3(Mathf.Sin(late) * 0.0006f * k, Mathf.Abs(Mathf.Cos(late)) * -0.0009f * k + up * up * 0.32f, 0f); root.localRotation = Quaternion.Euler(lag.x * shake, lag.y * shake, Mathf.Sin(late) * 0.12f * k);
         }
 
         private void Lights()
         {
-            int n = Mathf.CeilToInt(SuitAir.Level * frame.pips.Length); if (n != pips) { pips = n; if (view.Bank.pipOff != null) for (int i = 0; i < frame.pips.Length; i++) frame.pips[i].sharedMaterial = i < n ? frame.lit[i] : view.Bank.pipOff; }
-            if (frame.warn == null) return; PlayerHealth hp = PlayerHealth.I; bool low = hp != null && hp.Health < hp.maxHealth * 0.3f || SuitAir.Level < 0.2f, on = frameOn && low && Mathf.Repeat(clock, 1f) < 0.55f; if (frame.warn.enabled != on) frame.warn.enabled = on;
+            int n = frame.pips.Length; if (n != pips) { pips = n; if (view.Bank.pipOff != null) for (int i = 0; i < frame.pips.Length; i++) frame.pips[i].sharedMaterial = i < n ? frame.lit[i] : view.Bank.pipOff; }
+            if (frame.warn == null) return; PlayerHealth hp = PlayerHealth.I; bool low = hp != null && hp.Health < hp.maxHealth * 0.3f, on = frameOn && low && Mathf.Repeat(clock, 1f) < 0.55f; if (frame.warn.enabled != on) frame.warn.enabled = on;
         }
 
         /// <summary>김, 물, 먼지, 금이 얼마나 끼었는지.</summary>
@@ -100,7 +129,7 @@ namespace RPG.FirstPerson
 
         private void Glass()
         {
-            if (glass == null) return; float aim = view.Arsenal != null ? view.Arsenal.View.Aiming : 0f, show = GameSettings.Now.glass * (1f - 0.75f * aim) * drop; bool any = show > 0.01f && (Breath > 0.01f || Rain > 0.01f || Dust > 0.01f || Crack > 0.01f);
+            if (glass == null) return; float aim = view.Arsenal != null ? view.Arsenal.View.Aiming : 0f, show = GameSettings.Now.glass * (1f - 0.75f * aim) * Mathf.Min(drop, SuitHelmet.Seal); bool any = show > 0.01f && (Breath > 0.01f || Rain > 0.01f || Dust > 0.01f || Crack > 0.01f);
             foreach (Renderer r in frame.glass) if (r.enabled != any) r.enabled = any; if (!any) return; Send(0, BreathId, Breath); Send(1, RainId, Rain); Send(2, DustId, Dust); Send(3, CrackId, Crack); Send(4, ShowId, show);
         }
         private void Send(int i, int id, float v) { if (Mathf.Abs(sent[i] - v) < 0.002f) return; sent[i] = v; glass.SetFloat(id, v); }

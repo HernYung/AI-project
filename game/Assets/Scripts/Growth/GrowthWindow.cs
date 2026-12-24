@@ -114,9 +114,9 @@ namespace RPG.Growth
             string name = m.key switch
             {
                 Stat.MaxHealth => "최대 체력", Stat.DamageTaken => "받는 피해", Stat.PoisonTaken => "독 피해", Stat.PushTaken => "맞을 때 밀리는 힘", Stat.RegenRate => "낫는 속도", Stat.RegenDelay => "낫기 시작할 때까지", Stat.MoveSpeed => "이동 속도", Stat.SprintSpeed => "달리기 속도",
-                Stat.JumpHeight => "점프 높이", Stat.MeleeDamage => "근접 피해", Stat.Recoil => "총 반동", Stat.Sway => "조준 흔들림", Stat.Tiring => "숨이 차는 속도", Stat.DarkSight => "어두운 곳 밝기", _ => "기척이 들리는 거리"
+                Stat.JumpHeight => "점프 높이", Stat.MeleeDamage => "근접 피해", Stat.Recoil => "총 반동", Stat.Sway => "조준 흔들림", Stat.Tiring => "숨이 차는 속도", Stat.DarkSight => "어두운 곳 밝기", Stat.BreatheAny => "밖의 공기로 숨 쉴 수 있다", _ => "기척이 들리는 거리"
             };
-            if (m.key == Stat.HearRange) return $"{name} +{m.add:0}m"; if (m.add != 0f) return $"{name} {m.add * 100f:+0;-0}%"; return $"{name} {(m.Factor - 1f) * 100f:+0;-0}%";
+            if (m.key == Stat.BreatheAny) return name; if (m.key == Stat.HearRange) return $"{name} +{m.add:0}m"; if (m.add != 0f) return $"{name} {m.add * 100f:+0;-0}%"; return $"{name} {(m.Factor - 1f) * 100f:+0;-0}%";
         }
     }
 }

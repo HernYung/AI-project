@@ -32,7 +32,7 @@ namespace RPG.EditorTools
         internal class Region
         {
             public float size, hmax, water; public int heightRes, splatRes; public float[] lake, crash, door; public Site[] sites;
-            public Vector3 At(string n) { Site s = sites.First(q => q.name == n); return new Vector3(s.x, Ground(s.x, s.z), s.z); }
+            public Vector3 At(string n) { Site s = sites.First(q => q.name == n); return new Vector3(s.x, n == "base" && siteGround > 0f ? siteGround : Ground(s.x, s.z), s.z); }
         }
 
         [Serializable]
@@ -40,6 +40,12 @@ namespace RPG.EditorTools
 
         private static Region info;
         private static TerrainData data;
+        private static float siteGround; private static float[,] before; // 배 밑을 파내기 전의 땅
+        private static float Before(float x, float z)
+        {
+            int n = before.GetLength(0); float u = Mathf.Clamp(x / info.size * (n - 1), 0f, n - 1.001f), v = Mathf.Clamp(z / info.size * (n - 1), 0f, n - 1.001f); int i = (int)u, j = (int)v;
+            return Mathf.Lerp(Mathf.Lerp(before[j, i], before[j, i + 1], u - i), Mathf.Lerp(before[j + 1, i], before[j + 1, i + 1], u - i), v - j) * info.hmax;
+        }
 
         [MenuItem("RPG/첫 지역 만들기")]
         private static void BuildFromMenu() { if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) Build(); }
@@ -211,6 +217,7 @@ namespace RPG.EditorTools
             data = new TerrainData { heightmapResolution = n, alphamapResolution = info.splatRes, baseMapResolution = 1024 };
             data.SetDetailResolution(2048, 32);
             data.size = new Vector3(info.size, info.hmax, info.size);
+            { Site b = info.sites.First(q => q.name == "base"); var at = new Vector2(b.x, b.z); var ahead = new Vector2(info.crash[0], info.crash[1]); BowMound.Shape(h, at, ahead, info.size, info.hmax, (x, y) => BowMound.Height(x, y) + BowMound.Scar(x, y)); before = (float[,])h.Clone(); siteGround = Before(b.x, b.z); BowMound.Shape(h, at, ahead, info.size, info.hmax, (x, y) => -BowMound.Dig(x, y)); } // 배의 코가 밀어낸 둔덕과 배 속의 파낸 자리
             data.SetHeights(0, 0, h);
             Save(data, $"{Root}/Region01_Terrain.asset");
 
@@ -228,6 +235,11 @@ namespace RPG.EditorTools
             {
                 float sum = 0f; for (int i = 0; i < L; i++) sum += sp[k + i];
                 for (int i = 0; i < L; i++, k++) w[z, x, i] = sum > 0 ? sp[k] / sum : (i == 0 ? 1f : 0f);
+            }
+            { // 배가 끌리고 눌러 드러난 속흙
+                Site b = info.sites.First(q => q.name == "base"); Vector2 ahead = new Vector2(info.crash[0], info.crash[1]).normalized, right = new Vector2(ahead.y, -ahead.x); float cell = info.size / s;
+                for (int z = Mathf.Max(0, (int)((b.z - 90f) / cell)); z < Mathf.Min(s, (int)((b.z + 90f) / cell)); z++) for (int x = Mathf.Max(0, (int)((b.x - 90f) / cell)); x < Mathf.Min(s, (int)((b.x + 90f) / cell)); x++)
+                { Vector2 p = new Vector2((x + .5f) * cell - b.x, (z + .5f) * cell - b.z); float bare = BowMound.Raw(Vector2.Dot(p, right), Vector2.Dot(p, ahead)) * .6f; if (bare <= 0f) continue; for (int i = 0; i < L; i++) w[z, x, i] *= 1f - bare; w[z, x, 6] += bare * .55f; w[z, x, 4] += bare * .45f; }
             }
             data.SetAlphamaps(0, 0, w);
 
@@ -445,23 +457,17 @@ namespace RPG.EditorTools
         private static void PlaceCrash(Vector3 b0, Vector3 relay)
         {
             var ahead = new Vector3(info.crash[0], 0, info.crash[1]); var door = new Vector3(-ahead.z, 0, ahead.x); float yaw = Quaternion.LookRotation(-ahead).eulerAngles.y; // 배의 앞(+Y)은 Unity에서 -Z, 왼쪽(-X)은 +X
-            var go = (GameObject)PrefabUtility.InstantiatePrefab(ShipAssembler.BuildPrefab()); go.transform.SetPositionAndRotation(b0, Quaternion.Euler(0, yaw, 0));
+            ShipAssembler.BuildPrefab(); ShipDetail.Open = Array.Empty<string>(); ShipDetail.Apply(); var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"{ShipAssembler.Dir}/Ship.prefab")); go.transform.SetPositionAndRotation(b0, Quaternion.Euler(0, yaw, 0));
             Transform ship = go.transform; shipInScene = go.GetComponent<ShipController>(); habInScene = shipInScene.hab;
             Vector3 W(float x, float y, float z) => ship.TransformPoint(ShipAssembler.Local(x, y, z));
-            var feet = shipInScene.rig.legs.Select(l => l.mount.parent.position).ToArray(); var gaps = feet.Select(f => Ground(f.x, f.z)).ToArray(); // 발 넷의 땅 높이 평균에 세운다
-            ship.position = new Vector3(b0.x, gaps.Average() - 0.06f, b0.z); Debug.Log($"[Region] 다리 자리 땅 높이 차이 {gaps.Max() - gaps.Min():F2}m");
+            shipInScene.SetSite(b0, yaw, Before); before = null; BowMound.Attach(shipInScene, UnityEngine.Object.FindFirstObjectByType<Terrain>(), new Vector2(b0.x, b0.z), new Vector2(info.crash[0], info.crash[1])); // 발은 파내기 전의 땅에 맞춘다. shipInScene.SetPose(0); // 배를 깔고 누운 추락 자세. 문들은 여는 순간 땅을 잰다
             var rnd = new System.Random(11); float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
             void Put(string name, Vector3 at, float turn, float pitch, float roll, float sink)
             {
                 var p = (GameObject)PrefabUtility.InstantiatePrefab(name is "crate" or "tank" ? ShipAssembler.KitProp(name) : CrashPart(name)); at.y = Ground(at.x, at.z) - sink; p.transform.SetPositionAndRotation(at, Quaternion.Euler(0, yaw + turn, 0) * Quaternion.Euler(pitch, 0, roll));
             }
-            // 램프 각: 경첩 높이와 램프 끝 땅 높이로
-            Vector3 hinge = W(0, ShipAssembler.RampHinge, ShipAssembler.LowerFloor - 0.06f), tip = W(0, ShipAssembler.RampHinge - 10.8f, 0); float drop = hinge.y - Ground(tip.x, tip.z) - 0.12f;
-            shipInScene.rampAngle = Mathf.Asin(Mathf.Clamp(drop / ShipAssembler.RampReach, 0.2f, 0.7f)) * Mathf.Rad2Deg; shipInScene.SetPose(0);
             Smoke("Smoke Pod", W(-13.2f, -8.8f, 13.5f), 1.2f); Smoke("Smoke Drive", W(0, -31f, 12f), 1.2f);
-            var hatch = shipInScene.side; Vector3 fold = hatch.plate.position; float high = -999f, deep = 999f; // 승강판은 닿을 자리의 가장 높은 땅에 맞춘다
-            foreach (float u in new[] { 0.2f, 1f, 1.9f }) foreach (float v in new[] { -0.8f, 0f, 0.8f }) { Vector3 q = fold + ship.TransformDirection(new Vector3(-u, 0, v)); float gy = Ground(q.x, q.z); high = Mathf.Max(high, gy); deep = Mathf.Min(deep, gy); }
-            hatch.drop = fold.y - high - 0.12f; Debug.Log($"[Region] 옆 승강판 내려갈 거리 {hatch.drop:F2}m, 자리 높이 차이 {high - deep:F2}m");
+            var hatch = shipInScene.side;
             // 거주 모듈이 내려앉을 자리는 문 쪽 평지, 문은 우주선을 본다. 네 발의 땅에 맞춰 살짝 기운다
             Vector3 h = info.At("hab"); float hy = Quaternion.LookRotation(h - ship.position).eulerAngles.y; var turnTo = Quaternion.Euler(0, hy, 0);
             Vector3[] f4 = habInScene.anchors.Select(t => { Vector3 w = h + turnTo * new Vector3(t.localPosition.x, 0, t.localPosition.z); w.y = Ground(w.x, w.z); return w; }).ToArray();
@@ -481,7 +487,6 @@ namespace RPG.EditorTools
             Vector3 side = turnTo * Vector3.right, back = turnTo * Vector3.forward;
             foreach (var (a, s2, r) in new[] { (9f, 3f, 20f), (10.4f, 4.6f, 64f), (-9f, -2f, 130f) }) Put("crate", h + side * a + back * s2, r, R(-4, 4), R(-4, 4), 0.06f);
             foreach (var (a, s2) in new[] { (-8f, 6f), (-9.5f, 7.2f) }) Put("tank", h + side * a + back * s2, 0, 0, 0, 0.05f);
-            var mast = (GameObject)PrefabUtility.InstantiatePrefab(CrashPart("RelayTower")); mast.transform.SetPositionAndRotation(relay + Vector3.down * 0.1f, Quaternion.Euler(0, 30, 0));
         }
 
         private static void Smoke(string name, Vector3 at, float size)
@@ -519,7 +524,7 @@ namespace RPG.EditorTools
             var so = new SerializedObject(player.AddComponent<FirstPersonController>()); so.FindProperty("cameraPivot").objectReferenceValue = pivot.transform; so.ApplyModifiedPropertiesWithoutUndo(); PlayerKit.Add(player, PlayerKit.Arms.Owned); // 맨손으로 시작해 주운 것만 든다. 첫 무기는 StorySetup.FirstWeapon
         }
 
-        private static void SetupCamera(Camera cam)
+        internal static void SetupCamera(Camera cam)
         {
             cam.nearClipPlane = 0.03f; cam.farClipPlane = 4000f; cam.fieldOfView = 70f; cam.clearFlags = CameraClearFlags.Skybox;
             var d = cam.GetUniversalAdditionalCameraData(); d.renderPostProcessing = true; d.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing; d.antialiasingQuality = AntialiasingQuality.High;
@@ -618,7 +623,7 @@ namespace RPG.EditorTools
             }
             if (Want("world"))
             {
-                Shot("d_jungle", info.At("jungle").x - info.door[0] * 160, info.At("jungle").z - info.door[1] * 160, 1.65f, jungle); Follow("e_valley", 1, 0.5f); Shot("f_tower", relay.x + 13, relay.z - 17, 1.65f, relay + Vector3.up * 16);
+                Shot("d_jungle", info.At("jungle").x - info.door[0] * 160, info.At("jungle").z - info.door[1] * 160, 1.65f, jungle); Follow("e_valley", 1, 0.5f); if (GameObject.Find(WreckPlacer.NearName) is GameObject near) { Vector3 c = near.transform.Find(WreckPlacer.NearMain).position; for (int i = 0; i < 4; i++) { Vector3 p = OnGround(c + Quaternion.Euler(0f, 45f + 90f * i, 0f) * Vector3.forward * (i < 2 ? 24f : 32f)); p.y = Mathf.Max(p.y, c.y + (i < 2 ? 1.65f : 12f)); Free("f_wreck" + (i + 1), p, c + Vector3.up); } }
                 Shot("g_lake", wreck.x, wreck.z, 1.65f, new Vector3((info.lake[0] + info.lake[2]) / 2, info.water + 10, info.lake[3])); Shot("h_aerial", b0.x - info.door[0] * 140 + info.crash[0] * 70, b0.z - info.door[1] * 140 + info.crash[1] * 70, 80f, b0);
             }
             if (Want("wreck")) // 추락 잔해가 놓인 양옆
@@ -637,8 +642,25 @@ namespace RPG.EditorTools
                 }
                 Trunk("t1_buttress", "tree_buttress", 7f, 2.6f); Trunk("t2_buttress_near", "tree_buttress", 4.2f, 1.6f); Trunk("t3_fern", "tree_fern", 2.6f, 1.6f); Trunk("t4_paddle", "tree_paddle", 2.6f, 1.2f);
                 void See(string n, string what, float back, float up) { GameObject g = GameObject.Find("Traces/" + what); if (g == null) return; Vector3 at = g.transform.position, p = at + g.transform.forward * back + g.transform.right * back * .4f; Shot(n, p.x, p.z, E, at + Vector3.up * up); }
-                See("y1_rest", "Remain_Rest", -4.2f, .4f); See("y2_pack", "Remain_Pack", 3.4f, .3f); See("y3_grave", "Remain_Grave", 2.4f, .4f); See("y4_buried", "Remain_Buried", 4.2f, .2f); See("y5_helmet", "Remain_Helmet", 2.6f, .1f); See("y6_pod", "lost_pod_wreck", 9f, 1f); See("y8_drag", "Remain_Drag", 4.2f, .2f);
+                See("y6_pod", "lost_pod_wreck", 9f, 1f);
                 Shot("y7_camp", tower.x - 1f, tower.z + 15f, E, tower + new Vector3(-7f, 1f, 6f)); shipInScene.SetPose(1); Free("z1_cryo", S(-1.4f, 19.35f, FU + E), S(.8f, 21.2f, 10.7f)); Free("z2_crew", S(1.25f, 19.5f, FU + E), S(1.25f, 21f, 10.75f)); Free("z3_warn", S(1.9f, 19.5f, FU + E), S(2.5f, 21f, 10.6f)); shipInScene.SetPose(0);
+            }
+            if (Want("belly")) // 배 속에 땅이 올라오지 않는지, 배 밑과 일어선 자리가 어떻게 보이는지
+            {
+                shipInScene.SetPose(0); Free("n1_armory", S(.9f, 17.4f, FL + E), S(-.2f, 19f, FL + .7f)); Free("n2_store", S(-2.6f, 11.2f, FL + E), S(1.5f, 16.8f, FL)); Free("n3_deck", S(0, 9.6f, FL + E), S(0, -5f, FL)); Free("n4_stern", S(0, -11.4f, FS + E), S(.6f, -19f, FS)); Free("n5_farm", S(0, -20f, FS + E), S(0, -25.6f, FS));
+                Free("n6_bow", OnGround(S(-13f, 27f, 0)), S(0, 17f, 6.4f)); Free("n7_side", OnGround(S(-17f, 2f, 0)), S(-5f, 8f, 6.2f)); shipInScene.SetGear(1f); Free("n8_stand", OnGround(S(-30f, 34f, 0)), S(0, 4f, 7f)); Free("n9_print", OnGround(S(-10f, 14f, 0)), S(1f, 12f, 0f)); shipInScene.SetGear(0f);
+            }
+            if (Want("flora")) // 식물을 한 종씩 하늘에 늘어놓는다: 재질이 빠지거나 자홍색인 것을 찾는다
+            {
+                string[] all = AssetDatabase.FindAssets("t:Prefab", new[] { $"{WeaponAssembler.Gear}/flora" }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(p => p).ToArray(); int bad = 0;
+                foreach (string p in all) foreach (Renderer r in AssetDatabase.LoadAssetAtPath<GameObject>(p).GetComponentsInChildren<Renderer>(true)) if (r.sharedMaterials.Length == 0 || r.sharedMaterials.Any(m => m == null || m.shader == null || !m.shader.isSupported || m.shader.name.Contains("Error") || m.GetTexture("_BaseMap") == null)) { bad++; Debug.LogWarning($"[Region] 식물 재질 빠짐: {p} {r.name}"); }
+                Debug.Log($"[Region] 식물 재질 확인: 프리팹 {all.Length}, 빠진 렌더러 {bad}");
+                for (int page = 0; page * 12 < all.Length; page++)
+                {
+                    var set = new GameObject("Flora Page").transform; Vector3 o = b0 + Vector3.up * 120f;
+                    for (int i = page * 12; i < Mathf.Min(all.Length, page * 12 + 12); i++) { var g = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(all[i]), set); Bounds b = WeaponAssembler.BoundsOf(g.transform, null); float k = 2.6f / Mathf.Max(b.size.x, b.size.y, b.size.z); g.transform.localScale *= k; g.transform.position = o + new Vector3((i % 12 % 6 - 2.5f) * 3f, i % 12 < 6 ? 1.7f : -1.7f, 0f) - (b.center - g.transform.position) * k; if (g.TryGetComponent(out LODGroup l)) l.ForceLOD(0); }
+                    Debug.Log($"[Region] 식물 {page}쪽: {string.Join(", ", all.Skip(page * 12).Take(12).Select(Path.GetFileNameWithoutExtension))}"); Free($"fl{page}", o + new Vector3(0f, 0f, -9f), o); UnityEngine.Object.DestroyImmediate(set.gameObject);
+                }
             }
             if (Want("video")) Walkthrough(cam, dir, S, jungle);
             UnityEngine.Object.DestroyImmediate(cam.gameObject);
