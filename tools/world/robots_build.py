@@ -155,23 +155,47 @@ def done(name, parts, root, size, pivots, parent, points, move, motion, info, vi
     for k, q in move.items(): e = O["P_" + k]; w = e.matrix_world.translation.copy(); e.parent = O[q]; e.matrix_parent_inverse.identity(); e.location = w - O[q].matrix_world.translation
     bpy.context.view_layer.update(); bpy.ops.wm.save_as_mainfile(filepath=f"{out}/{name}.blend"); sk.pick([o for o in O if o.type in ("MESH", "EMPTY")]); bpy.ops.export_scene.fbx(filepath=f"{out}/{name}.fbx", use_selection=True, mesh_smooth_type="FACE", use_tspace=True, path_mode="STRIP", bake_anim=False)
     redo(name, out, motion, info, views, films)
+def crash(name, M):
+    """떨어지는 Break를 땅에 맞춘다: 끝에는 무게중심을 받치는 면으로 주저앉히고(한 점으로 서지 않게), 도중에 땅을 뚫으면 들어 올린다. 짐(Cargo)도 따로 한다. 돌려주는 값 = 떠 있던 높이(hover)."""
+    import bmesh, numpy as np
+    from mathutils import Quaternion
+    O = [o for o in bpy.data.objects if o.type == "MESH"]; tr = M["Break"]["tracks"]; L = M["Break"]["length"]; T = [round(L * i / 84, 4) for i in range(85)]; C, F = {}, {}
+    for o in O: a = np.empty(len(o.data.vertices) * 3, "f"); o.data.vertices.foreach_get("co", a); C[o.name] = a.reshape(-1, 3); o.data.calc_loop_triangles(); F[o.name] = np.array([t.vertices[:] for t in o.data.loop_triangles])
+    def at(t): mk.pose(M, "Break", t); bpy.context.view_layer.update()
+    def pts(o): m = np.array(o.matrix_world); return C[o.name] @ m[:3, :3].T + m[:3, 3]
+    low = lambda G: min(float(pts(o)[:, 2].min()) for o in G); ss = lambda a, b, t: (lambda k: k * k * (3 - 2 * k))(min(1, max(0, (t - a) / (b - a))))
+    def settle(G):
+        """지금 자세에서 가장 조금 돌려 눕는 회전(세계 기준)과 그때 닿는 점의 수."""
+        A = {o.name: pts(o) for o in G}; w, c = 0, np.zeros(3)
+        for n, p in A.items(): t = p[F[n]]; a = np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1); w += a.sum(); c += (t.mean(1) * a[:, None]).sum(0)
+        c = V(c / w); bm = bmesh.new(); [bm.verts.new(p) for p in np.unique(np.concatenate(list(A.values())).round(3), axis=0)]; bmesh.ops.convex_hull(bm, input=bm.verts[:]); best = None
+        for f in bm.faces:
+            f.normal_update(); n = f.normal.copy(); v = [k.co for k in f.verts]
+            if f.calc_area() < 1e-9: continue
+            if n.dot(c - v[0]) > 0: n.negate()
+            h = c - n * n.dot(c - v[0]); s = [(b - a).cross(h - a).dot(n) for a, b in zip(v, v[1:] + v[:1])]
+            if all(k >= -1e-9 for k in s) or all(k <= 1e-9 for k in s):                      # 무게중심이 이 면 안에 떨어진다
+                g = n.angle(V((0, 0, -1)))
+                if best is None or g < best[0]: best = (g, n)
+        bm.free(); assert best, name + " 눕는 면이 없다"; return best[1].rotation_difference(V((0, 0, -1))), math.degrees(best[0])
+    def fit(part, G, t0, te, floor):
+        """part의 자취를 다시 쓴다. t0 = 처음 부딪힌 때, te = 멎는 때."""
+        k = tr[part]; e = k.get("ease", "smooth"); P, Q = k["pos"], k["rot"]; o = bpy.data.objects[part]; at(L); D, g = settle(G); pos, rt = [], []
+        old = [(mk.value(P, t, e, (0, 0, 0)), Euler([math.radians(v) for v in mk.value(Q, t, e, (0, 0, 0))])) for t in T]; pr = None
+        for t, (p, r) in zip(T, old):
+            at(t); B = o.parent.matrix_world.to_quaternion() if o.parent else Quaternion(); z = Quaternion().slerp(D, ss(t0, te + .25, t)); r = (B.inverted() @ z @ B @ r.to_quaternion()).to_euler("XYZ", pr or r); pr = r; rt.append((t, tuple(round(math.degrees(v), 3) for v in r))); pos.append((t, tuple(p)))
+        tr[part] = dict(ease="linear", pos=pos, rot=rt); at(L); floor = low(G) if floor is None else floor; new = []
+        for t, p in pos: at(t); d = low(G) - floor; d = max(0, -d) - max(0, d) * ss(t0, te, t); B = o.parent.matrix_world.to_3x3().inverted() if o.parent else Matrix.Identity(3); new.append((t, tuple(round(v, 5) for v in V(p) + B @ V((0, 0, d)))))
+        tr[part]["pos"] = new; W = []
+        for t in T: at(t); W.append((round((low(G) - floor) * 1000, 1), t))
+        at(L); Z = np.concatenate([pts(o) for o in G]); Z = Z[Z[:, 2] < floor + .004]; print("G Break", name, part, f"눕히느라 돌린 각 {g:.0f}도, 땅에서 가장 낮은 점 {min(W)[0]}mm({min(W)[1]}초), 끝에 {W[-1][0]}mm, 닿은 넓이(m)", np.ptp(Z[:, :2], axis=0).round(2)); return floor
+    P = tr["HullBody"]["pos"]; f = fit("HullBody", [o for o in O if o.name != "Cargo"], P[-4][0], P[-2][0], None)
+    if "Cargo" in tr: P = tr["Cargo"]["pos"]; fit("Cargo", [bpy.data.objects["Cargo"]], P[-3][0], P[-1][0], f)
+    mk.pose(M, None, 0); return round(-f, 3)
 def redo(name, out, motion, info, views, films):
     """동작을 쓰고 검사하고 그린다. films = [(동작, 장수)]."""
     M = motion()
-    if "hover" in info:                                                                   # 부서져 떨어진 끝 자세에서 가장 낮은 점 = 떠 있던 높이
-        mk.pose(M, "Break", M["Break"]["length"]); bpy.context.view_layer.update(); low = lambda o: min((o.matrix_world @ v.co).z for v in o.data.vertices); Q = {o.name: low(o) for o in bpy.data.objects if o.type == "MESH"}; info["hover"] = round(-min(v for k, v in Q.items() if k != "Cargo"), 3); print("G 떠 있는 높이", name, info["hover"], {k: round(v, 2) for k, v in Q.items() if k == "Cargo"})
-        L = M["Break"]["length"]; T = [L * i / 84 for i in range(85)]; H = M["Break"]["tracks"]["HullBody"]
-        def lows():                                                                       # 떨어지는 동안 땅에서 잰 가장 낮은 점: (시각, 몸, 짐)
-            R = []
-            for t in T: mk.pose(M, "Break", t); bpy.context.view_layer.update(); a = [(low(o) + info["hover"], o.name, round(t, 2)) for o in bpy.data.objects if o.type == "MESH"]; R.append((min(v for v in a if v[1] != "Cargo"), min([v for v in a if v[1] == "Cargo"], default=None)))
-            return R
-        R = lows(); print("G Break 땅 뚫기 전", name, *min(a for a, _ in R)); e = H.get("ease", "smooth"); P, Q = H["pos"], H.get("rot")
-        M["Break"]["tracks"]["HullBody"] = dict(ease="linear", pos=[(round(t, 4), tuple(round(v, 5) for v in mk.value(P, t, e, (0, 0, 0)) + V((0, 0, max(0, -a[0]))))) for t, (a, _) in zip(T, R)], rot=[(round(t, 4), tuple(round(v, 3) for v in mk.value(Q, t, e, (0, 0, 0)))) for t in T])   # 닿은 만큼 몸을 들어 올린다
-        if "Cargo" in bpy.data.objects:                                                                 # 구르는 짐도 닿은 만큼 들어 올린다(몸의 기울기를 되돌려서)
-            R = lows(); C = M["Break"]["tracks"]["Cargo"]; e = C.get("ease", "smooth"); up = [V((0, 0, max(0, -b[0]))) for _, b in R]; K = []
-            for t, u in zip(T, up): mk.pose(M, "Break", t); bpy.context.view_layer.update(); K.append((round(t, 4), tuple(round(v, 5) for v in mk.value(C["pos"], t, e, (0, 0, 0)) + bpy.data.objects["Cargo"].parent.matrix_world.to_3x3().inverted() @ u)))
-            M["Break"]["tracks"]["Cargo"] = dict(ease="linear", pos=K, rot=[(round(t, 4), tuple(round(v, 3) for v in mk.value(C["rot"], t, e, (0, 0, 0)))) for t in T])
-        R = lows(); print("G Break 고친 뒤", name, *min(a for a, _ in R), "짐", min((b for _, b in R if b), default="-")); mk.pose(M, None, 0)
+    if "hover" in info: info["hover"] = crash(name, M)
     mk.write(out, name, M, {k: v for k, v in info.items() if k[0] != "_"}); check(name, M, info, "hover" not in info)
     if views: preview(out, name, views, res=(1000, 800))
     for c, n in films:

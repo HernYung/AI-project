@@ -175,6 +175,7 @@ class Trunk:
             p = o + d * (dist * k / 400)
             if g(p) <= 1.03: return p, V((0, p.y / float(RX(p.x)) ** 2, (p.z - float(ZC(p.x))) / float(RZ(p.x)) ** 2)).normalized(), 0, 0
         return h, m, 0, 0
+BENT = {(0, 1), (1, 1), (2, 1), (4, 1), (5, 1), (7, 1), (10, 1), (13, 1), (0, -1), (2, -1), (4, -1), (6, -1), (7, -1), (10, -1)}      # 다리 살에 걸려 구겨지던 옆판(몸통 두께의 1.3배 밖을 맞힌 점이 있는 것)
 def sh(ch, s): q = [1 - ch * random.Random(s + j).random() for j in range(9)]; return lambda a: max(.12, 1 - abs(a) ** 3.2) ** .5 * q[int((a + 1) * 3.99)]
 x, i = 1.50, 0
 while x > -2.0:                                                                          # 등딱지: 어깨는 넓은 방패 몇 장, 꼬리로 갈수록 잘고 어긋난다. 하나는 빠지고 몇은 깨졌다
@@ -182,7 +183,7 @@ while x > -2.0:                                                                 
     if i != 5: plate(tree, (x0, jx(.045) * k, z + h), (jx(.05), jx(.10), 1), (1, jx(.13), 0), l * rj.uniform(.92, 1.08), (.74 - .30 * t) * k, (.034 - .014 * t) * k + .006, sb(x0), "shell", .060 - .034 * t, 6 if t < .5 else 4, 9 if t < .4 else 6, (.034 - .026 * t) * k, sh(.26, i * 10))
     for s in (1, -1):
         if (i, s) in ((3, -1), (8, 1), (11, -1)): continue
-        a = rad(20 + 22 * min(1, t * 1.6) + jx(5)); xs = x0 - l * (.12 if s > 0 else .34); r1, z1, h1 = float(RX(xs)), float(ZC(xs)), float(RZ(xs)); plate(Trunk() if (i, s) == (4, -1) else tree, (xs, s * r1 * math.cos(a), z1 + h1 * math.sin(a)), (0, s * math.cos(a), math.sin(a)), (1, 0, jx(.16)), l * rj.uniform(.62, .92), (.38 - .10 * t) * k * rj.uniform(.8, 1.1), .020 * k + .006, sb(xs), "shell", .040 - .016 * t, 5 if t < .5 else 4, 6 if t < .5 else 5, 0., sh(.30, i * 10 + 5 * s + 5))
+        a = rad(20 + 22 * min(1, t * 1.6) + jx(5)); xs = x0 - l * (.12 if s > 0 else .34); r1, z1, h1 = float(RX(xs)), float(ZC(xs)), float(RZ(xs)); plate(Trunk() if (i, s) in BENT else tree, (xs, s * r1 * math.cos(a), z1 + h1 * math.sin(a)), (0, s * math.cos(a), math.sin(a)), (1, 0, jx(.16)), l * rj.uniform(.62, .92), (.38 - .10 * t) * k * rj.uniform(.8, 1.1), .020 * k + .006, sb(xs), "shell", .040 - .016 * t, 5 if t < .5 else 4, 6 if t < .5 else 5, 0., sh(.30, i * 10 + 5 * s + 5))
     x -= l * .66; i += 1
 for i, x in enumerate(SEG):
     k = float(RX(x)) / .4

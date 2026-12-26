@@ -90,9 +90,17 @@ def umat(q): return C @ Quaternion((q[3], q[0], q[1], q[2])).to_matrix() @ LOC
 
 # ---------- 배 ----------
 SHIPJ = json.load(open(P + "/ship/Source~/ship.json"))
+HIDE = ("soot_", "scrape_", "dirt_", "pod_flame", "fix_", "M_soot_", "M_scrape_", "M_dirt_", "M_pod_flame", "M_fix_"); SHOW = ("dmg_", "hull_patches", "tower_skirt", "pod", "Turret", "side_", "M_dmg_", "M_hull_patches", "M_tower_skirt", "M_pod", "M_Turret", "M_side_")      # 확인 그림에는 투명 자국을 그리지 않는다
 def load_ship():
     sets = {}; [sets.setdefault(m["mats"][0], n) for m in SHIPJ["meshes"] for pre, n in (("hull_bow", "bow"), ("hull_mid", "mid"), ("hull_stern", "stern"), ("tower", "tower"), ("pod_", "pod"), ("turret_", "turret"), ("leg_", "leg"), ("hab_", "hab")) if m["name"].startswith(pre)]
-    library(P + "/ship/ship_hull.fbx", lambda n: ship_mat(next((v for k, v in sets.items() if n.startswith(k)), "mid")))
+    def skin(n):
+        n = n.split(".")[0].removeprefix("L_"); n = next((v for k, v in sets.items() if n.startswith(k) and k.startswith("tripo")), n).removeprefix("M_")
+        if n.startswith("Emit"): return pbr("Off", None, None, None, (.05, .05, .05), .5)      # 추락한 배는 불이 꺼졌다
+        if n in ("char", "melt"): return pbr("Char", None, None, None, (.012, .011, .010), .75)
+        k = "plate" if n in ("bay", "raw") else n
+        if not os.path.exists(f"{P}/ship/{k}_color.jpg"): log("모르는 배 재질", n); k = "plate"
+        return ship_mat(k)
+    library(P + "/ship/ship_hull.fbx", skin, lambda n: not n.startswith(HIDE)); library(P + "/ship/ship_extra.fbx", skin, lambda n: n.startswith(SHOW) and not n.startswith(HIDE))
     pose = json.load(open(REG + "/../../pose.json", encoding="utf-8")) if os.path.exists(REG + "/../../pose.json") else {}
     pitch, roll = (math.radians(pose.get(k, info.get(k, d))) for k, d in (("pitch", 3.0), ("roll", 2.0))); pitch, roll = math.radians(pose.get("pitchNoseDown", math.degrees(pitch))), math.radians(pose.get("rollStarboardDown", math.degrees(roll))); f = Vector((*CD, 0)); r = Vector((*RT, 0)); base = Matrix((r, f, (0, 0, 1))).transposed().to_4x4()
     if CRASH: bury = pose.get("buried", 1.5); piv = Matrix.Translation((0, 0, 4.6 + bury)); A = Matrix.Translation((0, 0, info["belly"] + bury - Z0)) @ base @ Matrix.Rotation(-pitch, 4, "X") @ Matrix.Rotation(roll, 4, "Y") @ piv.inverted()
@@ -195,10 +203,10 @@ def cables():
     for t, v, n in ((37, 9, 5), (39, -7, 4), (62, 21, 4), (95, -27, 4), (130, 26, 3), (206, -24, 3), (52, 22, 3), (-12, 21, 4), (18, -22, 4), (236, 21, 3), (75, 6, 3)):
         head = r.uniform(0, 6.28); st = spot(t, v)
         for k in range(n):
-            h, p, L_, pts, rad = head + r.normal() * .35, st + r.normal(size=2) * .25, int(r.uniform(16, 46)), [], r.choice([.022, .03, .045]); curl = r.normal() * .05; hump = r.uniform(0, .10)
-            for i in range(L_): h += curl + r.normal() * .13; p = p + .17 * np.array([math.cos(h), math.sin(h)]); f = i / L_; pts.append(Vector((p[0] - B[0], p[1] - B[1], float(hgt(*p)) - Z0 + rad * .35 - .3 * max(0, .12 - f) * 8 + hump * math.sin(min(f * 3.2, 3.14)) * .6)))
+            h, p, L_, pts, rad = head + r.normal() * .35, st + r.normal(size=2) * .25, int(r.uniform(16, 46)), [], r.choice([.022, .03, .045]); curl = r.normal() * .05; sunk = r.random() < .75; hump = r.uniform(0, .10)
+            for i in range(L_): h += curl + r.normal() * .13; p = p + .17 * np.array([math.cos(h), math.sin(h)]); f = i / L_; pts.append(Vector((p[0] - B[0], p[1] - B[1], float(hgt(*p)) - Z0 + rad * .35 - .3 * max(0, .12 - f) * 8 - (.3 * max(0, f - .84) * 8 if sunk else 0) + hump * math.sin(min(f * 3.2, 3.14)) * .6)))
             wire(pts, rad, 1 if r.random() < .16 else 0); d = (pts[-1] - pts[-3]).normalized()
-            for j in range(5): e = pts[-1] + (d + Vector(r.normal(size=3)) * .35) * r.uniform(.08, .2); wire([pts[-1] - d * .02, pts[-1] + d * .06, e], rad * .22, 2)
+            for j in range(0 if sunk else 5): e = pts[-1] + (d + Vector(r.normal(size=3)) * .35) * r.uniform(.08, .2); wire([pts[-1] - d * .02, pts[-1] + d * .06, e], rad * .22, 2)
     o = bpy.data.objects.new("c", cu); scn.collection.objects.link(o); LIB["Crash_Cable"] = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o)
 
 # ---------- 불과 연기(확인 그림용 판. 게임에서는 파티클이다) ----------

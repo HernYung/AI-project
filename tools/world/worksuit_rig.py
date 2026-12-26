@@ -130,13 +130,16 @@ class Rig:
             m.info["out_" + d] = n; m.info["in_" + d] = round(float(b1.max()), 3)
     # ----- 한 순간의 뼈 행렬(쉬는 모습 → 자세) -----
     def pose(s, m, k, visor=0., ant=0., stow=False):
-        K = s.SU; P = m.fk()[k]; O = {}
+        K = s.SU; P = m.fk()[k]; O = {}; late = m.info.get("late"); ant = ant + (late["ant"][k] if late else 0)
         def put(n, G, p): t = np.eye(4); t[:3, :3] = G; t[:3, 3] = p - G @ s.head[n]; O[n] = t
         for n in K.n: put(n, m.G[k, K.i[n]], P[K.i[n]])
         G = lambda n: m.G[k, K.i[n]]; at = lambda n, p: O[n][:3, :3] @ p + O[n][:3, 3]
         for d in ("_L", "_R"):
             put("Knee" + d, rlerp(G("UpperLeg" + d)[None], G("LowerLeg" + d)[None], A([KNEE]))[0], P[K.i["LowerLeg" + d]]); fl = np.degrees(np.arccos(np.clip(unit(P[K.i["LowerLeg" + d]] - P[K.i["UpperLeg" + d]]) @ unit(P[K.i["Foot" + d]] - P[K.i["LowerLeg" + d]]), -1, 1))); O["Knee" + d][:3, 3] += (O["Knee" + d] @ s.X("Knee" + d))[:3, :3] @ A(KIN) * h.sm(15, 80, np.array(fl));      # 굽히면 무릎판이 받침 팔을 따라 안으로 당겨진다
-            put("Pauldron" + d, s.paul(G("UpperChest"), G("Shoulder" + d), G("UpperArm" + d), d, m.info.get("paul") or PAUL), P[K.i["UpperArm" + d]])
+            Gp = s.paul(G("UpperChest"), G("Shoulder" + d), G("UpperArm" + d), d, m.info.get("paul") or PAUL)
+            if late:                                                                            # 걷기·달리기: 어깨판이 팔과 몸을 조금 늦게 따라온다
+                j = k - late["frames"]; j0 = int(np.floor(j)); q = [m.G[x % m.T] for x in (j0, j0 + 1)]; g_ = [x[K.i["UpperChest"]].T @ s.paul(x[K.i["UpperChest"]], x[K.i["Shoulder" + d]], x[K.i["UpperArm" + d]], d, m.info.get("paul") or PAUL) for x in q]; Gp = G("UpperChest") @ aa(X[None], A([np.radians(late["lift"][k]) * SG[d[1]]]))[0] @ rlerp(g_[0][None], g_[1][None], A([j - j0]))[0]
+            put("Pauldron" + d, Gp, P[K.i["UpperArm" + d]])
             up = np.degrees(np.arccos(np.clip((G("UpperChest").T @ G("UpperArm" + d) @ unit(K.h("LowerArm" + d) - K.h("UpperArm" + d)))[2] * -1, -1, 1))); O["Pauldron" + d][:3, 3] += G("UpperChest") @ (A((0, -.012 * SG[d[1]], .055)) * h.sm(35, 110, np.array(up)) + A((0, SLIDE * SG[d[1]], .016)) * h.sm(14, 58, np.degrees(np.arcsin(np.clip(np.array((G("UpperChest").T @ G("UpperArm" + d) @ unit(K.h("LowerArm" + d) - K.h("UpperArm" + d)))[1] * SG[d[1]]), 0, 1)))))      # 팔을 들면 어깨판이 레일을 타고 밀려 올라간다
             for n, a, b, k_ in (("HipPlate", "Hips", "UpperLeg" + d, .42), ("AnkleGuard", "LowerLeg" + d, "Foot" + d, .5)):      # 두 뼈 사이에서 미끄러지는 판(세운 모습 기준으로 섞는다)
                 MA, MB = O[a] @ s.X(a), O[b] @ s.X(b); p0 = s.FR[n + d][:3, 3]; Rm = rlerp(MA[None, :3, :3], MB[None, :3, :3], A([k_]))[0]; t = np.eye(4); t[:3, :3] = Rm; t[:3, 3] = MA[:3, :3] @ p0 + MA[:3, 3] - Rm @ p0; O[n + d] = t

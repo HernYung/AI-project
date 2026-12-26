@@ -16,10 +16,22 @@ def fused(n=1024):
     H = .5 * mid + .22 * fine; gy, gx = np.gradient(H, v[1] - v[0]); nv = np.dstack([-gx * .10, -gy * .10, np.ones_like(H)]); nv /= np.linalg.norm(nv, axis=2, keepdims=True); save(nv * .5 + .5, "fused_sand_normal.png")
 def low(me, ratio, name):
     o = c.inst("t", me.copy(), Matrix.Identity(4)); m = o.modifiers.new("d", "DECIMATE"); m.ratio = ratio; bpy.context.view_layer.update(); n = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); n.name = name; bpy.data.objects.remove(o); LIB[name] = n; return n
+from mathutils.bvhtree import BVHTree
+def flat_uv(me, i):
+    """판은 바깥 면이 위로 누워 있다: 위에서 내려다본 모양 그대로 편다. 그림을 2x2칸으로 나누고 칸의 위 72%에 겉, 아래에 속과 골조"""
+    n = len(me.loops); vi = np.empty(n, np.int32); me.loops.foreach_get("vertex_index", vi); co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", co); p = co.reshape(-1, 3)[vi][:, :2]
+    mi = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get("material_index", mi); tot = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get("loop_total", tot); inner = np.repeat(mi == len(me.materials) - 1, tot); lo, ext = p.min(0), np.ptp(p, 0)
+    tree = BVHTree.FromPolygons([v.co for v in me.vertices], [tuple(f.vertices) for f in me.polygons]); hid = np.zeros(len(me.polygons), bool)      # 위에서 다른 겉면에 가려진 겉면은 따로 편다(겹쳐 구우면 섞인다)
+    for f in me.polygons:
+        if mi[f.index] != len(me.materials) - 1: h = tree.ray_cast(f.center + Vector((0, 0, 40)), Vector((0, 0, -1))); hid[f.index] = h[0] is not None and h[2] != f.index and h[0].z > f.center.z + .004
+    hid = np.repeat(hid, tot); c.log(me.name, "가려진 겉면", round(float(hid.mean()), 2))
+    q = p - lo; q = q[:, ::-1] if ext[1] > ext[0] else q; ext = ext[::-1] if ext[1] > ext[0] else ext; uv = np.empty((n, 2), np.float32)
+    for part, x0, y0, h in ((~inner & ~hid, 0, .14, .355), (inner, 0, .005, .125), (hid, .25, .005, .125)): uv[part] = np.array([i % 2 * .5 + .005 + x0, i // 2 * .5 + y0]) + q[part] / ext * np.minimum((.49 if y0 > .1 else .235, h), (h / ext[1] * ext[0] * 1.35, h))
+    me.uv_layers["bake"].data.foreach_set("uv", uv.ravel())
 def bake_plates():
     obs = [c.inst(k, LIB[k], Matrix.Identity(4)) for k in sorted(LIB) if k.startswith("Crash_Plate")]; bpy.ops.object.select_all(action="DESELECT")
     for o in obs: o.select_set(True); o.data.uv_layers.new(name="bake"); o.data.uv_layers.active = o.data.uv_layers["bake"]
-    bpy.context.view_layer.objects.active = obs[0]; bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.003); bpy.ops.uv.pack_islands(margin=.003); bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.context.view_layer.objects.active = obs[0]; [flat_uv(o.data, i) for i, o in enumerate(obs)]
     mats = {s.material for o in obs for s in o.material_slots}; tex = {}
     for m in mats: t = m.node_tree.nodes.new("ShaderNodeTexImage"); m.node_tree.nodes.active = t; tex[m] = t
     # 재질의 그림은 본래 UV를 계속 읽는다

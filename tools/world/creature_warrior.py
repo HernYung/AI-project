@@ -1,6 +1,6 @@
 """전사체(hive_warrior): 군체의 사람형 병사. 키 2.3m, 팔 넷(아래 한 쌍이 살아 있는 총을 쥔다), 등에 늘어진 겉날개 갑각, 삼엽충 같은 머리 방패.
 사용: bash gb.sh creature_warrior.py 출력폴더 단계 [텍스처 크기]   (단계: clay, hi(그림 뒤 이어서 굽는다. only를 붙이면 그림까지만), full, anim)"""
-import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from creature_kit import *
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from creature_kit import *; import creature_uvfix
 a_ = sys.argv[sys.argv.index("--") + 1:]; OUT_, STEP = a_[0], a_[1]; SIZE = (int(a_[2]) if len(a_) > 2 and a_[2].isdigit() else 0) or 4096
 BL = [f"Leg_BL_{i:02d}" for i in range(1, 5)]; UL = [f"Arm_L_{i:02d}" for i in range(1, 5)]; GL = [f"Arm_BL_{i:02d}" for i in range(1, 4)]; GR = [flip(b) for b in GL]
 #ANIM ---------- 동작 ----------

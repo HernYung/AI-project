@@ -29,8 +29,23 @@ if LOW >= 0:
     def _pr(p, t): p = np.array(p, float); n = len(p); V = np.concatenate([np.c_[p, np.zeros(n)], np.c_[p, np.full(n, t)]]); F = [(j, (j + 1) % n, n + (j + 1) % n, n + j) for j in range(n)] + [(n, n + j, n + j + 1, n) for j in range(1, n - 1)]; return V, np.array(F)
     def slab(w, h, t, c=.002, k=0.): x, y = w / 2, h / 2; return _pr([(-x + k, -y), (x - k, -y), (x, -y + k), (x, y - k), (x - k, y), (-x + k, y), (-x, y - k), (-x, -y + k)] if k > (.007, .02, 9)[LOW] and k < min(x, y) else [(-x, -y), (x, -y), (x, y), (-x, y)], t)
     def prism(pts, t, c=.002): return _pr(pts, t)
+ONLY = bool(os.environ.get("SUIT_ONLY"))                                                   # 참이면 K.new() 안의 조각만 만든다(고친 부품만 다시 구울 때: worksuit_swap.py)
+class _New:
+    def __init__(s, K): s.K = K
+    def __enter__(s): s.old = s.K.mk; s.K.mk = 1
+    def __exit__(s, *a): s.K.mk = s.old
+def loft(P):
+    """P[둘레, 단면, 3]: 둘레로 닫힌 고리 면."""
+    n, k = P.shape[:2]; i, j = np.meshgrid(np.arange(n), np.arange(k - 1), indexing="ij"); i, j = i.ravel(), j.ravel(); e = (i + 1) % n; F = np.stack([i * k + j, e * k + j, e * k + j + 1, i * k + j + 1], 1); V = P.reshape(-1, 3); a, b, c, d = (V[F[:, q]] for q in range(4)); nn = np.cross(c - a, d - b); return V, F
+def rim(f, z, a, r0=.02, r1=.24, c=(0., 0.)):
+    """세로축 둘레의 각 a마다, 높이가 z(P)인 곳에서 겉면 f = 0까지의 자리 → (점, 바깥 방향)."""
+    u = np.stack([np.cos(a), np.sin(a), 0 * a], 1); lo, hi = np.full(len(a), r0), np.full(len(a), r1)
+    def at(q): P = u * q[:, None] + (c[0], c[1], 0); P[:, 2] = z(P.astype(f32)); return P
+    for _ in range(26): m = (lo + hi) / 2; g = f(at(m).astype(f32)) < 0; lo, hi = np.where(g, m, lo), np.where(g, hi, m)
+    return at(lo), u
 class Kit:
-    sdf = 0
+    sdf = 0; mk = 0
+    def new(s): return _New(s)
     def __init__(s): s.V, s.F, s.N, s.C, s.M, s.names, s.tone, s.n, s.X, s.k, s.S = [], [], [], [], [], [], [], 0, [np.eye(4)], 0, []; s.RAMS = []; s.caps = []; s.B, s.W, s.bones, s.BS, s.FR, s.kind = [], [], [], [("Hips", None, None, None)], {}, []
     def at(s, m): s.X.append(s.X[-1] @ m); return s
     def __enter__(s): return s
@@ -42,6 +57,7 @@ class Kit:
     def mi(s, m): m in s.names or s.names.append(m); return s.names.index(m)
     def raw(s, mat, V, F, N=None, C=None, tone=None):
         X = s.X[-1]; s.k += 1
+        if ONLY and not s.mk: return
         if LOW >= 0:                                                                            # 굽기로 대신하는 것: 표식, 홈 바닥, 용접, 작은 나사
             m = mat if isinstance(mat, str) else ""; e = np.linalg.norm(np.ptp(V, axis=0) * np.linalg.norm(X[:3, :3], axis=0))
             if m in ("black", "weld", "glass") or m.startswith("label") or e < _min: return
@@ -54,6 +70,7 @@ class Kit:
     def p(s, f, lo, hi, mat="paint", inner="inner", h=None, tone=None, side=None):
         """거리 함수 조각. side(P) → 참인 자리는 다른 재질(이름)."""
         if LOW >= 0: return f
+        if ONLY and not s.mk: s.k += 1; return f
         V, Q, N, C = mesh(f, lo, hi, (h or 1) * H_); c = V[Q].mean(1); I = np.full(len(Q), s.mi(mat))
         if hasattr(f, "inner"): I[f.inner(c)] = s.mi(inner)
         if side: I[side[0](c)] = s.mi(side[1])
@@ -138,7 +155,7 @@ class Kit:
         s.m(m, tube(C, R, 14)); U = unit(np.gradient(C, axis=0))
         for i, g in ((0, 1), (-1, -1)): M = fr(C[i], U[i] * g); s.m("steel", lathe([(r * 1.05, -r * .5), (r * 1.34, -r * .3), (r * 1.34, r * 1.6), (r * 1.18, r * 1.8), (r * 1.26, r * 2.0), (r * 1.26, r * 2.6), (r * 1.0, r * 2.8)], 20), M); s.m("dark", lathe([(r * 1.62, -r * .7), (r * 1.62, r * .5), (r * 1.45, r * .7)], 6), M)
         for t in clamp: i = int(t * (len(C) - 1)); M = fr(C[i], U[i]); s.m("dark", lathe([(r * 1.02, -r * .55), (r * 1.22, -r * .5), (r * 1.22, r * .5), (r * 1.02, r * .55)], 18), M)
-    def ram(s, a, b, R=.020, f=.55, m="paint2", side=(1, 0, 0), hosed=True, to=None, rod=None, mid=None):
+    def ram(s, a, b, R=.020, f=.55, m="paint2", side=(1, 0, 0), hosed=True, to=None, rod=None, mid=None, pin=0):
         """유압 실린더: 양 끝 눈과 핀, 통, 조임 너트, 닦인 봉. to = (통이 붙는 뼈, 봉이 붙는 뼈)면 두 끝이 서로 바라보며 봉이 드나든다(worksuit_rig의 rams)."""
         a, b = np.array(a, float), np.array(b, float); L = np.linalg.norm(b - a); M = fr(a, b - a, side); h = L * f; tip = L * (1 - rod) if rod else h * .30
         if to:
@@ -150,9 +167,13 @@ class Kit:
         def on_(b_, mat, vf, M2=None): s.BS.append(b_); s.m(mat, vf, M if M2 is None else M @ M2); s.BS.pop()
         if LOW >= 0:
             on_(BA, m, lathe([(R * .98, 0 if LOW else R * .6), (R * 1.06, R * .9), (R * 1.04, h), (R * .7, h + R * .3)], 30)); on_(BB_, "chrome", lathe([(R * .56, tip), (R * .56, L)], 24))
-            if LOW == 0: [on_(q, "dark", lathe([(R * .98, -R * .55), (R * .98, R * .55)], 24), T(0, 0, z) @ RY(90)) for q, z in ((BA, 0), (BB_, L))]
+            if LOW == 0: [(s.__setattr__("mk", int(pin > 0)), on_(q, "steel" if pin else "dark", lathe([(R * .98, -R * .55), (R * .98, R * .55)], 24), T(0, 0, z) @ RZ(pin) @ RY(90)), s.__setattr__("mk", 0)) for q, z in ((BA, 0), (BB_, L))]
             return
-        for q, z in ((BA, 0), (BB_, L)): on_(q, "dark", lathe([(R * .92, -R * .62), (R * .98, -R * .5), (R * .98, R * .5), (R * .92, R * .62)], 24), T(0, 0, z) @ RY(90)); on_(q, "steel", lathe([(R * .46, -R * 1.25), (R * .5, -R * 1.2), (R * .5, R * 1.2), (R * .46, R * 1.25)], 16), T(0, 0, z) @ RY(90)); [on_(q, "steel", lathe([(R * .72, 0), (R * .72, R * .14)], 6), T(g * R * .95, 0, z) @ RY(90 * g)) for g in (-1, 1)]
+        s.mk = int(pin > 0)
+        for q, z in ((BA, 0), (BB_, L)):
+            on_(q, "steel" if pin else "dark", lathe([(R * .92, -R * .62), (R * .98, -R * .5), (R * .98, R * .5), (R * .92, R * .62)], 24), T(0, 0, z) @ RZ(pin) @ RY(90))
+            if not pin: on_(q, "steel", lathe([(R * .46, -R * 1.25), (R * .5, -R * 1.2), (R * .5, R * 1.2), (R * .46, R * 1.25)], 16), T(0, 0, z) @ RY(90)); [on_(q, "steel", lathe([(R * .72, 0), (R * .72, R * .14)], 6), T(g * R * .95, 0, z) @ RY(90 * g)) for g in (-1, 1)]
+        s.mk = 0
         on_(BA, m, lathe([(R * .7, R * .5), (R * .96, R * .75), (R, R * .9), (R, h - R * .7), (R * .97, h - R * .6)], 30)); on_(BA, "dark", lathe([(R * 1.03, R * 1.05), (R * 1.09, R * 1.15), (R * 1.09, R * 1.55), (R * 1.03, R * 1.65)], 30)); on_(BA, "dark", lathe([(R * 1.02, h - R * .8), (R * 1.16, h - R * .7), (R * 1.16, h - R * .15), (R * 1.02, h), (R * .8, h + R * .12), (R * .72, h + R * .3)], 8)); on_(BB_, "chrome", lathe([(R * .46, tip - .002), (R * .50, tip), (R * .50, L - R * 1.35), (R * .70, L - R * 1.3), (R * .70, L - R * .8)], 24))
         if hosed:
             for z in (R * 1.7, h - R * 1.5): on_(BA, "steel", lathe([(R * .30, 0), (R * .30, R * .3), (R * .22, R * .35)], 6), T(0, R * .95, z) @ RX(-90))
@@ -370,20 +391,29 @@ def pauldron(K, s):
         K.ring(on(c, (.010, .060, .5), (0, 0, -1), (1, 0, 0)), .027, .0085); K.label(on(m, (-.005, .5, .066), (0, -1, 0)), .110, .055, 2)
     else:
         M = on(c, (.020, .011, .5), (0, 0, -1), (0, 1, 0)); K.m("dark", slab(.090, .038, .012, .002, .004), M); K.strip(M @ T(-.012, 0, .012), .050, .009, "lampw"); L = on(m, (.4, .070, .075), (-1, 0, -.05)); K.m("dark", slab(.080, .062, .016, .003, .008), L); K.lamp(L @ T(0, 0, .020), .030); K.rail(on(m, (-.010, .5, .066), (0, -1, 0)) @ RZ(90), .130, .028); K.label(on(m2, (.030, .5, -.045), (0, -1, 0)), .050, .025, 15)
+ELR = .0985                                                                               # 팔꿈치 주름 볼의 반지름
+lathe_ = _lathe if LOW >= 0 else lathe
 def upper(K, s, L):
     """위팔: 가운데 뼈대, 앞뒤 유압, 바깥 판. 틀 -Z = 팔꿈치 쪽."""
     D = K.BS[-1][0][-2:]; I = np.linalg.inv(K.X[-1]); up_ = sleeve([(.03, .104), (-.08, .103), (-L * .43, .090), (-L * .51, .085), (-L * .54, .072)], cen=-.10, wid=.08, seed=4, seams=(), k=.0012); ba = np.radians(np.linspace(38, 152, 115)); K.m("rubber", lathe([((BOOT + .002 + .0050 * np.cos((t - ba[0]) / np.radians(9.5) * 2 * np.pi)) * np.sin(t), (BOOT + .002 + .0050 * np.cos((t - ba[0]) / np.radians(9.5) * 2 * np.pi)) * np.cos(t)) for t in ba], 72)); K.m("strap", lathe([(.080, -.098), (.1085, -.100), (.1095, -.108), (.1085, -.120), (.080, -.122)], 56));      # 어깨 부트(팔 쪽): 관절 중심의 고무 볼. 어느 쪽으로 들어도 굵기가 그대로다
     K.p(lambda P: up_(P) - quilt(P, np.arctan2(P[:, 1], P[:, 0]) * .0878, P[:, 2]), *BB(-.12, -.12, -L * .535, .12, .12, .04), "quilt")
-    K.BS.append(("UpperArm" + D, "LowerArm" + D, ramp(2, -L + .050, -L - .050), I)); el_ = lambda P: np.hypot(P[:, 0], P[:, 1] / 1.0) - np.interp(P[:, 2], (-L - .125, -L - .06, -L, -L * .74, -L * .54, -L * .50), (.078, .087, .097, .098, .086, .078)).astype(f32) - f32(.0052) * np.sin(P[:, 2] * 285).astype(f32) - f32(.0014) * wob(P, .05, 5); K.p(lambda P: np.maximum(el_(P), np.abs(P[:, 2] + L * .75 + .06) - (L * .25 + .062)), *BB(-.13, -.13, -L - .13, .13, .13, -L * .49), "rubber"); K.BS.pop(); K.m("strap", lathe([(.080, -L * .50), (.0965, -L * .505), (.0975, -L * .53), (.0965, -L * .565), (.080, -L * .57)], 48))      # 팔꿈치: 발목과 같은 굵은 주름 고무가 아래팔 입구까지 채운다. 누빔과 만나는 자리는 띠로 덮는다
+    with K.new():                                                                            # 팔꿈치: 어깨 부트처럼 관절 중심의 주름 볼. 위팔에 통째로 붙어 있어 아무리 굽혀도 찢기거나 겹치지 않고, 아래팔 입구의 고무 칼라가 그 위를 미끄러진다
+        t = np.linspace(0, 1, 40 if LOW == 0 else 21 if LOW > 0 else 260); zb = -L + ELR * np.sin(np.radians(38)); s_ = np.r_[0, np.cumsum([-L * .50 - zb, ELR * np.radians(38 + 68)])]; q = t * s_[2]; an = np.radians(38) - (q - s_[1]) / ELR; nk = q < s_[1]; w_ = np.cos(q / s_[2] * 2 * np.pi * (20 if LOW < 1 else 10) * .975); am = np.where(nk, .0046, .0034) * sm(q / .01); r_ = np.where(nk, .0765 + (ELR * np.cos(np.radians(38)) - .0765) * sm(q / s_[1]), ELR * np.cos(an)); z_ = np.where(nk, -L * .50 - q, -L + ELR * np.sin(an)); nr, nz = np.where(nk, 1, np.cos(an)), np.where(nk, 0, np.sin(an)); K.m("rubber", lathe_([(a + n * w, b + m * w) for a, b, n, m, w in zip(r_, z_, nr, nz, am * w_)][::-1], {-1: 96, 0: 26, 1: 14, 2: 9}[LOW]))
+    K.m("strap", lathe([(.080, -L * .50), (.0965, -L * .505), (.0975, -L * .53), (.0965, -L * .565), (.080, -L * .57)], 48))      # 팔꿈치: 발목과 같은 굵은 주름 고무가 아래팔 입구까지 채운다. 누빔과 만나는 자리는 띠로 덮는다
 def fore(K, s, L):
     """아래팔: 팔꿈치 축, 벌어진 두꺼운 통, 덧판, 손목 링."""
     K.m("dark", lathe([(.052, -.098), (.066, -.094), (.066, -.030), (.060, -.026), (.060, .026), (.066, .030), (.066, .094), (.052, .098)], 40), RX(-90)); K.m("steel", lathe([(.0665, .040), (.0700, .044), (.0700, .052), (.0665, .056)], 40), RX(-90)); K.boss(T(0, .094, 0) @ RX(-90), .050, .016, "paint2", 8); K.boss(T(0, -.094, 0) @ RX(90), .046, .012, "paint2", 8); [K.m("dark", slab(.016, .058, .012, .002, .003), RY(a) @ T(.066, .062, 0) @ RY(90)) for a in range(-60, 211, 45)]      # 팔꿈치 회전 구동부
     h = hull([((0, 1, .05), (0, .112, -.10)), ((0, -1, .05), (0, -.108, -.10)), ((1, 0, .06), (.118, 0, -.10)), ((-1, 0, .03), (-.121, 0, -.10)), ((.71, .71, .1), (.084, .080, -.10)), ((-.71, .71, .1), (-.086, .080, -.1)), ((.71, -.71, .1), (.082, -.076, -.1)), ((-.71, -.71, .1), (-.084, -.076, -.1))] + [((np.cos(a), np.sin(a), -.62), (.124 * np.cos(a), .118 * np.sin(a), -L + .098)) for a in np.arange(8) * np.pi / 4], .012, .003, 2.5)
     open_ = lambda P: P[:, 2] - (-.030 - .62 * (P[:, 0] + .02)) * 1.0 ; ends = both(lambda P: np.maximum(open_(P), P[:, 2] + .040), half((0, 0, -1), (0, 0, -L + .035)), lambda P: f32(.074) - np.hypot(P[:, 0], P[:, 2]))
     m = plate(h, ends, .018, .012, .004, pans=[(reg(XZ, [(-.058, -.245), (.058, -.245), (.070, -.120), (-.070, -.120)], .003, lambda P: .05 - P[:, 1]), .006)], lines=[lambda P: np.maximum(np.abs(P[:, 1] + .02), .0 - P[:, 0]), lambda P: np.abs(P[:, 2] + L - .075)], seed=110 + s); K.p(m, *BB(-.16, -.15, -L, .16, .15, .08), "paint")
-    def boot(P):                                                                             # 입구를 막는 주름 고무: 껍데기 안쪽 벽에 물리고 가운데로 갈수록 봉긋하다
-        i = h(P) + f32(.0125); q = np.clip(-i / .060, 0, 1); return smax(i, open_(P) + f32(.012) - f32(.020) * q - f32(.0048) * np.sin(i * 520).astype(f32), .003)
-    K.p(lambda P: np.maximum(boot(P), -.150 - P[:, 2]), *BB(-.15, -.14, -.155, .15, .14, .09), "rubber", h=.8)
+    with K.new():                                                                            # 입구의 고무 칼라: 껍데기 가장자리를 감싸 넘고, 두 겹으로 접혀 내려가 입술이 팔꿈치 볼에 닿는다
+        a = np.arange({-1: 128, 0: 40, 1: 18, 2: 10}[LOW]) * 2 * np.pi / {-1: 128, 0: 40, 1: 18, 2: 10}[LOW]; E, u = rim(h, lambda P: np.minimum(-.040, -.030 - .62 * (P[:, 0] + .02)), a); bk = sm((-E[:, 0] - .035) / .02) * sm((.092 - np.abs(E[:, 1])) / .012); sd = sm((.066 - np.abs(E[:, 0])) / .02); E = E - u * (.007 * bk)[:, None]; E[:, 1] = np.where(sd > 0, np.sign(E[:, 1]) * np.minimum(np.abs(E[:, 1]), .112 - .012 * sd), E[:, 1])
+        al = np.radians(20 + 34 * np.clip(np.cos(a), 0, 1) ** 1.2); R_ = ELR + .0036; k3 = np.array((1 / 1.03, 1 / 1.02, 1)); lp = lambda d, r: np.stack([(R_ + r) * np.cos(al + d) * u[:, 0], (R_ + r) * np.cos(al + d) * u[:, 1], -(R_ + r) * np.sin(al + d)], 1) * k3; z1 = np.array((0, 0, 1.)); O_ = lambda o, z: E + u * o + z1 * z; v0, v1 = O_(-.024, -.007), lp(-.02, .012); mx = lambda t, z: v0 + (v1 - v0) * t + z1 * z
+        Q = [O_(-.006, -.0195), O_(.0072, -.0175), O_(.0096, -.0135), O_(.0096, -.002), O_(.0062, .0060), O_(-.002, .0098), O_(-.012, .0086), O_(-.020, .0014), v0, mx(.16, .0050), mx(.34, .0085), mx(.52, .0040), mx(.66, -.0020), mx(.84, .0030), v1, lp(-.075, .0085), lp(-.085, .0020), lp(-.05, -.0010), lp(.16, -.0045)]; P = np.stack(Q, 1)
+        if LOW < 0:                                                                          # 단면을 촘촘히: 매듭을 잇는 부드러운 곡선
+            m_ = P.shape[1]; g = np.linspace(0, m_ - 1, 150); i = np.clip(g.astype(int), 0, m_ - 2); t = (g - i)[None, :, None]; p0, p1, p2, p3 = (P[:, np.clip(i + k, 0, m_ - 1)] for k in (-1, 0, 1, 2)); P = .5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t ** 2 + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3)
+        elif LOW: P = P[:, [0, 2, 5, 8, 10, 12, 15, 18]]
+        K.m("rubber", loft(P))
     for y_, g_, z_ in ((.1215, 1, -.074), (-.1085, -1, -.112)):                               # 팔꿈치 원판과 팔뚝을 잇는 연결판(원판 중심 = 굽힘 축)
         lk = [(.034 * np.cos(a), .034 * np.sin(a)) for a in np.radians(np.arange(-20, 201, 20))] + [(-.030, z_ + .012), (-.026, z_), (.018, z_), (.022, z_ + .012)]; K.p(lambda P, y_=y_, lk=lk: cham(poly(P[:, 0], P[:, 2], lk, .003), np.abs(P[:, 1] - f32(y_)) - f32(.0070), .0025, .001), *BB(-.05, y_ - .012, z_ - .01, .05, y_ + .012, .045), "paint2"); K.boss(T(0, y_ + g_ * .007, 0) @ RX(-90 * g_), .022, .006, "dark", 6); K.m("dark", lathe([(.040, -.012), (.040, .012)], 32), T(0, y_ - g_ * .012, 0) @ RX(90)); [K.bolt(T(x, y_ + g_ * .007, z_ + .016) @ RX(-90 * g_), .0055) for x in (-.017, .010)]
     o = plate(h, reg(XZ, [(-.050, -.232), (.050, -.232), (.060, -.215), (.062, -.080), (.030, -.052), (-.062, -.052)], .002, lambda P: .05 - P[:, 1]), .016, .008, .003, off=.013, seed=120 + s); K.p(o, *BB(-.10, .03, -.27, .10, .16, -.02), "paint2" if s > 0 else "patch"); bolts(K, o, [((x, .4, z), (0, -1, 0)) for x in (-.044, .044) for z in (-.090, -.212)], .0055)
@@ -471,14 +501,44 @@ def belt(K):
             HB = hull([((-1, 0, .10), (-.196, 0, .98)), ((-.86, .50, .04), (-.182, .130, .98)), ((-.80, 0, -.60), (-.172, 0, .895)), ((-.52, .84, 0), (-.105, .225, .98)), ((-.62, .45, -.62), (-.150, .140, .895))], .012, .002, 5., True); bt = plate(HB, both(lambda P, s=s: poly(s * P[:, 1], P[:, 2], [(.050, .892), (.120, .882), (.176, .915), (.196, .985), (.170, 1.058), (.072, 1.058), (.052, 1.000)], .003), half((1, 0, 0), (-.08, 0, 0))), .024, .012, .0045, off=.0, seed=204 + s, lines=[lambda P: np.maximum(np.abs(P[:, 2] - .955), 0 * P[:, 0])]); K.p(bt, *BB(-.26, -.24, .84, 0, .24, 1.08), "paint"); bolts(K, bt, [((-.5, s * .098, 1.030), (1, 0, 0)), ((-.5, s * .152, 1.020), (1, 0, 0)), ((-.5, s * .118, .905), (1, 0, 0))], .0062)
             with K.at(np.eye(4) if s > 0 else FL), K.bn("HipPlate" + D):                              # 고관절 바깥판: 허리 테의 경첩에 매달려 허벅지를 반쯤 따라간다
                 K.frame("HipPlate" + D, T(0, .232, 1.075)); hp = hull([((0, 1, .02), (0, .338, .98)), ((.80, .60, .05), (.142, .304, .98)), ((-.80, .60, .05), (-.112, .294, .98)), ((0, .86, .50), (0, .322, 1.060))], .016, .003, 1.6); q = plate(hp, reg(XZ, [(-.070, .945), (.050, .922), (.092, .958), (.102, 1.050), (.088, 1.082), (-.110, 1.082), (-.132, 1.050), (-.120, .985)], .003, lambda P: .15 - P[:, 1]), .018, .014, .005, seed=207 + s, pans=[(reg(XZ, [(-.060, .972), (.046, .954), (.068, 1.020), (-.080, 1.020)], .002), .006)]); K.p(q, *BB(-.17, .13, .86, .17, .37, 1.10), "paint"); bolts(K, q, [((x, .5, 1.055), (0, -1, 0)) for x in (-.085, .066)], .0068); K.boss(on(q, (0, .5, .975), (0, -1, 0)), .034, .012, "dark", 8); K.m("dark", lathe([(.013, -.10), (.013, .10)], 16), T(0, .280, 1.094) @ RY(90)); [K.m("dark", slab(.034, .034, .066, .003, .004), T(x, .240, 1.090) @ RX(-90)) for x in (-.070, .070)]
+def padded(K, f, lo, hi, z0, z1, x0, web):
+    """다리 뒤 천의 결: 마름모 누빔 덧댐, 세로 띠 둘과 가로 띠, 띠를 무는 고리. 두께 4mm 안이라 게임용에서는 굽기로만 남는다."""
+    if LOW >= 0: return
+    an = lambda P: np.arctan2(P[:, 1], -(P[:, 0] - f32(x0))); r_ = f32(.082)
+    def pad_(P): b = an(P); u = b * r_; e = np.maximum(np.maximum(np.abs(b) - f32(1.02), f32(z0) - P[:, 2]), P[:, 2] - f32(z1)); q = quilt(P, u, P[:, 2], .030, .0032); st = np.exp(-((e + f32(.006)) / f32(.0012)) ** 2) * f32(.0014); return smax(f(P) - f32(.0012) - q + st, e, .002)
+    K.p(pad_, lo, hi, "quilt", h=.7)
+    def webs(P): b = an(P); u = np.abs(np.abs(b) - f32(.62)) * r_; z = P[:, 2]; a, c = web or (z0 - .004, z1 + .004); up = np.maximum(u - f32(.0105), np.maximum(a - z, z - c)); g = np.minimum(up, np.maximum(np.abs(z - f32((z0 + z1) / 2)) - f32(.0105), np.abs(b) - f32(1.10))); return smax(f(P) - f32(.0044) + f32(.0009) * (np.abs(np.sin(z * 900)) * (u < .0085)).astype(f32), g, .0012)
+    K.p(webs, lo, hi, "strap", h=.7)
+    def ladder(P): b = an(P); u = np.abs(np.abs(b) - f32(.62)) * r_; z = P[:, 2] - f32((z0 + z1) / 2); g = np.maximum(np.abs(u) - f32(.0150), np.abs(z) - f32(.0125)); return smax(f(P) - f32(.0056), np.maximum(g, -np.maximum(u - f32(.0100), np.abs(np.abs(z) - f32(.0055)) - f32(.0030))), .0010)
+    K.p(ladder, lo, hi, "steel", h=.6)
+def clevis(K, h, p, g):
+    """무릎 실린더 받침쇠: 껍데기 곡면을 따라 앉은 밑판, 그 위에서 솟은 두 귀와 등살을 한 덩어리로 부은 주물. 옆으로 지르는 핀과 볼트 넷. g = +1 밑판이 핀 위, -1 아래."""
+    x, y, z = map(float, p)
+    def f(P):
+        u, v, w = P[:, 0] - f32(x), P[:, 1] - f32(y), (P[:, 2] - f32(z)) * f32(g); e = smin(np.hypot(u, w) - f32(.0235), poly(u, w, [(-.022, 0), (.022, 0), (.034, .040), (.034, .062), (-.034, .062), (-.034, .040)], .002), .006); ear = cham(e, np.abs(np.abs(v) - f32(.0275)) - f32(.0062), .0028, .0010)
+        web = cham(np.maximum(e, f32(.0285) - w), np.abs(v) - f32(.0300), .003, .001); web = smax(web, -(np.maximum(np.hypot(u, w - f32(.0285)) - f32(.0110), np.abs(v) - f32(.0200))), .002)
+        s = h(P); fl = cham(np.maximum(s - f32(.0085), -s - f32(.0100)), np.maximum(poly(u, w, [(-.036, .024), (.036, .024), (.050, .040), (.050, .098), (.036, .110), (-.028, .110), (-.040, .098), (-.040, .040)], .002), f32(.045) - P[:, 1]), .0030, .0010); bs = np.maximum(np.minimum(np.hypot(u, w), 9) - f32(.0165), np.abs(v) - f32(.0365)); return smin(smin(smin(ear, web, .004), fl, .007), np.maximum(bs, f32(.0215) - np.abs(v)), .002)
+    with K.new():
+        K.p(f, *BB(x - .06, y - .055, min(z - g * .03, z + g * .118), x + .06, y + .045, max(z - g * .03, z + g * .118)), "paint")
+        K.m("steel", _pin([(.0002, -.0400), (.0078, -.0400), (.0088, -.0390), (.0088, .0390), (.0078, .0400), (.0002, .0400)]), T(x, y, z) @ RX(-90)); K.m("steel", _pin([(.0135, .0360), (.0135, .0410), (.0118, .0428), (.0002, .0428)], 6), T(x, y, z) @ RX(-90))
+        for a, b in ((-.026, .094), (.038, .094), (.040, .052)): K.bolt(on(f, (x + a, y + .20, z + g * b), (0, -1, 0)), .0062)
+def _pin(prof, n=0): return lathe_(prof, n or (8 if LOW >= 0 else 24))
+def gasket(K, h, z, g, c, r):
+    """껍데기 끝(높이 z(P))의 빈 속을 두르는 두툼한 고무 테: 안쪽 벽에서 말려 나와 천 통(중심 c, 반지름 r)에 닿는다. g = 껍데기가 끝나는 쪽(+1 위, -1 아래)."""
+    n = {-1: 120, 0: 32, 1: 14, 2: 8}[LOW]; a = np.arange(n) * 2 * np.pi / n; E, u = rim(h, z, a, c=c); z1 = np.array((0, 0, float(g))); O_ = lambda o, w: E - u * o + z1 * w; I_ = E * (0, 0, 1) + u * r * .97 + (c[0], c[1], 0); gap = np.linalg.norm((E - I_)[:, :2], axis=1); I_ = np.where((gap < .045)[:, None], E - u * .045, I_); v = O_(.036, -.002); mx = lambda t, w: v + (I_ - v) * t + z1 * w
+    P = np.stack([O_(.011, -.022), O_(.0135, -.003), O_(.0160, .0050), O_(.0215, .0075), O_(.0290, .0055), v, mx(.35, .0030), mx(.70, -.0010), mx(1., -.0120), mx(1., -.030)], 1)
+    if LOW < 0: m = P.shape[1]; q = np.linspace(0, m - 1, 70); i = np.clip(q.astype(int), 0, m - 2); t = (q - i)[None, :, None]; p0, p1, p2, p3 = (P[:, np.clip(i + k, 0, m - 1)] for k in (-1, 0, 1, 2)); P = .5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t ** 2 + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3)
+    elif LOW: P = P[:, [0, 2, 4, 6, 9]]
+    with K.new(): V, F = loft(P); K.m("rubber", (V, F if g > 0 else F[:, ::-1]))
 def leg(K, s=1):
     kn, an, toe = LEGS[s]; X = UP @ (np.eye(4) if s > 0 else FL); o = np.array((-np.sin(np.radians(toe)), np.cos(np.radians(toe)), 0)); A_, B_ = bone(HIP, kn, o), bone(kn, an, o); L1, L2 = np.linalg.norm(np.array(kn) - HIP), np.linalg.norm(np.array(an) - kn); D = "_L" if s > 0 else "_R"
     G_ = np.diag([1.27, 1.27, 1., 1.])
     with K.at(X @ A_ @ G_), K.bn("UpperLeg" + D):
         K.frame("UpperLeg" + D)                                                                         # 허벅지
         I = np.linalg.inv(K.X[-1]); K.BS.append(("Hips", "UpperLeg" + D, ramp(2, .050, -.090), I)); K.p(sleeve([(.050, .088), (.0, .100), (-.07, .104), (-.16, .094), (-L1 * .52, .086)], ax=(.35, 0, 1), cen=-.03, wid=.06, seed=11 + s, seams=(1.35, -2.4), k=.0055), *BB(-.13, -.13, -L1 * .53, .13, .13, .06), "quilt"); K.BS.pop()
-        K.BS.append(("UpperLeg" + D, "LowerLeg" + D, ramp(2, -L1 + .060, -L1 - .060), I)); kr_ = sleeve([(-L1 * .48, .086), (-L1 + .08, .078), (-L1, .076), (-L1 - .09, .076)], cen=-L1, wid=.07, seed=13 + s, seams=(1.35, -1.8), k=.0055); K.p(lambda P: kr_(P + np.stack([f32(.016) * sm((-L1 * .55 - P[:, 2]) / .08), 0 * P[:, 0], 0 * P[:, 0]], 1)), *BB(-.14, -.13, -L1 - .10, .13, .13, -L1 * .47), "rubber"); [K.m("strap", lathe([(.070, z - .015), (.0835, z - .013), (.0845, z), (.0835, z + .013), (.070, z + .015)], 48), T(-.0165, 0, 0)) for z in (-L1 + .078, -L1 - .066)]; K.BS.pop()
+        K.BS.append(("UpperLeg" + D, "LowerLeg" + D, ramp(2, -L1 + .060, -L1 - .060), I)); kr_ = sleeve([(-L1 * .48, .086), (-L1 + .08, .078), (-L1, .076), (-L1 - .09, .076)], cen=-L1, wid=.07, seed=13 + s, seams=(1.35, -1.8), k=.0055); krs = lambda P: kr_(P + np.stack([f32(.016) * sm((-L1 * .55 - P[:, 2]) / .08), 0 * P[:, 0], 0 * P[:, 0]], 1)); K.p(krs, *BB(-.14, -.13, -L1 - .10, .13, .13, -L1 * .47), "rubber"); padded(K, krs, *BB(-.14, -.13, -L1 - .10, .13, .13, -L1 * .47), -L1 + .098, -L1 + .235, -.016, (-L1 - .095, -L1 + .235)); [K.m("strap", lathe([(.070, z - .015), (.0835, z - .013), (.0845, z), (.0835, z + .013), (.070, z + .015)], 48), T(-.0165, 0, 0)) for z in (-L1 + .078, -L1 - .066)]; K.BS.pop()
         h = hull([((1, 0, .06), (.122, 0, -.20)), ((.74, .67, .02), (.096, .082, -.2)), ((0, 1, -.10), (0, .112, -.2)), ((-.72, .69, 0), (-.096, .078, -.2)), ((-1, 0, .05), (-.120, 0, -.2)), ((.72, -.69, 0), (.092, -.074, -.2)), ((0, -1, 0), (0, -.100, -.2)), ((-.72, -.69, 0), (-.092, -.074, -.2))], .014, .003, 2.5)
+        edge_ = lambda P: P[:, 2] - (-L1 + f32(.128) + f32(1.15) * np.clip(-P[:, 0] - .02, 0, .2)); K.p(lambda P: smax(smax(h(P) + f32(.0125), f32(.005) - f32(.006) * np.clip(-(h(P) + .0125) / .04, 0, 1) - edge_(P), .004), edge_(P) - f32(.050), .004), *BB(-.15, -.13, -L1 + .12, .15, .13, -L1 + .33), "rubber", h=.8)      # 허벅지 판 아래 입구를 막는 고무 마개
         KP = (A(-.071, .112, -L1 + .345), A(-.071, .112, -L1 - .130)); slot = lambda P: np.maximum(np.hypot(P[:, 0] + .071, (P[:, 1] - .124) * .8) - f32(.0265), P[:, 2] + L1 - .385)
         top = lambda P: P[:, 2] + .055 + .95 * np.clip(.060 - P[:, 1], 0, .2) + .85 * np.clip(P[:, 0] - .01, 0, .2) + 1.15 * np.clip(-P[:, 0] - .02, 0, .2); m = plate(h, both(top, lambda P: -L1 + .128 + 1.15 * np.clip(-P[:, 0] - .02, 0, .2) - P[:, 2], lambda P: -slot(P)), .020, .013, .0045, lines=[lambda P: np.maximum(np.abs(P[:, 1] - .012), -9 + 0 * P[:, 0])], seed=210 + s); K.p(m, *BB(-.16, -.14, -L1, .16, .16, .02), "paint")
         q = plate(h, reg(YZ, [(-.062, -L1 + .150), (.060, -L1 + .150), (.080, -L1 + .200), (.070, -.150), (.030, -.120), (-.050, -.170), (-.076, -L1 + .200)], .003, lambda P: .02 - P[:, 0]), .020, .012, .0055, off=.017, seed=214 + s, rim=.017, lines=[lambda P: np.abs(P[:, 2] + .285)]); K.p(q, *BB(0, -.12, -L1, .19, .13, -.08), "paint"); bolts(K, q, [((.4, y, -L1 + .180), (-1, 0, 0)) for y in (-.040, .044)], .0065)
@@ -487,26 +547,29 @@ def leg(K, s=1):
         row(K, m, (.4, -.060, -L1 + .138), (.4, .060, -L1 + .138), (-1, 0, 0), 5, .0034); row(K, m, (-.4, -.055, -L1 + .240), (-.4, .050, -L1 + .240), (1, 0, 0), 5, .0034); weld(K, m, [(-.055, .4, -.105), (-.060, .4, -.2), (-.055, .4, -L1 + .13)], (0, -1, 0))
         O = on(m, (.030, .4, -.265), (0, -1, 0)); K.m("dark", slab(.052, .110, .008, .002, .008), O); K.rail(O @ T(0, 0, .006), .090, .022)
         K.latch(on(m, (-.4, .010, -.235), (1, 0, 0)), .030, .050)
-        K.ram(tuple(KP[0]), tuple(KP[1]), .0190, .42, "paint2", (0, 1, 0), to=("UpperLeg" + D, "LowerLeg" + D), mid=(.345, .72, .655))      # 무릎 바깥 뒤: 축보다 9cm 뒤, 13cm 아래를 민다
-        for b_, p, g_ in (("UpperLeg", KP[0], 1), ("LowerLeg", KP[1], -1)):                                             # 받침쇠: 두 귀가 핀을 물고, 밑판이 껍데기에 볼트로 붙는다
-            with K.bn(b_ + D): [K.m("dark", prism([(-.030, -.034), (.026, -.030), (.022, .006), (.010, .020), (-.012, .020), (-.024, .006)][::1], .009, .002), T(*p) @ np.diag([1., 1, g_, 1]) @ T(0, y, 0) @ RX(90)) for y in (.034, -.021)]; K.m("dark", slab(.070, .052, .016, .003, .008), T(p[0], p[1] - .004, p[2] - g_ * .034) @ RX(0 if g_ > 0 else 180)); [K.bolt(T(p[0] + x, p[1] + .034, p[2] - g_ * .026) @ RX(-90), .0055) for x in (-.020, .016)]
+        K.ram(tuple(KP[0]), tuple(KP[1]), .0190, .42, "paint2", (0, 1, 0), to=("UpperLeg" + D, "LowerLeg" + D), mid=(.345, .72, .655), pin=90)      # 무릎 바깥 뒤: 축보다 9cm 뒤, 13cm 아래를 민다
+        clevis(K, h, KP[0], 1)
+        gasket(K, h, lambda P: -L1 + .128 + 1.15 * np.clip(-P[:, 0] - .02, 0, .2), -1, (-.016, 0), .084)
     with K.at(X @ T(*kn) @ np.block([[bone((0, 0, 0), tuple(np.array(an) - HIP), o)[:3, :3], np.zeros((3, 1))], [np.zeros((1, 3)), np.ones((1, 1))]]) @ G_), K.bn("Knee" + D):
         K.frame("Knee" + D)                                  # 무릎
         for g, k_ in ((1, 1.), (-1, .45)): K.m("dark", lathe([(.040, .070), (.066, .072), (.072, .078), (.072, .078 + .026 * k_), (.056, .078 + .030 * k_)], 40), RX(-90 * g)); K.boss(T(0, g * (.078 + .026 * k_), 0) @ RX(-90 * g), .050, .015 * k_, "paint2", 8)
         h = hull([((1, 0, .15), (.139, 0, -.02)), ((.80, 0, .60), (.106, 0, .066)), ((.72, .69, .20), (.124, .086, -.02)), ((.72, -.69, .20), (.124, -.080, -.02)), ((.05, 1, .10), (0, .114, 0)), ((.05, -1, .10), (0, -.106, 0))], .010, .002, 6.)
-        q = plate(h, reg(YZ, [(-.034, -.190), (.034, -.190), (.062, -.150), (.086, -.050), (.086, .034), (.054, .106), (-.054, .106), (-.086, .034), (-.086, -.050), (-.062, -.150)], .003, lambda P: .030 - P[:, 0]), .020, .013, .004, seed=220 + s, lines=[lambda P: np.maximum(np.abs(P[:, 2] + .085), np.abs(P[:, 1]) - .058)], pans=[(reg(YZ, [(-.040, -.040), (.040, -.040), (.052, .010), (.036, .050), (-.036, .050), (-.052, .010)], .002), -.006, .004)]); K.p(q, *BB(0, -.12, -.21, .22, .12, .13), "paint"); K.p(lambda P: np.maximum(np.maximum(h(P) + .0195, .070 - P[:, 0]), np.maximum(np.abs(P[:, 2] - .020) - .076, np.abs(P[:, 1]) - .088)), *BB(.05, -.11, -.07, .16, .11, .11), "pad", "pad");      # 판 속 완충재: 옆에서 건너편 테두리가 비쳐 보이지 않게
+        q = plate(h, reg(YZ, [(-.034, -.190), (.034, -.190), (.062, -.150), (.086, -.050), (.086, .034), (.054, .106), (-.054, .106), (-.086, .034), (-.086, -.050), (-.062, -.150)], .003, lambda P: .030 - P[:, 0]), .020, .013, .004, seed=220 + s, lines=[lambda P: np.maximum(np.abs(P[:, 2] + .085), np.abs(P[:, 1]) - .058)], pans=[(reg(YZ, [(-.040, -.040), (.040, -.040), (.052, .010), (.036, .050), (-.036, .050), (-.052, .010)], .002), -.006, .004)]); K.p(q, *BB(0, -.12, -.21, .22, .12, .13), "paint"); K.p(lambda P: np.maximum(smax(h(P) + f32(.0125), f32(.046) - P[:, 0], .005), np.maximum(smax(-.062 - P[:, 2], P[:, 2] - f32(.0985) + f32(.10) * np.clip(np.abs(P[:, 1]) - .040, 0, .1), .005), np.abs(P[:, 1]) - .0895)) - f32(.0012) * np.sin(P[:, 0] * 420).astype(f32), *BB(.035, -.11, -.075, .16, .11, .11), "pad", "pad"); K.p(lambda P: np.maximum(smax(h(P) + f32(.0125), -h(P) - f32(.030), .004), np.maximum(reg(YZ, [(-.030, -.182), (.030, -.182), (.056, -.146), (.078, -.050), (-.078, -.050), (-.056, -.146)], .003)(P), f32(.03) - P[:, 0])), *BB(.02, -.11, -.20, .16, .11, -.04), "pad", "pad");      # 판 속 완충재: 옆에서 건너편 테두리가 비쳐 보이지 않게
         bolts(K, q, [((.4, y, z), (-1, 0, 0)) for y, z in ((-.062, .020), (.062, .020), (-.038, -.150), (.038, -.150))], .006)
         for g, y0 in ((1, .122), (-1, .096)):                                                               # 무릎 축 원판 바깥에서 판 옆구리를 붙드는 두꺼운 팔(양쪽)
             t_ = .017 if g > 0 else .009; k_ = .26 if g > 0 else .16; SH_ = np.eye(4); SH_[1, 0] = -g * k_; K.m("paint2", prism([(-.030, -.020), (-.018, -.034), (.052, -.040), (.108, -.072), (.124, -.060), (.120, .022), (.060, .030), (-.018, .034), (-.030, .020)], t_, .003), SH_ @ T(0, g * y0 + (t_ if g > 0 else 0), 0) @ RX(90)); M_ = T(0, g * (y0 + t_), 0) @ RX(-90 * g); K.m("steel", lathe([(.026, -.002), (.026, .004), (.022, .007), (.010, .007)], 28), M_); K.boss(M_ @ T(0, 0, .006), .013, .005, "dark", 6); [K.bolt(T(.098, g * (y0 + t_ - .098 * k_), z) @ RX(-90 * g), .0055) for z in (.004, -.040)]; K.m("dark", slab(.030, .076, .018, .002, .003), T(.104, g * (y0 - .104 * k_ - .016), -.022) @ RX(-90 * g))      # 판을 무릎 축에 잇는 받침 팔
     with K.at(X @ B_ @ np.diag([1.28, 1.26, 1., 1.])), K.bn("LowerLeg" + D):
         K.frame("LowerLeg" + D)                                                                         # 정강이
         z0 = -.150; I = np.linalg.inv(K.X[-1]); K.BS.append(("LowerLeg" + D, "Foot" + D, ramp(2, -L2 + .060, -L2 - .040), I)); K.p(sleeve([(-L2 * .45, .078), (-L2 + .10, .070), (-L2, .066), (-L2 - .060, .058)], cen=-L2 + .01, wid=.06, seed=17 + s, seams=(1.57, -1.57), k=.0060, per=.026), *BB(-.11, -.11, -L2 - .065, .11, .11, -L2 * .44), "rubber"); K.BS.pop()
-        K.p(sleeve([(-L2 * .47, .086), (-.16, .092), (-.085, .090), (-.045, .080)], cen=-.05, wid=.05, seed=19 + s, seams=(1.35, -1.8)), *BB(-.12, -.12, -L2 * .48, .12, .12, -.03), "rubber")
+        cf_ = sleeve([(-L2 * .47, .086), (-.16, .092), (-.085, .090), (-.045, .080)], cen=-.05, wid=.05, seed=19 + s, seams=(1.35, -1.8)); K.p(cf_, *BB(-.12, -.12, -L2 * .48, .12, .12, -.03), "rubber"); padded(K, cf_, *BB(-.12, -.12, -L2 * .48, .12, .12, -.03), -L2 * .46, -.098, 0., None)
         h = hull([((1, 0, .30), (.136, 0, z0)), ((1, 0, -.085), (.136, 0, z0)), ((.74, .67, -.075), (.106, .084, z0)), ((0, 1, .30), (0, .120, z0)), ((0, 1, -.085), (0, .120, z0)), ((-.72, .69, .16), (-.104, .080, z0)), ((-.72, .69, -.16), (-.104, .080, z0)), ((-1, 0, .16), (-.138, 0, z0)), ((-1, 0, -.20), (-.138, 0, z0)), ((.74, -.67, -.07), (.100, -.076, z0)), ((0, -1, .20), (0, -.106, z0)), ((0, -1, -.06), (0, -.106, z0)), ((-.72, -.69, -.12), (-.102, -.076, z0))], .010, .002, 6.)
         cut_ = lambda P: P[:, 2] - (-.075 - 1.85 * np.clip(-P[:, 0] - .01, 0, .2)); low = lambda P: -L2 + .040 + .040 * sm((np.abs(P[:, 1]) - .045) / .030) - P[:, 2]; ks = lambda P: np.maximum(np.maximum(np.abs(P[:, 0] + .071) - f32(.036), .070 - P[:, 1]), -.172 - P[:, 2]); m = plate(h, both(cut_, low, lambda P: -ks(P), lambda P: -reg(XZ, [(-.030, -L2), (.050, -L2), (.030, -L2 + .110), (-.012, -L2 + .110)])(P)), .022, .014, .0045, lines=[lambda P: np.maximum(np.abs(P[:, 0] + .030), -9 + 0 * P[:, 0])], seed=230 + s); K.p(m, *BB(-.19, -.15, -L2, .18, .17, 0), "paint")
+        K.p(lambda P: smax(smax(h(P) + f32(.0125), cut_(P) + f32(.007), .004), -cut_(P) - f32(.052), .004), *BB(-.16, -.13, -.44, .16, .13, -.06), "rubber", h=.8)      # 정강이 판 위 입구를 막는 고무 마개
         q = plate(h, reg(YZ, [(-.050, -L2 + .075), (.050, -L2 + .075), (.064, -L2 + .150), (.076, -.232), (.060, -.205), (-.060, -.205), (-.076, -.232), (-.064, -L2 + .150)], .003, lambda P: .03 - P[:, 0]), .022, .013, .005, off=.018, seed=234 + s, lines=[lambda P: np.maximum(np.abs(P[:, 2] + .335), 0 * P[:, 0])]); K.p(q, *BB(.0, -.11, -L2, .20, .11, -.06), "paint"); bolts(K, q, [((.4, y, z), (-1, 0, 0)) for y in (-.046, .046) for z in (-.240, -L2 + .110)], .0060)
         row(K, q, (.4, -.030, -L2 + .090), (.4, .030, -L2 + .090), (-1, 0, 0), 3, .0036); row(K, m, (-.4, -.060, -L2 + .080), (-.4, .060, -L2 + .080), (1, 0, 0), 5, .0036); tag(K, on(q, (.4, 0, -.215), (-1, 0, 0)), .060, .026, 22); K.label(on(q, (.4, 0, -.315), (-1, 0, 0)), .070, .035, 6 if s > 0 else 0)
         K.vent(on(m, (-.4, 0, -.285), (1, 0, 0)), .085, .070, 6); K.hatch(on(m, (.030, .4, -.255), (0, -1, 0)), .050, .040, lab=17); K.strip(on(m, (-.085, .4, -.300), (.5, -1, 0)), .008, .060); [K.latch(on(m, (-.03, -.4, z), (0, 1, 0)), .030, .050) for z in (-.20, -.27)]
+        clevis(K, h, (np.linalg.inv(K.X[-1]) @ X @ A_ @ G_ @ np.r_[KP[1], 1])[:3], -1)
+        gasket(K, h, lambda P: -.075 - 1.85 * np.clip(-P[:, 0] - .01, 0, .2), 1, (0, 0), .092)
         K.ram((-.092, 0, -L2 + .190), (-.108, 0, -L2 - .030), .0210, .61, "paint2", (0, 1, 0), to=("LowerLeg" + D, "Foot" + D), rod=.75)      # 뒤꿈치 실린더
         q = plate(h, reg(YZ, [(-.050, -L2 + .020), (.050, -L2 + .020), (.066, -L2 + .060), (.060, -L2 + .120), (-.060, -L2 + .120), (-.066, -L2 + .060)], .003, lambda P: .03 - P[:, 0]), .016, .010, .004, off=-.012, seed=260 + s)      # 발목 앞의 미끄럼 판
         with K.bn("AnkleGuard" + D): K.frame("AnkleGuard" + D, T(.09, 0, -L2 + .08)); [K.m("rubber", tube(np.array([(.108 * np.cos(a), .098 * np.sin(a), -L2 + z) for a in np.linspace(-1.1, 1.1, 12)]), .008, 10)) for z in (.040, .058)]

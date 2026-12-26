@@ -1,6 +1,6 @@
 """감시체(hive_watcher): 떠다니며 정찰하는 눈. 폭 1.6m, 원점은 몸 가운데. 닻처럼 휘어 내린 갑각 활 밑에 겹눈 일곱이 자루마다 따로 논다. 뒤로 신경 다발이 늘어진다.
 사용: bash gb.sh creature_watcher.py 출력폴더 단계 [텍스처 크기]   (단계: clay, hi, full, anim)"""
-import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from creature_kit import *; from creature_hivefour import *; import creature_kit as K
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from creature_kit import *; from creature_hivefour import *; import creature_kit as K, creature_uvfix
 a_ = sys.argv[sys.argv.index("--") + 1:]; OUT_, STEP = a_[0], a_[1]; SIZE = int(a_[2]) if len(a_) > 2 and a_[2].isdigit() else 4096; NM = "hive_watcher"; GR = (96, 84, 76)
 WL = [f"Wing_L_{i:02d}" for i in (1, 2, 3)]; TN = "ABCDEF"
 EYES = [((.395, .025, -.030), .108, (1, .04, -.05)), ((.315, .200, .055), .070, (.92, .42, .10)), ((.325, -.190, .075), .078, (.92, -.40, .14)), ((.300, .125, -.185), .056, (.90, .25, -.42)), ((.290, -.140, -.175), .064, (.88, -.32, -.40)), ((.200, .305, -.055), .050, (.62, .78, -.06)), ((.205, -.300, -.045), .046, (.60, -.80, .02))]

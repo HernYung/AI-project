@@ -1,6 +1,6 @@
 """먼지추적자(wild_stalker): 황무지에서 무리로 사냥하는 네발 포식자. 어깨 0.9m, 길이 2m.
 사용: bash gb.sh creature_stalker.py 출력폴더 단계  (단계: clay 형태만, hi 재질까지, full 굽기·동작·내보내기, anim 저장된 몸에 동작만 다시) [텍스처 크기]"""
-import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from creature_kit import *
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import creature_kit as K; from creature_kit import *; import creature_uvfix, creature_lod; save = creature_lod.save(18000, 7000)          # 가까운 단계 3만 3천, 중간은 예전 수
 a_ = sys.argv[sys.argv.index("--") + 1:]; OUT_, STEP = a_[0], a_[1]; SIZE = int(a_[2]) if len(a_) > 2 and a_[2].isdigit() else 4096
 # ---------- 동작 (anim 단계만 따로 돌리면 굽지 않고 2분 안에 다시 만든다) ----------
 FL = [f"Leg_FL_{i:02d}" for i in range(1, 6)]; BL = [f"Leg_BL_{i:02d}" for i in range(1, 5)]
@@ -44,6 +44,7 @@ def animate():
     film(["Idle", "Walk", "Run", "Attack1", "Attack2", "Hit", "Death", "Roar"], 8, tag="film")
     if "film" not in a_:
         for n, f, d in (("Attack1", 13, (.8, -1, .25)), ("Roar", 26, (1, -.55, .15)), ("Attack2", 17, (1, -.8, .2)), ("Run", 4, (.5, -1, .2)), ("Death", 60, (.5, -1, .6))): play(n, f); gpu(48); c, R = stage([bpy.data.objects["Mesh"]], human=False); shot(f"act_{n}", (.15, 0, .55 if n != "Death" else .2), d, 4.6, (1400, 900))
+        for n, f in (("Roar", 26), ("Attack1", 10)): play(n, f); gpu(48); stage([bpy.data.objects["Mesh"]], human=False); ar = next(o for o in bpy.data.objects if o.type == "ARMATURE"); hp = ar.matrix_world @ ar.pose.bones["Head"].tail; [shot(f"act_mouth_{n}{k}", tuple(hp), d, 1.25, (1400, 900)) for k, d in enumerate(((.35, -1, .05), (1, -.35, .0)))]          # 벌린 입안
         save(radius=.45, height=1.0)
 if STEP == "anim": animate(); sys.exit()
 start("wild_stalker", OUT_)
@@ -61,6 +62,11 @@ bones({
 TOP = lambda x: float(np.interp(x, [-1.14, -1.0, -.88, -.74, -.58, -.46, -.30, -.10, .05, .16, .26, .37, .47], [.590, .609, .653, .728, .806, .852, .866, .860, .882, .916, .936, .915, .905]))      # 등줄기 높이: 어깨가 엉덩이보다 높다
 B = Body(.0027 if STEP != "clay" else .005); L = dict(sym=True)
 SP = ["Hips", "Spine_01", "Spine_02", "Spine_03"]; NK = ["Spine_03", "Neck_01", "Neck_02", "Neck_03", "Head"]; TL = ["Hips"] + [f"Tail_{i:02d}" for i in range(1, 6)]
+def _muscle(s, a, b, r, bulge=(0, 0, 0), k=.012, flat=1., peak=.4, up=(0, 0, 1), **kw):
+    """creature_kit의 muscle과 같다. peak가 .3보다 작으면 원본은 두 점이 거의 겹쳐 곡선이 뒤로 접히고 몸 밖에 부스러기와 턱이 생긴다. 그 점을 뺀다."""
+    a, b, g = V(a), V(b), V(bulge); T = (0, .12, .5 * peak + .1, peak, .5 + .5 * peak, .9, 1); Q = (.18, .42, .9, 1, .72, .30, .16); I = [i for i in range(7) if i != 2 or peak >= .36]
+    s.tube([a.lerp(b, T[i]) + g * math.sin(math.pi * T[i]) for i in I], [(r * Q[i], r * Q[i] * flat) for i in I], k, up, n=4, **kw)
+K.Body.muscle = _muscle
 # 몸통: 용골처럼 깊은 가슴 → 말려 올라간 배 → 좁은 골반
 B.tube([(-.47, 0, .775), (-.38, 0, .775), (-.24, 0, .765), (-.10, 0, .735), (.05, 0, .69), (.20, 0, .665), (.33, 0, .69), (.43, 0, .745)], [(.055, .075), (.082, .098), (.078, .088), (.098, .118), (.122, .158), (.118, .180), (.088, .150), (.058, .095)], .03, bones=SP)
 B.tube([(x, 0, TOP(x) - .022 - r) for x, r in ((-.30, .0), (-.10, .0), (.05, .008), (.16, .014), (.26, .018), (.37, .012), (.47, .010))], [.022, .024, .032, .040, .044, .038, .030], .05, bones=SP)                       # 등줄기와 어깨 혹
@@ -124,7 +130,7 @@ def relief(R):
     belly = np.exp(-((z - .66) / .06) ** 2) * sm(.02, -.14, x) * sm(-.42, -.3, x); fl = R.fiber(.020, 7, 2, 6, True); d = d - (.0030 * belly + .0008 * h) * (1 - np.abs(fl)) ** 5
     for at, ax, wd, st, dp, sd in (((.45, .05, .80), (.8, 0, .5), .05, .013, .0032, (0, 0, -1)), ((.58, .05, .86), (.8, 0, .4), .06, .011, .0026, (0, 0, -1)), ((.215, .13, .49), (.0, 0, 1), .026, .009, .0022, (1, 0, 0)), ((.272, .128, .238), (.1, 0, 1), .020, .007, .0018, (1, 0, 0)), ((.262, .13, .075), (0, 0, 1), .014, .006, .0014, None), ((-.505, .118, .30), (.3, 0, 1), .022, .008, .0020, (1, 0, 0)), ((-.437, .128, .078), (0, 0, 1), .014, .006, .0014, None), ((-.24, .12, .545), (.5, 0, .9), .035, .011, .0022, (1, 0, 0)), ((-.27, .08, .70), (.8, 0, .3), .05, .016, .0030, (1, .4, -.5)), ((.15, .10, .62), (.6, 0, .8), .045, .014, .0024, (-.6, .3, 0))): d = d + dp * R.folds(at, ax, wd, st, side=sd)
     back = spine_zone(R); e, r = R.cells(.017, 4, 1.5); d = d + back * (.0030 * sm(0, .55, e) * (.6 + .8 * r) - .0012)                 # 등줄기의 큰 각질
-    e, r = R.cells(.010, 9, 1.3); shin = sm(.36, .22, z) * sm(.03, .06, z); d = d + (shin * sm(-.2, .5, R.N[:, 0]) + .8 * w["pad"]) * .0016 * sm(0, .5, e)                                                 # 정강이 앞과 발바닥 각질
+    e, r = R.cells(.010, 9, 1.3); shin = sm(.36, .22, z) * sm(.03, .06, z); d = d + (shin * sm(-.2, .5, R.N[:, 0]) + .8 * w["pad"]) * .0005 * sm(0, .5, e)                                                 # 정강이 앞과 발바닥 각질
     hd = sm(.76, .82, x) * soft; e, r = R.cells(.0115, 12); d = d + hd * sm(-.2, .5, R.N[:, 2]) * .0019 * sm(0, .5, e) * (.5 + r); e, r = R.cells(.006, 14); d = d + hd * .0008 * sm(0, .5, e)
     vein = lambda *p: R.line(p, .0030); d = d + .0019 * (vein((.24, .150, .47), (.262, .150, .40), (.285, .143, .33), (.285, .138, .26)) + vein((-.27, .160, .50), (-.33, .150, .43), (-.42, .138, .385), (-.49, .13, .33)) + vein((.02, .115, .62), (.10, .125, .60), (.17, .122, .57), (.24, .10, .56)) + vein((.10, .125, .60), (.13, .118, .55), (.20, .10, .52)))
     d = d - .0035 * scar(R) * (1 + .5 * R.fbm(.01, 2, 8)) + .0012 * sm(.02, .3, scar(R)) * sm(.6, .3, scar(R)); d = d + w["mouth"] * .0016 * R.fiber(.008, 4, 2, 5, True); return np.clip(d, -.008, .008) * (1 - .8 * w["socket"])
@@ -135,8 +141,34 @@ def bars(R):
     q = np.sin((x * .9 + z * .30 + .040 * n) * 2 * math.pi / .185) + .5 * R.fbm(.06, 3, 45); reach = .20 + .07 * R.fbm(.22, 2, 47); saddle = sm(.075, .035, dn + .035 * n)                                   # 등에 얹힌 어두운 안장에서 굵은 띠가 배 쪽으로 흘러내린다
     return np.clip(np.maximum(saddle, sm(.10, .55, q) * sm(reach + .06, reach - .06, dn)), 0, 1) * sm(.84, .70, x)
 def masks(R):
-    x, z = R.P[:, 0], R.P[:, 2]; n = R.fbm(.05, 3, 31); under = sm(.035, -.05, z - np.interp(x, [-.45, -.30, -.10, .05, .20, .33, .45, .60, .76, .80], [.70, .69, .665, .615, .575, .60, .69, .83, .885, .84]) + .03 * n) * sm(.42, .52, z); hd = sm(.77, .84, x + .02 * n)
-    return dict(back=np.clip(spine_zone(R) + hd * sm(-.1, .5, R.N[:, 2]) * .9, 0, 1), belly=under * (1 - R.w["mouth"]), shin=sm(.40, .18, z + .06 * n), bars=bars(R) * (1 - R.w["mouth"] - R.w["socket"]), scar=scar(R), wet=np.clip(R.w["mouth"] + R.w["socket"], 0, 1))
+    """pig = 비늘이 짙어지는 정도(배 0 → 등 1). 띠는 경계가 아니라 짙은 비늘이 늘어나는 구역이다. fin = 잔비늘 자리, fold = 접힌 살."""
+    x, y, z = R.P.T; N = R.N; w = R.w; n = R.fbm(.09, 3, 31); top = np.interp(x, [-1.14, -.88, -.58, -.30, -.10, .16, .37, .60, .80], [.59, .65, .80, .866, .860, .916, .905, .95, .97]); dn = top - z
+    wv = .055 * R.fbm(.16, 3, 41); q = np.sin((x * .9 + z * .30 + wv) * 2 * math.pi / (.165 + .02 * np.sin(x * 9))) + .7 * R.fbm(.07, 3, 45); bar = sm(-.25, 1.15, q) * sm(.40, .06, dn + .10 * R.fbm(.20, 2, 47)) * sm(.86, .66, x); tail = sm(-.55, -.72, x) * sm(-.5, .8, np.sin(x * 2 * math.pi / .115 + 2 * n))
+    legs = sm(.56, .12, z + .05 * n) * (x > -.60); hd = sm(.74, .84, x); pig = .20 + .48 * sm(.30, .0, dn + .05 * n) + .50 * bar + .42 * tail + .46 * legs - .22 * sm(.1, -.75, N[:, 2]) * sm(.4, .56, z) - .10 * sm(.0, .8, -N[:, 1] * np.sign(y)) + .12 * n + .06 * hd
+    sc = scar(R); # 비늘 구역: vent = 배·가슴의 가로판(vu 몸길이 방향 줄, vv 옆 방향 칸), fin = 관절 안쪽·얼굴의 잔비늘, big = 정강이 앞과 등 옆의 조금 큰 비늘
+    C = arr([(-.46, .70), (-.30, .69), (-.10, .62), (.05, .53), (.20, .485), (.30, .52), (.40, .62), (.50, .725), (.64, .815), (.78, .865)]); cum = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]); bd = np.full(len(x), 9., F32); vu = np.zeros(len(x), F32); Q2 = np.stack([x, z], 1)
+    for i in range(len(C) - 1): a_, d_ = C[i], C[i + 1] - C[i]; t_ = np.clip((Q2 - a_) @ d_ / (d_ @ d_), 0, 1); dd = np.linalg.norm(Q2 - a_ - t_[:, None] * d_, axis=1); m = dd < bd; bd = np.where(m, dd, bd); vu = np.where(m, cum[i] + t_ * np.linalg.norm(d_), vu)
+    trunk = sm(.55, .62, z + .10 * sm(-.05, .1, x) * sm(.38, .28, x)) * sm(-.50, -.42, x) * sm(.80, .74, x); vent = trunk * sm(.075, .045, np.abs(y) + .012 * n) * sm(.35, .75, np.maximum(-N[:, 2], N[:, 0] * sm(.28, .40, x))) * sm(.10, .05, bd)
+    J = [((.235, .115, .50), .060), ((.36, .10, .62), .065), ((-.24, .11, .53), .065), ((-.49, .118, .315), .050), ((.268, .128, .238), .040), ((.262, .13, .065), .045), ((-.437, .128, .07), .045), ((.13, .09, .66), .075), ((-.27, .06, .68), .07)]; jn = np.clip(sum(R.at(c, q) for c, q in J), 0, 1)
+    shin = sm(.44, .36, z) * sm(.06, .10, z) * sm(-.1, .5, N[:, 0]); fin = np.clip(np.maximum(jn, sm(.72, .78, x)) * (1 - .8 * shin), 0, 1); bigs = np.clip(np.maximum(shin, .9 * sm(.13, .04, dn) * sm(.70, .55, x)), 0, 1)
+    return dict(vent=vent, vu=vu, vv=y, big=bigs, jn=jn, pig=np.clip(pig, 0, 1), fin=fin, back=np.clip(spine_zone(R) + hd * sm(-.1, .5, N[:, 2]) * .9, 0, 1), scar=sc, wet=np.clip(w["mouth"] + w["socket"], 0, 1))
+def beads(s, size, warp=.10, rnd=.42):
+    """줄지어 박힌 둥근 구슬 비늘: (가운데까지 거리 0~.7, 비늘 난수). 자리가 조금만 흐트러진다."""
+    q = s.pos((1 / size, .92 / size, 1.12 / size)); w = s.n("ShaderNodeTexNoise"); w.inputs["Scale"].default_value = .22; s.l(q, w.inputs["Vector"]); v = s.n("ShaderNodeVectorMath", operation="MULTIPLY_ADD"); s.l(w.outputs["Color"], v.inputs[0]); v.inputs[1].default_value = (warp * 22,) * 3; s.l(q, v.inputs[2])
+    x = s.n("ShaderNodeTexVoronoi", feature="F1"); x.inputs["Scale"].default_value = 1; x.inputs["Randomness"].default_value = rnd; s.l(v.outputs[0], x.inputs["Vector"]); c = s.n("ShaderNodeSeparateColor"); s.l(x.outputs["Color"], c.inputs[0]); return x.outputs["Distance"], c.outputs[0]
+def k_monitor(s):
+    """왕도마뱀 살. 비늘은 자리마다 다르다: 배·가슴은 납작하고 넓은 가로판, 옆구리·목은 잔 구슬, 관절 안쪽은 더 잘고 주름지며, 정강이 앞과 등 옆은 조금 크고 납작하다. 비늘 한 장마다 색이 정해지고 짙은 비늘이 늘어나며 띠가 된다."""
+    pg, fin, bg, vt, jn = (s.attr(n) for n in ("pig", "fin", "big", "vent", "jn")); big, mid, fine = s.noise(.14, 4, dist=.6), s.noise(.024, 5), s.noise(.0018, 4); wob = s.mul(s.m("SUBTRACT", mid, .5), .5); A = beads(s, .0092, .16, .85); B_ = beads(s, .0060, .16, .80); C_ = beads(s, .0038, .12, .75)
+    fa, fc, fv = s.ramp(s.add(bg, wob), .35, .65), s.ramp(s.add(fin, wob), .35, .65), s.ramp(s.add(vt, wob), .40, .60); d, rr = (s.fmix(fc, s.fmix(fa, b, a), c) for a, b, c in zip(A, B_, C_)); dome = s.ramp(d, .74, .34)                 # 윗면이 평평한 비늘
+    u = s.add(s.m("DIVIDE", s.attr("vu"), .0105), s.mul(s.m("SUBTRACT", s.noise(.045, 3, off=41), .5), 1.8), s.mul(s.m("ABSOLUTE", s.attr("vv")), 9.)); row = s.m("FLOOR", u); fu = s.m("SUBTRACT", u, row); rw = s.n("ShaderNodeTexWhiteNoise"); rw.noise_dimensions = "1D"; s.l(row, rw.inputs["W"]); v = s.add(s.m("DIVIDE", s.attr("vv"), .062), s.mul(rw.outputs["Value"], 7.3), s.mul(s.m("SUBTRACT", s.noise(.03, 3, off=43), .5), 1.1)); cl = s.m("FLOOR", v); fv_ = s.m("SUBTRACT", v, cl); cb = s.n("ShaderNodeCombineXYZ"); s.l(row, cb.inputs[0]); s.l(cl, cb.inputs[1]); wn = s.n("ShaderNodeTexWhiteNoise"); s.l(cb.outputs[0], wn.inputs["Vector"])
+    ev = s.clamp(s.add(s.mul(s.ramp(fu, .16, .0), .75), s.mul(s.ramp(fu, .90, 1.), .35), s.mul(s.add(s.ramp(fv_, .030, .0), s.ramp(fv_, .97, 1.)), .30))); rr = s.fmix(fv, rr, wn.outputs["Value"])                                                       # 배판: 뒤로 갈수록 솟아 다음 판을 덮는다
+    p = s.add(pg, s.var(big, .22), s.var(mid, .12), s.var(rr, .20)); col = s.mix(s.ramp(p, .16, .44), lin((146, 131, 110)), lin((108, 91, 73))); col = s.mix(s.ramp(p, .44, .62), col, lin((70, 57, 48))); col = s.mix(s.ramp(p, .62, .82), col, lin((38, 34, 33))); col = s.scale(col, s.add(1., s.var(rr, .26), s.var(fine, .32), s.var(mid, .45)))
+    gap = s.fmix(fv, s.fmix(fa, s.ramp(d, .54, .74), s.ramp(d, .62, .84)), ev); skin = s.mix(s.ramp(p, .3, .8), lin((84, 68, 56)), lin((28, 24, 24))); col = s.mix(s.mul(gap, s.fmix(fv, s.fmix(fa, .50, .34), .48)), col, skin)
+    fo = s.mul(jn, s.ramp(s.m("ABSOLUTE", s.m("SUBTRACT", s.noise(.034, 3, (.8, .8, 2.8), .5, off=51), .5)), .035, .0)); col = s.mix(s.mul(fo, .65), col, lin((30, 24, 22)))
+    du = s.clamp(s.mul(s.ramp(s.attr("hgt"), .05, -.9), s.ramp(s.add(mid, s.var(big, .5)), .34, .60), s.add(.35, s.mul(gap, .5)))); col = s.mix(du, col, lin((138, 115, 90)))
+    hb = s.mul(dome, s.fmix(fc, s.fmix(fa, .00055, .00050), .00028)); hv = s.add(s.mul(fu, .0009), s.mul(ev, -.0003))
+    return col, s.add(.66, s.mul(gap, .18), s.var(big, .10), s.var(fine, .12), s.mul(du, .2)), s.add(s.fmix(fv, hb, hv), s.mul(fo, -.0013), s.var(mid, .0009), s.var(fine, .00014))
+K.KIND["monitor"] = k_monitor
 if STEP != "clay": sculpt(HI, B, relief, masks)
 
 # ---------- 단단한 조각 ----------
@@ -145,6 +177,21 @@ for p, r, bn in CLAW: horn(p, [r, r * .85, r * .14], bn, "claw", 7, 2, .75, sym=
 for i in range(7):                                                                       # 윗니: 안으로 굽은 송곳, 길이가 들쭉날쭉
     x = .858 + .150 * i / 6; y = np.interp(x, [.858, .90, .95, 1.01], [.091, .083, .062, .032]); l = (.016, .021, .017, .030, .019, .034, .022)[i] + .004 * rj.random(); horn([(x, y, .888), (x + .002, y + .003, .888 - l * .55), (x - .007, y - .004, .888 - l)], [.0058, .0045, .0006], "Head", "tooth", 6, 2, .65, sym=True)
 for i in range(6): x = .872 + .130 * i / 5; y = np.interp(x, [.87, .95, 1.01], [.086, .069, .046]); l = (.015, .020, .014, .024, .016, .022)[i] + .004 * rj.random(); horn([(x, y, .856), (x, y - .002, .856 + l * .55), (x - .005, y - .006, .856 + l)], [.0052, .0040, .0005], "Jaw_L", "tooth", 6, 2, .65, sym=True)
+def flesh(X, sec, w, mat):
+    """입안 살: x마다의 단면(점 목록)을 이은 닫힌 덩이. w = 뼈마다의 무게(점의 x, y를 받는다)."""
+    P = [(x, a, b) for x in X for a, b in sec(x)]; m = len(P) // len(X); F = [(i * m + k, i * m + (k + 1) % m, (i + 1) * m + (k + 1) % m, (i + 1) * m + k) for i in range(len(X) - 1) for k in range(m)] + [tuple(range(m))[::-1], tuple((len(X) - 1) * m + k for k in range(m))]
+    o = obj(mat, P, F, mat, {"t": [(p[0] - X[0]) / (X[-1] - X[0]) for p in P]}); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free(); q = arr(P); K._part(o, None, w(q[:, 0], q[:, 1]) if callable(w) else {w: np.ones(len(P))})
+ip = lambda x, *v: float(np.interp(x, [.790, .858, .900, .950, 1.012], v))
+def roof(x): b = float(np.interp(x, [.790, .90, .95, 1.004], [.8675, .8715, .8770, .8860])); return [(k * ip(x, .066, .082, .074, .053, .020), z) for k, z in ((-1, .896), (-1, b + .002), (-.86, b - .001), (-.68, b), (-.34, b + .008), (.34, b + .008), (.68, b), (.86, b - .001), (1, b + .002), (1, .896))]
+flesh(np.linspace(.790, 1.004, 11), roof, "Head", "gum")                                 # 입천장과 윗잇몸: 가운데가 둥글게 패고, 앞으로 갈수록 주둥이 속으로 들어간다
+GX = [.80, .85, .90, .94, .97, .99, 1.01]
+def ridge(x, s_):
+    """아랫잇몸 단면: 턱 등성이 위에 얇게 얹혀 안쪽 비탈로 흘러내린다. 앞뒤 끝은 턱 살 속으로 가늘어진다."""
+    c, t = float(np.interp(x, GX, [.088, .094, .088, .076, .068, .062, .053])), float(np.interp(x, GX, [.866, .866, .860, .8545, .8535, .8530, .8515])); g = min(1., .15 + (x - .80) / .02, .15 + (1.006 - x) / .02)
+    return [(s_ * (c - .010 + (a + .010) * g), .842 + (z - .842) * g) for a, z in ((.004, .842), (.003, t - .002), (-.004, t + .003), (-.012, t + .001), (-.019, t - .007), (-.024, .843), (-.018, .838))]
+for s_, bn_ in ((1, "Jaw_L"), (-1, "Jaw_R")): flesh(np.array([.800, .812, .830, .855, .880, .905, .930, .955, .975, .990, 1.000, 1.006]), lambda x: ridge(x, s_), bn_, "gum")       # 두 턱의 아랫잇몸: 턱과 함께 벌어진다
+def tong(x, y): t = np.clip((x - .775) / .10, 0, 1); return {"Head": 1 - t, "Jaw_L": t / 2, "Jaw_R": t / 2}                                              # 혀는 두 턱 가운데를 따라 내려간다
+flesh(np.linspace(.775, .990, 9), lambda x: [(k * float(np.interp(x, [.775, .85, .94, .990], [.026, .028, .021, .006])), .8585 + q * float(np.interp(x, [.775, .85, .94, .990], [.011, .010, .007, .003])) + .004 * math.sin((x - .775) * 15)) for k, q in ((-1, 0), (-.6, .8), (0, .6), (.6, .8), (1, 0), (.6, -1), (-.6, -1))], tong, "tongue")
 horn([(1.034, .036, .850), (1.058, .024, .862), (1.064, .010, .888)], [.0085, .0068, .0008], "Jaw_L", "claw", 8, 3, .8, sym=True)                  # 턱 끝 갈고리
 horn([(.835, .088, .918), (.775, .122, .922), (.715, .138, .930), (.672, .136, .938)], [.026, .026, .018, .004], "Head", "horn", 10, 3, .30, up=(0, .25, 1), sym=True, ridge=.05)      # 뒤로 뻗은 납작한 뺨 날개
 eye((.862, .1005, .9315), .0150, (.40, 1, .12), "Head", True, 16); eye((.815, .1105, .9445), .0082, (-.1, 1, .5), "Head", True, 12)
@@ -155,13 +202,13 @@ for i in range(NR):
     bn = f"Crest_{i + 1:02d}"; BONES[bn] = ("Spine_03" if x > .19 else "Spine_02" if x > -.02 else "Spine_01", V((x, 0, z - .012)), p[-1]); horn(p, [.0100, .0075, .0052, .0012], bn, "horn", 6, 2, .8); RB.append((p, bn))
 membrane([[q for q in p[:3]] + [p[2].lerp(p[3], .55)] for p, _ in RB], [b for _, b in RB], .22, .0022, 8, 4)
 
-DUST = ((176, 142, 104), .50)
-layers("body", [layer("hide", base=(158, 122, 84), alt=(128, 96, 66), dark=(62, 45, 34), light=(192, 158, 116), spots=.3), layer("hide", "bars", base=(66, 47, 37), alt=(48, 34, 28), dark=(26, 19, 16), light=(98, 74, 56), spots=.1), layer("hide", "belly", base=(206, 184, 150), alt=(184, 158, 124), dark=(100, 76, 58), light=(206, 186, 156), spots=.1), layer("scale", "back", base=(88, 70, 55), alt=(62, 49, 40), light=(160, 136, 106), grain=.011), layer("hide", "shin", base=(84, 66, 53), alt=(62, 49, 41), dark=(32, 25, 22), light=(122, 102, 80), grain=.0055), layer("hide", "scar", base=(178, 122, 100), alt=(150, 94, 78), grain=.004, spots=0., rough=.5), layer("flesh", "wet")], DUST, (.0, .42))
-layers("claw", [layer("horn", base=(82, 66, 50), tip=(26, 21, 18))], DUST, (.0, .03)); layers("horn", [layer("horn", base=(112, 90, 68), tip=(44, 33, 26))], DUST, (0, .01)); layers("membrane", [layer("membrane", base=(120, 90, 70), alt=(66, 44, 38), bands=((146, 104, 70), 2.2))], cavity=.3)
+DUST = ((168, 132, 94), .42)
+layers("body", [layer("monitor"), layer("scale", "back", base=(66, 53, 44), alt=(46, 38, 34), light=(128, 108, 84), grain=.011), layer("hide", "scar", base=(156, 104, 86), alt=(128, 80, 68), grain=.004, spots=0., rough=.6), layer("flesh", "wet")], DUST, (.0, .16), cavity=.7, edge=.18)
+layers("gum", [layer("flesh", base=(58, 27, 29), alt=(30, 15, 19), rough=.42)], cavity=.6, edge=.05); layers("tongue", [layer("flesh", base=(92, 44, 46), alt=(52, 26, 34), rough=.40)], cavity=.5, edge=.05); layers("claw", [layer("horn", base=(82, 66, 50), tip=(26, 21, 18))], DUST, (.0, .03)); layers("horn", [layer("horn", base=(112, 90, 68), tip=(44, 33, 26))], DUST, (0, .01)); layers("membrane", [layer("membrane", base=(120, 90, 70), alt=(66, 44, 38), bands=((146, 104, 70), 2.2))], cavity=.3)
 HEAD = ((.90, 0, .905), .30)
 HALF = ("side", "front", "rear") + (("left", "top") if "all" in a_ else ()); FOOT = ("foot", (.28, -.13, .12), (1, -.8, .3), .26)
-if STEP in ("clay", "hi"): look([HI] + PARTS, HALF, HEAD, [FOOT] if STEP == "hi" else (), STEP == "clay", 40, STEP); sys.exit()
-JO = [((.215, .13, .49), .07, .55), ((.375, .118, .64), .08, .6), ((.27, .128, .235), .06, .5), ((.27, .13, .04), .10, .5), ((-.215, .135, .515), .08, .55), ((-.505, .118, .30), .06, .5), ((-.42, .13, .04), .10, .5), ((.90, .0, .90), .17, .42)]
-finish(HI, B, 18000, SIZE, JO, (FL[4], BL[3], flip(FL[4]), flip(BL[3])), {"Head": 1.7, "Jaw": 1.7, "Leg": 1.1, "Neck": 1.15})
-look([bpy.data.objects["Mesh"]], HALF, HEAD, [FOOT], samples=48, tag="low", mats=False)
+if STEP in ("clay", "hi"): look([HI] + PARTS, HALF, HEAD, [FOOT, ("chest", (.42, 0, .60), (1, -.45, -.05), .42), ("shin", (.26, -.13, .33), (1, -.55, .05), .24)] if STEP == "hi" else (), STEP == "clay", 40, STEP); sys.exit()
+JO = [((.215, .13, .49), .07, .55), ((.375, .118, .64), .08, .6), ((.27, .128, .235), .06, .5), ((.27, .13, .04), .10, .5), ((-.215, .135, .515), .08, .55), ((-.505, .118, .30), .06, .5), ((-.42, .13, .04), .10, .5), ((.90, .0, .90), .19, .34), ((1.0, .04, .85), .08, .30), ((.33, .13, .02), .07, .38), ((-.36, .13, .02), .07, .38)]
+finish(HI, B, 33000, SIZE, JO, (FL[4], BL[3], flip(FL[4]), flip(BL[3])), {"Head": 1.7, "Jaw": 1.7, "Leg": 1.1, "Neck": 1.15})
+look([bpy.data.objects["Mesh"]], HALF, HEAD, [FOOT, ("chest", (.42, 0, .60), (1, -.45, -.05), .42), ("shin", (.26, -.13, .33), (1, -.55, .05), .24)], samples=48, tag="low", mats=False)
 animate()

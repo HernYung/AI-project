@@ -1,6 +1,6 @@
 """결정게(wild_crystalback): 황무지. 광석을 갈아 먹고 등에 청백색 결정이 자란 여섯 다리 갑각류. 높이 1.2m, 폭 2m. 오른 집게가 방패만큼 크고, 결정은 그 반대쪽으로 기울어 무게를 맞춘다.
 사용: bash gb.sh creature_crystalback.py 출력폴더 단계(clay | hi | all 형태 그림부터 내보내기까지 | full 형태 그림만 뺀 전부 | anim) [텍스처 크기]"""
-import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import creature_kit as K; from creature_kit import *
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import creature_kit as K; from creature_kit import *; import creature_uvfix
 a_ = sys.argv[sys.argv.index("--") + 1:]; OUT_, STEP = a_[0], a_[1]; SIZE = int(a_[2]) if len(a_) > 2 and a_[2].isdigit() else 4096
 EMIT["EmitCrystal"] = ((132, 200, 244), .45)
 LEG = {n: [f"Leg_{n}_{i:02d}" for i in range(1, 4)] for n in ("FL", "ML", "BL")}; AR = [f"Arm_R_{i:02d}" for i in range(1, 5)]; AL = [f"Arm_L_{i:02d}" for i in range(1, 5)]
@@ -34,19 +34,40 @@ def crystal(p, d, l, r, seed, kind, bone="Spine_01"):
     g = random.Random(seed); d = V(d).normalized(); q = d.to_track_quat("Z", "Y").to_matrix(); w = [g.uniform(.78, 1.12) for _ in range(6)]; a0 = g.random() * 6; tilt = V((g.uniform(-.35, .35), g.uniform(-.35, .35), 0)); cap = g.uniform(.70, .84)
     ring = lambda t, s, j=0.: [V(p) + q @ V((math.cos(a0 + i * math.pi / 3) * r * w[i] * s, math.sin(a0 + i * math.pi / 3) * r * w[i] * s, l * t + (j * r * (math.cos(a0 + i * math.pi / 3) * tilt.x + math.sin(a0 + i * math.pi / 3) * tilt.y) * 3))) for i in range(6)]
     apex = V(p) + q @ V((tilt.x * r, tilt.y * r, l)); m = g.uniform(.54, .70)
-    def build(rs, ts, mat, tip, bot):
-        P = [v for x in rs for v in x]; n = len(rs); F = [(i * 6 + k, i * 6 + (k + 1) % 6, (i + 1) * 6 + (k + 1) % 6, (i + 1) * 6 + k) for i in range(n - 1) for k in range(6)]; A = [t for t in ts for _ in range(6)]
-        if tip: P.append(apex); A.append(1.); F += [((n - 1) * 6 + k, (n - 1) * 6 + (k + 1) % 6, len(P) - 1) for k in range(6)]
-        if bot: F.append(tuple(range(6))[::-1])
-        o = obj("crystal", P, F, mat, {"t": A}); o.data.polygons.foreach_set("use_smooth", [False] * len(o.data.polygons)); K._part(o, bone)
-    if kind == "both": build([ring(-.15, .92), ring(m, 1., 1)], (0, m), "mineral", False, False); build([ring(m, 1., 1), ring(cap, .94, 1)], (m, cap), "EmitCrystal", True, False)
-    else: build([ring(-.15, .92), ring(.4, 1.), ring(cap, .95, 1)], (0, .4, cap), "mineral" if kind == "stone" else "EmitCrystal", True, False)
-def k_mineral(s, base=(98, 118, 130), alt=(158, 184, 198), stain=(118, 80, 52), rough=.30, u=1.):
-    """불투명한 광물: 뿌연 청백색, 안개 같은 켜와 실금, 뿌리의 녹물."""
-    t = s.attr("t"); big, mid, fine = s.noise(.10 * u, 5, dist=1.2), s.noise(.022 * u, 6, dist=.6), s.noise(.004 * u, 4); e = s.cell(.05 * u, .9)[0]; band = s.noise(.03 * u, 4, (.3, .3, 1.), .6, off=5)
-    col = s.mix(s.ramp(s.add(big, s.var(band, .8)), .38, .62), lin(base), lin(alt)); col = s.mix(s.mul(s.ramp(e, .025, .0), .6), col, lin((214, 230, 238))); col = s.mix(s.mul(s.ramp(s.add(t, s.var(mid, .7)), .36, .0), .85), col, lin(stain)); col = s.scale(col, s.add(1., s.var(mid, .7), s.var(fine, .35)))
-    return col, s.add(rough, s.var(mid, .4), s.mul(s.ramp(t, .4, .0), .35)), s.add(s.var(band, .0022 * u), s.var(mid, .0022 * u), s.var(fine, .0006 * u), s.mul(s.ramp(e, .03, .0), -.0010 * u))
+    m, j = (m, 1.) if kind == "both" else (.4, 0.); P = [v for x in (ring(-.15, .92), ring(.12, 1.), ring(m, 1., j), ring(cap, .95, 1)) for v in x] + [apex]; A = [t for t in (0, .12, m, cap) for _ in range(6)] + [1.]
+    F = [(i * 6 + k, i * 6 + (k + 1) % 6, (i + 1) * 6 + (k + 1) % 6, (i + 1) * 6 + k) for i in range(3) for k in range(6)] + [(18 + k, 18 + (k + 1) % 6, 24) for k in range(6)]
+    o = obj("crystal", P, F, "mineral", {"t": A, "a": [k % 2 for _ in range(4) for k in range(6)] + [.5], "gl": [dict(stone=.0, both=.6, glow=1.)[kind]] * 25, "big": [min(1., l / .25)] * 25}); o.data.polygons.foreach_set("use_smooth", [False] * len(o.data.polygons)); fa = o.data.attributes.new("face", "FLOAT", "FACE"); fa.data.foreach_set("value", [g.random() for _ in F]); K._part(o, bone)
+def k_mineral(s):
+    """녹주석 같은 결정: 뿌리는 광석이 섞여 탁하고 짙다, 끝은 맑고 밝다. 면마다 밝기가 다르고 세로줄, 속의 금과 흰 안개, 이 빠진 모서리."""
+    t, a, gl = s.attr("t"), s.attr("a"), s.attr("gl"); face = s.attr("face")
+    cb = s.n("ShaderNodeCombineXYZ"); s.l(s.mul(a, 11.), cb.inputs[0]); s.l(s.mul(face, 60.), cb.inputs[1]); s.l(s.mul(t, 1.2), cb.inputs[2]); st = s.n("ShaderNodeTexNoise"); st.inputs["Scale"].default_value = 1; st.inputs["Detail"].default_value = 5; s.l(cb.outputs[0], st.inputs["Vector"]); st = st.outputs[0]
+    big, mid, fine = s.noise(.09, 4, dist=1.5), s.noise(.022, 5, dist=.8), s.noise(.004, 4); e = s.cell(.16, .25, (1, 1, .45))[0]; ed = s.ramp(s.m("ABSOLUTE", s.m("SUBTRACT", a, .5)), .455, .495); ct = s.ramp(s.m("ABSOLUTE", s.m("SUBTRACT", a, .5)), .46, .05)
+    u = s.add(t, s.var(big, .45), s.mul(gl, .16)); col = s.mix(s.ramp(u, .12, .50), lin((46, 56, 56)), lin((84, 122, 134))); col = s.mix(s.ramp(u, .48, 1.0), col, lin((178, 214, 224))); col = s.mix(s.mul(ct, s.ramp(t, 1., .5), .45), col, lin((48, 88, 104)))                                  # 두꺼운 가운데가 짙다
+    mist = s.mul(s.ramp(s.add(big, s.var(mid, .7)), .46, .86), s.ramp(t, .95, .35)); col = s.mix(s.mul(mist, .45), col, lin((196, 210, 208))); col = s.scale(col, s.add(1., s.var(face, .75), s.var(st, .50), s.var(mid, .25)))
+    ck = s.mul(s.ramp(e, .007, .0), s.ramp(big, .50, .62)); hz = s.mul(s.ramp(e, .16, .0), s.ramp(big, .46, .66)); col = s.mix(s.mul(hz, .35), col, lin((206, 226, 228))); col = s.mix(s.mul(ck, .5), col, lin((236, 246, 246)))
+    chip = s.mul(ed, s.ramp(s.add(mid, s.var(fine, .4)), .42, .58)); col = s.mix(s.mul(chip, .75), col, lin((214, 232, 234))); rt = s.ramp(s.add(t, s.var(mid, .30), s.var(fine, .12)), .20, .05); col = s.mix(rt, col, s.mix(s.ramp(fine, .4, .6), lin((58, 50, 42)), lin((96, 80, 62))))
+    return col, s.add(.10, s.mul(mist, .12), s.mul(chip, .35), s.mul(rt, .75), s.mul(s.ramp(fine, .60, .72), .10)), s.add(s.mul(st, .0010), s.mul(chip, -.0016), s.mul(ck, -.0006), s.mul(rt, s.var(mid, .006)))
 KIND["mineral"] = k_mineral
+def k_ore(s):
+    """모암: 검은 잿빛 바위, 깨진 면, 박힌 청록 알갱이와 녹."""
+    e, r, _ = s.cell(.030, .7); e2, r2, d2 = s.cell(.011, .5); mid, fine = s.noise(.03, 6), s.noise(.004, 4); col = s.mix(r, lin((40, 42, 42)), lin((84, 82, 76))); col = s.scale(col, s.add(1., s.var(mid, .8), s.var(fine, .5))); g = s.mul(s.ramp(r2, .80, .86), s.ramp(d2, .5, .3)); col = s.mix(s.mul(g, .85), col, lin((112, 168, 174))); col = s.mix(s.mul(s.ramp(e, .10, .0), s.ramp(mid, .45, .6), .6), col, lin((92, 56, 34)))
+    return col, s.add(.78, s.var(mid, .2), s.mul(g, -.55)), s.add(s.mul(r, .003), s.var(mid, .003), s.var(fine, .0008), s.mul(s.ramp(fine, .5, .6), -.0006), s.mul(g, .001))
+KIND["ore"] = k_ore
+def k_crab(s):
+    """게 껍질. 색은 얼룩이 아니라 점점이 짙어진다(배 뼈색 → 녹빛 → 등 쇳빛). 마디 끝 두꺼운 테, 흙 낀 이음 홈, 밝은 돌기 끝, 층이 드러난 깨진 자리, 검은 집게 끝."""
+    pg, lip, gr, tub, ch, tp, gw = (s.attr(n) for n in ("pig", "lip", "grv", "tub", "chip", "tipd", "grow")); big, mid, fine = s.noise(.16, 4, dist=.6), s.noise(.028, 6), s.noise(.0035, 4); f1 = s.cell(.013, .5)[2]; f2 = s.cell(.0065, .4, (1.03, .97, 1.01))[2]; pit = s.ramp(s.cell(.017, .6)[2], .16, .07)
+    p = s.add(pg, s.var(big, .30), s.var(mid, .22)); dots = s.add(s.mul(s.ramp(f1, .55, .15), .34), s.mul(s.ramp(f2, .5, .15), .16), -.20); q = s.add(p, dots); col = s.mix(s.ramp(q, .16, .46), lin((176, 152, 118)), lin((112, 64, 40))); col = s.mix(s.ramp(q, .44, .80), col, lin((46, 40, 40))); col = s.scale(col, s.add(1., s.var(fine, .45), s.var(mid, .30)))
+    gl = s.m("SINE", s.add(s.mul(gw, 6.283), s.var(mid, 2.2))); g1 = s.mul(s.ramp(gl, .2, 1.), s.ramp(s.add(big, s.var(mid, .6)), .48, .66)); col = s.mix(s.mul(g1, .10), col, lin((150, 122, 90))); col = s.mix(s.mul(pit, .55), col, lin((34, 24, 20)))
+    col = s.mix(s.mul(s.ramp(s.add(tub, s.var(fine, .2)), .30, .95), .60), col, s.mix(.35, s.scale(col, 1.8), lin((132, 98, 66))))                                                         # 돌기 끝
+    scr = s.mul(s.ramp(s.noise(.030, 4, (1, 9, 9), .3), .63, .70), s.ramp(big, .40, .60)); scr2 = s.mul(s.ramp(s.noise(.034, 4, (8, 1, 6), .4, off=7), .64, .70), s.ramp(big, .62, .42)); sc = s.clamp(s.add(scr, scr2)); col = s.mix(s.mul(sc, .40), col, lin((182, 156, 120)))
+    lw = s.mul(lip, s.ramp(s.add(mid, s.var(fine, .4)), .30, .50)); col = s.mix(s.mul(lw, .85), col, lin((186, 158, 118)))
+    x = s.add(tp, s.var(mid, .22), s.var(fine, .06)); col = s.mix(s.mul(s.ramp(s.add(x, s.mul(dots, .5)), .26, .50), .85), col, s.scale(lin((104, 50, 29)), s.add(1., s.var(mid, .9), s.var(fine, .5)))); dk = s.ramp(s.add(x, s.mul(dots, .25)), .40, .56); blk = s.scale(lin((30, 25, 27)), s.add(1., s.var(mid, .7), s.var(fine, .4))); blk = s.mix(s.mul(sc, .55), blk, lin((120, 104, 92))); sl = s.mul(s.ramp(s.noise(.034, 4, (.8, 12, 12), .25, off=3), .56, .63), s.ramp(mid, .32, .52)); wr = s.mul(s.attr("bite"), s.ramp(s.add(s.attr("hgt"), s.var(mid, 1.8), s.var(fine, .8)), .15, .85)); blk = s.mix(s.mul(sl, .62), blk, lin((104, 90, 82))); blk = s.mix(s.mul(wr, .72), blk, s.scale(lin((138, 114, 92)), s.add(1., s.var(fine, .6)))); blk = s.mix(s.mul(lw, .9), blk, lin((172, 154, 134))); col = s.mix(dk, col, blk)
+    c3 = s.mul(ch, 4.); fr = s.m("FRACT", s.add(c3, s.var(fine, .25))); on = s.ramp(ch, .02, .07); step = s.ramp(fr, .30, .0); cc = s.mix(s.ramp(ch, .2, .9), lin((156, 124, 90)), lin((206, 190, 160))); cc = s.scale(cc, s.add(.72, s.mul(step, .55), s.var(fine, .4), s.var(mid, .3))); col = s.mix(s.mul(on, .95), col, cc)
+    dirt = s.clamp(s.add(s.ramp(s.add(gr, s.var(mid, .4)), .25, .70))); col = s.mix(s.mul(dirt, .92), col, s.mix(s.ramp(fine, .42, .60), lin((40, 28, 21)), lin((104, 78, 54))))
+    ro = s.add(.70, s.var(big, .16), s.var(mid, .20), s.var(fine, .14), s.mul(dk, -.16), s.mul(wr, .12), s.mul(sl, dk, .12), s.mul(sc, .16), s.mul(tub, -.12), s.mul(on, .30), s.mul(dirt, .40)); h = s.add(s.var(mid, .0016), s.var(fine, .0004), s.mul(pit, s.ramp(mid, .42, .62), -.0006), s.mul(gl, s.ramp(s.add(big, s.var(mid, .6)), .50, .72), .00030), s.mul(sc, -.0006), s.mul(on, s.add(s.mul(step, .0012), s.var(fine, .0012))), s.mul(s.ramp(f1, .5, .1), .0006), s.mul(sl, dk, -.0009))
+    nz = s.n("ShaderNodeSeparateXYZ"); s.l(s.N, nz.inputs[0]); du = s.clamp(s.mul(s.ramp(nz.outputs[2], .10, .75), s.clamp(s.add(s.ramp(s.attr("hgt"), .15, -.9), s.mul(s.ramp(s.attr("cav"), -.05, -.8), .7))), s.ramp(s.add(mid, s.var(big, .6)), .30, .58), .80)); col = s.mix(du, col, s.scale(lin((150, 116, 82)), s.add(1., s.var(fine, .35)))); ro = s.fmix(du, ro, .95)
+    return col, ro, h
+KIND["crab"] = k_crab
 
 # ---------- 동작 ----------
 def animate():
@@ -145,39 +166,74 @@ def arm(side, f, p, w, h):
     return q, bn
 QR, BR_ = arm("R", 1.12, .36, .088, .175); QL, BL_ = arm("L", .62, .19, .038, .055)
 HI = B.mesh()
+CR = ((-.12, .20, .80, .46, .068, 0, 0, "both"), (-.02, .28, .80, .37, .054, .32, .24, "stone"), (-.25, .22, .78, .46, .062, -.45, .22, "stone"), (-.20, .08, .80, .33, .048, -.16, -.32, "both"), (-.05, .12, .82, .28, .036, .28, -.28, "stone"), (-.33, .10, .76, .36, .050, -.95, -.15, "both"), (.07, .35, .78, .29, .044, .50, .50, "both"), (-.14, .35, .77, .40, .054, -.10, .90, "both"), (-.28, .32, .73, .33, .044, -.75, .85, "stone"),
+    (-.09, .24, .82, .22, .024, .1, .35, "glow"), (-.15, .13, .82, .23, .024, -.2, -.05, "glow"), (.02, .19, .81, .17, .023, .5, .0, "stone"), (-.04, -.08, .82, .17, .026, .2, -.55, "both"), (-.10, -.13, .80, .12, .020, .0, -.7, "stone"), (.03, -.13, .80, .10, .017, .55, -.7, "glow"), (.14, .40, .74, .17, .027, .8, .7, "stone"), (-.38, .02, .73, .22, .032, -1.1, -.5, "stone"), (.0, .43, .74, .22, .032, .1, 1.1, "stone"), (.34, -.20, .72, .09, .015, .4, -.5, "both"), (.31, -.17, .72, .07, .013, -.1, -.1, "stone"))
+def cones(R, size, seed, lo, hi, keep):
+    """흩어진 원뿔 돌기: (끝 1 → 밑동 0, 반지름 m)."""
+    Q = R.P / size; I = np.floor(Q).astype(np.int32); best = np.zeros(len(Q), F32); rr = best.copy()
+    for i in range(27):
+        c = I + np.array([i % 3 - 1, i // 3 % 3 - 1, i // 9 - 1], np.int32); h = K._hash(c, seed); j = np.stack([K._r(h), K._r(h >> np.uint32(8)), K._r(h >> np.uint32(16))], 1); q = K._r(h >> np.uint32(5)); rad_ = lo + (hi - lo) * np.clip((q - keep) / (1 - keep), 0, 1) ** 2.2
+        p = np.clip(1 - np.linalg.norm((c + .5 + (j - .5) * .85 - Q) * size, axis=1) / rad_, 0, 1) * (q > keep); m = p > best; best = np.where(m, p, best); rr = np.where(m, rad_, rr)
+    return best.astype(F32), rr.astype(F32)
+def fields(R):
+    """껍질 구역: 마디 끝까지 거리, 등딱지 골, 깨진 자리, 광석이 뚫고 나온 자리."""
+    if hasattr(R, "f"): return R.f
+    x, y, z = R.P.T; w = R.w; n = len(x); nr = B.near(R.P)[1]; best = np.full(n, 9., F32); K_ = [k for k in nr if len(k[0]) == 1 and k[0][0][:3] in ("Leg", "Arm")]; who = np.full(n, -1)
+    for i, k in enumerate(K_): m = nr[k] < best; best = np.where(m, nr[k], best); who[m] = i
+    lip, grv, tip, dor, along = (np.zeros(n, F32) for _ in range(5)); limb = sm(.35, .75, w["limb"])
+    for i, k in enumerate(K_):
+        b = k[0][0]; m = who == i; a, c = arr(BONES[b][1]), arr(BONES[b][2]); D = c - a; L_ = np.linalg.norm(D); s = (R.P[m] - a) @ (D / L_); wob = .004 * R.fbm(.05, 2, 71)[m]; e = L_ - s + wob; al = s
+        if b[:3] == "Arm" and b[-1] in "34":
+            q = QR if "_R_" in b else QL; o = arr(q(0, 0)); d = arr(q(1, 0)) - o; p = np.linalg.norm(d); s = (R.P[m] - o) @ d / p ** 2; al = s * p; tip[m] = sm(1.02, 1.62, s + .10 * R.fbm(.06, 3, 72)[m]); e0 = s * p + wob
+            if b[-1] == "3": lip[m] = np.exp(-((e0 - .045 * p / .36) / .010) ** 2); grv[m] = np.exp(-((e0 - .075 * p / .36) / .006) ** 2)
+        elif b[-1] == "3": tip[m] = sm(.50, .92, s / L_ + .06 * R.fbm(.05, 2, 73)[m]); e = s + wob - .43 * L_; lip[m] = np.exp(-(e / .008) ** 2); grv[m] = np.exp(-((e + .019) / .006) ** 2)
+        else: lip[m] = np.exp(-((e - .010) / .009) ** 2); grv[m] = np.exp(-((e - .029) / .006) ** 2)
+        along[m] = al
+    lip, grv = lip * limb, grv * limb; rim = np.sqrt((x / .47) ** 2 + (y / .54) ** 2) + .02 * R.fbm(.12, 2, 9); zr = np.interp(x, [-.45, -.14, .30, .47], [.550, .570, .595, .610]); sh = sm(.35, .75, w["shell"]) * (z > .50); top = sh * sm(-.05, .45, R.N[:, 2])
+    ln = lambda *p: R.line([(a, b, np.interp(np.hypot(a / .47, b / .54), [0, .5, .8, 1], [.80, .765, .70, .62])) for a, b in p], .013, True); g = np.maximum.reduce([ln((.40, .04), (.29, .10), (.17, .19), (.02, .15), (-.02, .0)), ln((.17, .19), (.12, .32), (.17, .46)), ln((.02, .15), (-.13, .13), (-.30, .17)), ln((-.02, .28), (-.10, .40), (-.09, .50))]) * sm(.45, .6, z + .1 * top)
+    seam = sh * sm(.86, .94, rim) * np.exp(-((z - zr + .020) / .0065) ** 2); er = sh * sm(.88, .98, rim) * np.exp(-((z - zr - .004) / .020) ** 2)
+    near = np.zeros(n, F32)
+    for a, b, c, l, r in [q[:5] for q in CR] : near = np.maximum(near, np.exp(-(np.linalg.norm((R.P - arr((a, b, c - .02))) * arr((1, 1, .7)), axis=1) / (r * 1.32 + .038)) ** 2))
+    on = sm(.42, .60, np.maximum(near * 1.15, sm(.3, .8, w["mineral"])) + .22 * R.fbm(.06, 3, 74)) * (w["limb"] < .4); br = np.exp(-((on - .30) / .22) ** 2) * (on > .01) * (sh + w["mineral"] > .3)      # 광석과 껍질이 만나는 들린 가장자리
+    ce, cr = R.cells(.040, 41, jit=.95); ce2, cr2 = R.cells(.018, 43, jit=.95); c = .55 * R.fbm(.11, 2, 41) + .75 * (cr - .5) + .40 * (cr2 - .5); big_ = np.clip(R.at((.98, -.36, .45), .30, False) * 1.4, 0, 1) * w["limb"]; hg = sm(.15, .55, R.fbm(.13, 2, 42)); ch = np.clip(np.maximum.reduce([er * sm(.10, .62, c), .6 * big_ * sm(.80, 1.05, c) * (tip < .15), .6 * top * sm(.66, 1., c), .9 * br * sm(-.2, .4, c)]), 0, 1) * (grv < .4)
+    back = np.clip(top + limb * sm(-.2, .6, R.N[:, 2]) + .8 * big_ * sm(-.45, .5, R.N[:, 2]), 0, 1); p1, q1 = cones(R, .056, 5, .012, .028, .12); p2, q2 = cones(R, .028, 6, .006, .012, .10); calm = (1 - on) * (1 - np.clip(1.5 * np.maximum(g, np.maximum(lip, grv)), 0, 1)) * (tip < .45) * (1 - ch)
+    calm = calm * (1 - w["socket"]) * ((x < .40) | (w["limb"] > .5)); dens = .55 + .45 * sm(-.35, .25, R.fbm(.15, 2, 6)); t1 = back * calm * p1 * (1 - .35 * (w["limb"] > .5)); t2 = back * calm * p2 * dens; gw = np.where(limb > .5, along / .017, rim * 27) + 2.2 * R.fbm(.09, 3, 77)
+    bite = np.zeros(n, F32)
+    for q, h in ((QR, .175), (QL, .055)):
+        for i in range(6):
+            t = 1.10 + .12 * i; z0, z1 = np.interp(t, [.85, 1.15, 1.5, 1.8], [-.05, -.29, -.31, -.14]) * h, np.interp(t, [1.02, 1.35, 1.68, 1.9], [.40, .49, .27, .0]) * h; k = h * (.13, .17, .11, .14, .09, .07)[i]
+            for c_ in (q(t, z0 + k * .7), q(t + .05, z1 - k * .7)): bite = np.maximum(bite, np.exp(-(np.linalg.norm(R.P - arr(c_), axis=1) / (k * 1.05)) ** 2))
+    bite = bite * limb; ea, ra = R.cells(.021, 81, jit=.95); eb, rb_ = R.cells(.010, 82, jit=.95); nick = sm(.12, .45, bite) * (.0036 * sm(.45, .60, ra) * sm(.0, .45, ea) * (.5 + ra) + .0007 * rb_ * sm(0, .4, eb))
+    R.f = dict(bite=bite, nick=nick, lip=np.clip(lip + .75 * er * (ch < .1), 0, 1), grv=np.clip(grv + .9 * g * (1 - on) + seam, 0, 1), tipd=tip * limb, chip=ch, tub=np.clip(np.maximum(t1, t2 * .8), 0, 1), grow=gw, on=on, br=br, t1=t1 ** .85 * q1 * .62, t2=t2 ** .85 * q2 * .55, g=g, seam=seam, j=grv, l=lip); return R.f
 def relief(R):
-    w = R.w; x, y, z = R.P.T; hard = w["shell"] + w["limb"]; big = R.at((.98, -.36, .45), .28, False); top = w["shell"] * sm(-.1, .5, R.N[:, 2])
-    d = hard * (.0040 * R.fbm(.09, 4, 1) + .0014 * R.fbm(.018, 3, 2)); e, r = R.cells(.020, 5, jit=.95); d = d + (top * (.4 + .6 * sm(-.2, .4, R.fbm(.16, 2, 6))) + .8 * big * w["limb"]) * .0042 * sm(.15, .8, e) * r * (r > .35)            # 오돌토돌한 알갱이
-    e, r = R.cells(.010, 7); d = d + hard * .0011 * sm(.1, .6, e) * r; e, r = R.cells(.11, 8); d = d - top * .0040 * (1 - sm(0, .07, e))                                                                 # 자란 금
-    rim = np.sqrt((x / .47) ** 2 + (y / .54) ** 2); d = d + .0022 * w["shell"] * sm(.62, .8, rim) * np.sin(rim * 95 + 2 * R.fbm(.1, 2, 9)) * sm(.55, .6, z)
-    for p in (((.38, .05, .74), (.16, .19, .77), (-.02, .13, .76), (-.12, .20, .74)), ((-.02, .13, .76), (.0, 0, .76))): d = d - .008 * R.line(p, .010, True) * w["shell"]
-    d = d + w["joint"] * .0028 * R.fiber(.012, 5, 2, 11, True); m = w["mineral"]; e, r = R.cells(.055, 12, jit=.8); e2, _ = R.cells(.022, 13); d = d + m * (.016 * (r - .4) * sm(0, .10, e) + .006 * R.fbm(.05, 4, 14) - .004 * (1 - sm(0, .12, e2)))
-    return np.clip(d - .008 * scar(R) * hard, -.012, .018) * (1 - .8 * w["socket"])
+    w = R.w; f = fields(R); hard = w["shell"] + w["limb"]; d = hard * (.0030 * R.fbm(.09, 4, 1) + .0010 * R.fbm(.018, 3, 2))
+    d = d + f["t1"] + f["t2"] + .0040 * f["l"] - .0055 * f["j"] - .0085 * f["g"] * (1 - f["on"]) - .0075 * f["seam"] - f["nick"] + .0060 * f["br"] - .0095 * np.floor(f["chip"] * 4 + .15 * R.fbm(.012, 2, 75)).clip(0, 4) / 4
+    d = d + w["joint"] * .0028 * R.fiber(.012, 5, 2, 11, True); e, r = R.cells(.050, 12, jit=.9); e2, r2 = R.cells(.021, 13, jit=.9); d = d + f["on"] * (.026 * (r - .45) + .012 * (r2 - .5) - .003)
+    return np.clip(d - .008 * scar(R) * hard, -.014, .018) * (1 - .8 * w["socket"])
 def scar(R): return np.clip(R.line([(.30, -.34, .74), (.18, -.42, .73), (.04, -.44, .71)], .008) + R.line([(.84, -.52, .56), (.93, -.47, .50), (1.0, -.43, .40)], .008) + R.line([(.88, -.50, .60), (.98, -.45, .53)], .006), 0, 1)
 def masks(R):
-    x, y, z = R.P.T; w = R.w; n = R.fbm(.09, 3, 31); hard = w["shell"] + w["limb"]; rim = np.sqrt((x / .47) ** 2 + (y / .54) ** 2); near = sm(.34, .16, np.linalg.norm(R.P - arr((-.10, .16, .78)), axis=1) + .05 * n)
-    return dict(ore=np.clip(w["mineral"] + near * sm(.1, .5, n + .35) * w["shell"], 0, 1), dark=hard * np.clip(sm(-.25, .55, R.fbm(.07, 4, 33, .5) + .35 * R.fbm(.25, 2, 35)) * .9, 0, 1), under=hard * np.clip(sm(-.05, -.55, R.N[:, 2] + .15 * n) * .9, 0, 1), pale=np.clip(hard * sm(.92, 1.02, rim) * sm(.54, .57, z) * sm(.64, .60, z) * w["shell"] + .9 * w["limb"] * sm(.30, .04, z + .05 * n) + scar(R) * hard, 0, 1), jn=w["joint"], wet=np.clip(w["mouth"] + w["socket"], 0, 1))
+    x, y, z = R.P.T; w = R.w; f = fields(R); hard = w["shell"] + w["limb"]; sc = scar(R)
+    pig = np.clip(sm(-.75, .75, R.N[:, 2]) * .95 + .10 * sm(.45, .8, z) - .25 * w["limb"] * sm(.45, .1, z), 0, 1)
+    return dict(pig=pig, lip=np.clip(f["lip"] + .5 * sc, 0, 1), grv=np.clip(f["grv"] + .55 * sc, 0, 1), tub=f["tub"], chip=f["chip"], tipd=f["tipd"], grow=f["grow"], bite=np.clip(f["bite"] - 130 * f["nick"], 0, 1), ore=f["on"], jn=w["joint"], wet=np.clip(w["mouth"] + w["socket"], 0, 1))
 if STEP != "clay": sculpt(HI, B, relief, masks)
 
 # ---------- 단단한 조각 ----------
-for p, r, bn in SPN: horn(p, [r, r * .62, r * .12], bn, "horn", 5, 1 if r > .0096 or r < .0094 else 2, .9, sym=True)
+for p, r, bn in SPN: horn(p, [r, r * .62, r * .12], bn, "nail" if r == .0095 else "horn", 5, 1 if r > .0096 or r < .0094 else 2, .9, sym=True)
 for x, y, l in MG[1:]:                                                                   # 등딱지 가장자리 가시
     d = V((x * 1.1 + .05, y, 0)).normalized(); c = V((x * 1.04, y * 1.04, .600)); horn([tuple(c), tuple(c + d * (.03 + l * .7) + V((0, 0, .002))), tuple(c + d * (.03 + l * 1.5) + V((.022, 0, .018)))], [.026, .019, .002], "Spine_01", "horn", 7, 2, 1., sym=True)
 for t, u, l in ((.30, .175, .030), (.48, .195, .038), (.66, .185, .032)): horn([QR(t, u - .02), QR(t - .02, u + l * .5), QR(t - .08, u + l)], [.016, .011, .002], "Arm_R_03", "horn", 7, 2, 1.)
-for q, bn, h_ in ((QR, "Arm_R", .165), (QL, "Arm_L", .055)): horn([q(1.84, -h_ * .24), q(1.95, -h_ * .06), q(1.99, h_ * .12)], [h_ * .12, h_ * .085, .001], bn + "_03", "horn", 7, 2, 1.); horn([q(1.82, h_ * .22), q(1.93, h_ * .02), q(1.96, -h_ * .16)], [h_ * .12, h_ * .085, .001], bn + "_04", "horn", 7, 2, 1.)
+for q, bn, h_ in ((QR, "Arm_R", .165), (QL, "Arm_L", .055)): horn([q(1.84, -h_ * .24), q(1.95, -h_ * .06), q(1.99, h_ * .12)], [h_ * .12, h_ * .085, .001], bn + "_03", "nail", 7, 2, 1.); horn([q(1.82, h_ * .22), q(1.93, h_ * .02), q(1.96, -h_ * .16)], [h_ * .12, h_ * .085, .001], bn + "_04", "nail", 7, 2, 1.)
 eye((.507, .055, .553), .0150, (1, .55, .05), "Head", True, 14); eye((.480, .101, .553), .0105, (.7, 1, .05), "Head", True, 12)
 for i in range(4): x = .487 + .026 * i; y = np.interp(x, [.48, .545, .59], [.066, .038, .012]); horn([(x, y + .012, .462), (x, y - .002, .462), (x, y - .012, .458)], [.013, .011, .004], "Jaw_L", "tooth", 7, 2, 1.1, sym=True, tip=.3)                                                                    # 돌을 가는 어금니
 for y, z, dx in ((.05, .590, .10), (.028, .575, .07)): horn([(.50, y * .5, .535), (.55, y * .8, z - .03), (.56 + dx * .6, y * 1.5, z - .02), (.56 + dx, y * 2.6, z - .05)], [.006, .004, .003, .001], "Head", "horn", 5, 3, 1., sym=True)                                                                # 더듬이
 g = random.Random(11); LEAN = V((-.42, .42, 1))
-for i, (x, y, z, l, r, a, b, k) in enumerate(((-.12, .20, .80, .46, .068, 0, 0, "both"), (-.02, .28, .80, .37, .054, .32, .24, "stone"), (-.25, .22, .78, .46, .062, -.45, .22, "stone"), (-.20, .08, .80, .33, .048, -.16, -.32, "both"), (-.05, .12, .82, .28, .036, .28, -.28, "stone"), (-.33, .10, .76, .36, .050, -.95, -.15, "both"), (.07, .35, .78, .29, .044, .50, .50, "both"), (-.14, .35, .77, .40, .054, -.10, .90, "both"), (-.28, .32, .73, .33, .044, -.75, .85, "stone"),
-    (-.09, .24, .82, .22, .024, .1, .35, "glow"), (-.15, .13, .82, .23, .024, -.2, -.05, "glow"), (.02, .19, .81, .17, .023, .5, .0, "stone"), (-.04, -.08, .82, .17, .026, .2, -.55, "both"), (-.10, -.13, .80, .12, .020, .0, -.7, "stone"), (.03, -.13, .80, .10, .017, .55, -.7, "glow"), (.14, .40, .74, .17, .027, .8, .7, "stone"), (-.38, .02, .73, .22, .032, -1.1, -.5, "stone"), (.0, .43, .74, .22, .032, .1, 1.1, "stone"), (.34, -.20, .72, .09, .015, .4, -.5, "both"), (.31, -.17, .72, .07, .013, -.1, -.1, "stone"))): crystal((x, y, z - .02), LEAN + V((a, b, 0)) * 1.25, l * 1.04, r * 1.32, 40 + i, k)
+for i, (x, y, z, l, r, a, b, k) in enumerate(CR): crystal((x, y, z - .02), LEAN + V((a, b, 0)) * 1.25, l * 1.04, r * 1.32, 40 + i, k)
 for i in range(46):                                                                      # 결정 뿌리 둘레의 잔 결정
     a = g.random() * 6.28; q = .10 + .17 * g.random(); x, y = -.12 + q * math.cos(a) * 1.1, .18 + q * math.sin(a); h = HI.closest_point_on_mesh(V((x, y, .9))); p, nn = h[1], h[2]; crystal(p, nn + V((g.uniform(-.6, .4), g.uniform(-.4, .6), .3)), g.uniform(.03, .075), g.uniform(.007, .015), 100 + i, "glow" if i % 5 == 0 else "stone")
 for i in range(9): t = .35 + .06 * i; crystal(QR(t, .12 - .02 * (i % 3), .075), V((-.2, -.7, .6 + .3 * (i % 2))), .035 + .02 * (i % 3), .010, 160 + i, "glow" if i % 3 == 0 else "stone", "Arm_R_03")            # 큰 집게 어깨에도 조금
-DUST = ((172, 138, 100), .8)
-CH = dict(rough=.50, u=1.6)
-layers("body", [layer("chitin", base=(126, 102, 82), alt=(100, 80, 65), edge=(172, 148, 120), dark=(44, 32, 27), **CH), layer("chitin", "dark", base=(70, 58, 51), alt=(54, 45, 41), edge=(130, 104, 82), **CH), layer("chitin", "under", base=(164, 142, 114), alt=(140, 116, 92), **CH), layer("horn", "pale", base=(170, 146, 114), tip=(120, 98, 76)), layer("mineral", "ore", base=(74, 80, 84), alt=(124, 138, 146), stain=(98, 94, 90), rough=.55), layer("flesh", "jn", base=(112, 66, 52), alt=(78, 44, 38), rough=.45), layer("flesh", "wet")], DUST, (.0, .35), edge=.45)
-layers("horn", [layer("horn", base=(150, 124, 94), tip=(52, 40, 34))], DUST, (.0, .06)); layers("mineral", [layer("mineral")], cavity=.3, edge=.2); layers("tooth", [layer("tooth", base=(140, 128, 112), root=(66, 52, 44))]); layers("eye", [layer("eye", iris=(52, 44, 40), white=(20, 17, 16), slit=2.)])
+DUST = ((164, 126, 88), .42)
+layers("body", [layer("crab"), layer("ore", "ore"), layer("flesh", "jn", base=(122, 78, 58), alt=(74, 42, 34), rough=.36), layer("flesh", "wet")], DUST, (.0, .16), cavity=.6, edge=.12)
+layers("horn", [layer("horn", base=(118, 86, 58), tip=(30, 25, 26), rough=.38)], DUST, (.0, .06)); layers("nail", [layer("horn", base=(62, 50, 48), tip=(24, 20, 22), rough=.32)]); layers("mineral", [layer("mineral")], cavity=.15, edge=.0); layers("tooth", [layer("tooth", base=(150, 136, 116), root=(66, 48, 36))]); layers("eye", [layer("eye", iris=(52, 44, 40), white=(20, 17, 16), slit=2.)])
 HEAD = ((.50, 0, .55), .34); EX = [("claw", (1.0, -.36, .46), (.6, -1, .3), .42), ("crystal", (-.1, .15, .95), (.4, -1, .5), .45), ("foot", (.45, -.80, .35), (1, -.8, .3), .45)]
 VW = ("front", "side", "rear")
 if STEP != "clay": bpy.ops.wm.save_as_mainfile(filepath=f"{OUT_}/wild_crystalback_hi.blend", compress=True)          # 단계마다 남긴다

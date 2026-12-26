@@ -1,6 +1,6 @@
 """일꾼체(hive_builder): 둥지를 짓는 일꾼. 높이 1.1m. 갑각 테가 붙든 큰 재료 주머니를 지고, 짧고 굵은 네 다리로 서서 가는 작업 팔 여섯(집게, 흙손, 분비관)을 놀린다.
 사용: bash gb.sh creature_builder.py 출력폴더 단계 [텍스처 크기]   (단계: clay, hi, full, anim)"""
-import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from creature_kit import *; from creature_hivefour import *; import creature_kit as K
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from creature_kit import *; from creature_hivefour import *; import creature_kit as K, creature_uvfix
 a_ = sys.argv[sys.argv.index("--") + 1:]; OUT_, STEP = a_[0], a_[1]; SIZE = int(a_[2]) if len(a_) > 2 and a_[2].isdigit() else 2048; NM = "hive_builder"; GR = (96, 84, 76)
 LEG = lambda n: [f"Leg_{n}_{i:02d}" for i in (1, 2, 3)]; ARM = lambda n: [f"Arm_{n}_{i:02d}" for i in (1, 2, 3)]; AN = ("FL", "ML", "BL"); SC = V((-.275, 0, .780)); HO = V((-.075, 0, .235)); hp = lambda *p: tuple(V(p) + HO)      # hp: 얼굴을 든 자리로 옮긴다
 #ANIM ---------- 동작 ----------
