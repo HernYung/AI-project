@@ -48,7 +48,7 @@ Shader "RPG/VisorGlass"
             /// 물방울 한 겹: rgb = 미리 곱한 빛, a = 덮는 정도. wet이 클수록 얇은 방울까지 나온다
             half4 Drops(float2 uv, float wet, half3 around, half3 sun)
             {
-                half4 m = SAMPLE_TEXTURE2D(_RainMap, sampler_RainMap, uv); float on = m.a * smoothstep(1.02 - wet, 1.3 - wet, m.b + 0.3); float2 slope = m.rg * 2 - 1;
+                half4 m = SAMPLE_TEXTURE2D(_RainMap, sampler_RainMap, uv); float on = m.a * smoothstep(1.02 - wet, 1.3 - wet, m.b + 0.3) * saturate(wet * 8); float2 slope = m.rg * 2 - 1;
                 float up = saturate(0.5 - slope.y * 0.9), rim = saturate(dot(slope, slope) * 1.6); half3 c = around * (0.35 + 1.1 * up * up) + sun * 0.6 * up; return half4(c * rim, rim * 0.55) * on; // 방울 안은 위아래가 뒤집혀 아래쪽이 밝다
             }
 

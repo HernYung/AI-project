@@ -1,0 +1,288 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da9ba89582cbf664f91b52a926514fa8, type: 3}
+  m_Name: melee_baton_motion
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Machines.MotionData
+  parts:
+  - name: Seg1
+    pos: {x: -0, y: 0, z: 0.0015}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Seg2
+    pos: {x: -0, y: 0, z: 0.0012}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Arc
+    pos: {x: -0, y: 0, z: 0.0020199995}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Prong0
+    pos: {x: -0.00014, y: 0, z: 0.0015600001}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Prong1
+    pos: {x: 0.00007, y: 0.000121243545, z: 0.0015600001}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Prong2
+    pos: {x: 0.00007, y: -0.000121243545, z: 0.0015600001}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  clips:
+  - name: Deploy
+    length: 1.1
+    loop: 0
+    tracks:
+    - part: 0
+      linear: 0
+      posAt:
+      - 0
+      - 0.1
+      - 0.28
+      - 0.36
+      rotAt: []
+      scaleAt: []
+      pos:
+      - {x: 0, y: 0, z: -0.118}
+      - {x: 0, y: 0, z: -0.118}
+      - {x: 0, y: 0, z: 0.004}
+      - {x: 0, y: 0, z: 0}
+      rot: []
+      scale: []
+    - part: 1
+      linear: 0
+      posAt:
+      - 0
+      - 0.26
+      - 0.5
+      - 0.58
+      rotAt: []
+      scaleAt: []
+      pos:
+      - {x: 0, y: 0, z: -0.13}
+      - {x: 0, y: 0, z: -0.13}
+      - {x: 0, y: 0, z: 0.004}
+      - {x: 0, y: 0, z: 0}
+      rot: []
+      scale: []
+    - part: 2
+      linear: 0
+      posAt: []
+      rotAt: []
+      scaleAt:
+      - 0
+      - 0.92
+      - 0.96
+      - 1.1
+      pos: []
+      rot: []
+      scale:
+      - {x: 0.01, y: 0.01, z: 0.01}
+      - {x: 0.01, y: 0.01, z: 0.01}
+      - {x: 1.3, y: 1.3, z: 1.2}
+      - {x: 1, y: 1, z: 1}
+    - part: 3
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 0.62
+      - 0.8
+      - 0.9
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: -13, z: 0}
+      - {x: 0, y: -13, z: 0}
+      - {x: 0, y: 4, z: 0}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    - part: 4
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 0.67
+      - 0.85
+      - 0.95
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 11.25833, y: 6.5, z: 0}
+      - {x: 11.25833, y: 6.5, z: 0}
+      - {x: -3.4641016, y: -2, z: 0}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    - part: 5
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 0.72
+      - 0.9
+      - 1
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: -11.25833, y: 6.5, z: 0}
+      - {x: -11.25833, y: 6.5, z: 0}
+      - {x: 3.4641016, y: -2, z: 0}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    cueAt:
+    - 0.3
+    - 0.52
+    - 1
+    cues: 030000000300000000000000
+    cuePoint: 000000000000000000000000
+  - name: Use
+    length: 1
+    loop: 0
+    tracks:
+    - part: 2
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 0.8
+      scaleAt:
+      - 0
+      - 0.08
+      - 0.13
+      - 0.18
+      - 0.23
+      - 0.28
+      - 0.33
+      - 0.38
+      - 0.43
+      - 0.48
+      - 0.53
+      - 0.8
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 720}
+      scale:
+      - {x: 1, y: 1, z: 1}
+      - {x: 1.9, y: 1.9, z: 1.71}
+      - {x: 1.2, y: 1.2, z: 1.08}
+      - {x: 2.2, y: 2.2, z: 1.98}
+      - {x: 1.4, y: 1.4, z: 1.26}
+      - {x: 2, y: 2, z: 1.8}
+      - {x: 1.1, y: 1.1, z: 0.99}
+      - {x: 2.1, y: 2.1, z: 1.89}
+      - {x: 1.5, y: 1.5, z: 1.35}
+      - {x: 1.8, y: 1.8, z: 1.62}
+      - {x: 1.3, y: 1.3, z: 1.17}
+      - {x: 1, y: 1, z: 1}
+    - part: 3
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 0.1
+      - 0.62
+      - 0.85
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 16, z: 0}
+      - {x: 0, y: 14, z: 0}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    - part: 4
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 0.1
+      - 0.62
+      - 0.85
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: -13.856406, y: -8, z: 0}
+      - {x: -12.124355, y: -7, z: 0}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    - part: 5
+      linear: 0
+      posAt: []
+      rotAt:
+      - 0
+      - 0.1
+      - 0.62
+      - 0.85
+      scaleAt: []
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 13.856406, y: -8, z: 0}
+      - {x: 12.124355, y: -7, z: 0}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    cueAt:
+    - 0.12
+    - 0.35
+    - 0.55
+    cues: 000000000000000000000000
+    cuePoint: 000000000000000000000000
+  - name: Idle
+    length: 2
+    loop: 1
+    tracks:
+    - part: 2
+      linear: 1
+      posAt: []
+      rotAt:
+      - 0
+      - 2
+      scaleAt:
+      - 0
+      - 0.2
+      - 0.35
+      - 0.8
+      - 0.9
+      - 1.3
+      - 1.6
+      - 2
+      pos: []
+      rot:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 720}
+      scale:
+      - {x: 1, y: 1, z: 1}
+      - {x: 0.5, y: 0.5, z: 0.5}
+      - {x: 1.1, y: 1.1, z: 1}
+      - {x: 0.3, y: 0.3, z: 0.3}
+      - {x: 1.2, y: 1.2, z: 1.1}
+      - {x: 0.6, y: 0.6, z: 0.7}
+      - {x: 1.1, y: 1.1, z: 1}
+      - {x: 1, y: 1, z: 1}
+    cueAt:
+    - 0.9
+    cues: 00000000
+    cuePoint: 00000000

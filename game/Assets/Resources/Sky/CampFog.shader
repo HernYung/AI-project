@@ -20,6 +20,7 @@ Shader "Hidden/RPG/CampFog"
             TEXTURE2D(_RpgNoise);
             float4 _FogArea;     // 지도 왼쪽 아래 x, z, 1/크기, 바닥 높이
             float4 _FogLocked;   // 안 걷힌 땅: 1m에 끼는 정도, 1/높이, 가장 짙을 때 남는 비율, 재는 거리
+            float4 _FogLow;      // 바닥 안개: 1m에 끼는 정도, 1/높이, 바닥 높이, 재는 거리
             float4 _FogHaze;     // 날씨: 1m에 끼는 정도, 두께(m), 뭉치는 정도
             float4 _FogColor, _FogHazeColor, _FogSunColor;
             float4 _RpgWindShift, _SkySun;
@@ -47,6 +48,11 @@ Shader "Hidden/RPG/CampFog"
                     }
                     locked *= dt * _FogLocked.x;
                 }
+                UNITY_BRANCH if (_FogLow.x > 0) // 움푹한 땅에 깔린 안개. 눈앞 몇 m는 비운다. 높이만 보므로 시선 위에서 바로 적분된다
+                {
+                    float a = max(near, 7), b = min(far, _FogLow.w), k = d.y * _FogLow.y; if (abs(k) < 1e-4) k = 1e-4; float h0 = (eye.y - _FogLow.z) * _FogLow.y;
+                    UNITY_BRANCH if (b > a) { float run = (exp(-clamp(h0 + k * a, -1, 40)) - exp(-clamp(h0 + k * b, -1, 40))) / k; float2 q = (eye + d * min(b, 60)).xz - _RpgWindShift.xy; float n = SAMPLE_TEXTURE2D_LOD(_RpgNoise, sampler_LinearRepeat, q / 140, 0).r; locked += max(run, 0) * _FogLow.x * smoothstep(7, 45, b) * (.45 + 1.1 * n); }
+                }
                 float haze = 0;
                 UNITY_BRANCH if (_FogHaze.x > 0)
                 {
@@ -57,7 +63,7 @@ Shader "Hidden/RPG/CampFog"
                         haze *= lerp(1, .35 + 1.3 * n, _FogHaze.z * saturate(far / 12));
                     }
                 }
-                float keep = max(exp(-locked), _FogLocked.z) * exp(-haze); float s = saturate(dot(d, _SkySun.xyz) * .5 + .5); s *= s; s *= s; s *= s;
+                float keep = max(exp(-locked), _FogLocked.z) * exp(-haze); float s = saturate(dot(d, _SkySun.xyz) * .5 + .5); s *= s; s *= s; s *= s; s *= s * s;
                 float3 c = lerp(_FogColor.rgb, _FogHazeColor.rgb, haze / max(haze + locked, 1e-5)) + _FogSunColor.rgb * s;
                 return half4(c * (1 - keep), keep);
             }

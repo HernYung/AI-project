@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da9ba89582cbf664f91b52a926514fa8, type: 3}
+  m_Name: Mod_Battery_motion
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Machines.MotionData
+  parts:
+  - name: Mod_Battery_Cell
+    pos: {x: -0, y: 0.000060000417, z: 0}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  clips:
+  - name: Reload
+    length: 2
+    loop: 0
+    tracks:
+    - part: 0
+      linear: 0
+      posAt:
+      - 0
+      - 0.55
+      - 0.8
+      - 1.15
+      - 1.3
+      rotAt:
+      - 0
+      - 0.55
+      scaleAt: []
+      pos:
+      - {x: -0.05, y: 0.16, z: 0.03}
+      - {x: -0.012, y: 0.035, z: 0}
+      - {x: -0.012, y: 0.03, z: 0}
+      - {x: -0.012, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0}
+      rot:
+      - {x: 0, y: 0, z: 25}
+      - {x: 0, y: 0, z: 0}
+      scale: []
+    cueAt:
+    - 0.12
+    - 1.2
+    - 1.35
+    - 1.62
+    cues: 04000000030000000400000003000000
+    cuePoint: 00000000000000000000000000000000

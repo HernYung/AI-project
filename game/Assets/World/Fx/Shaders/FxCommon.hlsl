@@ -44,6 +44,9 @@ FxQuad FxExpand(FxP p, uint vid)
     q.uv = k * 0.5 + 0.5; return q;
 }
 
+/// 센 손전등이 코앞의 먼지를 하얗게 태우지 않게 한 등의 밝기를 자른다.
+float3 FxCap(float3 c) { return c * min(1, 8 / max(max(c.r, c.g), max(c.b, 1e-4))); }
+
 /// 여러 점빛을 한 색과 한 방향으로 모은다(연기는 입자마다 한 번만 센다).
 void FxLamps(float3 ws, float2 screen, out float3 color, out float3 dir)
 {
@@ -51,7 +54,7 @@ void FxLamps(float3 ws, float2 screen, out float3 color, out float3 dir)
 #if defined(_ADDITIONAL_LIGHTS)
     InputData inputData = (InputData)0; inputData.positionWS = ws; inputData.normalizedScreenSpaceUV = saturate(screen); uint n = GetAdditionalLightsCount();
     LIGHT_LOOP_BEGIN(n)
-        Light l = GetAdditionalLight(lightIndex, ws); float3 c = l.color * min(l.distanceAttenuation, 4.0); color += c; dir += l.direction * dot(c, float3(0.3, 0.6, 0.1));
+        Light l = GetAdditionalLight(lightIndex, ws, half4(1, 1, 1, 1)); float3 c = FxCap(l.color * min(l.distanceAttenuation, 4.0)); color += c; dir += l.direction * dot(c, float3(0.3, 0.6, 0.1));
     LIGHT_LOOP_END
 #endif
     dir = dot(dir, dir) > 1e-8 ? normalize(dir) : float3(0, 1, 0);
@@ -69,7 +72,7 @@ float3 FxLit(float3 albedo, float3 n, float3 v, float3 ws, float smooth, float m
 #if defined(_ADDITIONAL_LIGHTS)
     InputData inputData = (InputData)0; inputData.positionWS = ws; inputData.normalizedScreenSpaceUV = screen; uint count = GetAdditionalLightsCount();
     LIGHT_LOOP_BEGIN(count)
-        Light l = GetAdditionalLight(lightIndex, ws); FX_ONE(l.direction, l.color * l.distanceAttenuation)
+        Light l = GetAdditionalLight(lightIndex, ws, half4(1, 1, 1, 1)); FX_ONE(l.direction, FxCap(l.color * l.distanceAttenuation))
     LIGHT_LOOP_END
 #endif
     return sum;

@@ -16,6 +16,8 @@
       { "who": "panel", "text": "장거리 통신 어레이: 손상. 수신 신호 없음." } ] },
     { "id": "opening.life", "source": "STY-0005 피해 내용, 문장은 Claude 제안", "when": ["console.life"], "lines": [
       { "who": "panel", "text": "생명 유지 장치: 정상." } ] },
+    { "id": "opening.unready", "source": "Claude 제안(소리 없음)", "when": ["opening.awake", "place.ramp", "!ship.left", "!got.pistol_gauss|!got.rifle_gauss|!got.tool_miner"], "lines": [
+      { "who": "ship", "text": "챙기지 않은 장비가 있습니다. 무기고와 개인 상자, 정비소를 확인하십시오." } ] },
     { "id": "opening.protocol", "source": "STY-0005", "when": ["opening.inspect|hab.deploying"], "lines": [
       { "who": "ship", "text": "수리 완료 시점 산출 불가. 비상 정착 프로토콜을 개시합니다. 전개형 거주 모듈 분리를 시작합니다.", "sound": "ship_protocol" } ] },
     { "id": "opening.settled", "source": "STY-0005", "when": ["hab.landed"], "lines": [
@@ -24,12 +26,18 @@
   "quests": [
     { "id": "opening", "title": "불시착", "source": "STY-0005", "start": ["opening.awake"], "first": ["panels"], "steps": [
       { "id": "panels", "text": "계기판의 경고를 확인한다", "hint": "함교 조종대의 화면을 하나씩 바라본다.", "mark": "console.comms",
-        "done": ["console.drive|ship.left|hab.deploying", "console.comms|ship.left|hab.deploying", "console.life|ship.left|hab.deploying"], "next": ["outside"] },
-      { "id": "outside", "text": "문을 열고 밖으로 나간다", "hint": "승강기로 내려가 식당 앞쪽의 옆 에어록에서 바깥문을 연다.",
+        "done": ["console.drive|got.pistol_gauss|ship.left|hab.deploying", "console.comms|got.pistol_gauss|ship.left|hab.deploying", "console.life|got.pistol_gauss|ship.left|hab.deploying"], "next": ["pistol"] },
+      { "id": "pistol", "text": "무기고에서 권총을 챙긴다", "hint": "승강기로 위층에 내려 식당을 지나면 격납고로 내려가는 계단이 있다. 무기고는 아래층 정비소 안쪽에 있다. 권총은 총기 작업대 위에 있다.", "mark": "place.armory",
+        "done": ["got.pistol_gauss|ship.left|hab.deploying"], "next": ["rifle"] },
+      { "id": "rifle", "text": "개인 상자에서 소총을 꺼낸다", "hint": "개인 상자는 위층 식당 옆 침대 앞에 있다.", "mark": "place.box",
+        "done": ["got.rifle_gauss|ship.left|hab.deploying"], "next": ["miner"] },
+      { "id": "miner", "text": "정비소에서 채광기를 챙긴다", "hint": "정비소는 아래층 격납고 앞쪽에 있다. 채광기는 공구 벽 앞 작업대 위에 있다.", "mark": "place.workshop",
+        "done": ["got.tool_miner|ship.left|hab.deploying"], "next": ["outside"] },
+      { "id": "outside", "text": "격납고 램프로 나간다", "hint": "격납고 옆문 조작대에서 문을 열면 램프가 내려간다.", "mark": "place.ramp",
         "done": ["ship.left"], "next": ["look"] },
       { "id": "look", "text": "주위를 둘러본다", "hint": "", "mark": "wasteland.seen",
         "done": ["wasteland.seen|+ship.entered"], "next": ["inspect"] },
-      { "id": "inspect", "text": "함교로 돌아가 우주선을 점검한다", "hint": "함교 조종대에서 외부 장비 점검을 시작한다.", "mark": "console.life",
+      { "id": "inspect", "text": "우주선의 외부 장비를 점검한다", "hint": "램프 곁 벽의 화면에서 점검을 시작한다. 함교 조종대에서도 할 수 있다.", "mark": "place.test",
         "done": ["ship.tested|hab.deploying"], "next": ["settle"] },
       { "id": "settle", "text": "거주 모듈이 자리 잡기를 기다린다", "hint": "모듈은 우주선 옆 평지에 내려앉는다.",
         "done": ["said.opening.settled"] }

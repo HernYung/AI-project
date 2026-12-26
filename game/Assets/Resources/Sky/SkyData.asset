@@ -13,26 +13,36 @@ MonoBehaviour:
   m_Name: SkyData
   m_EditorClassIdentifier: Assembly-CSharp::RPG.World.SkyData
   dayMinutes: 48
-  startHour: 12
+  startHour: 16.9
+  firstLook: 150
+  firstDaySlow: 0.12
   nightSunAngle: -4
-  lampLight: 0.55
-  sunNoon: {x: -35.9, y: 37.9}
-  bigMoonNoon: {x: 118, y: 27}
-  smallMoonNoon: {x: 88, y: 41}
-  pole: {x: 144.1, y: 52.1}
+  lampLight: 0.38
+  sunNoon: {x: 20.1, y: 37.9}
+  bigMoonNoon: {x: 174, y: 27}
+  smallMoonNoon: {x: 144, y: 41}
+  pole: {x: 200.1, y: 52.1}
   bigMoonRadius: 7.5
   smallMoonRadius: 1.9
-  moonLight: {x: 0.62, y: 0.76, z: 1}
+  moonLight: {x: 0.44, y: 0.63, z: 1}
+  giant: {x: -93, y: 19}
+  giantRadius: 14
+  giantGain: 1.1
+  torn: 0.56
   ring: 0
-  indoorAmbient: 0.22
+  lowFog: 0.007
+  lowFogHeight: 5
+  valleyHeight: 30
+  farFog: 0.00035
+  indoorAmbient: 0.37
   keys:
   - hour: 4.3
     sun: {x: 1, y: 0.5, z: 0.25}
     sunPower: 0
-    moonPower: 0.26
-    sky: {x: 0.052, y: 0.066, z: 0.1}
-    equator: {x: 0.04, y: 0.05, z: 0.074}
-    ground: {x: 0.022, y: 0.026, z: 0.036}
+    moonPower: 0.2
+    sky: {x: 0.034, y: 0.051, z: 0.092}
+    equator: {x: 0.026, y: 0.039, z: 0.068}
+    ground: {x: 0.014, y: 0.019, z: 0.031}
     fog: {x: 0.03, y: 0.04, z: 0.062}
     horizon: {x: 0.06, y: 0.085, z: 0.145}
     zenith: {x: 0.03, y: 0.048, z: 0.1}
@@ -83,59 +93,59 @@ MonoBehaviour:
     stars: 0
     moon: 1.3
   - hour: 9.5
-    sun: {x: 1, y: 0.89, z: 0.7293}
-    sunPower: 1.7
+    sun: {x: 1, y: 0.86, z: 0.66}
+    sunPower: 2.5
     moonPower: 0
-    sky: {x: 0.52, y: 0.51, z: 0.5}
-    equator: {x: 0.48, y: 0.45, z: 0.41}
-    ground: {x: 0.34, y: 0.3, z: 0.26}
-    fog: {x: 0.5071, y: 0.42, z: 0.3185}
-    horizon: {x: 1.338, y: 1.338, z: 1.338}
-    zenith: {x: 1.338, y: 1.338, z: 1.338}
+    sky: {x: 0.25, y: 0.3, z: 0.38}
+    equator: {x: 0.22, y: 0.24, z: 0.27}
+    ground: {x: 0.17, y: 0.145, z: 0.12}
+    fog: {x: 0.46, y: 0.4, z: 0.325}
+    horizon: {x: 1.12, y: 1, z: 0.86}
+    zenith: {x: 0.62, y: 0.74, z: 0.84}
     side: {x: 0, y: 0, z: 0}
     glow: {x: 1, y: 1, z: 1}
     stars: 0
     moon: 1.24
   - hour: 14.5
-    sun: {x: 1, y: 0.89, z: 0.7293}
-    sunPower: 1.7
+    sun: {x: 1, y: 0.86, z: 0.66}
+    sunPower: 2.5
     moonPower: 0
-    sky: {x: 0.52, y: 0.51, z: 0.5}
-    equator: {x: 0.48, y: 0.45, z: 0.41}
-    ground: {x: 0.34, y: 0.3, z: 0.26}
-    fog: {x: 0.5071, y: 0.42, z: 0.3185}
-    horizon: {x: 1.338, y: 1.338, z: 1.338}
-    zenith: {x: 1.338, y: 1.338, z: 1.338}
+    sky: {x: 0.25, y: 0.3, z: 0.38}
+    equator: {x: 0.22, y: 0.24, z: 0.27}
+    ground: {x: 0.17, y: 0.145, z: 0.12}
+    fog: {x: 0.46, y: 0.4, z: 0.325}
+    horizon: {x: 1.12, y: 1, z: 0.86}
+    zenith: {x: 0.62, y: 0.74, z: 0.84}
     side: {x: 0, y: 0, z: 0}
     glow: {x: 1, y: 1, z: 1}
     stars: 0
     moon: 1.24
-  - hour: 16.5
-    sun: {x: 1, y: 0.76, z: 0.5}
-    sunPower: 1.05
+  - hour: 16.9
+    sun: {x: 1, y: 0.6, z: 0.29}
+    sunPower: 4.4
     moonPower: 0
-    sky: {x: 0.37, y: 0.345, z: 0.325}
-    equator: {x: 0.38, y: 0.32, z: 0.265}
-    ground: {x: 0.22, y: 0.18, z: 0.15}
-    fog: {x: 0.45, y: 0.335, z: 0.23}
-    horizon: {x: 0.96, y: 0.82, z: 0.68}
-    zenith: {x: 0.76, y: 0.73, z: 0.74}
-    side: {x: 0.45, y: 0.21, z: 0.05}
-    glow: {x: 0.95, y: 0.7, z: 0.42}
+    sky: {x: 0.14, y: 0.235, z: 0.42}
+    equator: {x: 0.095, y: 0.155, z: 0.275}
+    ground: {x: 0.045, y: 0.056, z: 0.074}
+    fog: {x: 0.09, y: 0.118, z: 0.138}
+    horizon: {x: 0.205, y: 0.225, z: 0.225}
+    zenith: {x: 0.072, y: 0.09, z: 0.098}
+    side: {x: 1.3, y: 0.52, z: 0.13}
+    glow: {x: 0.2, y: 0.1, z: 0.04}
     stars: 0
     moon: 1.3
   - hour: 17.8
     sun: {x: 1, y: 0.42, z: 0.16}
-    sunPower: 0.22
+    sunPower: 0.7
     moonPower: 0
-    sky: {x: 0.185, y: 0.165, z: 0.185}
-    equator: {x: 0.225, y: 0.155, z: 0.125}
-    ground: {x: 0.085, y: 0.068, z: 0.062}
-    fog: {x: 0.27, y: 0.165, z: 0.105}
-    horizon: {x: 0.52, y: 0.33, z: 0.25}
-    zenith: {x: 0.26, y: 0.24, z: 0.33}
-    side: {x: 1.25, y: 0.43, z: 0.1}
-    glow: {x: 0.6, y: 0.25, z: 0.07}
+    sky: {x: 0.095, y: 0.1, z: 0.13}
+    equator: {x: 0.11, y: 0.09, z: 0.09}
+    ground: {x: 0.042, y: 0.035, z: 0.034}
+    fog: {x: 0.085, y: 0.085, z: 0.105}
+    horizon: {x: 0.26, y: 0.19, z: 0.17}
+    zenith: {x: 0.06, y: 0.08, z: 0.11}
+    side: {x: 1.05, y: 0.34, z: 0.08}
+    glow: {x: 0.4, y: 0.17, z: 0.05}
     stars: 0.03
     moon: 1.4
   - hour: 18.6
@@ -155,10 +165,10 @@ MonoBehaviour:
   - hour: 20
     sun: {x: 1, y: 0.5, z: 0.25}
     sunPower: 0
-    moonPower: 0.26
-    sky: {x: 0.052, y: 0.066, z: 0.1}
-    equator: {x: 0.04, y: 0.05, z: 0.074}
-    ground: {x: 0.022, y: 0.026, z: 0.036}
+    moonPower: 0.2
+    sky: {x: 0.034, y: 0.051, z: 0.092}
+    equator: {x: 0.026, y: 0.039, z: 0.068}
+    ground: {x: 0.014, y: 0.019, z: 0.031}
     fog: {x: 0.03, y: 0.04, z: 0.062}
     horizon: {x: 0.06, y: 0.085, z: 0.145}
     zenith: {x: 0.03, y: 0.048, z: 0.1}

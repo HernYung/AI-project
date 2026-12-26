@@ -1,0 +1,104 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da9ba89582cbf664f91b52a926514fa8, type: 3}
+  m_Name: melee_knife_motion
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Machines.MotionData
+  parts:
+  - name: Sheath
+    pos: {x: 0.00094999996, y: 0, z: 0.00094999996}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  - name: Blade
+    pos: {x: -0, y: 0, z: 0.0007}
+    scale: {x: 1, y: 1, z: 1}
+    rot: {x: 0, y: -0, z: -0, w: 1}
+    move: {x: 0, y: 0, z: 0, w: 1}
+    unit: 0.009999999
+  clips:
+  - name: Deploy
+    length: 1
+    loop: 0
+    tracks:
+    - part: 0
+      linear: 0
+      posAt:
+      - 0
+      - 0.12
+      - 0.6
+      - 0.8
+      - 1
+      rotAt: []
+      scaleAt: []
+      pos:
+      - {x: 0.095, y: 0, z: 0}
+      - {x: 0.095, y: 0, z: 0.006}
+      - {x: 0.095, y: 0, z: 0.2}
+      - {x: 0.0475, y: 0, z: 0.19}
+      - {x: 0, y: 0, z: 0}
+      rot: []
+      scale: []
+    cueAt:
+    - 0.1
+    cues: 03000000
+    cuePoint: 00000000
+  - name: Use
+    length: 0.9
+    loop: 0
+    tracks:
+    - part: 1
+      linear: 0
+      posAt:
+      - 0
+      - 0.06
+      - 0.08
+      - 0.12
+      - 0.16
+      - 0.2
+      - 0.24
+      - 0.28
+      - 0.32
+      - 0.36
+      - 0.4
+      - 0.44
+      - 0.48
+      - 0.52
+      - 0.56
+      - 0.6
+      - 0.8
+      rotAt: []
+      scaleAt: []
+      pos:
+      - {x: 0, y: 0, z: 0}
+      - {x: 0, y: 0, z: 0.012}
+      - {x: 0.0012, y: 0, z: 0.01}
+      - {x: -0.0012, y: 0, z: 0.01}
+      - {x: 0.0012, y: 0, z: 0.01}
+      - {x: -0.0012, y: 0, z: 0.01}
+      - {x: 0.0012, y: 0, z: 0.01}
+      - {x: -0.0012, y: 0, z: 0.01}
+      - {x: 0.0012, y: 0, z: 0.01}
+      - {x: -0.0012, y: 0, z: 0.01}
+      - {x: 0.0012, y: 0, z: 0.01}
+      - {x: -0.0012, y: 0, z: 0.01}
+      - {x: 0.0012, y: 0, z: 0.01}
+      - {x: -0.0012, y: 0, z: 0.01}
+      - {x: 0.0012, y: 0, z: 0.01}
+      - {x: -0.0012, y: 0, z: 0.01}
+      - {x: 0, y: 0, z: 0}
+      rot: []
+      scale: []
+    cueAt:
+    - 0.08
+    cues: 04000000
+    cuePoint: 00000000

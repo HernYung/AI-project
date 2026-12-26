@@ -124,7 +124,7 @@
 .full { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
 .haze { background-color: rgb(158, 161, 161); }
 .dark { background-color: rgb(0, 0, 0); }
-.edge { background-image: resource("UI/edge"); -unity-background-image-tint-color: rgb(140, 5, 5); background-size: 100% 100%; }
+.edge { background-image: resource("UI/edge"); -unity-background-image-tint-color: rgb(120, 8, 8); background-size: 116% 116%; background-position: center; }
 .scope { flex-direction: row; }
 .scope-side { flex-grow: 1; flex-basis: 0; background-color: rgb(0, 0, 0); }
 .scope-mid { width: 1058px; flex-shrink: 0; }
@@ -145,13 +145,17 @@
 .compass-tick { position: absolute; left: 50%; top: 12px; width: 1px; height: 8px; background-color: rgba(150, 214, 255, 0.6); }
 .compass-name { position: absolute; left: 50%; top: 0; width: 60px; height: 32px; margin: 0 0 0 -30px; padding: 0; font-size: 15px; color: var(--ink-dim); -unity-text-align: middle-center; }
 .compass-name.main { font-size: 19px; -unity-font-style: bold; color: var(--ink); }
-.compass-caption { position: absolute; left: 0; right: 0; top: 41px; font-size: 17px; -unity-text-align: upper-center; color: var(--ink); text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.9); }
+.compass-caption { position: absolute; left: 210px; right: 210px; top: 38px; height: 28px; padding: 2px 0 0 0; font-size: 17px; -unity-text-align: upper-center; color: var(--ink); text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.9); }
+.compass-caption.on { background-image: resource("UI/fade"); -unity-background-image-tint-color: rgba(8, 10, 7, 0.75); background-size: 100% 100%; }
 .pin { position: absolute; left: 50%; top: 5px; width: 22px; height: 22px; margin-left: -11px; background-image: resource("UI/marker"); background-size: 100% 100%; -unity-background-image-tint-color: var(--line); }
 .pin.goal { top: 1px; width: 30px; height: 30px; margin-left: -15px; -unity-background-image-tint-color: rgb(255, 255, 255); }
 
 .goal-line { position: absolute; left: 48px; top: 48px; max-width: 460px; padding: 2px 0 2px 16px; border-left-width: 3px; border-left-color: var(--line); }
 .goal-title { font-size: 16px; color: var(--line); letter-spacing: 2px; padding: 0; margin: 0; text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.9); }
+.goal-line.quiet { padding: 1px 0 1px 10px; border-left-width: 2px; }
+.goal-line.quiet .goal-title { display: none; }
 .goal-text { font-size: 22px; padding: 0; margin: 2px 0 0 0; white-space: normal; text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.9); }
+.goal-line.quiet .goal-text { font-size: 17px; margin: 0; color: var(--ink); opacity: 0.8; }
 .prompt { position: absolute; top: 57%; align-self: center; flex-direction: row; align-items: center; max-width: 900px; }
 .prompt-text { font-size: 21px; padding: 0; margin: 0; white-space: normal; flex-shrink: 1; }
 .prompt.off .prompt-text { color: var(--ink-dim); }
@@ -209,13 +213,15 @@
 .items-window {
     position: absolute; left: 7%; right: 7%; top: 8%; bottom: 8%; padding: 18px 30px 26px 30px; background-image: resource("UI/panel");
     -unity-slice-left: 40; -unity-slice-right: 40; -unity-slice-top: 40; -unity-slice-bottom: 40; -unity-slice-scale: 0.5px;
+    -unity-background-image-tint-color: rgba(255, 255, 255, 0.9);
 }
+.items-small { left: 15%; right: 15%; top: 12%; bottom: auto; }
 .items-columns { flex-direction: row; flex-grow: 1; flex-shrink: 1; }
 .items-side { width: 34%; padding: 0 10px; }
 .items-detail { flex-grow: 1; flex-shrink: 1; width: 32%; padding: 0 18px; }
-.items-head { font-size: 22px; -unity-font-style: bold; margin: 6px 0; }
-.items-kind { font-size: 16px; color: var(--ink-dim); margin: 10px 0 4px 0; }
-.items-note { font-size: 17px; color: var(--ink-dim); margin: 2px 0; white-space: normal; }
+.items-head { font-size: 24px; -unity-font-style: bold; margin: 6px 0; }
+.items-kind { font-size: 18px; color: var(--ink-dim); margin: 10px 0 4px 0; }
+.items-note { font-size: 19px; color: var(--ink-dim); margin: 2px 0; white-space: normal; }
 .items-actions { flex-direction: row; flex-wrap: wrap; align-items: center; margin: 8px 0; }
 .items-mounts { min-height: 120px; }
 .item-row { flex-direction: row; align-items: center; align-self: stretch; min-height: 56px; padding: 4px 10px; margin: 0 0 4px 0; }
