@@ -27,13 +27,13 @@ namespace RPG.Story
         public FirstPersonController player;
         [Tooltip("불시착 때 눈이 있는 자리(함교 좌석). +Z가 창 쪽")] public Transform seat;
         [Tooltip("계기판에서 튀는 불꽃")] public ParticleSystem[] sparks;
-        [Tooltip("창밖을 스쳐 가는 먼지")] public ParticleSystem rush;
+        [Tooltip("창 바로 바깥을 두르는 상자(배 안 좌표). 그 안쪽에 창밖을 그린다")] public Bounds windows;
         [Tooltip("충격에 깜빡이는 함교 등")] public Light[] lamps;
         [Tooltip("끄면 오프닝 없이 시작한다")] public bool play = true;
 
-        public const float CrashSeconds = 14f, DarkSeconds = 3.2f, WakeSeconds = 9f, SteadySeconds = 8f, SkipSeconds = 0.8f;
-        private const float Contact = 9f; // 땅에 닿는 순간
-        private static readonly (float at, float power)[] Hits = { (1.8f, 0.35f), (4.3f, 0.6f), (6.2f, 0.45f), (7.6f, 0.7f), (Contact, 1.5f), (10.1f, 0.9f), (11.2f, 0.75f), (12.3f, 0.6f), (13.7f, 2f) };
+        public const float CrashSeconds = 12.7f, DarkSeconds = 3.2f, WakeSeconds = 9f, SteadySeconds = 8f, HazeSeconds = 2.5f, SkipSeconds = 0.8f;
+        private const float Contact = CrashView.Contact; // 땅에 닿는 순간
+        private static readonly (float at, float power)[] Hits = { (1.6f, 0.3f), (3.7f, 0.7f), (5.1f, 0.35f), (6.4f, 0.5f), (8.1f, 0.3f), (10.2f, 0.4f), (11.3f, 0.65f), (Contact, 2f) };
         // 깨어남: 눈꺼풀, 눈높이(m), 고개 기울기(도), 고개 숙임(도)
         private static readonly AnimationCurve Lids = Curve(0, 0, 0.9f, 0.22f, 1.3f, 0, 2.4f, 0.5f, 2.8f, 0.08f, 3.9f, 0.8f, 4.2f, 0.55f, 5f, 1);
         private static readonly AnimationCurve Height = Curve(0, 0.28f, 3.6f, 0.3f, 5.2f, 0.95f, 6.6f, 0.9f, 8.4f, 1.68f, 9f, 1.65f);
@@ -42,9 +42,11 @@ namespace RPG.Story
 
         private float clock, held, kick, sway; private int nextHit;
         private Transform eye; private Vector3 eyeHome; private Interactor hands; private WeaponArsenal arms; private Camera cam; private InputAction skip;
-        private AudioSource rumble, alarm, once; private Volume blur; private float[] lampPower;
+        private AudioSource rumble, alarm, once; private Volume blur; private DepthOfField soft; private Vignette rim; private ChromaticAberration split; private float[] lampPower;
         private VisualElement top, bottom, skipBar, skipBox;
-        private bool fog, dressed; private FogMode fogMode; private float fogDensity; private Color fogColor; private CameraClearFlags clear; private Color back;
+        private bool dressed;
+        /// <summary>불시착 동안의 창밖. 연출이 끝나면 없다.</summary>
+        public CrashView View { get; private set; }
 
         public Stage Now { get; private set; }
 
@@ -71,7 +73,7 @@ namespace RPG.Story
             PlayerFeel.Move = PlayerFeel.Look = 0f; lampPower = Array.ConvertAll(lamps, l => l.intensity);
             skip = new InputAction("SkipOpening", InputActionType.Button, "<Keyboard>/space"); skip.AddBinding("<Gamepad>/buttonEast"); skip.Enable();
             rumble = Sound("rumble", true); alarm = Sound("alarm", true); once = Sound(null, false); rumble.Play();
-            MakeBlur(); MakeScreen(); Dress(); if (rush != null) rush.Play(); Now = Stage.Crash; clock = 0f; nextHit = 0; Cover(0f);
+            MakeBlur(); MakeScreen(); Dress(); Now = Stage.Crash; clock = 0f; nextHit = 0; Cover(0f);
         }
 
         private static float Loud => GameSettings.Volume(SoundGroup.Effects);
@@ -88,20 +90,19 @@ namespace RPG.Story
                 case Stage.Crash:
                     once.volume = Loud; rumble.volume = Shake() * 0.75f * Loud; alarm.volume = Mathf.MoveTowards(alarm.volume, clock > 2f ? 0.22f * Loud : 0f, dt); if (clock > 2f && !alarm.isPlaying) alarm.Play();
                     while (nextHit < Hits.Length && clock >= Hits[nextHit].at) Hit(Hits[nextHit++].power);
-                    float dim = Mathf.Clamp01(kick) * 0.9f; for (int i = 0; i < lamps.Length; i++) lamps[i].intensity = lampPower[i] * (1f - dim * (Mathf.PerlinNoise(clock * 17f, i * 7f) > 0.42f ? 1f : 0.2f));
-                    float glow = Mathf.PerlinNoise(clock * 6f, 3f); Color sky = clock < Contact ? Color.Lerp(new Color(0.95f, 0.42f, 0.14f), new Color(1f, 0.72f, 0.4f), glow) : Color.Lerp(new Color(0.42f, 0.32f, 0.23f), new Color(0.6f, 0.48f, 0.35f), glow); // 달아오른 공기 → 흙먼지
-                    RenderSettings.fogColor = cam.backgroundColor = sky; Cover(Mathf.Clamp01(clock / 1.6f)); blur.weight = 0.25f + 0.3f * Mathf.Clamp01(kick);
+                    float dim = Mathf.Clamp01(kick) * 0.9f; for (int i = 0; i < lamps.Length; i++) lamps[i].intensity = lampPower[i] * (1f - dim * (Mathf.PerlinNoise(clock * 17f, i * 7f) > 0.42f ? 1f : 0.2f)) * (Mathf.PerlinNoise(clock * 5.5f, i * 3f + 20f) > 0.70f ? 0.25f : 1f); // 충격이 없어도 이따금 깜박인다
+                    Cover(clock < Contact + 0.12f ? Mathf.Clamp01(clock / 0.9f) : Mathf.Clamp01(1f - (clock - Contact - 0.12f) / 0.18f)); /* 닿는 순간 불꽃이 튀고 곧 캄캄하다 */ blur.weight = 0.25f + 0.3f * Mathf.Clamp01(kick);
                     if (clock < CrashSeconds) break;
                     Cover(0f); rumble.Stop(); alarm.volume = 0f; once.PlayOneShot(StorySounds.Clip("ring")); Undress(); Go(Stage.Dark); break;
                 case Stage.Dark:
                     if (clock < DarkSeconds) break;
-                    blur.weight = 1f; Dialogue.Play("opening.wake"); Go(Stage.Wake); break;
+                    blur.weight = 1f; Haze(1f, true); Dialogue.Play("opening.wake"); Go(Stage.Wake); break;
                 case Stage.Wake:
-                    Cover(Lids.Evaluate(clock)); Settle(dt); blur.weight = 1f - Mathf.SmoothStep(0f, 0.75f, clock / WakeSeconds);
+                    Cover(Lids.Evaluate(clock)); Settle(dt); Haze(1f - Mathf.SmoothStep(0f, 1f - Leftover, clock / WakeSeconds), true);
                     if (clock < WakeSeconds) break;
                     if (hands != null) hands.enabled = true; ShowSkip(false); Go(Stage.Steady); StoryEvents.Raise("opening.awake"); break;
                 case Stage.Steady:
-                    float t = clock / SteadySeconds; Settle(dt); blur.weight = 0.25f * (1f - t); PlayerFeel.Look = Mathf.SmoothStep(0.12f, 1f, t * 1.7f); PlayerFeel.Move = Mathf.SmoothStep(0f, 1f, (t - 0.1f) / 0.9f); // 시선이 먼저, 걸음이 나중
+                    float t = clock / SteadySeconds; Settle(dt); Haze(Leftover * (1f - clock / HazeSeconds), false); PlayerFeel.Look = Mathf.SmoothStep(0.12f, 1f, t * 1.7f); PlayerFeel.Move = Mathf.SmoothStep(0f, 1f, (t - 0.1f) / 0.9f); // 시선이 먼저, 걸음이 나중
                     if (clock >= SteadySeconds || eye.parent != player.transform) End(); break;
             }
         }
@@ -115,8 +116,12 @@ namespace RPG.Story
             for (int i = 0; i < sparks.Length; i++) if ((nextHit + i) % 2 == 0 || power > 1f) sparks[i].Emit(Mathf.RoundToInt(20f + 45f * power));
         }
 
-        /// <summary>불시착 동안의 떨림 0~1: 대기권에서 자라고, 땅에 닿으면 세졌다가 미끄러지며 준다.</summary>
-        private float Shake() => clock < Contact ? Mathf.Lerp(0.18f, 0.75f, clock / Contact) : Mathf.Lerp(1f, 0.45f, (clock - Contact) / (CrashSeconds - Contact));
+        /// <summary>불시착 동안의 떨림: 불길 속에서는 잘게 자라고, 구름에서는 덜컹거리고, 구름 밑에서는 잠잠하다 다시 자라며, 닿을 때 가장 크다.</summary>
+        private float Shake()
+        {
+            float buffet = Mathf.PerlinNoise(clock * 1.7f, 60f); // 구름 속에서는 덜컹거림이 몰려왔다 빠진다
+            if (clock < CrashView.Peel) return Mathf.Lerp(0.30f, 0.62f, clock / CrashView.Peel); if (clock < CrashView.Below) return Mathf.Lerp(0.18f, 0.85f, buffet); return clock < Contact ? Mathf.Lerp(0.22f, 0.7f, Mathf.InverseLerp(CrashView.Below, Contact, clock)) : 1.5f;
+        }
 
         /// <summary>연출이 끝난 자리로 바로 간다.</summary>
         public void Skip()
@@ -142,7 +147,7 @@ namespace RPG.Story
             {
                 float a = (Shake() + kick * 0.9f) * s, f = clock * 11f; float N(float row) => Mathf.PerlinNoise(f, row) * 2f - 1f;
                 float lean = Mathf.Sin(clock * 0.55f) * 7f * Mathf.Clamp01(clock / 3f) * s; // 배가 기우뚱한다
-                eye.SetPositionAndRotation(seat.TransformPoint(new Vector3(N(1.5f) * 0.035f, N(8.5f) * 0.045f, N(15.5f) * 0.03f + kick * 0.06f * s) * a), seat.rotation * Quaternion.Euler(N(22.5f) * 1.7f * a + kick * 5f * s, N(29.5f) * 1.5f * a, N(36.5f) * 2f * a + lean)); return;
+                eye.SetPositionAndRotation(seat.TransformPoint(new Vector3(N(1.5f) * 0.035f, N(8.5f) * 0.045f, N(15.5f) * 0.03f + kick * 0.06f * s) * a), seat.rotation * Quaternion.Euler(N(22.5f) * 1.7f * a + kick * 5f * s, N(29.5f) * 1.5f * a, N(36.5f) * 2f * a + lean)); if (View != null) View.Step(clock, Mathf.Clamp01(kick)); return;
             }
             if (Now == Stage.Dark) { eye.localPosition = new Vector3(eyeHome.x, Height.Evaluate(0f), eyeHome.z); eye.localRotation = Quaternion.Euler(Nod.Evaluate(0f), 0f, Roll.Evaluate(0f)); return; }
             // 비틀거림: 잦아드는 느린 흔들림
@@ -154,24 +159,33 @@ namespace RPG.Story
         }
 
         // ---------- 창밖과 화면 ----------
-        /// <summary>불시착 동안 창밖을 가린다: 배는 이미 서 있으므로 짙은 안개와 단색 하늘로 바꾼다. 함교 안은 가까워서 그대로 보인다.</summary>
+        /// <summary>불시착 동안 창밖을 바꾼다. 배는 이미 땅에 서 있다.</summary>
         private void Dress()
         {
-            dressed = true; fog = RenderSettings.fog; fogMode = RenderSettings.fogMode; fogDensity = RenderSettings.fogDensity; fogColor = RenderSettings.fogColor; clear = cam.clearFlags; back = cam.backgroundColor;
-            RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogDensity = 0.13f; cam.clearFlags = CameraClearFlags.SolidColor;
+            dressed = true; View = CrashView.Make(cam, seat, ship.transform, seat.parent, windows);
         }
 
         private void Undress()
         {
-            if (!dressed) return; dressed = false; RenderSettings.fog = fog; RenderSettings.fogMode = fogMode; RenderSettings.fogDensity = fogDensity; RenderSettings.fogColor = fogColor; if (cam != null) { cam.clearFlags = clear; cam.backgroundColor = back; }
-            if (rush != null) rush.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); for (int i = 0; i < lamps.Length; i++) if (lamps[i] != null) lamps[i].intensity = lampPower[i];
+            if (!dressed) return; dressed = false; if (View != null) { View.gameObject.SetActive(false); Destroy(View.gameObject); View = null; }
+            for (int i = 0; i < lamps.Length; i++) if (lamps[i] != null) lamps[i].intensity = lampPower[i];
+        }
+
+        private const float Leftover = 0.2f; // 조작이 돌아오는 순간 남은 흐림
+        /// <summary>지금 눈이 흐린 정도 0~1(점검용).</summary>
+        public float Blurred { get; private set; }
+        /// <summary>눈의 흐림. 무게를 줄이면 초점 흐림이 끝까지 켜져 있다가 툭 꺼지므로, 흐려지는 거리를 멀리 밀어 가까운 것부터 또렷해지게 한다. tint는 색 갈라짐.</summary>
+        private void Haze(float k, bool tint)
+        {
+            Blurred = k = Mathf.Clamp01(k); float clear = 1f - k; soft.active = k > 0.01f; soft.gaussianStart.value = 60f * clear * clear * clear; soft.gaussianEnd.value = 0.6f + 120f * clear * clear;
+            rim.intensity.value = 0.5f * k; split.active = tint; split.intensity.value = 0.35f * k;
         }
 
         private void MakeBlur()
         {
             blur = new GameObject("Opening Blur").AddComponent<Volume>(); blur.transform.SetParent(transform, false); blur.isGlobal = true; blur.priority = 50f; blur.weight = 0f; var p = blur.profile = ScriptableObject.CreateInstance<VolumeProfile>();
             var d = p.Add<DepthOfField>(); d.mode.Override(DepthOfFieldMode.Gaussian); d.gaussianStart.Override(0f); d.gaussianEnd.Override(0.6f); d.gaussianMaxRadius.Override(1.5f);
-            var v = p.Add<Vignette>(); v.intensity.Override(0.5f); v.smoothness.Override(0.6f); var c = p.Add<ChromaticAberration>(); c.intensity.Override(0.7f);
+            var v = p.Add<Vignette>(); v.intensity.Override(0.5f); v.smoothness.Override(0.6f); var c = p.Add<ChromaticAberration>(); c.intensity.Override(0.7f); soft = d; rim = v; split = c;
         }
 
         private void MakeScreen()

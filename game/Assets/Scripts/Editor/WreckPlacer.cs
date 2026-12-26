@@ -19,6 +19,8 @@ namespace RPG.EditorTools
     public static class WreckPlacer
     {
         public const string Set = "landmarks/wrecked_colony_ship", Layout = "crash", NearName = "Relay Wreck", NearMain = "Wreck_Bow"; // NearMain은 새 난파선 모델이 합격하면 바꾼다
+        /// <summary>앞머리를 앉히려고 고르게 만든 터와 뱃머리 방위(도).</summary>
+        public static readonly Vector3 Pad = new Vector3(790f, 0f, 838f); public const float PadTurn = 135f;
         /// <summary>앞머리 둘레에 흩어진 조각: 이름, 방향(도), 거리(m), 돌림(도).</summary>
         private static readonly (string piece, float turn, float far, float yaw)[] Loose = { ("Wreck_PlateA", 70f, 19f, 35f), ("Wreck_PlateB", 160f, 21f, 110f), ("Wreck_Ring", 245f, 27f, 20f), ("Wreck_PlateB", 320f, 22f, 200f) };
         private const string Slots = "landmarks/wrecks";
@@ -48,27 +50,49 @@ namespace RPG.EditorTools
         public static GameObject NearPiece(Vector3 relay)
         {
             Terrain land = Object.FindFirstObjectByType<Terrain>(); GameObject main = land != null && Directory.Exists($"{WeaponAssembler.Gear}/{Set}") ? Piece(Set, NearMain) : null; if (main == null) { Debug.LogWarning($"[Wreck] {NearMain}: 놓을 조각이 없다"); return null; }
-            var root = new GameObject(NearName); root.transform.position = new Vector3(relay.x, Height(land, relay), relay.z); (Vector3 seat, float face) = Level(land, main, relay, 205f, 16f, null, Object.FindFirstObjectByType<RPG.World.ShipController>()?.transform.position); Lay(land, main, root.transform, NearMain, seat, face, -1.2f, 6f, 5f); // 살짝 기울어 땅에 박혔다
-            var taken = new List<Bounds> { WeaponAssembler.BoundsOf(root.transform.Find(NearMain), null) }; Vector3 heart = taken[0].center;
-            int k = 0; foreach (var (piece, turn, far, yaw) in Loose) { GameObject p = Piece(Set, piece); if (p == null) continue; (Vector3 at, float to) = Level(land, p, heart + Quaternion.Euler(0f, turn, 0f) * Vector3.forward * far, yaw, 16f, taken); Lay(land, p, root.transform, $"{piece} {k}", at, to, -0.15f, 0f, 0f); taken.Add(WeaponAssembler.BoundsOf(root.transform.Find($"{piece} {k++}"), null)); }
+            var root = new GameObject(NearName); root.transform.position = new Vector3(relay.x, Height(land, relay), relay.z); bool pad = new Vector2(relay.x - Pad.x, relay.z - Pad.z).magnitude < 40f; (Vector3 seat, float face) = pad ? Level(land, main, Pad, PadTurn, 4f, null) : Level(land, main, relay, 205f, 34f, null, Object.FindFirstObjectByType<RPG.World.ShipController>()?.transform.position); Lay(land, main, root.transform, NearMain, seat, face, -1.2f, 6f, 5f); // 살짝 기울어 땅에 박혔다
+            var taken = new List<Bounds> { WeaponAssembler.BoundsOf(root.transform.Find(NearMain), null) }; Vector3 heart = taken[0].center; CrashSite.Column("Smoke Column Relay", new Vector3(heart.x, Height(land, heart), heart.z), .55f, root.transform); // 길잡이: 배에서 떠나는 순간부터 보이는 연기
+            int k = 0; foreach (var (piece, turn, far, yaw) in Loose) { relief = 0f; GameObject p = Piece(Set, piece); if (p == null) continue; (Vector3 at, float to) = Level(land, p, heart + Quaternion.Euler(0f, turn, 0f) * Vector3.forward * far, yaw, 16f, taken); if (relief > 2.5f) { Debug.Log($"[Wreck] {piece}: 밑 땅의 높낮이 {relief:F1}m라 놓지 않는다(허공에 뜬다)"); continue; } Lay(land, p, root.transform, $"{piece} {k}", at, to, -0.15f, 0f, 0f); taken.Add(WeaponAssembler.BoundsOf(root.transform.Find($"{piece} {k++}"), null)); }
             Physics.SyncTransforms(); return root.transform.Find(NearMain).gameObject;
         }
 
         // ---------- 놓기 ----------
+        private static float relief;
+        /// <summary>개척선 앞머리와 둘레 조각 가운데 땅에서 떨어진 것: 이름과 가장 낮은 곳의 뜬 높이, 밑면 둘레 여덟 방향 가운데 땅에 닿은 쪽의 수. 비어 있어야 한다.</summary>
+        public static List<string> Afloat()
+        {
+            var bad = new List<string>(); GameObject root = GameObject.Find(NearName); Terrain land = Terrain.activeTerrain; if (root == null || land == null) return bad;
+            foreach (Transform t in root.transform)
+            {
+                var low = new float[8]; for (int i = 0; i < 8; i++) low[i] = float.MaxValue; Bounds b = default; bool any = false; var points = new List<Vector3>();
+                foreach (Collider c in t.GetComponentsInChildren<Collider>()) { if (c.isTrigger) continue; if (!any) { b = c.bounds; any = true; } else b.Encapsulate(c.bounds); } if (!any || t.name == Amplifier.Name) continue;
+                for (int x = 0; x <= 12; x++) for (int z = 0; z <= 12; z++) { var e = new Vector3(Mathf.Lerp(b.min.x, b.max.x, x / 12f), b.min.y - 1f, Mathf.Lerp(b.min.z, b.max.z, z / 12f)); foreach (Collider c in t.GetComponentsInChildren<Collider>()) if (!c.isTrigger && c.Raycast(new Ray(e, Vector3.up), out RaycastHit h, b.size.y + 2f)) points.Add(h.point); }
+                float least = float.MaxValue; foreach (Vector3 p in points) { float gap = p.y - Height(land, p); least = Mathf.Min(least, gap); int side = Mathf.FloorToInt(Mathf.Repeat(Mathf.Atan2(p.x - b.center.x, p.z - b.center.z), Mathf.PI * 2f) / (Mathf.PI * .25f)) % 8; low[side] = Mathf.Min(low[side], gap); }
+                int on = low.Count(g => g < .15f); if (points.Count > 0 && (least > .1f || on < 3)) bad.Add($"{t.name}: 가장 낮은 곳이 땅 위 {least:F1}m, 닿은 쪽 {on}/8");
+            }
+            return bad;
+        }
         private static float Height(Terrain land, Vector3 p) => land.SampleHeight(p) + land.transform.position.y;
 
         /// <summary>둘레(reach) 안에서 조각의 밑넓이가 가장 고르게 땅에 닿는 자리와 방향. 절벽 끝에 걸쳐 뜨지 않게 한다. 이미 놓인 조각(taken)과 2m 안으로 겹치는 곳은 피한다.</summary>
         private static (Vector3 at, float yaw) Level(Terrain land, GameObject prefab, Vector3 near, float yaw, float reach, List<Bounds> taken, Vector3? from = null)
         {
-            var probe = (GameObject)PrefabUtility.InstantiatePrefab(prefab); probe.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity); Bounds b = WeaponAssembler.BoundsOf(probe.transform, probe.transform); Object.DestroyImmediate(probe); float best = float.MaxValue, face = yaw, gap = 0f; Vector3 found = near;
+            var probe = (GameObject)PrefabUtility.InstantiatePrefab(prefab); probe.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity); Bounds b = WeaponAssembler.BoundsOf(probe.transform, probe.transform); Object.DestroyImmediate(probe); float best = float.MaxValue, face = yaw, gap = 0f; Vector3 found = near, seenAt = Vector3.positiveInfinity; int hidden = 0, foundHidden = 0;
             for (float dx = -reach; dx <= reach; dx += 2f) for (float dz = -reach; dz <= reach; dz += 2f) for (float turn = 0f; turn < 360f; turn += 15f)
             {
-                Vector3 at = near + new Vector3(dx, 0f, dz); float away = new Vector2(dx, dz).magnitude; if (away > reach) continue; Quaternion q = Quaternion.Euler(0f, yaw + turn, 0f); Vector3 mid = at + q * b.center; float wide = new Vector2(b.extents.x, b.extents.z).magnitude + 2f; if (taken != null && taken.Any(t => t.SqrDistance(new Vector3(mid.x, t.center.y, mid.z)) < wide * wide)) continue; float low = float.MaxValue, high = float.MinValue;
+                Vector3 at = near + new Vector3(dx, 0f, dz); float away = new Vector2(dx, dz).magnitude; if (away > reach) continue; if (from != null && seenAt != at) { seenAt = at; hidden = Hidden(land, from.Value, at, 7f); } Quaternion q = Quaternion.Euler(0f, yaw + turn, 0f); Vector3 mid = at + q * b.center; float wide = new Vector2(b.extents.x, b.extents.z).magnitude + 2f; if (taken != null && taken.Any(t => t.SqrDistance(new Vector3(mid.x, t.center.y, mid.z)) < wide * wide)) continue; float low = float.MaxValue, high = float.MinValue;
                 for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { float h = Height(land, at + q * new Vector3(b.center.x + b.extents.x * i * .55f, 0f, b.center.z + b.extents.z * j * .55f)); low = Mathf.Min(low, h); high = Mathf.Max(high, h); }
-                float cost = high - low + away * .03f + Cliffs(land, mid, wide, from) * 20f; if (cost < best) { best = cost; found = at; face = yaw + turn; gap = high - low; }
+                float cost = high - low + away * .03f + Cliffs(land, mid, wide, from) * 20f + hidden * 1.5f; if (cost < best) { best = cost; relief = high - low; foundHidden = hidden; found = at; face = yaw + turn; gap = high - low; }
             }
             if (best == float.MaxValue) Debug.LogWarning($"[Wreck] {prefab.name}: 겹치지 않는 자리가 없다");
-            Debug.Log($"[Wreck] {prefab.name}: 크기 {b.size.x:F1}x{b.size.z:F1}m, {Vector3.Distance(near, found):F0}m 옮겨 앉힘, 밑 땅의 높낮이 {gap:F1}m"); return (found, face);
+            Debug.Log($"[Wreck] {prefab.name}: 크기 {b.size.x:F1}x{b.size.z:F1}m, {Vector3.Distance(near, found):F0}m 옮겨 앉힘, 밑 땅의 높낮이 {gap:F1}m" + (from != null ? $", 배에서 오는 길 열 곳 가운데 {10 - foundHidden}곳에서 보임" : "")); return (found, face);
+        }
+
+        /// <summary>배(from)에서 오는 길 열 곳에 선 사람의 눈에서 그 자리 위(high) 끝이 땅에 가려지는 곳의 수.</summary>
+        private static int Hidden(Terrain land, Vector3 from, Vector3 at, float high)
+        {
+            int n = 0; Vector3 top = at; top.y = Height(land, at) + high;
+            for (int i = 0; i < 10; i++) { Vector3 e = Vector3.Lerp(from, at, .06f + i * .09f); e.y = Height(land, e) + 1.7f; float far = Vector3.Distance(e, top); for (float d = 6f; d < far - 12f; d += 6f) { Vector3 p = Vector3.Lerp(e, top, d / far); if (Height(land, p) > p.y) { n++; break; } } } return n;
         }
 
         /// <summary>배 쪽(from)에서 곧장 다가올 때 걸어 오를 수 없는 곳(1m에 42도 넘는 높낮이)의 수. 사람은 배에서 걸어오므로 그쪽이 절벽이면 안 된다.</summary>
@@ -126,7 +150,7 @@ namespace RPG.EditorTools
 
         /// <summary>
         /// 다른 fbx의 같은 이름 조각을 먼 거리 모형으로 붙인다. ends = 이름 끝("" 이면 같은 이름). screen = 각 단계가 끝나는 화면 높이 비율(단계 수 + 1).
-        /// COL_이름이 있으면 그 조각의 충돌체를 바꾼다. 붙인 단계 수를 돌려준다.
+        /// shapes면 충돌체를 1단계 모형의 면으로(없으면 COL_이름) 바꾼다. 붙인 단계 수를 돌려준다.
         /// </summary>
         internal static int Levels(GameObject root, string fbx, string[] ends, float[] screen, bool shapes)
         {
@@ -143,7 +167,7 @@ namespace RPG.EditorTools
                         }
                         if (made.Count > 0) levels.Add(made.ToArray());
                     }
-                    if (shapes) foreach (Renderer r in near) if (by.TryGetValue("COL_" + r.name, out MeshFilter c) && c.sharedMesh != null) { foreach (Collider old in r.GetComponents<Collider>()) Object.DestroyImmediate(old); r.gameObject.AddComponent<MeshCollider>().sharedMesh = c.sharedMesh; }
+                    if (shapes) foreach (Renderer r in near) if ((by.TryGetValue(r.name + ends[0], out MeshFilter c) || by.TryGetValue("COL_" + r.name, out c)) /* 상자로 만든 COL_은 찢긴 외판에서 몇 m씩 어긋났다. 움직이지 않으니 1단계 모형의 면을 그대로 쓴다 */ && c.sharedMesh != null) { foreach (Collider old in r.GetComponents<Collider>()) Object.DestroyImmediate(old); r.gameObject.AddComponent<MeshCollider>().sharedMesh = c.sharedMesh; }
                 }
                 finally { Object.DestroyImmediate(far); }
             foreach (LODGroup g in root.GetComponentsInChildren<LODGroup>(true)) Object.DestroyImmediate(g); var group = root.AddComponent<LODGroup>();

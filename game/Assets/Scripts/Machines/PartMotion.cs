@@ -31,6 +31,12 @@ namespace RPG.Machines
         public bool Blocked { get; private set; }
         /// <summary>동작에 적힌 신호가 날 때(종류, 자리).</summary>
         public event Action<FxCue, Vector3> Cued;
+        /// <summary>켜 두면 동작에 적힌 불꽃과 불빛을 내지 않는다(근접 무기를 휘두를 때).</summary>
+        public bool Quiet { get; set; }
+        /// <summary>불꽃을 주황 쇠불똥 대신 작은 청백색 전기 불티로 낸다.</summary>
+        public bool Cold { get; set; }
+        /// <summary>동작에서 그 효과가 처음 나는 때(초). 없으면 -1.</summary>
+        public float CueAt(string clip, FxCue cue) { int c = data.Find(clip); if (c < 0) return -1f; int k = Array.IndexOf(data.clips[c].cues, cue); return k < 0 ? -1f : data.clips[c].cueAt[k]; }
 
         private struct Layer { public int clip; public float at, before, speed; public bool on, keep; }
         private struct Pose { public Vector3 pos, scale; public Quaternion rot; }
@@ -218,8 +224,8 @@ namespace RPG.Machines
                 ref Layer l = ref layers[i]; if (!l.on || l.speed <= 0f || l.at == l.before) continue; MotionClip c = data.clips[l.clip];
                 for (int k = 0; k < c.cueAt.Length; k++)
                 {
-                    float t = c.cueAt[k]; bool hit = l.at > l.before ? t >= l.before && t < l.at || t >= c.length && l.at >= c.length : t >= l.before || t < l.at; if (!hit) continue;
-                    Transform p = points.Length > 0 ? points[c.cuePoint[k]] : transform; Show(c.cues[k], p.position, transform.up); Cued?.Invoke(c.cues[k], p.position);
+                    float t = c.cueAt[k]; bool hit = l.at > l.before ? t >= l.before && t < l.at || t >= c.length && l.at >= c.length : t >= l.before || t < l.at; if (!hit || Quiet && (c.cues[k] == FxCue.Spark || c.cues[k] == FxCue.Beep)) continue;
+                    Transform p = points.Length > 0 ? points[c.cuePoint[k]] : transform; if (Cold && c.cues[k] == FxCue.Spark) Fx.Crackle(p.position, transform.up, 0.6f); else Show(c.cues[k], p.position, transform.up); Cued?.Invoke(c.cues[k], p.position);
                 }
             }
         }

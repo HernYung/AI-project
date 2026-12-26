@@ -47,7 +47,7 @@ namespace RPG.Growth
         // ---------- 목록 ----------
         private void Draw()
         {
-            GrowthData d = GrowthData.I; line.Clear(); foreach (MaterialDef m in d.materials) line.Append(line.Length > 0 ? "   " : "").Append(m.name).Append(' ').Append(Guest.Stock(m.id)); stock.text = line.ToString();
+            GrowthData d = GrowthData.I; line.Clear(); foreach (MaterialDef m in d.materials) line.Append(line.Length > 0 ? "   " : "").Append(m.name).Append(' ').Append(Guest.Stock(m.id)); stock.text = line.Append(" (지닌 광석 포함)").ToString();
             tabs.Clear(); for (int i = 0; i < TabNames.Length; i++) { var t = (Tab)i; Ui.Button(tabs, TabNames[i], () => Open(t), t == tab ? "tab on" : "tab"); }
             list.Clear(); detail.Clear();
             switch (tab)

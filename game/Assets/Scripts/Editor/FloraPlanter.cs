@@ -153,6 +153,9 @@ namespace RPG.EditorTools
             }
         }
 
+        /// <summary>배에서 떨어진 개척선 앞머리까지 걷는 길(tools/world/make_region.py의 BOW와 같다). 비워 둔다.</summary>
+        private static readonly Vector2[] Climb = { new Vector2(452f, 562f), new Vector2(520f, 604f), new Vector2(580f, 640f), new Vector2(640f, 680f), new Vector2(654f, 703f), new Vector2(682f, 716f), new Vector2(706f, 720f), new Vector2(718f, 732f), new Vector2(721f, 747f), new Vector2(742f, 752f), new Vector2(768f, 764f), new Vector2(778f, 782f), new Vector2(787f, 799f), new Vector2(792f, 814f), new Vector2(786f, 825f), new Vector2(782.5f, 837f), new Vector2(783.5f, 844.5f) };
+
         /// <summary>모양 그대로 부딪히는 것: 정글의 쓰러진 나무와 그루터기, 황무지의 뼈·흙기둥·소금·간헐천. 황무지 것의 절반은 길에서 보이는 곳에 둔다.</summary>
         public static void Solid()
         {
@@ -165,6 +168,7 @@ namespace RPG.EditorTools
                     float x, z; if (wild) { x = Range(r, 0f, reach.x); z = Range(r, 0f, reach.y); }
                     else if (i % 2 == 0) { Vector4[] line = roads[r.Next(roads.Count)]; int k = r.Next(1, line.Length - 1); Vector2 side = Beside(line, k) * (Range(r, 11f, 60f) * (r.Next(2) * 2 - 1)); x = line[k].x + side.x; z = line[k].y + side.y; }
                     else { x = Range(r, 10f, info.size - 10f); z = Range(r, 10f, info.size - 10f); }
+                    if (kind == "geyser_vent" && x > 250f && x < 900f && z > 380f && z < 920f) continue; // 흰 간헐천은 추락 현장과 개척선 길에서 눈덩이처럼 튄다
                     if (!Clear(x, z, body) || r.NextDouble() > (wild ? At(x, z) : Bare(x, z)) || Steep(x, z) > p.slopeMax || Road(x, z) < body + 2f || !crowd.Free(x, z, body, kind, p.spacing)) continue;
                     var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root); Vector3 up = Vector3.Slerp(Vector3.up, data.GetInterpolatedNormal(x / info.size, z / info.size), .8f); go.transform.SetPositionAndRotation(new Vector3(x, RegionBuilder.Ground(x, z), z), Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0f, Range(r, 0f, 360f), 0f));
                     go.transform.localScale = Vector3.one * Range(r, p.scaleMin, p.scaleMax); crowd.Add(x, z, body, kind); made++;
@@ -216,10 +220,12 @@ namespace RPG.EditorTools
             return best;
         }
 
-        /// <summary>배와 거주 모듈, 개척선 잔해, 군체의 둥지와 첨탑 자리는 비운다.</summary>
+        /// <summary>배와 추락 고랑, 거주 모듈, 다른 배의 잔해, 군체의 둥지와 첨탑 자리는 비운다. 고랑 둘레의 꺾이고 탄 식물은 TracePlacer가 놓는다.</summary>
         private static bool Clear(float x, float z, float body)
         {
-            foreach (RegionBuilder.Site s in info.sites) { float keep = s.name switch { "base" => 46f, "hab" => 19f, "relay" => 20f, "spire" => 24f, "nest" => 24f, _ => 0f }; if (keep > 0f && new Vector2(s.x - x, s.z - z).magnitude < keep + body) return false; }
+            for (int k = 1; k < Climb.Length; k++) { Vector2 e = Climb[k] - Climb[k - 1], q = new Vector2(x, z) - Climb[k - 1]; if ((q - e * Mathf.Clamp01(Vector2.Dot(q, e) / e.sqrMagnitude)).magnitude < 3.5f + body) return false; }
+            foreach (RegionBuilder.Site s in info.sites) { float keep = s.name switch { "base" => 46f, "hab" => 19f, "relay" => 26f, "farm" => 30f, "wreck" => 34f, "mine" => 12f, "spire" => 24f, "nest" => 24f, _ => 0f }; if (keep > 0f && new Vector2(s.x - x, s.z - z).magnitude < keep + body) return false; }
+            if (RegionBuilder.Scar(x, z, body)) return false;
             return x > 3f && z > 3f && x < info.size - 3f && z < info.size - 3f;
         }
 

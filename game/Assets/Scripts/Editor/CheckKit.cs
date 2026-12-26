@@ -24,7 +24,7 @@ namespace RPG.EditorTools
     public static class CheckKit
     {
         private const string NowKey = "RPG.CheckKit", ScenePath = "Assets/Scenes/_KitCheck.unity";
-        private static readonly Dictionary<string, Func<IEnumerator>> scripts = new Dictionary<string, Func<IEnumerator>> { ["Showcase"] = ShowcasePlayCheck.Script, ["Air"] = AirPlayCheck.Script, ["ShipUse"] = ShipUsePlayCheck.Script, ["Craft"] = CraftPlayCheck.Script, ["Wreck"] = WreckPlayCheck.Script, ["Gadget"] = GadgetPlayCheck.Script, ["FirstDay"] = FirstDayPlayCheck.Script, ["Wound"] = WoundPlayCheck.Script };
+        private static readonly Dictionary<string, Func<IEnumerator>> scripts = new Dictionary<string, Func<IEnumerator>> { ["Showcase"] = ShowcasePlayCheck.Script, ["Air"] = AirPlayCheck.Script, ["ShipUse"] = ShipUsePlayCheck.Script, ["Craft"] = CraftPlayCheck.Script, ["Wreck"] = WreckPlayCheck.Script, ["Gadget"] = GadgetPlayCheck.Script, ["FirstDay"] = FirstDayPlayCheck.Script, ["FirstHour"] = FirstHour.Script, ["FirstHourNight"] = FirstHour.Late, ["FirstHourOut"] = FirstHour.PartOut, ["FirstHourCraft"] = FirstHour.PartCraft, ["FirstHourHunt"] = FirstHour.PartHunt, ["FirstHourRelay"] = FirstHour.PartRelay, ["FirstHourCrash"] = FirstHour.Fall, ["FirstHourGrab"] = FirstHour.Grabs, ["SkyHold"] = SkyHoldCheck.Script, ["FirstLook"] = FirstLook.Script, ["Wound"] = WoundPlayCheck.Script, ["CreatureFilm"] = CreatureFilm.Script, ["Hull"] = HullCheck.Script, ["AaCost"] = AaCost.Script, ["Shadow"] = ShadowCheck.Script, ["StepFilm"] = StepFilm.Script, ["SiteShots"] = SiteShots.Script, ["MachineFilm"] = MachineFilm.Script };
         private static readonly Stack<IEnumerator> stack = new Stack<IEnumerator>();
         private static string name; private static bool started, failed; private static float wait; private static int errors, lastFrame = -1; private static string firstError; private static Keyboard keys;
         private static InputSettings.BackgroundBehavior wasFocus; private static InputSettings.EditorInputBehaviorInPlayMode wasEditor;
@@ -43,9 +43,9 @@ namespace RPG.EditorTools
         }
 
         /// <summary>만들어 둔 장면을 그대로 연다. 장면은 저장하지 않는다.</summary>
-        internal static void RunIn(string which, string path)
+        internal static void RunIn(string which, string path, Action before = null)
         {
-            try { EditorSceneManager.OpenScene(path); SessionState.SetString(NowKey, which); EditorApplication.EnterPlaymode(); }
+            try { EditorSceneManager.OpenScene(path); before?.Invoke(); SessionState.SetString(NowKey, which); EditorApplication.EnterPlaymode(); }
             catch (Exception e) { Debug.LogException(e); if (Application.isBatchMode) RunMany.Exit(1); }
         }
 

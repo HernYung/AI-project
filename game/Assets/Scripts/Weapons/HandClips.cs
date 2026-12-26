@@ -78,14 +78,14 @@ namespace RPG.Weapons
 
             // 탄창
             c.P("Magazine", 0);
-            if (drop) c.P("Magazine", 0.17f * k).P("Magazine", 0.27f * k, "Out", 1, 0, 0, stop: false).P("Magazine", gone - 0.01f, "Out", 1.1f, -75, 0, 20, 0, 15, jump: true);
+            if (drop) c.P("Magazine", 0.17f * k).P("Magazine", 0.27f * k, "Out", 1, 0, 0, stop: false).P("Magazine", gone - 0.08f, "Out", 1.1f, -75, 0, 20, 0, 15, jump: true).P("Magazine", gone - 0.07f, "Eye", PX, PY, PZ, 10, 0, 10); // 새 탄창은 손이 닿기 전에 주머니 자리에 와 있어야 손이 떨어진 탄창을 쫓지 않는다
             else { c.P("Magazine", grab + 0.03f * k); if (twist > 0) c.P("Magazine", grab + 0.16f * k, "Gun", 0, 0, 0, 0, 0, twist); c.P("Magazine", grab + (twist > 0 ? .34f : .22f) * k, "Out", 1, 0, 0, 0, 0, twist, stop: false).P("Magazine", gone, "Eye", PX, PY, PZ, 10, 0, 10); }
             c.P("Magazine", fresh, "Eye", PX, PY, PZ, 10, 0, 10).P("Magazine", line, "Out", 1.12f, 0, 0, m.tip, 0, twist + 6, stop: false).P("Magazine", line + 0.08f * k, "Out", 0.72f, 0, 0, m.tip * .2f, 0, twist, stop: false).P("Magazine", seat, "Gun", 0, 0, 0, 0, 0, twist);
             if (twist > 0) c.P("Magazine", seat + 0.03f * k, "Gun", 0, 0, 0, 0, 0, twist).P("Magazine", seat + 0.17f * k); c.P("Magazine", end);
 
             // 왼손
             c.L(0, "Rest").L(0.09f * k, "Rest", "Open", 3f, false);
-            if (drop) c.LE(gone - 0.06f, PX - 3, PY + 2, PZ - 8, 10, 0, 20).LE(fresh - 0.02f, PX, PY, PZ - 6, 10, 0, 20, "Grab").L(fresh, "Mag"); else c.Reach(true, grab, "Mag", 6f, 0.12f * k).L(gone, "Mag").L(fresh, "Mag");
+            if (drop) c.LE(gone - 0.06f, PX - 3, PY + 2, PZ - 8, 10, 0, 20, stop: true).Reach(true, fresh, "Mag", 6f, 0.05f * k); else c.Reach(true, grab, "Mag", 6f, 0.12f * k).L(gone, "Mag").L(fresh, "Mag");
             c.L(line, "Mag").L(seat + (twist > 0 ? 0.17f * k : 0f), "Mag"); if (m.slap) c.L(seat + 0.12f * k, "Slap", "Flat", 7f, false).L(seat + 0.20f * k, "Slap", "Flat").L(seat + 0.28f * k, "Slap", "Open", 5f, false); else c.L(done, "Mag", "Open", 5f, false);
             bool leftBolt = bolt && m.bolt == 1; if (leftBolt && (style == "Pistol" || style == "Smg")) c.LE(done + 0.13f * k, -15, -13, 32, -22, 12, 42, "Open"); // 손바닥을 위에서 아래로 뒤집는 중간 자세
             if (leftBolt) c.Reach(true, pull, "Bolt", 6f, 0.11f * k).L(back, "Bolt").L(back + 0.06f * k, "Bolt", "Open", 3f, false, z: -3f);
@@ -99,6 +99,7 @@ namespace RPG.Weapons
                 if (!leftBolt) c.R(0, "Rest").R(done - 0.06f * k, "Rest").R(done + 0.05f * k, "Rest", "Open", 4f, false).Reach(false, pull, "Bolt", 5f, 0.11f * k).R(down, "Bolt").R(end - 0.20f * k, "Rest", "Open", 4f, false).R(end - 0.09f * k, "Rest").R(end, "Rest");
                 c.B(back, "BoltBack", 0, 0, -0.35f, -10, 0, 0).B(shut, "Bolt", 0, 0.03f, 0.40f, 22, 0, leftBolt ? 14 : -14);
             }
+            (float slide, float draw) = style switch { "Pistol" or "Smg" => (.11f, .07f), "Lmg" or "Rail" => (.20f, .14f), "Shotgun" => (.21f, .14f), "Flamer" or "Cell" => (.18f, .13f), _ => (.15f, .09f) }; c.B(seat - slide, "Seat"); if (bolt) c.B(back - draw, "Rack");
             c.B(drop ? 0.18f * k : grab + 0.05f * k, "MagOut", 0, -0.12f, 0, 18, 0, -8).B(seat, "MagIn", 0, 0.30f, 0, -34, 0, 10); if (m.slap) c.B(seat + 0.20f * k, "Slap", 0, 0.34f, 0.05f, -36, 4, 8); return c;
         }
 
@@ -225,7 +226,12 @@ namespace RPG.Weapons
                         return new HandClip(id, 1.3f).Loop().RE(0, 13, 9, 40, -28, -4, 88, "Rung", true).RE(.56f, 13, -26, 38, 4, -4, 88, "Rung", true).RE(.68f, 14, -18, 30, -20, -4, 86, "Open").RE(1.08f, 13, 14, 36, -46, -4, 88, "Open").RE(1.22f, 13, 9, 40, -28, -4, 88, "Rung", true).RE(1.3f, 13, 9, 40, -28, -4, 88, "Rung", true)
                             .LE(0, -13, -26, 38, 4, -4, 88, "Rung", true).LE(.10f, -14, -18, 30, -20, -4, 86, "Open").LE(.46f, -13, 14, 36, -46, -4, 88, "Open").LE(.57f, -13, 9, 40, -28, -4, 88, "Rung", true).LE(.70f, -13, 9, 40, -28, -4, 88, "Rung", true).LE(1.3f, -13, -26, 38, 4, -4, 88, "Rung", true).B(.57f, "Rung", 0, -.05f, 0, 4, 0, 0).B(1.22f, "Rung", 0, -.05f, 0, 4, 0, 0);
                     break;
-                case "Axe": case "Pick": case "Hammer":
+                case "Hammer": // 두 손으로 늘 앞으로 눕혀 들므로, 내려칠 때 머리가 화면 안에 남게 덜 숙인다
+                    if (action == "Primary") return new HandClip(id, .90f).W(0, 0, 0, 0, stop: true).W(.26f, 2, 8, -6, -40, 8, -10).W(.32f, 2, 8.5f, -6, -42, 8, -10).W(.42f, 8, 7, 10, 8, -4, -14).W(.47f, 7, 4, 13, 26, -6, -12).W(.58f, 7, 3, 12, 28, -6, -12).W(.90f, 0, 0, 0, stop: true).B(.43f, "Hit", 0, -.1f, .15f, -20, 0, 0);
+                    if (action == "Heavy" || action == "Strike") return new HandClip(id, 1.35f).W(0, 0, 0, 0, stop: true).W(.12f, -2, -2, 0, 6, 0, 2).W(.46f, -8, 14, -10, -62, 10, -14).W(.54f, -8, 15, -11, -66, 10, -14).W(.66f, -8, 10, 10, 6, 4, -8).W(.71f, -8, 4, 14, 32, 2, -6, true).W(.84f, -8, 4.5f, 13, 28, 2, -5).W(.98f, -5, 2, 5, 10, 0, 0).W(1.35f, 0, 0, 0, stop: true).B(.70f, "Hit", 0, -.35f, -.15f, -60, 0, 8);
+                    if (action == "Block") return Guard(id, V(-15, 9, -2), V(-30, 6, 50));
+                    break;
+                case "Axe": case "Pick":
                     if (action == "Primary") return new HandClip(id, .84f).W(0, 0, 0, 0, stop: true).W(.24f, 7, 13, -12, -62, 20, -26).W(.30f, 7, 13, -11, -64, 20, -26).W(.40f, -7, 3, 10, 34, -14, 24).W(.46f, -14, -3, 11, 64, -34, 40).W(.56f, -17, -8, 7, 72, -44, 46).W(.84f, 0, 0, 0, stop: true).B(.40f, "Hit", 0, 0, .15f, 8, 0, 0);
                     if (action == "Heavy" || action == "Strike") // 두 손으로 머리 위에서 내려찍고, 박힌 날을 빼낸다
                         return new HandClip(id, 1.35f).W(0, 0, 0, 0, stop: true).W(.12f, -3, -3, 0, 10, 0, 4).W(.46f, -14, 21, -18, -78, 0, 0).W(.54f, -14, 22, -19, -84, 0, 0).W(.66f, -14, 6, 10, 20, 0, 0).W(.71f, -14, -5, 12, 62, 0, 0, true).W(.84f, -14, -4, 11, 58, 1, 1).W(.98f, -10, 0, 4, 20, 0, 3).W(1.35f, 0, 0, 0, stop: true)
@@ -233,7 +239,7 @@ namespace RPG.Weapons
                     if (action == "Block") return Guard(id, V(-15, 5, -4), V(-4, 6, 68));
                     break;
                 case "Blade": case "Baton":
-                    if (action == "Primary") return new HandClip(id, .50f).W(0, 0, 0, 0, stop: true).W(.12f, 7, 7, -8, -34, 30, -34).W(.21f, -8, 2, 12, 30, -34, 42).W(.27f, -18, -5, 8, 46, -62, 58).W(.50f, 0, 0, 0, stop: true).B(.20f, "Hit", 0, 0, .1f, 5, 0, 0);
+                    if (action == "Primary") return new HandClip(id, .52f).W(0, 0, 0, 0, stop: true).W(.12f, 8, 8, -9, -36, 34, -34).W(.21f, -2, 4, 14, -4, 4, 50).W(.27f, -14, -3, 13, -6, -18, 92).W(.33f, -16, -8, 10, -10, -20, 100).W(.52f, 0, 0, 0, stop: true).H(0, 0, 0, 0).H(.12f, -.4f, 2.8f, -1.6f).H(.24f, .8f, -2.4f, 1.8f).H(.31f, 1f, -2.8f, 2f).H(.52f, 0, 0, 0).B(.195f, "Hit", 0, 0, .15f, 7, 0, 0);
                     if (action == "Heavy") return new HandClip(id, .72f).W(0, 0, 0, 0, stop: true).W(.24f, -17, 6, -8, -10, -48, 70).W(.36f, -4, 2, 12, 34, 10, -30).W(.43f, 10, -3, 8, 44, 48, -64).W(.72f, 0, 0, 0, stop: true).B(.35f, "Hit", 0, 0, .15f, 6, 0, 0);
                     if (action == "Thrust") return new HandClip(id, .52f).W(0, 0, 0, 0, stop: true).W(.15f, 3, -2, -14, 58, 4, -20).W(.25f, -9, 5, 20, 74, -6, -26).W(.30f, -9, 4, 19, 76, -6, -26).W(.52f, 0, 0, 0, stop: true).B(.24f, "Hit", 0, 0, .25f, 4, 0, 0);
                     if (action == "Block") return Guard(id, V(-13, 5, -3), V(-6, 10, 64));

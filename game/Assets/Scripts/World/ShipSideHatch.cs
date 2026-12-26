@@ -43,9 +43,13 @@ namespace RPG.World
         public bool AtTop => Depth == 0f;
 
         public void CaptureHome() { home = plate.localPosition; gateHeight = gate.localPosition.y; slideHome = System.Array.ConvertAll(slides, s => s.localPosition); Apply(); }
-        public string Prompt => Moving ? (ramp ? "옆문 경사판: 움직이는 중" : "승강판: 움직이는 중") : !Open ? "옆문: 펼치기" : ramp ? "옆문 경사판: 접어 닫기" : AtTop ? "승강판: 내려가기" : "승강판: 올리기";
-        public string PadPrompt => Moving ? "옆문: 움직이는 중" : !Open ? "옆문: 펼치기" : ramp || AtTop ? "옆문: 접어 닫기" : "승강판: 부르기";
-        public bool CanInteract => !Moving && (ship == null || !ship.GearMoving);
+        [Tooltip("동력로를 고치기 전에는 사람이 펼칠 수 없다")] public bool needsPower;
+        /// <summary>전력이 모자라 펼치지 못한다. 이미 펼친 문은 접을 수 있다.</summary>
+        public bool Weak => needsPower && Fold == 0f && ShipReactor.I != null && !ShipReactor.I.Repaired;
+        private const string WeakText = "옆 에어록: 전력이 모자라 지금은 열리지 않는다";
+        public string Prompt => Weak ? WeakText : Moving ? (ramp ? "옆문 경사판: 움직이는 중" : "승강판: 움직이는 중") : !Open ? "옆문: 펼치기" : ramp ? "옆문 경사판: 접어 닫기" : AtTop ? "승강판: 내려가기" : "승강판: 올리기";
+        public string PadPrompt => Weak ? WeakText : Moving ? "옆문: 움직이는 중" : !Open ? "옆문: 펼치기" : ramp || AtTop ? "옆문: 접어 닫기" : "승강판: 부르기";
+        public bool CanInteract => !Weak && !Moving && (ship == null || !ship.GearMoving);
         public void Interact(Interactor interactor) { if (ramp && Open) Pad(); else Ride(); }
 
         private void Unfold() { if (Fold == 0f) Measure(); wantOpen = true; }

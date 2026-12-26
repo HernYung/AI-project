@@ -40,7 +40,7 @@ namespace RPG.World
         private const int CubeSize = 64, LightEvery = 4;
         private const float CubeEvery = 0.2f; // 비침을 새로 그리는 간격(게임 시간)
         private static readonly int BaseId = Shader.PropertyToID("_SkyBaseTex"), MoonTexId = Shader.PropertyToID("_SkyMoonTex"), NoiseId = Shader.PropertyToID("_RpgNoise"), SunId = Shader.PropertyToID("_SkySun"), SunColorId = Shader.PropertyToID("_SkySunColor"), Moon1Id = Shader.PropertyToID("_SkyMoon1"), Moon2Id = Shader.PropertyToID("_SkyMoon2"),
-            HorizonId = Shader.PropertyToID("_SkyHorizon"), ZenithId = Shader.PropertyToID("_SkyZenith"), SideId = Shader.PropertyToID("_SkySide"), GlowId = Shader.PropertyToID("_SkyGlow"), RingId = Shader.PropertyToID("_SkyRing"), SpinId = Shader.PropertyToID("_SkySpin"), CoverId = Shader.PropertyToID("_SkyCover"), CoverColorId = Shader.PropertyToID("_SkyCoverColor"),
+            HorizonId = Shader.PropertyToID("_SkyHorizon"), ZenithId = Shader.PropertyToID("_SkyZenith"), SideId = Shader.PropertyToID("_SkySide"), GlowId = Shader.PropertyToID("_SkyGlow"), RingId = Shader.PropertyToID("_SkyRing"), GiantId = Shader.PropertyToID("_SkyGiant"), TornId = Shader.PropertyToID("_SkyTorn"), SpinId = Shader.PropertyToID("_SkySpin"), CoverId = Shader.PropertyToID("_SkyCover"), CoverColorId = Shader.PropertyToID("_SkyCoverColor"),
             PrecipLightId = Shader.PropertyToID("_RpgPrecipLight"), FaceForwardId = Shader.PropertyToID("_FaceForward"), FaceRightId = Shader.PropertyToID("_FaceRight"), FaceDownId = Shader.PropertyToID("_FaceDown");
         private static readonly Vector3[] Forward = { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back }, Right = { Vector3.back, Vector3.forward, Vector3.right, Vector3.right, Vector3.right, Vector3.left }, Down = { Vector3.down, Vector3.down, Vector3.forward, Vector3.back, Vector3.down, Vector3.down };
 
@@ -57,10 +57,15 @@ namespace RPG.World
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ClearStatics() { I = null; Lamps = false; HourChanged = null; NightChanged = null; LampsChanged = null; }
 
+        /// <summary>data의 해와 달 길을 다시 읽는다(점검에서 값을 바꾼 뒤).</summary>
+        public void Reload() { sunNoon = SkyData.Direction(data.sunNoon); moonNoon = SkyData.Direction(data.bigMoonNoon); smallNoon = SkyData.Direction(data.smallMoonNoon); pole = SkyData.Direction(data.pole); noon = data.At(12f); }
+
+        private float outside; private bool waiting = true; // 첫 풍경을 볼 때까지 시각을 붙든다
+
         private void Awake()
         {
             I = this; if (data == null) data = SkyData.Default; if (sun == null) sun = RenderSettings.sun;
-            sunNoon = SkyData.Direction(data.sunNoon); moonNoon = SkyData.Direction(data.bigMoonNoon); smallNoon = SkyData.Direction(data.smallMoonNoon); pole = SkyData.Direction(data.pole); noon = data.At(12f);
+            Reload();
             skyMat = new Material(Resources.Load<Shader>("Sky/Sky")); cubeMat = new Material(Resources.Load<Shader>("Sky/SkyCube")); face = new MaterialPropertyBlock(); cmd = new CommandBuffer { name = "SkyCube" };
             Shader.SetGlobalTexture(BaseId, Resources.Load<Texture2D>("Sky/SkyBase")); Shader.SetGlobalTexture(MoonTexId, Resources.Load<Texture2D>("Sky/Moons")); Shader.SetGlobalTexture(NoiseId, Resources.Load<Texture2D>("Sky/Noise"));
             for (int i = 0; i < 2; i++) { cubes[i] = new RenderTexture(CubeSize, CubeSize, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear) { name = "SkyCube", dimension = TextureDimension.Cube, useMipMap = true, autoGenerateMips = false }; cubes[i].Create(); }
@@ -80,7 +85,7 @@ namespace RPG.World
 
         private void Update()
         {
-            float before = Hour, step = Time.deltaTime * speed * 24f / Mathf.Max(0.01f, data.dayMinutes * 60f); Advance(step);
+            float before = Hour, step = Time.deltaTime * speed * 24f / Mathf.Max(0.01f, data.dayMinutes * 60f); if (waiting) { if (Time.timeSinceLevelLoad > 1f && Indoor.Amount < 0.1f) outside += Time.deltaTime; waiting = outside < data.firstLook; step = 0f; } else if (Day == 1 && Hour >= data.startHour - 0.01f && Hour < 17.8f) step *= data.firstDaySlow; Advance(step);
             flash = Mathf.MoveTowards(flash, 0f, Time.deltaTime * 5f);
             Aim(); if (Time.frameCount % LightEvery == 0 || flash > 0f) Shine(); if ((int)before != (int)Hour) HourChanged?.Invoke((int)Hour);
             if (cubeFace < 6) DrawFace(); else if (Mathf.Abs(Mathf.DeltaAngle(cubeHour * 15f, Hour * 15f)) > CubeEvery * 15f || Weather.Changing && Time.frameCount % 90 == 0) { cubeHour = Hour; cubeFace = 0; }
@@ -91,11 +96,11 @@ namespace RPG.World
         private void Advance(float hours) { Hour += hours; while (Hour >= 24f) { Hour -= 24f; Day++; } }
 
         /// <summary>시각을 바로 옮긴다. 하늘과 비침까지 한 번에 새로 만든다.</summary>
-        public void SetHour(float hour) { int before = (int)Hour; Hour = Mathf.Repeat(hour, 24f); Refresh(); if (before != (int)Hour) HourChanged?.Invoke((int)Hour); }
+        public void SetHour(float hour) { waiting = false; int before = (int)Hour; Hour = Mathf.Repeat(hour, 24f); Refresh(); if (before != (int)Hour) HourChanged?.Invoke((int)Hour); }
         /// <summary>시간을 건너뛴다(잠자기 따위). 자정을 넘으면 날이 바뀐다.</summary>
-        public void Skip(float hours) { int before = (int)Hour; Advance(Mathf.Max(0f, hours)); Refresh(); if (before != (int)Hour) HourChanged?.Invoke((int)Hour); }
+        public void Skip(float hours) { waiting = false; int before = (int)Hour; Advance(Mathf.Max(0f, hours)); Refresh(); if (before != (int)Hour) HourChanged?.Invoke((int)Hour); }
         /// <summary>저장한 시각으로.</summary>
-        public void Restore(int day, float hour) { Day = Mathf.Max(1, day); SetHour(hour); }
+        public void Restore(int day, float hour) { Day = Mathf.Max(1, day); SetHour(hour); waiting = Day == 1 && Mathf.Abs(hour - data.startHour) < 0.001f; }
         /// <summary>번갯불: 하늘과 둘레가 잠깐 밝아진다.</summary>
         public void Flash(float power) => flash = Mathf.Max(flash, power);
 
@@ -109,6 +114,7 @@ namespace RPG.World
             Shader.SetGlobalVector(SunId, new Vector4(SunDirection.x, SunDirection.y, SunDirection.z, Mathf.Lerp(14f, 60f, k.sunPower / 1.7f) * (1f - Weather.Now.dim * 0.9f))); Shader.SetGlobalVector(SunColorId, k.sun);
             Shader.SetGlobalVector(Moon1Id, Pack(moon, Mathf.Sin(data.bigMoonRadius * Mathf.Deg2Rad))); Shader.SetGlobalVector(Moon2Id, Pack(small, Mathf.Sin(data.smallMoonRadius * Mathf.Deg2Rad)));
             Shader.SetGlobalVector(HorizonId, Pack(k.horizon, turn / 360f)); Shader.SetGlobalVector(ZenithId, Pack(k.zenith, k.stars)); Shader.SetGlobalVector(SideId, Pack(k.side, k.moon)); Shader.SetGlobalVector(GlowId, Pack(k.glow, data.ring));
+            Shader.SetGlobalVector(GiantId, Pack(SkyData.Direction(data.giant), data.giantGain > 0f ? Mathf.Sin(data.giantRadius * Mathf.Deg2Rad) : 0f)); Shader.SetGlobalVector(TornId, new Vector4(data.torn * (1f - Weather.Now.cover), data.giantGain, 0f, 0f));
             Shader.SetGlobalMatrix(SpinId, Matrix4x4.Rotate(Quaternion.Inverse(spin))); if (data.ring > 0f) Shader.SetGlobalVector(RingId, Quaternion.AngleAxis(38f, Vector3.right) * Vector3.up);
 
             bool night = SunDirection.y < Mathf.Sin(data.nightSunAngle * Mathf.Deg2Rad); CreatureWorld.Night = night; if (night != Night) { Night = night; NightChanged?.Invoke(night); }
@@ -121,10 +127,11 @@ namespace RPG.World
             if (sun != null) { sun.color = Gamma(tone); sun.intensity = Mathf.Max(power, 0.001f); } // 0으로 끄면 그림자 셰이더가 바뀌며 끊긴다
             Vector3 veil = Vector3.Lerp(Vector3.one, w.cloud, w.dim * 0.8f) * (1f - w.dim * 0.35f), bolt = new Vector3(0.75f, 0.85f, 1f) * (flash * 0.5f);
             float floor = data.indoorAmbient * Indoor.Amount; Vector3 sky = Vector3.Max(Vector3.Scale(k.sky, veil), noon.sky * floor), equator = Vector3.Max(Vector3.Scale(k.equator, veil), noon.equator * floor), ground = Vector3.Max(Vector3.Scale(k.ground, veil), noon.ground * floor);
+            float shade = 1f + data.lowSunShade * Mathf.InverseLerp(-0.02f, 0.1f, SunDirection.y) * (1f - Mathf.InverseLerp(0.4f, 0.65f, SunDirection.y)); sky *= shade; equator *= shade; ground *= shade; // 해가 낮을 때 그늘진 앞땅의 결이 읽히게
             RenderSettings.ambientSkyColor = Gamma(sky + bolt); RenderSettings.ambientEquatorColor = Gamma(equator + bolt * 0.7f); RenderSettings.ambientGroundColor = Gamma(ground + bolt * 0.3f);
-            RenderSettings.fogColor = Gamma(Vector3.Scale(k.fog, veil));
+            RenderSettings.fogColor = Gamma(Vector3.Scale(k.fog, veil)); RenderSettings.fogDensity = data.farFog * Mathf.Lerp(1f, 2.6f, Mathf.InverseLerp(0.25f, 0.6f, SunDirection.y)); // 해가 높으면 겹친 산이 빛으로 갈리지 않으니 먼지로 물러나게 한다
 
-            float day = Luma(k.sky) / Mathf.Max(0.001f, Luma(noon.sky)); Vector3 cloud = Vector3.Scale(k.sky * 0.75f + tone * (power * 0.12f), w.cloud);
+            float day = Luma(k.sky) / 0.51f; /* 0.51 = 처음 고른 한낮의 하늘빛. 비침과 구름은 그 값에 맞춰 두었다 */ Vector3 cloud = Vector3.Scale(k.sky * 0.75f + tone * (power * 0.12f), w.cloud);
             Vector2 drift = Weather.Shift / 900f; Shader.SetGlobalVector(CoverId, new Vector4(w.cover, 0.96f, drift.x, drift.y)); Shader.SetGlobalVector(CoverColorId, Pack(cloud, flash)); Shader.SetGlobalVector(PrecipLightId, Pack(k.sky * 1.1f + tone * (power * 0.25f) + bolt, 1f));
             for (int i = 0; i < probeBase.Length; i++) if (outdoorProbes[i] != null) outdoorProbes[i].intensity = probeBase[i] * Mathf.Clamp01(day * open + 0.03f);
 

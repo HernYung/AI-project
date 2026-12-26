@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using RPG.Creatures;
 using RPG.Growth;
 using RPG.Interaction;
@@ -51,7 +52,7 @@ namespace RPG.EditorTools
             var player = new GameObject("Player"); player.transform.position = new Vector3(0, .05f, 0); var c = player.AddComponent<CharacterController>(); c.height = 1.8f; c.radius = .35f; c.center = new Vector3(0, .9f, 0); c.stepOffset = .35f; c.slopeLimit = 48f;
             var cam = new GameObject("CameraPivot").AddComponent<Camera>(); cam.transform.SetParent(player.transform, false); cam.transform.localPosition = new Vector3(0, 1.65f, 0); cam.nearClipPlane = .03f; cam.fieldOfView = 70f; cam.tag = "MainCamera"; cam.GetUniversalAdditionalCameraData().renderPostProcessing = true; cam.gameObject.AddComponent<AudioListener>();
             var so = new SerializedObject(player.AddComponent<FirstPersonController>()); so.FindProperty("cameraPivot").objectReferenceValue = cam.transform; so.ApplyModifiedPropertiesWithoutUndo(); player.AddComponent<Interactor>();
-            player.AddComponent<ViewModel>().Configure(cam, AssetDatabase.LoadAssetAtPath<GameObject>(WeaponAssembler.ArmsPrefab)); player.AddComponent<WeaponArsenal>().Configure(WeaponAssembler.AllWeapons(), WeaponAssembler.AllGrenades()); player.AddComponent<PlayerHealth>(); player.AddComponent<PlayerGrowth>();
+            player.AddComponent<ViewModel>().Configure(cam, AssetDatabase.LoadAssetAtPath<GameObject>(WeaponAssembler.ArmsPrefab)); player.AddComponent<WeaponArsenal>().Configure(WeaponAssembler.AllWeapons(), WeaponAssembler.AllGrenades()); player.AddComponent<PlayerHealth>(); player.AddComponent<PlayerGrowth>(); player.AddComponent<RPG.FirstPerson.PlayerView>();
             GrowthCapsuleMaker.Make(null, new Vector3(0, 0, 4f), Quaternion.Euler(0, 180, 0)); EditorSceneManager.SaveScene(scene, ScenePath);
         }
 
@@ -83,9 +84,27 @@ namespace RPG.EditorTools
         private static float Hurt(float amount, DamageType type = DamageType.Pierce) { health.Treat(); health.Heal(1e5f); float was = health.Health; health.TakeDamage(new DamageInfo { amount = amount, type = type, point = health.Center, direction = Vector3.forward }); float d = was - health.Health; health.Heal(1e5f); return d; }
         private static bool Near(float a, float b, float slack = .02f) => Mathf.Abs(a - b) <= Mathf.Max(.001f, Mathf.Abs(b) * slack);
         private static int Allocations(Action act) { act(); Recorder r = Recorder.Get("GC.Alloc"); r.FilterToCurrentThread(); r.enabled = false; r.enabled = true; act(); r.enabled = false; int n = r.sampleBlockCount; r.CollectFromAllThreads(); return n; }
+        /// <summary>창 없이 돌 때는 화면을 찍을 수 없어 카메라로 그린다(UI는 빠진다). of가 있으면 그것 앞의 다른 자리에서 찍는다.</summary>
+        private static IEnumerator View(string name, Transform of, Vector3 from, Vector3 to)
+        {
+            string dir = Environment.GetEnvironmentVariable("RPG_SHOTS"); if (string.IsNullOrEmpty(dir)) yield break; Directory.CreateDirectory(dir); Camera cam = Camera.main; GameObject own = null;
+            if (of != null) { own = new GameObject("ViewCam"); cam = own.AddComponent<Camera>(); cam.fieldOfView = 50f; cam.nearClipPlane = .03f; cam.GetUniversalAdditionalCameraData().renderPostProcessing = true; own.transform.position = of.TransformPoint(from); own.transform.LookAt(of.TransformPoint(to)); }
+            var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); cam.targetTexture = rt; for (int i = 0; i < 3; i++) yield return null;
+            var t = new Texture2D(1280, 720, TextureFormat.RGB24, false); RenderTexture.active = rt; t.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); RenderTexture.active = null; cam.targetTexture = null; File.WriteAllBytes($"{dir}/growth_{name}.jpg", t.EncodeToJPG(90)); Object.Destroy(t); rt.Release(); Object.Destroy(rt); if (own != null) Object.Destroy(own);
+        }
+        /// <summary>어두운 방처럼 꾸미고 시술을 처음부터 끝까지 눈으로 찍는다(초당 10장). 도구 끝이 아래팔에 닿는 거리도 잰다.</summary>
+        private static IEnumerator Film(GrowthCapsule pod)
+        {
+            var suns = Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(l => l.type == LightType.Directional && l.enabled).ToList(); foreach (Light l in suns) l.enabled = false; float amb = RenderSettings.ambientIntensity, refl = RenderSettings.reflectionIntensity; RenderSettings.ambientIntensity = .12f; RenderSettings.reflectionIntensity = .15f; Color flat = RenderSettings.ambientLight; RenderSettings.ambientLight = flat * .12f;
+            var room = new GameObject("FilmRoom").transform; foreach ((Vector3 at, Vector3 size) in new[] { (new Vector3(0, 1.5f, -4.2f), new Vector3(8, 3.2f, .1f)), (new Vector3(0, 3.1f, 0), new Vector3(8, .1f, 9)), (new Vector3(-3, 1.5f, 0), new Vector3(.1f, 3.2f, 9)), (new Vector3(3, 1.5f, 0), new Vector3(.1f, 3.2f, 9)) }) { var w = GameObject.CreatePrimitive(PrimitiveType.Cube); w.transform.SetParent(room); w.transform.position = pod.transform.TransformPoint(new Vector3(at.x, at.y, -at.z)); w.transform.localScale = size; w.GetComponent<MeshRenderer>().sharedMaterial = WeaponRangeBuilder.Mat("Ground", new Color32(104, 96, 84, 255), .1f); }
+            var bulb = new GameObject("Bulb").AddComponent<Light>(); bulb.transform.SetParent(room); bulb.transform.position = pod.transform.TransformPoint(new Vector3(.8f, 2.7f, 2.4f)); bulb.type = LightType.Point; bulb.range = 8f; bulb.intensity = 2.2f; bulb.color = new Color(1f, .94f, .84f);
+            Time.captureDeltaTime = 1f / 30f; yield return View("film_inside", null, Vector3.zero, Vector3.zero); pod.Operate(() => true, Data.surgerySeconds); float worst = 0f, start = Time.time; int n = 0;
+            while (pod.Now == GrowthCapsule.Stage.Surgery && n < 60) { yield return View($"film_{n++:00}", null, Vector3.zero, Vector3.zero); float s = Time.time - start; if (s > 2.2f && s < 3.4f) worst = Mathf.Max(worst, pod.arms.left.miss, pod.arms.right.miss); if (n == 12 || n == 25) yield return View($"side_{n}", pod.transform, new Vector3(.1f, 1.95f, 1.35f), new Vector3(0, 1.55f, .1f)); }
+            Time.captureDeltaTime = 0f; Report("시술 팔이 아래팔에 닿는다", pod.arms != null && worst < .03f && n > 20, $"가장 먼 때 {worst * 100f:F1}cm, 사진 {n}장"); Object.Destroy(room.gameObject); foreach (Light l in suns) l.enabled = true; RenderSettings.ambientIntensity = amb; RenderSettings.reflectionIntensity = refl; RenderSettings.ambientLight = flat;
+        }
         private static IEnumerator Shot(string name)
         {
-            string dir = Environment.GetEnvironmentVariable("RPG_SHOTS"); if (string.IsNullOrEmpty(dir)) yield break; Directory.CreateDirectory(dir); yield return null; ScreenCapture.CaptureScreenshot($"{dir}/growth_{name}.png"); yield return null; yield return null;
+            string dir = Environment.GetEnvironmentVariable("RPG_SHOTS"); if (string.IsNullOrEmpty(dir)) yield break; Directory.CreateDirectory(dir); if (Application.isBatchMode) { yield return View(name, null, Vector3.zero, Vector3.zero); yield break; } yield return null; ScreenCapture.CaptureScreenshot($"{dir}/growth_{name}.png"); yield return null; yield return null;
         }
 
         private static IEnumerator Script()
@@ -171,13 +190,20 @@ namespace RPG.EditorTools
 
         private static IEnumerator Capsule()
         {
-            var capsule = Object.FindFirstObjectByType<GrowthCapsule>(); Stand(new Vector3(0, 0, 1.6f)); yield return .3f; eye.LookAt(capsule.transform.position + Vector3.up * 1.3f); yield return null; yield return null; Report("캡슐이 시선에 잡힌다", growth.GetComponent<Interactor>().Current as Object == capsule); yield return Shot("capsule");
+            var capsule = Object.FindFirstObjectByType<GrowthCapsule>(); Stand(new Vector3(0, 0, 1.6f)); yield return .3f; eye.LookAt(capsule.transform.position + Vector3.up * 1.3f); yield return null; yield return null; Report("캡슐이 시선에 잡힌다", growth.GetComponent<Interactor>().Current as Object == capsule); yield return Shot("capsule"); Transform pod = capsule.transform; yield return View("capsule_open", pod, new Vector3(1.6f, 1.7f, 2.9f), new Vector3(0, 1.3f, 0)); yield return View("capsule_back", pod, new Vector3(1.9f, 1.9f, -3f), new Vector3(0, 1.3f, 0)); yield return View("capsule_far", pod, new Vector3(1.5f, 1.7f, 9f), new Vector3(0, 1.3f, 0));
             int beats = 0, ends = 0; Action<GrowthCapsule.Cue, Vector3, float> count = (cue, at, k) => { if (cue == GrowthCapsule.Cue.HeartBeat) beats++; else if (cue == GrowthCapsule.Cue.SurgeryEnd) ends++; }; GrowthCapsule.Cued += count; Vector3 was = body.transform.position;
             capsule.Interact(growth.GetComponent<Interactor>()); yield return 1.5f; Report("들어가면 창이 열린다", capsule.Now == GrowthCapsule.Stage.Inside && capsule.Window.Visible && UiFocus.Busy && !look.enabled); foreach ((GrowthWindow.Tab tab, string name) in new[] { (GrowthWindow.Tab.Start, "start"), (GrowthWindow.Tab.Body, "body"), (GrowthWindow.Tab.Ware, "ware"), (GrowthWindow.Tab.Skill, "skill") }) { capsule.Window.Open(tab); yield return Shot("window_" + name); }
-            capsule.Window.Open(GrowthWindow.Tab.Ware, "ware_arm_damper"); yield return null; Button go = Find(capsule, "do"); Report("장착 단추가 있다", go != null && go.enabledSelf); if (go != null) Click(go); yield return .1f; Report("시술이 시작된다", capsule.Now == GrowthCapsule.Stage.Surgery && !capsule.Window.Visible); yield return Data.surgerySeconds * .4f; yield return Shot("surgery"); yield return Data.surgerySeconds * .6f + .4f;
+            capsule.Window.Open(GrowthWindow.Tab.Ware, "ware_arm_damper"); yield return null; Button go = Find(capsule, "do"); Report("장착 단추가 있다", go != null && go.enabledSelf); if (go != null) Click(go); yield return .1f; Report("시술이 시작된다", capsule.Now == GrowthCapsule.Stage.Surgery && !capsule.Window.Visible); yield return View("arms_1", pod, new Vector3(.1f, 1.75f, 1.6f), new Vector3(0, 1.6f, 0)); yield return Data.surgerySeconds * .3f; yield return Shot("surgery"); yield return Data.surgerySeconds * .2f; yield return View("arms_2", pod, new Vector3(.1f, 1.75f, 1.6f), new Vector3(0, 1.6f, 0)); for (float end = Time.time + 10f; capsule.Now == GrowthCapsule.Stage.Surgery && Time.time < end;) yield return null; yield return .4f;
             Report("시술 뒤 달려 있다", growth.Worn(Data.Ware("ware_arm_damper")) && capsule.Window.Visible); Report("심장 소리와 끝 신호", beats >= 3 && ends == 1, $"심장 {beats}번"); GrowthCapsule.Cued -= count;
+            // 두 번째부터는 길게 눌러 건너뛴다. 효과는 그대로 붙는다
+            bool done = false; capsule.Operate(() => done = true, Data.surgerySeconds); yield return .1f; float from = Time.time; Press(UnityEngine.InputSystem.Key.Space); yield return .5f; yield return Shot("surgery_skip"); for (float end = Time.time + 4f; capsule.Now == GrowthCapsule.Stage.Surgery && Time.time < end;) yield return null; Press(); yield return .5f; Report("길게 눌러 건너뛴다", done && capsule.Now == GrowthCapsule.Stage.Inside && capsule.Window.Visible && Time.time - from < 3.5f, $"{Time.time - from:F1}초");
+            if (capsule.arms != null && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("RPG_SHOTS"))) yield return Film(capsule);
             Click(Find(capsule, "button", "나가기")); yield return 1.5f; Report("나오면 제자리와 조작이 돌아온다", capsule.Now == GrowthCapsule.Stage.Empty && look.enabled && body.enabled && !UiFocus.Busy && Vector3.Distance(was, body.transform.position) < .2f, $"{Vector3.Distance(was, body.transform.position):F2}m"); if (arsenal.WeaponCount > 0) Report("총을 다시 든다", arsenal.Current != null);
+            // 강화복을 입었으면 안내가 나오고, 들어가면서 벗는다
+            var suit = new TrySuit { On = true }; GrowthCapsule.Suit = suit; yield return .2f; bool told = capsule.Prompt.Contains("강화복을 벗어야"); yield return Shot("capsule_suit"); capsule.Interact(growth.GetComponent<Interactor>()); yield return 1.5f; Report("강화복을 벗고 들어간다", told && !suit.On && capsule.Now == GrowthCapsule.Stage.Inside);
+            capsule.Leave(); yield return 1.5f; suit.On = suit.stuck = true; capsule.Interact(growth.GetComponent<Interactor>()); yield return 1.5f; Report("벗지 못하면 들어가지 않는다", capsule.Now == GrowthCapsule.Stage.Empty && look.enabled && Vector3.Distance(was, body.transform.position) < .2f); GrowthCapsule.Suit = null;
         }
+        private class TrySuit : GrowthCapsule.IPowerSuit { public bool stuck; public bool On { get; set; } public bool TakeOff() { if (stuck) return false; On = false; return true; } }
 
         private static void Save()
         {

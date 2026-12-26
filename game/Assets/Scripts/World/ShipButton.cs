@@ -31,7 +31,7 @@ namespace RPG.World
             Kind.Deploy => !ship.DeployStarted,
             Kind.Test => !ship.rig.Testing,
             Kind.Lift => !lift.Moving,
-            Kind.SideHatch => !hatch.Moving && !ship.GearMoving,
+            Kind.SideHatch => hatch.CanInteract && !ship.GearMoving,
             Kind.Gear => ship.hasSite && !ship.GearMoving && !ship.WantOpen && !ship.DoorMoving && (ship.Gear >= 1f || ship.CanRaise),
             _ => !lift.Moving && !Here,
         };

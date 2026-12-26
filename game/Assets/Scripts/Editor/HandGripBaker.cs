@@ -126,13 +126,14 @@ namespace RPG.EditorTools
             Def Under(string part, float y, float z) => L("Fore", part, new Vector3(0, y, z), DiagN, DiagF); Def Post(float x, float y, float z) => L("Fore", null, new Vector3(x, y, z), Right, Fwd + Up * .15f);
             Def Side(float x, float y, float z, float lean = -.10f) => L("Mag", "Magazine", new Vector3(x, y, z), Right, Fwd + Up * lean); Def Cup(float y, float z) => L("Mag", "Magazine", new Vector3(0, y, z), Up, new Vector3(.9f, 0, .42f)); Def Slap(float y, float z) => L("Slap", "Magazine", new Vector3(0, y, z), Up, new Vector3(.75f, 0, .66f), Way.Flat, "Flat");
             Def LeftKnob(float x, float y, float z) => L("Bolt", "Bolt", new Vector3(x, y, z), new Vector3(.75f, -.15f, -.65f), new Vector3(.30f, .62f, .30f), Way.Hook, "Claw"); Def RightKnob(float x, float y, float z) => R("Bolt", "Bolt", new Vector3(x, y, z), new Vector3(-.72f, -.10f, -.68f), new Vector3(-.35f, .60f, .30f), Way.Hook, "Claw"); Def Over(float y, float z) => L("Bolt", "Bolt", new Vector3(0, y, z), Down, new Vector3(1f, 0, .30f));
+            Def Knob(float x, float y, float z) => L("Bolt", "Bolt", new Vector3(x, y, z), Right, Fwd, Way.Wrap, null, .114f, .006f); // 손바닥을 총 쪽으로 보고 손가락이 손잡이 앞을 돌아 감는다
             Vector3 none = Vector3.zero;
             return id switch
             {
-                "pistol_gauss" => ("Pistol", none, new[] { L("Fore", null, new Vector3(-.02f, -.055f, .022f), new Vector3(.93f, 0, -.30f), new Vector3(.30f, -.12f, 1f)), Cup(-.128f, -.030f), Over(.062f, -.040f) }),
+                "pistol_gauss" => ("Pistol", none, new[] { L("Fore", null, new Vector3(-.02f, -.055f, .022f), new Vector3(.93f, 0, -.30f), new Vector3(.30f, -.12f, 1f)), Cup(-.128f, -.030f), Over(.061f, .004f) }),
                 "smg_gauss" => ("Smg", none, new[] { Post(-.02f, -.030f, .135f), Side(-.014f, -.085f, .135f), Slap(-.112f, .13f), Over(.075f, .125f) }),
                 "shotgun_breach" => ("Shotgun", new Vector3(-.012f, -.046f, .160f), new[] { Under("Pump", -.016f, .300f) }),
-                "rifle_gauss" => ("Rifle", none, new[] { Under(null, -.027f, .340f), Side(-.027f, -.105f, .160f), Slap(-.153f, .160f), LeftKnob(-.080f, .106f, .112f) }),
+                "rifle_gauss" => ("Rifle", none, new[] { Under(null, -.027f, .340f), Side(-.027f, -.105f, .160f), Slap(-.153f, .160f), Knob(-.092f, .106f, .115f) }),
                 "carbine_scout" => ("Bullpup", none, new[] { Post(-.02f, -.035f, .110f), Side(-.019f, -.070f, -.152f), Slap(-.109f, -.155f), LeftKnob(-.041f, .082f, -.033f) }),
                 "lmg_support" => ("Lmg", none, new[] { Under(null, .006f, .375f), Cup(-.157f, .205f), Slap(-.157f, .205f), RightKnob(.071f, .097f, .114f) }),
                 "sniper_marksman" => ("Marksman", none, new[] { Under(null, -.003f, .355f), Cup(-.120f, .146f), Slap(-.120f, .146f), RightKnob(.043f, .072f, .032f) }),
@@ -170,7 +171,7 @@ namespace RPG.EditorTools
             try
             {
                 ArmsRig.Grip grip = w.slot == 1 ? rig.pistol : rig.rifle; if (w.id == "pistol_gauss") solid.AddRange(RightHand(rig, grip)); // 권총은 왼손이 오른손을 감싼다
-                foreach (Def d in defs) { holds.Add(Make(rig, d, out int touch)); note += $" {d.name}({(d.way == Way.Wrap ? touch + "/5" : d.way.ToString())})"; }
+                HashSet<Collider> bolt = Of(copy, solid, "Bolt"); foreach (Def d in defs) { int touch; if (d.name == "Bolt" && w.id == "rifle_gauss") holds.Add(Knob(rig, d, copy, w.id, out touch)); else if (d.name == "Bolt" && w.id == "pistol_gauss") holds.Add(Best(rig, d, bolt, w.id, out touch)); else holds.Add(Make(rig, d, out touch)); note += $" {d.name}({(d.way == Way.Wrap ? touch + "/5" : d.way.ToString())})"; }
             }
             finally { Clear(solid); Object.DestroyImmediate(copy); }
             using (var scope = new PrefabUtility.EditPrefabContentsScope(path))
@@ -179,6 +180,61 @@ namespace RPG.EditorTools
                 if (style == "Shotgun") root.GetComponent<WeaponModel>().magazine = null; // 통을 빼지 않고 한 발씩 밀어 넣는다
             }
             if (style == "Shotgun" && !w.singleLoad) { w.singleLoad = true; EditorUtility.SetDirty(w); } Debug.Log($"[Hands] {w.id} → {style}, 닿은 손가락:{note}");
+        }
+
+        /// <summary>부품 이름에 딸린 콜라이더들.</summary>
+        private static HashSet<Collider> Of(GameObject copy, List<GameObject> solid, string part)
+        {
+            Transform p = copy.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == part); if (p == null) return new HashSet<Collider>(); var meshes = new HashSet<Mesh>(p.GetComponentsInChildren<MeshFilter>(true).Select(m => m.sharedMesh)); return new HashSet<Collider>(solid.Select(g => g.GetComponent<MeshCollider>()).Where(c => c != null && meshes.Contains(c.sharedMesh)));
+        }
+
+        /// <summary>장전 손잡이나 슬라이드를 여러 자리와 각도로 쥐어 보고, 손가락과 엄지가 그 부품에 가장 가까이 닿는 것을 고른다.</summary>
+        private static Handholds.Hold Best(ArmsRig rig, Def d, HashSet<Collider> on, string id, out int contacts)
+        {
+            ArmsRig.Side s = d.left ? rig.left : rig.right; bool knob = d.gap > 0f; int[] use = knob ? new[] { 0, 1, 4 } : new[] { 0, 1, 2, 3, 4 }; Handholds.Hold best = null; float least = float.MaxValue; string note = ""; contacts = 0; var tries = new List<Def>();
+            if (knob) foreach (float reach in new[] { .100f, .108f, .116f, .124f, .132f }) foreach (float gap in new[] { .001f, .006f, .011f, .016f }) foreach (float dy in new[] { -.018f, -.026f, -.034f }) foreach (float up in new[] { -.15f, .10f, .35f }) foreach (float back in new[] { 0f, .3f, .6f })
+                tries.Add(L(d.name, d.part, d.at + Up * dy, Right + Back * back, Fwd + Up * up, Way.Wrap, null, reach, gap));
+            else foreach (float reach in new[] { .060f, .072f, .084f, .096f }) foreach (float dz in new[] { -.010f, 0f, .010f, .020f }) foreach (float lean in new[] { 0f, .2f, .4f }) foreach (float tilt in new[] { -.15f, 0f, .15f, .3f })
+                tries.Add(L(d.name, d.part, d.at + Fwd * dz, Down + Right * tilt, new Vector3(1f, 0f, lean), Way.Wrap, null, reach));
+            float Gap(int f)
+            {
+                Transform[] j = Enumerable.Range(1, 3).Select(k => s.fingers.First(t => t.name.StartsWith(Names[f] + k))).ToArray(); Vector3 tip = j[2].position + j[2].TransformDirection(j[2].localPosition.normalized) * (Tip[f] - Radius[f] * .6f); float near = .06f;
+                for (int k = 1; k < 3; k++) { Vector3 a = j[k].position, b = k == 1 ? j[2].position : tip; for (float r = .004f; r < near; r += .001f) { int n = Physics.OverlapCapsuleNonAlloc(a, b, r, touched, 1 << Layer, QueryTriggerInteraction.Ignore); bool hit = false; for (int i = 0; i < n; i++) hit |= on.Contains(touched[i]); if (hit) { near = r; break; } } }
+                return near - Radius[f];
+            }
+            foreach (Def t in tries)
+            {
+                Handholds.Hold h = Make(rig, t, out int c); Set(s, h.fingers); float[] g = use.Select(Gap).ToArray(); float cost = g.Sum(v => Mathf.Abs(v)) + g.Count(v => v < -.006f) * .01f;
+                Vector3 f = Vector3.ProjectOnPlane(t.fingers, t.toward).normalized, n = t.toward.normalized; for (float a = .01f; a < .09f; a += .02f) if (Touch(h.wrist + f * a + n * .004f, h.wrist + f * a + n * .0045f, .015f)) cost += .02f; // 손등과 손바닥이 총에 파묻히면 버린다
+                if (cost < least) { least = cost; best = h; contacts = c; note = $"손가락 틈(mm) {string.Join(" ", g.Select(v => (v * 1000f).ToString("F0")))}, 자리 {t.at:F3}, 방향 {t.toward:F2}/{t.fingers:F2}, 닿는 거리 {t.reach:F3}, 띄움 {t.gap:F3}"; }
+            }
+            Debug.Log($"[Hands] {id} {d.name} 고름({tries.Count}가지 가운데): {note}, 점수 {least * 1000f:F0}"); return best;
+        }
+
+        /// <summary>옆으로 튀어나온 장전 손잡이를 검지와 중지로 앞에서 걸고 엄지로 뒤나 위에서 누르는 자세를 찾는다. 마디마다 따로 굽혀 보고 손잡이에 닿는 것을 고른다.</summary>
+        private static Handholds.Hold Knob(ArmsRig rig, Def d, GameObject copy, string id, out int contacts)
+        {
+            ArmsRig.Side s = d.left ? rig.left : rig.right; Transform part = copy.GetComponentsInChildren<Transform>(true).First(t => t.name == "Bolt"); var v = part.GetComponentsInChildren<MeshFilter>(true).SelectMany(m => m.sharedMesh.vertices.Select(p => m.transform.TransformPoint(p))).ToList(); float min = v.Min(p => p.x); v = v.Where(p => p.x < min + .030f).ToList();
+            Vector3 Mid(float a, float b) { var q = v.Where(p => p.x >= min + a && p.x <= min + b).ToList(); if (q.Count == 0) q = v; return new Vector3(min + (a + b) / 2f, (q.Min(p => p.y) + q.Max(p => p.y)) / 2f, (q.Min(p => p.z) + q.Max(p => p.z)) / 2f); }
+            Vector3 k0 = Mid(0f, .012f), k1 = Mid(.018f, .030f), mid = (k0 + k1) / 2f; const float R = .0105f; float Far(Vector3 a, Vector3 b, out Vector3 dir) { float best = 9f; dir = Vector3.zero; for (int i = 0; i <= 6; i++) { Vector3 p = Vector3.Lerp(k0, k1, i / 6f), ab = b - a, q = a + ab * Mathf.Clamp01(Vector3.Dot(p - a, ab) / ab.sqrMagnitude); float w = (q - p).magnitude; if (w < best) { best = w; dir = (q - p) / Mathf.Max(w, 1e-5f); } } return best - R; }
+            Quaternion[] open = rig.Fingers("Open", d.left), fist = rig.Fingers("Fist", d.left); Quaternion[][] thumbs = { rig.Fingers("Grenade", d.left), rig.Fingers("ThumbWrap", d.left), fist }; int[][] J = Enumerable.Range(0, 5).Select(f => Enumerable.Range(1, 3).Select(k => Array.FindIndex(s.fingers, t => t.name.StartsWith(Names[f] + k))).ToArray()).ToArray();
+            Vector3 End(int f) => s.fingers[J[f][2]].position + s.fingers[J[f][2]].TransformDirection(s.fingers[J[f][2]].localPosition.normalized) * (Tip[f] - Radius[f] * .6f);
+            // 손가락 하나를 대 본다: 틈(m), 어긋나면 큰 값
+            float Try(int f, bool front) { Vector3 a = s.fingers[J[f][0]].position, b = s.fingers[J[f][1]].position, c = s.fingers[J[f][2]].position, e = End(f); float r = Radius[f]; float g0 = Far(Vector3.Lerp(a, b, .3f), b, out _) - r, g1 = Far(b, c, out Vector3 d1) - r, g2 = Far(c, e, out Vector3 d2) - r; if (Mathf.Min(g0, g1, g2) < -.0025f) return 1f; float g = Mathf.Min(g1, g2); Vector3 way = g1 < g2 ? d1 : d2; if (front && way.z < .55f) return 1f; if (!front && way.z > .25f) return 1f; return Touch(b, c, r - .003f) || Touch(c, e, r - .003f) ? 1f : Mathf.Abs(g); }
+            // 손가락 끝까지 자연스러운 굽힘만: 마디 굽힘이 서로 크게 다르지 않게
+            var curls = new List<Vector3>(); for (float a = 0f; a <= 1.01f; a += .1f) for (float b = 0f; b <= 1.01f; b += .1f) for (float c = 0f; c <= 1.01f; c += .125f) if (Mathf.Abs(a - b) < .55f && Mathf.Abs(b - c) < .45f) curls.Add(new Vector3(a, b, c));
+            float Fit(int f, Quaternion[] pose, float stop) { float best = 1f; Vector3 keep = new Vector3(.5f, .6f, .6f); foreach (Vector3 u in curls) { for (int k = 0; k < 3; k++) s.fingers[J[f][k]].localRotation = Quaternion.Slerp(open[J[f][k]], fist[J[f][k]], u[k]); float g = Try(f, true); if (g < best) { best = g; keep = u; if (g < stop) break; } } for (int k = 0; k < 3; k++) { pose[J[f][k]] = Quaternion.Slerp(open[J[f][k]], fist[J[f][k]], keep[k]); s.fingers[J[f][k]].localRotation = pose[J[f][k]]; } return best; }
+            float Press(Quaternion[] pose) { float best = 1f; for (int a = 0; a < 3; a++) for (int b = 0; b < 3; b++) for (float u = 0f; u <= 1.21f; u += .05f) for (float w = 0f; w <= 1.01f; w += .25f) { if (a == b && w > 0f) continue; foreach (int i in J[4]) s.fingers[i].localRotation = Quaternion.SlerpUnclamped(open[i], Quaternion.Slerp(thumbs[a][i], thumbs[b][i], w), u); float g = Try(4, false); if (g < best) { best = g; for (int k = 0; k < 3; k++) pose[J[4][k]] = s.fingers[J[4][k]].localRotation; } } foreach (int i in J[4]) s.fingers[i].localRotation = pose[i]; return best; }
+            Handholds.Hold made = null; float least = float.MaxValue; string note = ""; int count = 0; contacts = 0;
+            foreach (float back in new[] { -.25f, 0f, .3f, .6f }) foreach (float down in new[] { -.3f, 0f, .35f }) foreach (float up in new[] { -.1f, .2f, .5f }) foreach (float reach in new[] { .088f, .100f, .112f, .124f }) foreach (float deep in new[] { .030f, .038f, .046f }) foreach (float side in new[] { .024f, .034f, .044f })
+            {
+                Vector3 n = (Right + Back * back + Down * down).normalized, f = Vector3.ProjectOnPlane(Fwd + Up * up, n).normalized; Quaternion turn = Quaternion.LookRotation(f, -n) * Quaternion.Inverse(s.frame); Vector3 thumb = Vector3.Cross(f, -n) * (d.left ? -1f : 1f); Vector3 wrist = mid - n * deep - f * reach - thumb * side; count++;
+                bool sunk = false; for (float a = .01f; a < .09f; a += .02f) foreach (float b in new[] { -.022f, .022f }) { Vector3 c = wrist + f * a + thumb * b; sunk |= Touch(c, c + n * .0005f, .0165f) || Far(c, c + f * .01f, out _) < .012f; } if (sunk) continue;
+                s.hand.SetPositionAndRotation(wrist, turn); var pose = (Quaternion[])open.Clone(); Set(s, pose); float g0 = Fit(0, pose, .0008f); if (g0 > .012f || g0 > least) continue; float g1 = Fit(1, pose, .0008f), g4 = Press(pose); float cost = g0 + Mathf.Min(g1, .02f) * .7f + Mathf.Min(g4, .03f) + .001f * (Mathf.Abs(back) + Mathf.Abs(down) + Mathf.Abs(up)); if (cost >= least) continue;
+                int c2 = 0; for (int i = 2; i < 4; i++) for (float u = .92f; u > .2f; u -= .06f) { foreach (int k in J[i]) { pose[k] = Quaternion.Slerp(open[k], fist[k], u); s.fingers[k].localRotation = pose[k]; } Vector3 p1 = s.fingers[J[i][1]].position, p2 = s.fingers[J[i][2]].position; if (!Touch(p1, p2, Radius[i]) && !Touch(p2, End(i), Radius[i])) { c2++; break; } } /* 약지와 새끼는 검지를 따라 말아 쥔다 */ least = cost; contacts = c2 + (g0 < .002f ? 1 : 0) + (g1 < .002f ? 1 : 0) + (g4 < .002f ? 1 : 0); made = new Handholds.Hold { name = d.name, left = d.left, part = d.part, wrist = wrist, hand = turn, toward = n, fingers = pose };
+                note = $"검지 {g0 * 1000f:F1} 중지 {g1 * 1000f:F1} 엄지 {g4 * 1000f:F1}mm, 뒤 {back} 아래 {down} 위 {up}, 거리 {reach} 깊이 {deep} 옆 {side}";
+            }
+            Debug.Log($"[Hands] {id} 손잡이 {k0:F3}~{k1:F3}, {count}가지: {note}"); return made ?? Make(rig, d, out contacts);
         }
 
         /// <summary>쥔 오른손의 손가락과 손바닥을 검사용 콜라이더로.</summary>
@@ -222,7 +278,7 @@ namespace RPG.EditorTools
         private static readonly (string style, string[] words)[] Styles =
         {
             ("Injector", new[] { "inject", "syringe", "stim" }), ("Shield", new[] { "shield" }), ("Spear", new[] { "spear", "lance", "pike", "halberd", "glaive" }), ("Pick", new[] { "pick", "shovel" }), ("Hammer", new[] { "hammer", "maul", "sledge" }), ("Axe", new[] { "axe" }), ("Blade", new[] { "blade", "knife", "machete", "sword", "cleaver", "dagger", "saber" }), ("Baton", new[] { "baton", "club", "mace", "wrench" }),
-            ("Flashlight", new[] { "flash", "lantern", "lamp", "flare" }), ("Welder", new[] { "weld" }), ("Scanner", new[] { "scan", "hack", "binoc", "sampler", "detector" }), ("Drill", new[] { "miner", "drill", "breaker", "chainsaw", "jack" }), ("Cutter", new[] { "cutter", "medbeam", "repair", "builder", "exting", "grapple" }),
+            ("Flashlight", new[] { "flash", "lantern", "lamp", "flare" }), ("Welder", new[] { "weld" }), ("Scanner", new[] { "scan", "hack", "binoc", "sampler", "detector" }), ("Drill", new[] { "miner", "drill", "breaker", "chain", "jack" }), ("Cutter", new[] { "cutter", "medbeam", "repair", "builder", "exting", "grapple" }),
         };
         public static string StyleOf(string name) { string n = name.ToLowerInvariant(); foreach (var (style, words) in Styles) if (words.Any(n.Contains)) return style; return "Tool"; }
 
@@ -239,24 +295,33 @@ namespace RPG.EditorTools
             Handholds h = root.TryGetComponent(out Handholds had) ? had : root.AddComponent<Handholds>(); string style = StyleOf(name); h.style = style; List<GameObject> solid = Solid(root); string note = "";
             try
             {
-                var all = root.GetComponentsInChildren<Transform>(true); Transform Find(params string[] n) => all.FirstOrDefault(t => n.Contains(t.name)); var holds = new List<Handholds.Hold>(); Bounds b = WeaponAssembler.BoundsOf(root.transform, null); bool pole = Find("Trigger", "Part_Trigger") == null;
+                var all = root.GetComponentsInChildren<Transform>(true); Transform Find(params string[] n) => all.FirstOrDefault(t => n.Contains(t.name)); var holds = new List<Handholds.Hold>(); Bounds b = WeaponAssembler.BoundsOf(root.transform, null); bool pole = Find("Trigger", "Part_Trigger") == null, tall = (style == "Spear" || style == "Hammer") && b.size.y > b.size.z * 2f; Vector3 Lay(Vector3 v) => tall ? new Vector3(v.x, v.z, -v.y) : v; /* 창과 망치는 선 모델을 앞으로 눕혀 드니 쥐는 방향도 함께 돌린다 */
                 if (pole) // 손잡이가 막대: 오른손이 옆에서 감싼다. 손잡이가 앞뒤로 누웠는지 위아래로 섰는지는 원점 둘레의 모양으로 안다
                 {
-                    bool lying = style == "Spear" || b.size.z > b.size.y * 2.2f; Handholds.Hold g = Make(rig, lying ? R("Grip", null, new Vector3(0, -.02f, 0), Up * .8f + Left * .6f, new Vector3(-.85f, .1f, .35f)) : R("Grip", null, new Vector3(0, -.055f, 0), Left, Fwd), out int touch); holds.Add(g); note += $" Grip({touch}/5)";
+                    bool lying = style == "Spear" || b.size.z > b.size.y * 2.2f; Handholds.Hold g = Make(rig, lying ? R("Grip", null, Lay(new Vector3(0, -.02f, 0)), Lay(Up * .8f + Left * .6f), Lay(new Vector3(-.85f, .1f, .35f))) : R("Grip", null, new Vector3(0, -.055f, 0), Left, Fwd), out int touch); holds.Add(g); note += $" Grip({touch}/5)";
                 }
                 else holds.Add(new Handholds.Hold { name = "Grip", wrist = rig.rifle.wrist, hand = rig.rifle.hand, toward = Left, fingers = (Quaternion[])rig.rifle.fingers.Clone() });
                 Transform point = Find("P_HandL", "Point_HandL");
                 if (point != null)
                 {
-                    bool two = style == "Drill" || style == "Cutter" || style == "Scanner" || style == "Welder" || style == "Spear" || style == "Tool"; string hold = two ? "Fore" : "Upper"; Vector3 p = point.position; Handholds.Hold best = null; int most = -1; string how = ""; // 여러 방향에서 쥐어 보고 가장 많이 닿는 것
+                    bool two = style == "Drill" || style == "Cutter" || style == "Scanner" || style == "Welder" || style == "Spear" || style == "Hammer" || style == "Tool"; string hold = two ? "Fore" : "Upper"; Vector3 p = point.position; Handholds.Hold best = null; int most = -1; string how = ""; // 여러 방향에서 쥐어 보고 가장 많이 닿는 것
                     foreach (var (label, toward, fingers) in new[] { ("아래", DiagN, DiagF), ("옆", Right, Fwd), ("옆 가로대", Right, new Vector3(0, .8f, .6f)), ("뒤", new Vector3(.25f, -.45f, .86f), new Vector3(.35f, .80f, .45f)), ("위", Down, new Vector3(1f, 0, .25f)) })
                     {
-                        if (!two && label != "옆" || style == "Shield") continue; Handholds.Hold made = Make(rig, L(hold, null, p, toward, fingers), out int touch); float far = Vector3.Distance(made.wrist, p); if (far > .16f) touch -= 2; if (label == "위") touch--; /* 위에서 쥐면 팔꿈치가 들려 소매 끝이 보인다 */ if (touch > most) { most = touch; best = made; how = label; }
+                        if (!two && label != "옆" || style == "Shield") continue; Handholds.Hold made = Make(rig, L(hold, null, p, Lay(toward), Lay(fingers)), out int touch); float far = Vector3.Distance(made.wrist, p); if (far > .16f) touch -= 2; if (label == "위") touch--; /* 위에서 쥐면 팔꿈치가 들려 소매 끝이 보인다 */ if (touch > most) { most = touch; best = made; how = label; }
                     }
-                    if (best != null) { holds.Add(best); note += $" {hold}({most}/5 {how})"; }
+                    if (best != null) { holds.Add(best); if (style == "Hammer") holds.Add(new Handholds.Hold { name = "Upper", part = best.part, left = true, wrist = best.wrist, hand = best.hand, toward = best.toward, fingers = best.fingers }); note += $" {hold}({most}/5 {how})"; }
+                }
+                if (name.ToLowerInvariant().Contains("tool_miner")) // 위 손잡이(가운데 (0, .2085, .162), 앞뒤로 누운 봉)를 왼손이 위에서 감싸 쥔다
+                {
+                    Handholds.Hold best = null; int most = -1; string how = "";
+                    foreach (var (lean, roll) in new[] { (.4f, .5f), (.25f, .3f), (.25f, .5f), (0f, .3f), (-.25f, 0f) }) foreach (float reach in new[] { .066f, .076f, .086f }) /* 왼쪽 뒤에서 뻗은 팔이 먼저다: 옆에서 가로지르면 날을 가린다 */ { Handholds.Hold made = Make(rig, L("Fore", null, new Vector3(0, .229f, .162f), Down + Right * roll, new Vector3(1f, roll, lean), Way.Wrap, null, reach), out int touch); if (touch > most) { most = touch; best = made; how = $"기울기 {lean}, 굴림 {roll}, 거리 {reach}"; } }
+                    holds.RemoveAll(q => q.left); holds.Add(best); note += $" 위 손잡이({most}/5 {how})";
                 }
                 h.holds = holds.ToArray(); float low = Mathf.Min(-.17f, -b.max.y - .045f);
-                (h.restAt, h.restTurn) = style switch { "Axe" => (new Vector3(.19f, -.25f, .42f), new Vector3(10, -8, 10)), "Pick" => (new Vector3(.19f, -.25f, .42f), new Vector3(10, -8, 10)), "Hammer" => (new Vector3(.19f, -.25f, .42f), new Vector3(10, -8, 10)), "Blade" => (new Vector3(.19f, -.20f, .40f), new Vector3(28, -14, 14)), "Baton" => (new Vector3(.19f, -.20f, .40f), new Vector3(24, -12, 12)), "Spear" => (new Vector3(.17f, -.20f, .30f), new Vector3(-6, -5, 0)), "Shield" => (new Vector3(-.02f, -.30f, .45f), Vector3.zero), "Flashlight" => (new Vector3(.17f, -.13f, .40f), new Vector3(0, -3, 0)), "Injector" => (new Vector3(.15f, -.19f, .40f), new Vector3(-6, -14, 4)), _ => (new Vector3(.14f, Mathf.Max(low, -.30f), .38f), Vector3.zero) };
+                (h.restAt, h.restTurn) = style switch { "Axe" => (new Vector3(.19f, -.25f, .42f), new Vector3(10, -8, 10)), "Pick" => (new Vector3(.19f, -.25f, .42f), new Vector3(10, -8, 10)), "Hammer" => (new Vector3(.24f, -.44f, .36f), new Vector3(44, -22, 22)), "Blade" => (new Vector3(.19f, -.20f, .40f), new Vector3(28, -14, 14)), "Baton" => (new Vector3(.19f, -.20f, .40f), new Vector3(24, -12, 12)), "Spear" => (new Vector3(.22f, -.30f, .24f), new Vector3(76, -12, 0)), "Shield" => (new Vector3(-.02f, -.30f, .45f), Vector3.zero), "Flashlight" => (new Vector3(.17f, -.13f, .40f), new Vector3(0, -3, 0)), "Injector" => (new Vector3(.15f, -.19f, .40f), new Vector3(-6, -14, 4)), _ => (new Vector3(.14f, Mathf.Max(low, -.30f), .38f), Vector3.zero) };
+                string low1 = name.ToLowerInvariant(); if (low1.Contains("miner")) { h.restAt = new Vector3(.30f, -.48f, .34f); h.restTurn = new Vector3(-22f, -48f, 4f); } // 낮게 들고 앞을 들어, 위 손잡이를 쥔 왼팔이 굴착 날을 가리지 않게
+                else if (low1.Contains("melee_chain")) { h.restAt = new Vector3(.22f, -.42f, .44f); h.restTurn = new Vector3(-30f, -20f, 8f); }
+                else if (low1.Contains("tool_flashlight")) { h.restAt = new Vector3(.15f, -.11f, .38f); h.restTurn = new Vector3(2f, -20f, -8f); } // ㄱ자 머리의 옆모습이 보이게
             }
             finally { Clear(solid); root.transform.SetParent(parent, false); root.transform.SetPositionAndRotation(oldAt, oldTurn); }
             Debug.Log($"[Hands] 도구 {name} → {style}:{note}"); return h;

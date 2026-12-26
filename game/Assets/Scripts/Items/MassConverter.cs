@@ -19,7 +19,7 @@ namespace RPG.Items
         [Tooltip("빛을 쏘는 끝")] public Transform emitter;
         [Tooltip("일하는 동안 비켜서는 팔")] public Transform arm;
         public float armSwing = -62f;
-        [Tooltip("담아 둘 수 있는 에너지")] public float capacity = 400f;
+        [Tooltip("담아 둘 수 있는 거점 에너지")] public float capacity = 400f;
         [Tooltip("처음 들어 있는 에너지")] public float startEnergy;
 
         public State Now { get; private set; }
@@ -38,7 +38,15 @@ namespace RPG.Items
         /// <summary>창을 띄우는 쪽(ItemScreens)이 듣는다.</summary>
         public static event Action<MassConverter, Inventory> Opened;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ClearStatics() => Opened = null;
+        private static void ClearStatics() { Opened = null; Main = null; }
+        /// <summary>거점 에너지를 담는 제작기. 시술 캡슐도 여기서 꺼내 쓴다.</summary>
+        public static MassConverter Main { get; private set; }
+        private void OnEnable() { if (Main == null) Main = this; }
+        private void OnDisable() { if (Main == this) Main = null; }
+        /// <summary>거점 에너지를 낸다. 낸 만큼 돌려준다.</summary>
+        public float Spend(float want) { float n = Mathf.Min(want, Energy); if (n > 0f) Gain(-n); return n; }
+        /// <summary>거점 에너지에 보탠다(광석을 덩이째 풀고 남은 몫).</summary>
+        public void Refund(float n) { if (n > 0f) Gain(n); }
 
         private Forming form;
         private Pickup output;

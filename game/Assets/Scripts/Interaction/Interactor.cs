@@ -47,11 +47,23 @@ namespace RPG.Interaction
         {
             if (viewOrigin == null) return null;
             // 눈이 캡슐 위에 있어 내려다보면 제 몸이 먼저 맞는다. 제 몸은 건너뛴다.
-            if (!RPG.Weapons.Area.Ray(viewOrigin.position, viewOrigin.forward, out RaycastHit hit, range, gameObject))
+            bool struck = RPG.Weapons.Area.Ray(viewOrigin.position, viewOrigin.forward, out RaycastHit hit, range, gameObject);
+            IInteractable straight = struck ? hit.collider.GetComponentInParent<IInteractable>() : null; return straight != null && straight.CanInteract ? straight : Beside(struck ? hit.distance : range) ?? straight; // 쓸 수 없는 것보다 곁의 집을 물건이 먼저다
+        }
+
+        private const float Slack = 0.16f; // 시선에서 이만큼 빗나가도 집힌다(m)
+        private static readonly Collider[] around = new Collider[24];
+
+        /// <summary>바로 맞은 것이 없으면 시선 곁의 작은 물건을 고른다. 다른 것에 가린 것은 고르지 않는다.</summary>
+        private IInteractable Beside(float far)
+        {
+            Vector3 eye = viewOrigin.position, ahead = viewOrigin.forward; int n = Physics.OverlapCapsuleNonAlloc(eye + ahead * 0.3f, eye + ahead * Mathf.Max(0.3f, far), Slack, around, ~0, QueryTriggerInteraction.Ignore); RPG.Items.Pickup best = null; float least = float.MaxValue;
+            for (int i = 0; i < n; i++)
             {
-                return null;
+                var p = around[i].GetComponentInParent<RPG.Items.Pickup>(); if (p == null) continue; Vector3 to = around[i].bounds.center - eye; float off = Vector3.Cross(ahead, to).magnitude; if (off >= least || to.magnitude > range + 0.2f) continue;
+                if (RPG.Weapons.Area.Ray(eye, to, out RaycastHit seen, to.magnitude + 0.05f, gameObject) && seen.collider.GetComponentInParent<RPG.Items.Pickup>() != p) continue; best = p; least = off;
             }
-            return hit.collider.GetComponentInParent<IInteractable>();
+            return best;
         }
 
     }

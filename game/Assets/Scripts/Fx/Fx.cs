@@ -72,7 +72,7 @@ namespace RPG.Effects
                 c.Add(new Bit { at = at + f * 0.04f, vel = f * 0.9f + Vector3.up * 0.15f, size = 0.05f * k, grow = 0.26f * k, life = 0.45f, color = new Color(0.45f, 0.55f, 0.65f, 0.16f), drag = 3f, from = 0.1f, to = 0.9f });
             }
             c.Add(new Bit { kind = BitKind.Lens, at = at + f * 0.12f, size = 0.22f * k, grow = 0.42f * k, life = 0.09f, color = A(Color.white, 0.6f), fadeIn = 0.01f });
-            Sparks(at, f, Mathf.RoundToInt(5 * k), 9f, tint); c.Shine(at + f * 0.15f, 6f * k, 5f * k, 0.07f, powder ? new Color(1f, 0.7f, 0.4f) : ColdLight);
+            Sparks(at, f, Mathf.RoundToInt(5 * k), 9f, tint); if (powder) c.Shine(at + f * 0.15f, 6f * k, 5f * k, 0.07f, new Color(1f, 0.7f, 0.4f)); else c.Shine(at + f * 0.7f, 3.2f * k, 1.1f * k, 0.06f, Color.Lerp(ColdLight, Color.white, 0.5f)); // 헬멧 안감과 팔이 파랗게 물들지 않게 총구에서 떨어뜨려 약하게
         }
 
         /// <summary>탄이 지난 길: 가는 빛줄기와 밀려난 공기. rail = 충전 무기(굵고 오래 남고 나선으로 전기가 돈다).</summary>
@@ -127,12 +127,40 @@ namespace RPG.Effects
             }
         }
 
-        /// <summary>생물이 맞았다: 피 안개와 체액 방울, 갑각이면 껍질 조각. 바닥과 뒤쪽 벽에 핏자국.</summary>
+        /// <summary>날이 스치고 지나간 자리: 짧은 불티 몇 개와 긁힌 선. 무른 것은 작은 부스러기.</summary>
+        public static void Scratch(Vector3 at, Vector3 n, Vector3 along, SurfaceKind kind, Collider on = null)
+        {
+            FxCore c = C; if (c == null || c.Detail(at) <= 0f) return; along = Vector3.ProjectOnPlane(along, n).normalized; Transform move = on != null && on.attachedRigidbody != null ? on.transform : null;
+            if (kind == SurfaceKind.Metal || kind == SurfaceKind.Rock) for (int i = c.Some(kind == SurfaceKind.Metal ? 7 : 3, at); i > 0; i--) c.Add(new Bit { kind = BitKind.Spark, at = at + along * R(-0.08f, 0.08f), vel = (along * 1.2f + n * 0.5f + Ball * 0.35f) * R(0.8f, 2.6f), size = R(0.003f, 0.006f), life = R(0.07f, 0.24f), color = Hot, lift = -9.8f, drag = 1.2f, heat = 2f, cool = 0.8f, stretch = 0.012f });
+            else Impact(at, n, kind, 0.35f, on);
+            c.Stick(Mark.Cut, at + n * 0.01f, n, 0.09f, 60f, Color.white, 0f, 0f, 0.5f, 0.03f, 0.8f, along, 0.012f, 0f, move);
+        }
+
+        /// <summary>둔기와 날이 세게 부딪쳤다. 쇠에는 총알 구멍이 아니라 짧게 튀는 불티와 눌린 자국이 남는다. 나머지는 Impact와 같다.</summary>
+        public static void Blow(Vector3 at, Vector3 n, Vector3 along, SurfaceKind kind, float k, Collider on = null, float light = 1f, bool cold = false)
+        {
+            if (kind != SurfaceKind.Metal) { Impact(at, n, kind, k, on); return; }
+            FxCore c = C; if (c == null || c.Detail(at) <= 0f) return; along = Vector3.ProjectOnPlane(along, n).normalized; Transform move = on != null && on.attachedRigidbody != null ? on.transform : null; at += n * 0.01f;
+            if (cold) Crackle(at, n, k); else if (light > 0.3f) { c.Add(new Bit { kind = BitKind.Star, at = at + n * 0.02f, size = 0.14f * k, life = 0.05f, color = new Color(2f, 1.4f, 0.8f), heat = 1.2f }); c.Shine(at + n * 0.08f, 0.3f, 0.5f * k * light, 0.06f, new Color(1f, 0.75f, 0.45f)); }
+            if (!cold) for (int i = c.Some(12 * k * Mathf.Lerp(0.3f, 1f, light), at); i > 0; i--) c.Add(new Bit { kind = BitKind.Spark, at = at, vel = (n * 0.7f + along * 0.5f + Ball * 0.8f) * (R(1f, 4.5f) * k), size = R(0.004f, 0.009f), life = R(0.1f, 0.4f), color = Hot, lift = -9.8f, drag = 1f, heat = 2.4f, cool = 0.8f, stretch = 0.012f });
+            c.Stick(Mark.Cut, at, n, 0.05f * k + 0.02f, 60f, Color.white, 0f, 0f, 0.5f, 0.03f, 0.7f, along, 0.022f * k + 0.006f, 0f, move);
+        }
+
+        /// <summary>전기가 닿아 튀는 작은 청백색 불티. 빛은 30cm까지만 닿는다.</summary>
+        public static void Crackle(Vector3 at, Vector3 n, float k)
+        {
+            FxCore c = C; if (c == null || c.Detail(at) <= 0f) return; var pale = new Color(1.1f, 1.6f, 2.4f);
+            c.Add(new Bit { kind = BitKind.Star, at = at + n * 0.02f, size = 0.12f * k, life = 0.05f, color = pale, heat = 1.2f }); c.Shine(at + n * 0.08f, 0.3f, 0.5f * k, 0.06f, new Color(0.72f, 0.88f, 1f));
+            for (int i = c.Some(10 * k, at); i > 0; i--) c.Add(new Bit { kind = BitKind.Spark, at = at, vel = (n * 0.7f + Ball) * (R(1f, 4f) * k), size = R(0.003f, 0.007f), life = R(0.06f, 0.25f), color = pale, lift = -5f, drag = 1.5f, heat = 1.8f, cool = 0.6f, stretch = 0.012f });
+        }
+
+        /// <summary>생물이 맞았다: 어두운 핏빛의 짧은 물보라와 잔방울(0.2초 안에 사라진다), 갑각이면 껍질 조각. 바닥과 뒤쪽 벽에 핏자국.</summary>
         public static void Wound(Vector3 at, Vector3 n, bool shell, float k, Color blood)
         {
             FxCore c = C; if (c == null || c.Detail(at) <= 0f) return; float floor = FxCore.Floor(at);
-            for (int i = c.Some(3, at); i > 0; i--) c.Add(new Bit { at = at, vel = (n + Ball * 0.4f) * R(0.5f, 1.8f), size = 0.07f * k, grow = R(0.28f, 0.5f) * k, life = R(0.3f, 0.6f), color = A(blood * 1.3f, 0.65f), drag = 4f, lift = -1.5f, from = 0.1f, to = 0.9f });
-            for (int i = c.Some(3 * k, at); i > 0; i--) c.Add(new Bit { kind = BitKind.Liquid, at = at, vel = (n * 1.2f + Ball * 0.6f) * R(0.8f, 2.4f), size = 0.08f * k, grow = R(0.22f, 0.4f) * k, life = R(0.28f, 0.5f), color = A(blood, 0.95f), lift = -7f, fadeIn = 0.01f, fadeOut = 0.35f });
+            // 물방울 그림(Liquid)은 등불에 하얗게 번들거려 털뭉치처럼 보인다. 번들거리지 않는 알갱이로 뿌린다
+            Color dark = blood * 0.55f; for (int i = c.Some(2, at); i > 0; i--) c.Add(new Bit { at = at, vel = (n + Ball * 0.3f) * R(0.4f, 1.2f), size = 0.03f * k, grow = R(0.09f, 0.15f) * k, life = R(0.10f, 0.18f), color = A(dark, 0.6f), drag = 5f, lift = -2f, from = 0.1f, to = 0.7f });
+            for (int i = c.Some(12 * k, at); i > 0; i--) c.Add(new Bit { kind = BitKind.Speck, at = at + Ball * (0.015f * k), vel = (n * 1.1f + Ball * 0.5f) * R(0.4f, 1.8f), size = R(0.005f, 0.014f) * k, life = R(0.09f, 0.19f), color = A(dark, 0.95f), drag = 1.5f, lift = -8f, fadeIn = 0.01f, fadeOut = 0.4f });
             if (shell) { for (int i = c.Some(6 * k, at); i > 0; i--) c.Toss(Piece.Plate, at, (n + Ball * 0.8f + Vector3.up * 0.3f) * R(1.5f, 5f), R(0.02f, 0.07f), R(2f, 4f), new Color(0.13f, 0.02f, 0.025f), floor, 0f, 0.8f); Sparks(at, n, 2, 5f, Hot * 0.7f); }
             else for (int i = c.Some(2 * k, at); i > 0; i--) c.Toss(Piece.Blob, at, (n + Ball * 0.7f + Vector3.up * 0.4f) * R(1f, 3f), R(0.015f, 0.035f), R(2f, 4f), blood, floor, 0f, 0.85f);
             if (k > 0.8f && Random.value < 0.5f && Physics.Raycast(at - n * 0.1f + Vector3.up * 0.05f, -n + Vector3.down * 0.7f + Ball * 0.4f, out RaycastHit h, 4f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) c.Stick(Random.value < 0.5f ? Mark.Splat : Mark.Splat2, h.point, h.normal, R(0.18f, 0.42f) * k, 50f, blood, 1f, 0f, 1f, 0.12f);

@@ -42,6 +42,8 @@ namespace RPG.Weapons
         public readonly List<Key> body = new List<Key>(), right = new List<Key>(), left = new List<Key>();
         public readonly Dictionary<string, List<Key>> parts = new Dictionary<string, List<Key>>();
         public readonly List<Beat> beats = new List<Beat>();
+        /// <summary>몸통이 도는 느낌: 시점이 따라 도는 각도(도).</summary>
+        private readonly List<(float t, Vector3 turn)> head = new List<(float, Vector3)>();
         /// <summary>손에 드는 소품(탄, 수류탄) 이름.</summary>
         public string prop;
 
@@ -72,7 +74,14 @@ namespace RPG.Weapons
         }
         public HandClip B(float t, string beat, float px = 0, float py = 0, float pz = 0, float rx = 0, float ry = 0, float rz = 0) { beats.Add(new Beat { t = t, name = beat, push = new Vector3(px, py, pz), turn = new Vector3(rx, ry, rz) }); return this; }
 
+        public HandClip H(float t, float pitch, float yaw, float roll) { head.Add((t, new Vector3(pitch, yaw, roll))); return this; }
+
         // ---------- 읽기 ----------
+        public Vector3 Head(float t)
+        {
+            for (int i = 1; i < head.Count; i++) if (t < head[i].t) return Vector3.Lerp(head[i - 1].turn, head[i].turn, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(head[i - 1].t, head[i].t, t))); return Vector3.zero;
+        }
+
         /// <summary>t가 놓인 구간의 첫 열쇠 번호. 첫 열쇠 전이면 0, 마지막 뒤면 끝.</summary>
         public static int Find(List<Key> k, float t) { int i = 0; while (i < k.Count - 1 && k[i + 1].t <= t) i++; return i; }
 

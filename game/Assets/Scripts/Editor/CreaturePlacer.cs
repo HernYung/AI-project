@@ -122,6 +122,38 @@ namespace RPG.EditorTools
             var h = new GameObject("Habitat_" + name).AddComponent<CreatureHabitat>(); h.transform.SetParent(root, false); h.transform.position = new Vector3(x, High(x, z), z); h.radius = radius; h.entries = list.ToArray(); return 1;
         }
 
+        /// <summary>몸의 윤곽 아홉 자리 가운데 하늘(1)이나 그늘진 땅(0.8)을 등진 몫. 해가 드는 같은 빛깔의 땅을 등지면 바위로 보인다.</summary>
+        private static float Outline(Vector3 eye, Vector3 at, Vector3 sun)
+        {
+            Vector3 side = Vector3.Cross(Vector3.up, at - eye).normalized; float sum = 0f;
+            foreach (float x in new[] { -2.4f, 0f, 2.4f }) foreach (float y in new[] { 1f, 2f, 3f })
+            { Vector3 p = at + side * x + Vector3.up * y, to = (p - eye).normalized; if (!Physics.Raycast(p + to * 3f, to, out RaycastHit hit, 2500f, ~0, QueryTriggerInteraction.Ignore)) sum += 1f; else if (Vector3.Dot(hit.normal, sun) < .1f || Physics.Raycast(hit.point + hit.normal * .3f, sun, 1500f, ~0, QueryTriggerInteraction.Ignore)) sum += .8f; }
+            return sum / 9f;
+        }
+
+        /// <summary>거주 모듈에서 뱃머리를 돌아(ship = 뱃머리 앞) 광맥으로 걸을 때 고개를 돌리지 않아도 그 몸이 보이는 자리의 수(열두 곳 가운데).</summary>
+        private static int Ahead(Vector3 ship, Vector3 ore, Vector3 body)
+        {
+            Vector3 way = Vector3.ProjectOnPlane(ore - ship, Vector3.up); int n = 0;
+            for (int i = 0; i < 12; i++) { Vector3 e = ship + way * (i * .07f); e.y = High(e.x, e.z) + 1.7f; Vector3 to = body - e; if (to.magnitude > 58f || to.magnitude < 20f || Vector3.Angle(way, Vector3.ProjectOnPlane(to, Vector3.up)) > 33f) continue; if (!Physics.Raycast(e, to.normalized, to.magnitude - 4f, ~0, QueryTriggerInteraction.Ignore)) n++; } return n;
+        }
+
+        /// <summary>처음 만나는 생물: 첫 광맥 둘레 15~60m의 트인 빈터에 있는 순한 초식 무리(돌등수). 길에서 바로 보이고, 가장 평평하고 넓은 곳을 고른다.</summary>
+        internal static void Grazers(Vector3 ship, Vector3 ore)
+        {
+            GameObject root = GameObject.Find("Creatures"); CreatureData d = Ready("wild_hulkback"); if (root == null || d == null) { Debug.LogWarning("[Creature] 첫 무리를 두지 못했다"); return; } Physics.SyncTransforms(); if (ground == null) ground = Object.FindFirstObjectByType<Terrain>();
+            Vector3 way = Vector3.ProjectOnPlane(ship - ore, Vector3.up).normalized, seen = ore + way * 22f; seen.y = High(seen.x, seen.z) + 1.7f; Vector3 best = default; int views = 0; var hull = Object.FindFirstObjectByType<RPG.World.ShipController>(); Vector3 bend = hull != null ? hull.transform.TransformPoint(ShipAssembler.Local(0f, 38f, 0f)) : ship; float score = float.MaxValue, stands = 0f; RPG.World.SkyData sky = RPG.World.SkyData.Default; Vector3 sun = Quaternion.AngleAxis((sky.startHour - 12f) * 15f, RPG.World.SkyData.Direction(sky.pole)) * RPG.World.SkyData.Direction(sky.sunNoon); Vector3 size = ground.terrainData.size, zero = ground.transform.position;
+            Vector3 cross = new Vector3(way.z, 0f, -way.x) * 28f; for (float gx = -60f; gx <= 60f; gx += 4f) for (float gz = -60f; gz <= 60f; gz += 4f)
+            {
+                var p = new Vector3(ore.x + gx, 0f, ore.z + gz); float gap = (p - new Vector3(ore.x, 0f, ore.z)).magnitude; if ((p - new Vector3(ship.x, 0f, ship.z)).magnitude < 45f || gap < 15f || gap > 60f || Wet(p.x, p.z)) continue; float steep = 0f; for (int k = 0; k < 8; k++) steep = Mathf.Max(steep, Steep(p.x + Mathf.Cos(k * .785f) * 7f, p.z + Mathf.Sin(k * .785f) * 7f)); if (steep > 16f) continue;
+                p.y = High(p.x, p.z); Vector3 body = p + Vector3.up * 2f, look = body - seen; int west = Ahead(bend - cross, ore, body), mid = Ahead(bend, ore, body), east = Ahead(bend + cross, ore, body); if (west + mid + east == 0) continue; int trees = ground.terrainData.treeInstances.Count(t => { var q = new Vector2(t.position.x * size.x + zero.x, t.position.z * size.z + zero.z); var from = new Vector2(seen.x, seen.z); var to = new Vector2(p.x, p.z); float u = Mathf.Clamp01(Vector2.Dot(q - from, to - from) / (to - from).sqrMagnitude); return (q - to).magnitude < 9f || u > .1f && (q - Vector2.Lerp(from, to, u)).magnitude < 2.5f; });
+                int ahead = west + mid + east; float clear = Outline(seen, p, sun), s = Mathf.Max(0, 12 - ahead) * 8f + (4 - Mathf.Min(west, 1) - Mathf.Min(mid, 1) * 2 - Mathf.Min(east, 1)) * 20f + steep + trees * 6f + (1f - clear) * 45f + (Physics.Raycast(p + Vector3.up * 2f, sun, 900f, ~0, QueryTriggerInteraction.Ignore) ? 20f : 0f); if (s < score) { score = s; best = p; stands = clear; views = ahead; } // 윤곽이 드러나고 몸에 해가 드는 곳
+            }
+            if (score == float.MaxValue) { Debug.LogWarning("[Creature] 첫 무리를 둘 빈터가 없다"); return; }
+            TerrainData soil = ground.terrainData; TreeInstance[] all = soil.treeInstances, kept = all.Where(t => new Vector2(t.position.x * size.x + zero.x - best.x, t.position.z * size.z + zero.z - best.z).magnitude > 12f).ToArray(); if (kept.Length < all.Length) { soil.SetTreeInstances(kept, false); EditorUtility.SetDirty(soil); } // 밝은 빈터
+            Home(root.transform, "First_Grazers", best.x, best.z, 3f, "wild_hulkback 2"); var h = root.transform.Find("Habitat_First_Grazers").GetComponent<CreatureHabitat>(); h.gentle = true; h.minPlayerDistance = 38f; Debug.Log($"[Creature] 첫 무리 {best:F0}: 광맥에서 {Vector3.Distance(best, ore):F0}m, 배에서 {Vector3.Distance(best, ship):F0}m, 걸림 {score:F0}, 하늘이나 그늘을 등진 몫 {stands:P0}, 걷는 길 세 갈래의 서른여섯 곳 가운데 앞에 보이는 곳 {views}, 비운 식물 {all.Length - kept.Length}");
+        }
+
         /// <summary>부수거나 싸우지 않는 장식. 땅에 맞춰 기울인다.</summary>
         private static int Decorate(Transform root, string name, string set, Vector3 at, float near, float far, int count, System.Random random)
         {

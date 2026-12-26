@@ -30,6 +30,7 @@ namespace RPG.Audio
                 case SoundCue.MagOut: Sound.Play(Family(gun)[0], at); break;
                 case SoundCue.MagIn: Sound.Play(Family(gun)[1], at); break;
                 case SoundCue.Bolt: if (gun != null) Sound.Play(Family(gun)[2], at); else Sound.Play("ui/click", at); break; // 손전등 단추
+                case SoundCue.Slap: Sound.Play("grenade/bounce", at, 0.55f, 1.12f); break; // 손바닥으로 탄창 밑을 친다: 짧고 둔한 소리
                 case SoundCue.Equip: Sound.Play(gun != null && Heavy(gun.id) ? "reload/equip_heavy" : "reload/equip_light", at); break;
                 case SoundCue.Throw: Sound.Play("grenade/throw", at); break;
                 case SoundCue.Bounce: if (bomb != null) Sound.Play("grenade/bounce", at); else Sound.Play(loudness < 0.1f ? "ship/clunk" : "impact/rock", at, 0.6f); break; // 기계의 쿵, 곡괭이질

@@ -74,6 +74,12 @@ namespace RPG.EditorTools
         private static IEnumerable Wait(Func<bool> until, float seconds) { float end = Time.time + seconds; while (!until() && Time.time < end) yield return null; }
         private static IEnumerable Wait(float seconds) => Wait(() => false, seconds);
         private static void Move(Vector3 at) { var c = player.GetComponent<CharacterController>(); c.enabled = false; player.transform.position = at; c.enabled = true; Physics.SyncTransforms(); }
+        /// <summary>바닥에 놓였으면 줍고, 상자에 들었으면 꺼낸다.</summary>
+        private static void Fetch(string id)
+        {
+            var bag = player.GetComponent<RPG.Items.Inventory>(); var lying = UnityEngine.Object.FindObjectsByType<RPG.Items.Pickup>(FindObjectsSortMode.None).FirstOrDefault(p => p.Stack != null && p.Stack.item.id == id); if (lying != null) { lying.TakeInto(bag); return; }
+            foreach (var box in UnityEngine.Object.FindObjectsByType<RPG.Items.Storage>(FindObjectsSortMode.None)) { var s = box.Store.stacks.FirstOrDefault(x => x.item.id == id); if (s != null) { bag.TakeFrom(box.Store, s, s.count); return; } } Debug.LogWarning("[Story] 어디에도 없다: " + id);
+        }
         private static void Look(Vector3 at) => eye.rotation = Quaternion.LookRotation(at - eye.position);
 
         [Serializable] private struct ToolState { public int left; public Vector3 at; public Quaternion turn; } // HeldTool이 저장하는 모양
@@ -92,9 +98,9 @@ namespace RPG.EditorTools
             Report("연출 동안 저장이 막힌다", Save.WhyNot != null && !Save.Write("slot1")); Report("연출 동안 조작이 멎는다", PlayerFeel.Move == 0f && PlayerFeel.Look == 0f && !player.GetComponent<Interactor>().enabled);
             foreach (var _ in Wait(4.4f)) yield return null; Shot("1_crash_air"); Vector3 a = eye.localPosition; yield return null; yield return null;
             var arms = player.GetComponent<WeaponArsenal>(); Report("연출 동안 손이 보이지 않는다", !arms.enabled && !arms.View.Mount.gameObject.activeSelf && !arms.View.Arms.gameObject.activeSelf);
-            Report("눈이 좌석에서 흔들린다", (eye.position - opening.seat.position).magnitude < 0.6f && eye.localPosition != a); Report("창밖이 가려진다", RenderSettings.fogDensity > 0.05f);
-            foreach (var _ in Wait(5.2f)) yield return null; Shot("2_crash_ground");
-            foreach (var _ in Wait(() => opening.Now == Opening.Stage.Wake, 12f)) yield return null; Report("암전 뒤 깨어난다", opening.Now == Opening.Stage.Wake); Report("창밖이 돌아온다", Mathf.Approximately(RenderSettings.fogDensity, fog));
+            Report("눈이 좌석에서 흔들린다", (eye.position - opening.seat.position).magnitude < 0.6f && eye.localPosition != a); Report("창밖에 불시착이 보인다", opening.View != null && opening.View.GetComponent<Renderer>().enabled);
+            foreach (var _ in Wait(5.2f)) yield return null; Shot("2_crash_ground"); Report("땅이 다가온다", opening.View != null && opening.View.Flying);
+            foreach (var _ in Wait(() => opening.Now == Opening.Stage.Wake, 12f)) yield return null; Report("암전 뒤 깨어난다", opening.Now == Opening.Stage.Wake); Report("창밖이 돌아온다", opening.View == null && Mathf.Approximately(RenderSettings.fogDensity, fog) && eye.GetComponent<Camera>().farClipPlane > 500f && !opening.ship.GetComponentsInChildren<Renderer>().Any(r => r.forceRenderingOff));
             foreach (var _ in Wait(4.8f)) yield return null; Shot("3_wake"); Report("바닥에서 일어난다", eye.localPosition.y < 1.2f, $"눈높이 {eye.localPosition.y:F2}m");
             foreach (var _ in Wait(() => opening.Now == Opening.Stage.Steady, 8f)) yield return null; foreach (var _ in Wait(3f)) yield return null; Report("조작이 천천히 돌아온다", PlayerFeel.Move > 0f && PlayerFeel.Move < 1f && PlayerFeel.Look > 0f, $"걸음 {PlayerFeel.Move:F2} 시선 {PlayerFeel.Look:F2}");
             foreach (var _ in Wait(() => opening.Now == Opening.Stage.Done, 10f)) yield return null; Report("몸이 다 돌아온다", PlayerFeel.Move == 1f && PlayerFeel.Look == 1f && (eye.localPosition - home).magnitude < 0.001f && Save.WhyNot == null, $"{opening.Now}, 걸음 {PlayerFeel.Move:F2} 시선 {PlayerFeel.Look:F2}, 눈 {eye.localPosition:F3}, 저장 {Save.WhyNot ?? "된다"}"); Shot("4_bridge"); bool down = true; for (int i = 0; i < 4; i++) { if (arms.View.Arms.gameObject.activeSelf) down &= eye.InverseTransformPoint(arms.View.Arms.left.hand.position).y < -0.3f && eye.InverseTransformPoint(arms.View.Arms.right.hand.position).y < -0.3f; yield return null; } Report("돌아온 손이 눈앞에 뜨지 않는다", down); string pink = Pink(); Report("깨진 재질이 없다", pink.Length == 0, pink); Report("맨손으로 깨어난다", arms.enabled && arms.Index < 0 && arms.View.Arms.gameObject.activeSelf);
@@ -102,9 +108,12 @@ namespace RPG.EditorTools
             Report("함선 AI가 정사 대사를 그대로 말한다", said.Contains("선체 손상 경보. 주 추진기 출력 없음. 궤도 복귀 불가.") && said.Contains("장거리 통신 어레이 손상. 개척단 신호 미확인.") && said.Contains("생명 유지 장치 정상. 탑승자 의식 회복 확인."));
             Report("첫 목표는 계기판", At("panels"), Objectives.I.Current?.step.text);
 
-            player.enabled = false; Move(S(0f, 18.9f, ShipAssembler.BridgeFloor + 0.1f)); // 이제 자리와 눈을 검사가 정한다
+            player.enabled = false; Move(S(0f, 17.6f, ShipAssembler.BridgeFloor + 0.1f)); // 의자 뒤. 이제 자리와 눈을 검사가 정한다
             foreach (float x in new[] { -0.66f, 0.12f, 0.78f }) { float until = Time.time + 1.4f; while (Time.time < until) { Look(S(x, 20.12f, ShipAssembler.BridgeFloor + 0.92f)); yield return null; } }
-            foreach (var _ in Wait(0.5f)) yield return null; Report("세 화면을 바라보면 다음 목표로", At("outside") && StoryEvents.Has("console.drive") && StoryEvents.Has("console.comms") && StoryEvents.Has("console.life"));
+            foreach (var _ in Wait(0.5f)) yield return null; Report("세 화면을 바라보면 다음 목표로", At("pistol") && StoryEvents.Has("console.drive") && StoryEvents.Has("console.comms") && StoryEvents.Has("console.life"));
+            Move(S(-2.2f, ShipAssembler.CargoY, ShipAssembler.LowerFloor + 0.1f)); foreach (var _ in Wait(12f)) yield return null; int nags = said.Count(t => t.StartsWith("챙기지 않은 장비가")); Move(S(0f, 3.6f, ShipAssembler.LowerFloor + 0.1f)); foreach (var _ in Wait(1f)) yield return null; Move(S(-2.2f, ShipAssembler.CargoY, ShipAssembler.LowerFloor + 0.1f)); foreach (var _ in Wait(4f)) yield return null; Report("빠뜨린 장비를 램프 앞에서 한 번만 짚는다", nags == 1 && said.Count(t => t.StartsWith("챙기지 않은 장비가")) == 1, $"{nags}번");
+            Report("동력로를 고치기 전에는 옆 에어록이 열리지 않는다", ship.side.needsPower && (ShipReactor.I == null || !ship.side.CanInteract && ship.side.PadPrompt.Contains("전력이 모자라")), ship.side.PadPrompt);
+            foreach (var (got, next) in new[] { ("got.pistol_gauss", "rifle"), ("got.rifle_gauss", "miner"), ("got.tool_miner", "outside") }) { Fetch(got.Substring(4)); foreach (var _ in Wait(0.3f)) yield return null; Report($"챙기면 다음 안내로: {next}", At(next), Objectives.I.Current?.step.text); }
             Move(S(0f, 45f, 0.1f)); foreach (var _ in Wait(1f)) yield return null; Report("밖으로 나간 것을 안다", At("look"));
             { float until = Time.time + 2.5f; while (Time.time < until) { Look(new Vector3(0f, 25f, -290f)); yield return null; } } Shot("5_outside"); Report("황무지를 보면 점검 목표로", At("inspect"));
             Move(S(0f, 18.9f, ShipAssembler.BridgeFloor + 0.1f)); foreach (var _ in Wait(1f)) yield return null; ship.rig.StartTest();
@@ -113,8 +122,8 @@ namespace RPG.EditorTools
             foreach (var _ in Wait(0.5f)) yield return null; Report("첫날 목표가 이어진다", At("hab"), Objectives.I.Current?.step.text);
 
             // ---------- 갈래 목표 ----------
-            StoryEvents.Raise("creature.near"); foreach (var _ in Wait(0.3f)) yield return null; bool both = At("fight") && At("avoid"); StoryEvents.Raise("creature.avoided"); foreach (var _ in Wait(0.3f)) yield return null;
-            Report("한 갈래를 마치면 다른 갈래가 닫힌다", both && !At("fight") && !At("avoid") && StoryEvents.Has("firstcreature.done"));
+            StoryEvents.Raise("creature.near"); foreach (var _ in Wait(0.3f)) yield return null; bool both = At("fight") && At("avoid") && At("watch"); StoryEvents.Raise("creature.observed"); foreach (var _ in Wait(0.3f)) yield return null;
+            Report("한 갈래를 마치면 다른 갈래가 닫힌다", both && !At("fight") && !At("avoid") && !At("watch") && StoryEvents.Has("firstcreature.done"));
             StoryEvents.Raise("hab.entered"); StoryEvents.Raise("ore.mined", 3); foreach (var _ in Wait(0.4f)) yield return null; string count = Objectives.I.All.Where(x => x.step.id == "ore").Select(Objectives.TextOf).FirstOrDefault(); Report("모은 수가 보인다", count != null && count.EndsWith("(3/5)"), count);
 
             // ---------- 교신 ----------

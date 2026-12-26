@@ -31,7 +31,7 @@ namespace RPG.EditorTools
         [Serializable]
         internal class Region
         {
-            public float size, hmax, water; public int heightRes, splatRes; public float[] lake, crash, door; public Site[] sites;
+            public float size, hmax, water, belly, bury, pitch, roll; public int heightRes, splatRes; public float[] lake, crash, door, slide; public Site[] sites;
             public Vector3 At(string n) { Site s = sites.First(q => q.name == n); return new Vector3(s.x, n == "base" && siteGround > 0f ? siteGround : Ground(s.x, s.z), s.z); }
         }
 
@@ -217,7 +217,7 @@ namespace RPG.EditorTools
             data = new TerrainData { heightmapResolution = n, alphamapResolution = info.splatRes, baseMapResolution = 1024 };
             data.SetDetailResolution(2048, 32);
             data.size = new Vector3(info.size, info.hmax, info.size);
-            { Site b = info.sites.First(q => q.name == "base"); var at = new Vector2(b.x, b.z); var ahead = new Vector2(info.crash[0], info.crash[1]); BowMound.Shape(h, at, ahead, info.size, info.hmax, (x, y) => BowMound.Height(x, y) + BowMound.Scar(x, y)); before = (float[,])h.Clone(); siteGround = Before(b.x, b.z); BowMound.Shape(h, at, ahead, info.size, info.hmax, (x, y) => -BowMound.Dig(x, y)); } // 배의 코가 밀어낸 둔덕과 배 속의 파낸 자리
+            { Site b = info.sites.First(q => q.name == "base"); var at = new Vector2(b.x, b.z); var ahead = new Vector2(info.crash[0], info.crash[1]); BowMound.Shape(h, at, ahead, info.size, info.hmax, (x, y) => BowMound.Height(x, y) + (info.slide != null && info.slide.Length > 0 ? 0f : BowMound.Scar(x, y))); before = (float[,])h.Clone(); siteGround = Before(b.x, b.z); BowMound.Shape(h, at, ahead, info.size, info.hmax, (x, y) => -BowMound.Dig(x, y)); } // 배의 코가 밀어낸 둔덕과 배 속의 파낸 자리
             data.SetHeights(0, 0, h);
             Save(data, $"{Root}/Region01_Terrain.asset");
 
@@ -236,7 +236,7 @@ namespace RPG.EditorTools
                 float sum = 0f; for (int i = 0; i < L; i++) sum += sp[k + i];
                 for (int i = 0; i < L; i++, k++) w[z, x, i] = sum > 0 ? sp[k] / sum : (i == 0 ? 1f : 0f);
             }
-            { // 배가 끌리고 눌러 드러난 속흙
+            if (info.slide == null || info.slide.Length == 0) { // 배가 끌리고 눌러 드러난 속흙
                 Site b = info.sites.First(q => q.name == "base"); Vector2 ahead = new Vector2(info.crash[0], info.crash[1]).normalized, right = new Vector2(ahead.y, -ahead.x); float cell = info.size / s;
                 for (int z = Mathf.Max(0, (int)((b.z - 90f) / cell)); z < Mathf.Min(s, (int)((b.z + 90f) / cell)); z++) for (int x = Mathf.Max(0, (int)((b.x - 90f) / cell)); x < Mathf.Min(s, (int)((b.x + 90f) / cell)); x++)
                 { Vector2 p = new Vector2((x + .5f) * cell - b.x, (z + .5f) * cell - b.z); float bare = BowMound.Raw(Vector2.Dot(p, right), Vector2.Dot(p, ahead)) * .6f; if (bare <= 0f) continue; for (int i = 0; i < L; i++) w[z, x, i] *= 1f - bare; w[z, x, 6] += bare * .55f; w[z, x, 4] += bare * .45f; }
@@ -256,8 +256,16 @@ namespace RPG.EditorTools
             {
                 float[] f = Floats(file);
                 for (int i = 0; i < f.Length; i += 4)
-                    inst.Add(new TreeInstance { prototypeIndex = proto == 1 ? Rock(i / 4, f[i + 2]) : proto == 0 && (i / 4) % 9 > 3 ? 2 : proto, position = new Vector3(f[i] / info.size, Ground(f[i], f[i + 1]) / info.hmax, f[i + 1] / info.size), widthScale = f[i + 2], heightScale = f[i + 2], rotation = f[i + 3] * Mathf.Deg2Rad, color = Color.white, lightmapColor = Color.white });
+                    inst.Add(new TreeInstance { prototypeIndex = proto == 1 ? Rock(i / 4, f[i + 2]) : proto == 0 && (i / 4) % 9 > 3 ? 2 : proto, position = new Vector3(f[i] / info.size, (Ground(f[i], f[i + 1]) - (proto == 1 ? .42f * f[i + 2] : 0f)) / info.hmax, f[i + 1] / info.size), widthScale = f[i + 2], heightScale = f[i + 2], rotation = f[i + 3] * Mathf.Deg2Rad, color = Color.white, lightmapColor = Color.white });
             }
+            // 추락 현장의 돌: 하나씩 땅에 앉힌다. 큰 것만 지형 나무로 놓고(충돌체), 작은 것 수만 개는 StoneField가 인스턴싱으로 그린다(크기 = 반지름 m)
+            GameObject[] stones = "ABCDEFGH".Select(c => AssetDatabase.LoadAssetAtPath<GameObject>($"{CrashKit.Dir}/Crash_Stone{c}.prefab")).Where(p => p != null).ToArray();
+            if (stones.Length > 0 && File.Exists($"{Root}/Source~/stones.bin"))
+            {
+                int first = protos.Count, k = 0; protos.AddRange(stones.Select(p => new TreePrototype { prefab = p }));
+                foreach (float[] f in CrashKit.Stones($"{Root}/Source~/stones.bin", null)) inst.Add(new TreeInstance { prototypeIndex = first + k++ % stones.Length, position = new Vector3(f[0] / info.size, (Ground(f[0], f[1]) - .1f * f[2]) / info.hmax, f[1] / info.size), widthScale = f[2], heightScale = f[2], rotation = f[3] * Mathf.Deg2Rad, color = Color.white, lightmapColor = Color.white });
+            }
+            else Debug.LogWarning("[Region] 추락 현장의 돌(Crash_StoneA~H, stones.bin)이 아직 없다");
             FloraPlanter.Trees(data, info, w, protos, inst); data.treePrototypes = protos.ToArray(); // 문 쪽 지평선의 외계 정글, 황무지의 덤불, 물가
             data.SetTreeInstances(inst.ToArray(), false); // 높이는 위에서 정했다: 가지에 매단 덩굴과 물에 뜬 잎이 땅에 붙지 않게
 
@@ -275,7 +283,7 @@ namespace RPG.EditorTools
 
             var go = Terrain.CreateTerrainGameObject(data); go.name = "Region01 Terrain";
             var t = go.GetComponent<Terrain>();
-            t.materialTemplate = Save(new Material(Shader.Find("Universal Render Pipeline/Terrain/Lit")) { enableInstancing = true }, $"{Root}/M_Terrain.mat");
+            t.materialTemplate = Save(new Material(Shader.Find("RPG/Ground") ?? Shader.Find("Universal Render Pipeline/Terrain/Lit")) { enableInstancing = true }, $"{Root}/M_Terrain.mat");
             t.drawInstanced = true; t.heightmapPixelError = 2f; t.basemapDistance = 900f;
             t.treeDistance = 2500f; t.treeMaximumFullLODCount = 100000; t.detailObjectDistance = 110f; t.detailObjectDensity = 1f;
             t.shadowCastingMode = ShadowCastingMode.TwoSided;
@@ -389,7 +397,7 @@ namespace RPG.EditorTools
         // ---------- 명소, 플레이어, 하늘 ----------
         private static void PlaceLandmarks()
         {
-            PlaceCrash(info.At("base"), info.At("relay")); FloraPlanter.Solid(); TracePlacer.Place(info.At("relay")); // 교신 첨탑은 CreaturePlacer가 세운다(부술 수 있는 구조물)
+            PlaceCrash(info.At("base")); FloraPlanter.Solid(); TracePlacer.Place(info.At("relay")); CrashSite.Place(info.At("mine")); // 교신 첨탑은 CreaturePlacer가 세운다(부술 수 있는 구조물)
         }
 
         private static readonly Dictionary<string, GameObject> crashParts = new Dictionary<string, GameObject>();
@@ -451,10 +459,10 @@ namespace RPG.EditorTools
         private static HabModule habInScene;
 
         /// <summary>
-        /// 불시착 지점: 개척함은 네 다리로 섰다. 왼쪽 뒤 수직 추진기가 고장 나 다시 뜨지 못한다. 거주 모듈은 등에 실려 있고,
-        /// 비상 정착 프로토콜을 켜면 문 쪽(정글 쪽) 평지로 날아가 앉는다(region.json의 hab 자리).
+        /// 불시착 지점(LVL-0008): 개척함은 긴 고랑을 파고 미끄러져 바위 턱에 코를 박고 배를 깔고 누웠다. 왼쪽 뒤 수직 추진기가 고장 나 다시 뜨지 못한다. 거주 모듈은 등에 실려 있고,
+        /// 비상 정착 프로토콜을 켜면 배 왼쪽, 흙 둑 바깥의 평지로 날아가 앉는다(region.json의 hab 자리). 현장의 물건은 TracePlacer가 site.json대로 놓는다.
         /// </summary>
-        private static void PlaceCrash(Vector3 b0, Vector3 relay)
+        private static void PlaceCrash(Vector3 b0)
         {
             var ahead = new Vector3(info.crash[0], 0, info.crash[1]); var door = new Vector3(-ahead.z, 0, ahead.x); float yaw = Quaternion.LookRotation(-ahead).eulerAngles.y; // 배의 앞(+Y)은 Unity에서 -Z, 왼쪽(-X)은 +X
             ShipAssembler.BuildPrefab(); ShipDetail.Open = Array.Empty<string>(); ShipDetail.Apply(); var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"{ShipAssembler.Dir}/Ship.prefab")); go.transform.SetPositionAndRotation(b0, Quaternion.Euler(0, yaw, 0));
@@ -474,22 +482,23 @@ namespace RPG.EditorTools
             Vector3 n = Vector3.Cross(f4[3] - f4[0], f4[2] - f4[1]).normalized; if (n.y < 0) n = -n;
             habInScene.landPosition = new Vector3(h.x, f4.Average(w => w.y) - 0.05f, h.z); habInScene.landRotation = Quaternion.FromToRotation(Vector3.up, n) * turnTo;
             Vector3 hr = habInScene.landPosition + habInScene.landRotation * habInScene.ramp.localPosition, ht = hr + turnTo * Vector3.back * 3.9f; habInScene.rampAngle = Mathf.Asin(Mathf.Clamp((hr.y - Ground(ht.x, ht.z)) / HabModule.RampReach, 0.15f, 0.7f)) * Mathf.Rad2Deg;
-            Debug.Log($"[Region] 램프 각 {shipInScene.rampAngle:F1}도, 거주 모듈 기울기 {Vector3.Angle(n, Vector3.up):F1}도, 발판 각 {habInScene.rampAngle:F1}도");
+            Debug.Log($"[Region] 추락 자세 코 {info.pitch:F1}도 옆 {info.roll:F1}도, 거주 모듈 기울기 {Vector3.Angle(n, Vector3.up):F1}도, 발판 각 {habInScene.rampAngle:F1}도");
             VehicleAssembler.Park(shipInScene); foreach (Component c in new Component[] { shipInScene, hatch, habInScene }) PrefabUtility.RecordPrefabInstancePropertyModifications(c); // 프리팹을 새로 저장하면 적어 두지 않은 값이 씬에서 빠진다
-            // 추락 잔해: 배 양옆에 흩어 놓는다. 탈출 캡슐과 큰 조각은 문 반대쪽
-            var wrecks = new[] { "HullA", "Pipes", "FrameA", "Seat", "Cowl", "HullC", "Pod", "Console", "HullB", "Crate", "FrameB", "Door" };
-            for (int i = 0; i < wrecks.Length; i++)
-            {
-                float along = -26f + 60f * (i + .5f) / wrecks.Length; Vector3 at = b0 - ahead * (along + R(-2, 2)) + door * R(23f, 38f) * (i % 2 * 2 - 1); at.y = Ground(at.x, at.z);
-                var p = (GameObject)PrefabUtility.InstantiatePrefab(GearCatalog.Piece("field/wreckage", "Wreck_" + wrecks[i])); 
-                Vector3 e = new Vector3(Ground(at.x + 1.5f, at.z) - Ground(at.x - 1.5f, at.z), 0, Ground(at.x, at.z + 1.5f) - Ground(at.x, at.z - 1.5f)) / 3f; p.transform.SetPositionAndRotation(at + Vector3.down * .15f, Quaternion.FromToRotation(Vector3.up, new Vector3(-e.x, 1, -e.z)) * Quaternion.Euler(0, R(0, 360), 0));
-            }
-            Vector3 side = turnTo * Vector3.right, back = turnTo * Vector3.forward;
-            foreach (var (a, s2, r) in new[] { (9f, 3f, 20f), (10.4f, 4.6f, 64f), (-9f, -2f, 130f) }) Put("crate", h + side * a + back * s2, r, R(-4, 4), R(-4, 4), 0.06f);
-            foreach (var (a, s2) in new[] { (-8f, 6f), (-9.5f, 7.2f) }) Put("tank", h + side * a + back * s2, 0, 0, 0, 0.05f);
         }
 
-        private static void Smoke(string name, Vector3 at, float size)
+        private const float BellyUp = 4.6f; // 배 원점(다리 끝)에서 선체 아랫면까지
+        internal static float Belly => info.belly;
+        internal static Vector3 At(string site) => info.At(site);
+
+        /// <summary>추락 고랑과 둑, 흙더미의 자리인가. 식물을 심지 않는다. 고랑은 배(u = 0)에서 날아온 쪽으로 slide[0]까지 이어지고 조금 휘었다(make_region.py의 drift와 같은 식).</summary>
+        internal static bool Scar(float x, float z, float body = 0f)
+        {
+            if (info.slide == null || info.slide.Length < 2) return false; Vector3 b = info.At("base"); float dx = x - b.x, dz = z - b.z, t = -(dx * info.crash[0] + dz * info.crash[1]), v = dx * info.crash[1] - dz * info.crash[0]; if (t < -66f - body || t > info.slide[0] + 34f + body) return false;
+            float q = Mathf.Clamp01((t - 30f) / 90f); v += 9f * q * q * (3f - 2f * q) * Mathf.Sin(Mathf.Clamp(t - 30f, 0f, 250f) / 80f); return Mathf.Abs(v) < 31f + body;
+        }
+
+        /// <summary>연기 한 덩이 재질. 연기, 먼지, 먼 연기 기둥이 함께 쓴다.</summary>
+        internal static Material SmokeMat()
         {
             string texPath = $"{Props}/crash/Smoke.asset", matPath = $"{Props}/crash/M_Smoke.mat"; var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
             if (mat == null)
@@ -503,7 +512,12 @@ namespace RPG.EditorTools
                 t.Apply(); Save(t, texPath); mat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit")); mat.SetTexture("_BaseMap", t); mat.SetFloat("_Surface", 1f); mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha); mat.SetFloat("_ZWrite", 0f);
                 mat.SetOverrideTag("RenderType", "Transparent"); mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); mat.renderQueue = (int)RenderQueue.Transparent; Save(mat, matPath);
             }
-            var ps = new GameObject(name).AddComponent<ParticleSystem>(); ps.transform.SetPositionAndRotation(at, Quaternion.Euler(-90, 0, 0));
+            return mat;
+        }
+
+        internal static void Smoke(string name, Vector3 at, float size, Transform root = null)
+        {
+            Material mat = SmokeMat(); var ps = new GameObject(name).AddComponent<ParticleSystem>(); ps.transform.SetParent(root, false); ps.transform.SetPositionAndRotation(at, Quaternion.Euler(-90, 0, 0));
             var m = ps.main; m.startLifetime = new ParticleSystem.MinMaxCurve(9f, 14f); m.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 2.2f); m.startSize = new ParticleSystem.MinMaxCurve(size, size * 2f); m.startRotation = new ParticleSystem.MinMaxCurve(0, 6.28f); m.startColor = new ParticleSystem.MinMaxGradient(new Color(0.07f, 0.06f, 0.055f, 0.55f), new Color(0.17f, 0.15f, 0.135f, 0.45f)); m.simulationSpace = ParticleSystemSimulationSpace.World; m.maxParticles = 160; m.prewarm = true;
             var e = ps.emission; e.rateOverTime = 8f; var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 9f; sh.radius = size * 0.4f;
             var f = ps.forceOverLifetime; f.enabled = true; f.space = ParticleSystemSimulationSpace.World; f.x = 0.16f; f.y = 0.04f; f.z = 0.07f; // 바람
@@ -630,9 +644,9 @@ namespace RPG.EditorTools
             {
                 Free("w1_left", OnGround(S(-20f, 30f, 0)), S(-32f, -10f, 1f)); Free("w2_right", OnGround(S(20f, 30f, 0)), S(32f, -10f, 1f)); Free("w3_back", OnGround(S(-42f, -34f, 0)), S(-26f, 4f, 2f)); Follow("w4_road", 1, .3f); Follow("w5_road", 0, .5f);
             }
-            if (Want("wild")) // 새로 놓은 것들: 정글, 황무지, 군체, 흔적, 배 안의 크루
+            if (Want("wild")) // 새로 놓은 것들: 정글, 황무지, 군체, 광맥, 배 안의 크루
             {
-                Vector3 nest = info.At("nest"), spire = info.At("spire"), wing = info.At("wreck"), tower = info.At("relay"); Vector3 Low(float x, float z, float up = 3f) => new Vector3(x, Ground(x, z) + up, z);
+                Vector3 nest = info.At("nest"), spire = info.At("spire"), wing = info.At("wreck"), mine = info.At("mine"); Vector3 Low(float x, float z, float up = 3f) => new Vector3(x, Ground(x, z) + up, z);
                 Shot("x1_jungle", 290f, 290f, E, Low(275f, 253f)); Shot("x2_jungle", 302f, 164f, E, Low(274f, 136f)); Shot("x3_jungle", 326f, 220f, E, Low(295f, 197f)); Follow("x4_waste", 0, .3f); Follow("x4_waste_flat", 0, .1f); Follow("x4_waste_gate", 5, .6f); Follow("x5_waste", 4, .45f);
                 Shot("x6_spire", spire.x - 52f, spire.z - 46f, E, spire + Vector3.up * 9f); Shot("x7_nest", nest.x - 33f, nest.z - 19f, E, nest + Vector3.up * 2f); Shot("x8_far", spire.x - 283f, spire.z - 283f, E, spire + Vector3.up * 12f); Shot("x9_shore", wing.x - 60f, wing.z + 40f, E, Low(1200f, 1500f, 0f));
                 void Trunk(string n, string kind, float away, float up) // 나무 바로 앞: 껍질을 본다
@@ -641,9 +655,13 @@ namespace RPG.EditorTools
                     float x = near[0].position.x * info.size, z = near[0].position.z * info.size; Shot(n, x - away * .5f, z + away * .87f, E, new Vector3(x, Ground(x, z) + up, z));
                 }
                 Trunk("t1_buttress", "tree_buttress", 7f, 2.6f); Trunk("t2_buttress_near", "tree_buttress", 4.2f, 1.6f); Trunk("t3_fern", "tree_fern", 2.6f, 1.6f); Trunk("t4_paddle", "tree_paddle", 2.6f, 1.2f);
-                void See(string n, string what, float back, float up) { GameObject g = GameObject.Find("Traces/" + what); if (g == null) return; Vector3 at = g.transform.position, p = at + g.transform.forward * back + g.transform.right * back * .4f; Shot(n, p.x, p.z, E, at + Vector3.up * up); }
-                See("y6_pod", "lost_pod_wreck", 9f, 1f);
-                Shot("y7_camp", tower.x - 1f, tower.z + 15f, E, tower + new Vector3(-7f, 1f, 6f)); shipInScene.SetPose(1); Free("z1_cryo", S(-1.4f, 19.35f, FU + E), S(.8f, 21.2f, 10.7f)); Free("z2_crew", S(1.25f, 19.5f, FU + E), S(1.25f, 21f, 10.75f)); Free("z3_warn", S(1.9f, 19.5f, FU + E), S(2.5f, 21f, 10.6f)); shipInScene.SetPose(0);
+                if (GameObject.Find("lost_pod_wreck") is GameObject pod) { Vector3 at = pod.transform.position, p = at + pod.transform.forward * 9f + pod.transform.right * 3.6f; Shot("y6_pod", p.x, p.z, E, at + Vector3.up); }
+                Shot("y1_vein", mine.x + 2f, mine.z - 6f, E, new Vector3(mine.x - 15f, mine.y - 1f, mine.z + 10f)); shipInScene.SetPose(1); Free("z1_cryo", S(-1.4f, 19.35f, FU + E), S(.8f, 21.2f, 10.7f)); Free("z2_crew", S(1.25f, 19.5f, FU + E), S(1.25f, 21f, 10.75f)); Free("z3_warn", S(1.9f, 19.5f, FU + E), S(2.5f, 21f, 10.6f)); shipInScene.SetPose(0);
+            }
+            if (Want("crash")) // 추락 현장: Blender 확인 그림(tools/world/crash_site.py)과 같은 카메라
+            {
+                Vector3 G(float u, float v, float up) { var p = new Vector3(b0.x + info.crash[0] * u + info.crash[1] * v, 0, b0.z + info.crash[1] * u - info.crash[0] * v); p.y = Ground(p.x, p.z) + up; return p; }
+                Free("c1_hero", G(52, -60, 14), S(0, 0, 7)); Free("c2_air", new Vector3(G(-205, 165, 0).x, b0.y + 120, G(-205, 165, 0).z), G(-112, 0, 0)); Free("c3_door", G(27, 33, E), S(3, -4, 7)); Free("c4_nose", G(63, -25, E), S(0, 24, 8.5f)); Free("c5_rear", G(-128, 3, E), S(0, -20, 9)); Free("c6_impact", G(-285, 22, 7), G(-150, 0, 1));
             }
             if (Want("belly")) // 배 속에 땅이 올라오지 않는지, 배 밑과 일어선 자리가 어떻게 보이는지
             {

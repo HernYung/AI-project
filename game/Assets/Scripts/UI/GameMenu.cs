@@ -16,6 +16,7 @@ namespace RPG.UI
     public class GameMenu : MonoBehaviour
     {
         public const string TitleScene = "Title";
+        private const string WorkName = "FirstPersonRPG"; // 게임 이름이 정해지기 전의 개발용 이름. 첫 화면에는 보이지 않고 자리만 비워 둔다. PlayerSettings의 이름을 바꾸면 그 이름이 나온다
         /// <summary>처음 시작할 장면.</summary>
         public static string FirstScene { get; set; } = "Region01";
         /// <summary>첫 화면이나 일시정지에 더하는 항목. shown이 거짓이면 숨는다.</summary>
@@ -93,7 +94,7 @@ namespace RPG.UI
         // ---------- 첫 화면과 일시정지 ----------
         private void TitlePage()
         {
-            VisualElement col = Ui.Box(Ui.Box(root, "screen title"), "title-col"); Ui.Text(col, Application.productName, "title-name"); Ui.Text(col, "개척함 단말", "title-sub");
+            VisualElement col = Ui.Box(Ui.Box(root, "screen title"), "title-col"); Ui.Text(col, Application.productName == WorkName ? "\u00a0" : Application.productName, "title-name"); Ui.Text(col, "개척함 단말", "title-sub");
             AddItems(col, true, true); Ui.Button(col, "새로 시작", StartNew, "wide"); AddItems(col, true, false); Ui.Button(col, "설정", () => Show(SettingsPage), "wide"); Ui.Button(col, "게임 종료", () => Confirm("게임을 종료할까요?", "종료", Application.Quit), "wide"); Ui.Text(Ui.Box(root, "title-foot"), "버전 " + Application.version, "muted small");
         }
         private static void StartNew() { if (NewGame != null) NewGame(); else if (Application.CanStreamedLevelBeLoaded(FirstScene)) SceneManager.LoadScene(FirstScene); else Debug.LogWarning($"[Menu] 장면이 빌드 목록에 없다: {FirstScene}"); }

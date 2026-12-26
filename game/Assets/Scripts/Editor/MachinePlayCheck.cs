@@ -149,7 +149,7 @@ namespace RPG.EditorTools
         }
 
         private static readonly Vector3 Spot = new Vector3(-200f, 0f, -200f);
-        private static PlayerHealth player;
+        private static PlayerHealth player; private static float natural;
         private static CharacterController body;
         private static WeaponArsenal arsenal;
         private static Transform eye;
@@ -158,7 +158,7 @@ namespace RPG.EditorTools
 
         private static IEnumerator Script()
         {
-            player = PlayerHealth.I; body = player.GetComponent<CharacterController>(); arsenal = player.GetComponent<WeaponArsenal>(); eye = player.GetComponentInChildren<Camera>().transform; player.GetComponent<FirstPersonController>().enabled = false; arsenal.Scripted = true; player.maxHealth = 1e5f; player.regenPerSecond = 0f; player.Heal(1e5f);
+            player = PlayerHealth.I; body = player.GetComponent<CharacterController>(); arsenal = player.GetComponent<WeaponArsenal>(); eye = player.GetComponentInChildren<Camera>().transform; player.GetComponent<FirstPersonController>().enabled = false; arsenal.Scripted = true; natural = player.maxHealth; player.maxHealth = 1e5f; player.regenPerSecond = 0f; player.Heal(1e5f);
             foreach (Machine m in Object.FindObjectsByType<Machine>(FindObjectsSortMode.None)) Object.Destroy(m.gameObject); foreach (Robot r in Object.FindObjectsByType<Robot>(FindObjectsSortMode.None)) Object.Destroy(r.gameObject); foreach (HeldTool t in Object.FindObjectsByType<HeldTool>(FindObjectsSortMode.None)) Object.Destroy(t.gameObject);
             PartMotion.AlwaysRun = true; keys = InputSystem.AddDevice<Keyboard>("CheckKeys"); wasFocus = InputSystem.settings.backgroundBehavior; wasEditor = InputSystem.settings.editorInputBehaviorInPlayMode; InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView; yield return .3f;
             var loose = Unlinked(out int linked); Report("모든 기계 프리팹의 부품이 실제로 이어져 있다", loose.Count == 0 && linked > 0, $"{linked}개 확인. {string.Join(" / ", loose.Take(8))}");
@@ -169,7 +169,41 @@ namespace RPG.EditorTools
                 if (go.TryGetComponent(out HeldTool tool)) yield return Tool(tool); if (go.TryGetComponent(out Robot robot)) yield return Follow(robot);
                 if (robot != null && robot.gun != null) yield return Snipe(robot); if (go.TryGetComponent(out Machine machine)) yield return Work(machine, b); if (go.TryGetComponent(out GunTurret turret)) { turret.enabled = true; yield return Shoot(turret); } if (go != null) Object.Destroy(go); yield return .1f;
             }
+            if (only.Length == 0 || only.Contains("melee")) yield return Reaches();
         }
+
+        /// <summary>표의 거리 바로 안에서는 맞고 바로 밖에서는 안 맞는다. 눈에서 겉면까지 잰다.</summary>
+        private static IEnumerator Edge(HeldTool t, RangeTarget target)
+        {
+            Vector3 home = target.transform.position; foreach (float off in new[] { -.08f, .12f })
+            {
+                float want = t.Range + off, d = 0f; for (int i = 0; i < 8; i++) { eye.LookAt(target.transform.position + Vector3.up * 1.1f); Physics.SyncTransforms(); if (!Area.Ray(eye.position, eye.forward, out RaycastHit h, 6f, body.gameObject)) break; d = h.distance; target.transform.position += Vector3.forward * (want - d); }
+                yield return 1.2f; float was = target.Taken; int uses = t.Uses; float until = Time.time + 4f; while (t.Uses == uses && Time.time < until) { t.ScriptUse = true; yield return .1f; t.ScriptUse = false; yield return .1f; } yield return .3f; bool hurt = target.Taken > was;
+                Report($"{t.name}: {t.Range:F1}m {(off < 0f ? "안에서 맞는다" : "밖에서 안 맞는다")}", t.Uses > uses && Mathf.Abs(d - want) < .04f && hurt == off < 0f, $"겉면까지 {d:F2}m");
+            }
+            target.transform.position = home; eye.LookAt(home + Vector3.up * 1.1f); yield return 1.2f;
+        }
+
+        /// <summary>모든 생물이 때리려고 멈추는 자리에서 가장 짧은 근접 무기가 겉면에 닿는가. 콜라이더까지 실제로 잰다.</summary>
+        private static IEnumerator Reaches()
+        {
+            float blade = MeleeTable.Shortest; Vector3 feet = Spot + new Vector3(0, 0, -60); Stand(feet); yield return .2f; int seen = 0;
+            foreach (RPG.Creatures.CreatureData data in CreatureAssembler.AllCreatures())
+            {
+                RPG.Creatures.Creature c = RPG.Creatures.CreatureWorld.Spawn(data, feet + Vector3.forward * 40f, 180f); if (c == null) continue; yield return .3f; c.enabled = false; c.body.Solid(true); /* 땅속에 숨은 종도 나온 모습으로 잰다 */ seen++; float near = float.PositiveInfinity, line = data.length * .5f > data.radius ? data.length * .5f : data.radius;
+                foreach (RPG.Creatures.CreatureAttack a in data.attacks) if (!a.Ranged && a.kind != RPG.Creatures.AttackKind.Charge && a.kind != RPG.Creatures.AttackKind.Leap && a.minRange <= 0f) near = Mathf.Min(near, a.range); bool comes = !float.IsPositiveInfinity(near); if (!comes) foreach (RPG.Creatures.CreatureAttack a in data.attacks) if (a.kind == RPG.Creatures.AttackKind.Charge || a.kind == RPG.Creatures.AttackKind.Leap) { comes = true; near = .7f / .6f; }
+                float Far(float gap)
+                {
+                    float up = data.flies ? 1.2f : data.centered ? data.height * .5f : 0f; c.transform.SetPositionAndRotation(feet + new Vector3(0f, up, gap + line + .35f), Quaternion.Euler(0f, 180f, 0f)); Physics.SyncTransforms(); float best = float.PositiveInfinity;
+                    foreach (Collider s in c.GetComponentsInChildren<Collider>()) { if (s.isTrigger || !s.enabled) continue; Vector3 at = s is MeshCollider m && !m.convex ? s.bounds.ClosestPoint(eye.position) : s.ClosestPoint(eye.position); if (Area.Ray(eye.position, at + (s.bounds.center - at) * .02f - eye.position, out RaycastHit h, 12f, body.gameObject) && h.collider.GetComponentInParent<RPG.Creatures.Creature>() == c) best = Mathf.Min(best, h.distance); } return best;
+                }
+                float stop = comes ? Far(near * .6f) : float.PositiveInfinity, touch = Far(0f); for (float g = -.1f; data.Rooted && touch > blade && g > -4f; g -= .1f) touch = Far(g); /* 붙박이는 사람이 겉면까지 걸어간다 */ string how = comes ? $"멈추는 틈 {near * .6f:F2}m에서 {stop:F2}m" : "다가오지 않는 종";
+                if (data.flies && !comes) Debug.Log($"[MachineCheck] 닿는 거리 {data.id}: 높이 {data.altitude:F1}m에 떠서 다가오지 않는다. 근접 무기 대상이 아니다"); else Report($"닿는 거리 {data.id}", touch <= blade, $"{how}, 몸을 붙이면 {touch:F2}m (칼 {blade:F1}m){(comes && stop > blade ? " 한 발 다가서야 닿는다" : "")}");
+                Object.Destroy(c.gameObject); yield return .1f;
+            }
+            Report("닿는 거리를 잰 생물", seen > 0, $"{seen}종"); Stand(Spot + new Vector3(0, 0, -30));
+        }
+
 
         // ---------- 손으로 쓰기 ----------
         private static Keyboard keys;
@@ -301,7 +335,7 @@ namespace RPG.EditorTools
             for (int k = 0; k < 2; k++) { t.Interact(player.GetComponent<Interactor>()); yield return .08f; arsenal.Equip(k); yield return 1.5f; bool left = !t.Held && t.gameObject.activeInHierarchy && t.GetComponentInChildren<Renderer>().enabled && arsenal.Index == k; Report($"{t.name}: 줍다가 {(k == 0 ? "같은" : "다른")} 무기 고르기", left && (t.transform.position - lay).magnitude < .01f); }
             yield return PressE(); Report($"{t.name}: E로 줍기", faced && t.Held); Stand(Spot + new Vector3(0, 0, -20)); yield return 1.5f; Report($"{t.name}: 들기", t.Held && t.gameObject.activeInHierarchy && t.transform.IsChildOf(eye) && arsenal.Current == null); RangeTarget target = null; GameObject ore = null; bool mined = false; Action<Collider, Vector3> heard = (c, at) => mined = true; HeldTool.Mined += heard; string note = ""; bool ok = true; Vector3 ahead = body.transform.position + Vector3.forward * 1.6f;
             if (t.kind == HeldTool.Kind.Miner) { ore = Object.Instantiate(GearCatalog.Piece("field/ores", "Ore_IronVein"), ahead, Quaternion.identity); yield return .1f; eye.LookAt(WeaponAssembler.BoundsOf(ore.transform, null).center); }
-            else if (t.kind == HeldTool.Kind.Medic) player.TakeDamage(new DamageInfo { amount = 200f, type = DamageType.Pierce, direction = Vector3.forward }); else if (t.kind != HeldTool.Kind.Lamp && t.kind != HeldTool.Kind.Scanner) { target = WeaponRangeBuilder.Target("CheckTarget", ahead); target.maxHealth = 1e6f; yield return .1f; eye.LookAt(target.transform.position + Vector3.up * 1.1f); if (t.kind == HeldTool.Kind.Extinguisher) StatusEffects.Apply(target, StatusKind.Burning, 30f, 1f, null); }
+            else if (t.kind == HeldTool.Kind.Medic) { player.maxHealth = natural; player.Heal(natural); yield return .1f; player.TakeDamage(new DamageInfo { amount = natural * .6f, type = DamageType.Pierce, direction = Vector3.forward }); /* 부상이 생기고 나을 때 최대 체력이 원래 값으로 다시 쓰이므로 여기서는 부풀리지 않는다 */ } else if (t.kind != HeldTool.Kind.Lamp && t.kind != HeldTool.Kind.Scanner) { target = WeaponRangeBuilder.Target("CheckTarget", ahead); target.maxHealth = 1e6f; yield return .1f; eye.LookAt(target.transform.position + Vector3.up * 1.1f); if (t.kind == HeldTool.Kind.Extinguisher) StatusEffects.Apply(target, StatusKind.Burning, 30f, 1f, null); }
             float health = player.Health; yield return .1f; t.ScriptUse = true; yield return .15f; yield return (t.motion != null ? Mathf.Min(3f, t.motion.Length("Use")) : 0f) + .5f; t.ScriptUse = false; yield return .3f;
             if (t.kind == HeldTool.Kind.Melee) // 도는 도구는 누르고 있으면 일정한 간격으로 이어진다
             {
@@ -309,11 +343,12 @@ namespace RPG.EditorTools
                 if (arsenal.View.ActLoops) { while (Time.time < down + 7f) { if (t.Uses != seen) { seen = t.Uses; beats.Add(Time.time - down); } yield return null; } var gaps = beats.Skip(1).Zip(beats, (b, a) => b - a).ToList(); Report($"{t.name}: 누른 뒤 닿기까지", beats.Count > 0 && beats[0] > .12f && beats[0] < .3f, beats.Count > 0 ? $"{beats[0]:F2}초" : "안 닿음"); Report($"{t.name}: 누르고 있으면 이어진다", gaps.Count >= 2 - (beats.Count > 1 && gaps[0] > 2f ? 1 : 0) && gaps.Max() - gaps.Min() < .1f, string.Join(", ", gaps.Select(x => x.ToString("F2")))); }
                 t.ScriptUse = false; yield return 1f; Report($"{t.name}: 떼면 손을 놓는다", arsenal.View.Acting == null, arsenal.View.Acting ?? "");
             }
+            if (t.kind == HeldTool.Kind.Melee && MeleeTable.Find(t.name) != null) yield return Edge(t, target);
             if (t.kind == HeldTool.Kind.Melee) { float first = target.Taken, until = Time.time + 6f; int uses = t.Uses; while (t.Uses == uses && Time.time < until) { t.ScriptUse = true; yield return .1f; t.ScriptUse = false; yield return .1f; } Report($"{t.name}: 한 번 쓰고 또 쓰기", t.Uses > uses && target.Taken > first, $"{first:F0} → {target.Taken:F0}, {until - Time.time:F1}초 남음"); }
             switch (t.kind)
             {
                 case HeldTool.Kind.Miner: ok = mined; note = "광석에 닿음"; break;
-                case HeldTool.Kind.Medic: ok = player.Health > health + 40f && t.Left == t.charges - 1; note = $"체력 +{player.Health - health:F0}"; break;
+                case HeldTool.Kind.Medic: ok = player.Health > health + 40f && t.Left == t.charges - 1; note = $"체력 {health:F0} → {player.Health:F0} (최대 {player.maxHealth:F0}, 원래 {natural:F0})"; player.maxHealth = 1e5f; player.Heal(1e5f); break;
                 case HeldTool.Kind.Lamp: ok = t.Lit; note = "켜짐"; break;
                 case HeldTool.Kind.Extinguisher: ok = target.Status != null && !target.Status.Has(StatusKind.Burning); note = "불 꺼짐"; break;
                 case HeldTool.Kind.Melee: case HeldTool.Kind.Welder: ok = target.Taken > 0f; note = $"피해 {target.Taken:F0}"; break;

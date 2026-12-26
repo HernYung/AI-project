@@ -66,34 +66,44 @@ namespace RPG.World
     {
         [Header("시간")]
         [Tooltip("하루 한 바퀴(실제 분). 임시 값: LVL-0004에서 아직 정하지 않았다")] public float dayMinutes = 48f;
-        [Tooltip("시작 시각. 12시가 처음 고른 화면이다")] [Range(0f, 24f)] public float startHour = 12f;
+        [Tooltip("시작 시각(늦은 오후: 램프를 나와 처음 보는 풍경)")] [Range(0f, 24f)] public float startHour = 16.9f;
+        [Tooltip("새 게임에서 처음 밖에 나와 이만큼(초) 지날 때까지 시각이 멈춰 있다. 배 안에 오래 있어도 첫 풍경이 같다")] public float firstLook = 150f;
+        [Tooltip("첫날 시작 시각부터 노을(17.8시)까지 시각이 흐르는 배율. 0.12면 한 시간이 약 17분이라 첫 목표들을 밝을 때 할 수 있다")] public float firstDaySlow = 0.12f;
         [Tooltip("해가 이 각(도)보다 내려가면 밤으로 친다(야행성 생물)")] public float nightSunAngle = -4f;
-        [Tooltip("바깥 밝기가 이보다 어두우면 등이 켜지고, 1.25배 넘게 밝아지면 꺼진다. 한낮이 약 1.5")] public float lampLight = 0.55f;
+        [Tooltip("바깥 밝기가 이보다 어두우면 등이 켜지고, 1.25배 넘게 밝아지면 꺼진다. 한낮이 약 1.5")] public float lampLight = 0.38f;
 
         [Header("해와 달의 길(12시의 자리. 방위는 +x에서 +z쪽, 도)")]
-        public Vector2 sunNoon = new Vector2(-35.9f, 37.9f);
-        public Vector2 bigMoonNoon = new Vector2(118f, 27f), smallMoonNoon = new Vector2(88f, 41f);
-        [Tooltip("하늘이 도는 축")] public Vector2 pole = new Vector2(144.1f, 52.1f);
+        public Vector2 sunNoon = new Vector2(20.1f, 37.9f);
+        public Vector2 bigMoonNoon = new Vector2(174f, 27f), smallMoonNoon = new Vector2(144f, 41f);
+        [Tooltip("하늘이 도는 축")] public Vector2 pole = new Vector2(200.1f, 52.1f);
         [Tooltip("보이는 반지름(도)")] public float bigMoonRadius = 7.5f, smallMoonRadius = 1.9f;
-        public Vector3 moonLight = new Vector3(0.62f, 0.76f, 1f);
+        public Vector3 moonLight = new Vector3(0.44f, 0.63f, 1f);
+        [Tooltip("하늘에 붙박인 거대한 천체의 자리(방위, 고도)와 보이는 반지름(도), 밝기. 밝기가 0이면 없다. 아래쪽은 지평선의 먼지에 녹는다")] public Vector2 giant = new Vector2(-93f, 19f); public float giantRadius = 14f, giantGain = 1.1f;
+        [Tooltip("높은 하늘의 찢긴 구름 0~1")] [Range(0f, 1f)] public float torn = 0.56f;
         [Tooltip("행성 고리 0~1. 세계관에서 정하지 않아 꺼 두었다")] [Range(0f, 1f)] public float ring;
 
+        [Header("바닥 안개")]
+        [Tooltip("움푹한 땅과 골짜기에 깔리는 안개: 1m마다 끼는 정도(늦은 오후 값)와 1/e로 옅어지는 높이(m)")] public float lowFog = 0.007f, lowFogHeight = 5f;
+        [Tooltip("안 걷힌 땅의 안개가 위로 옅어지는 높이(m). 낮을수록 산등성이가 안개 위로 겹겹이 선다")] public float valleyHeight = 30f;
+        [Tooltip("엔진의 원경 안개(제곱 지수)")] public float farFog = 0.00035f;
+
         [Header("실내")]
-        [Tooltip("밤에도 실내 둘레 빛은 한낮의 이만큼 아래로 내려가지 않는다")] [Range(0f, 1f)] public float indoorAmbient = 0.22f;
+        [Tooltip("해가 낮을 때 그늘에 더하는 하늘빛의 몫. 해가 드는 쪽은 거의 바뀌지 않는다")] [Range(0f, 1f)] public float lowSunShade = 0.35f;
+        [Tooltip("밤에도 실내 둘레 빛은 한낮의 이만큼 아래로 내려가지 않는다")] [Range(0f, 1f)] public float indoorAmbient = 0.37f;
 
         [Header("시각마다의 색(시각 순서)")]
         public SkyKey[] keys =
         {
-            new SkyKey(4.3f, new Vector3(1, .5f, .25f), 0, .26f, new Vector3(.052f, .066f, .1f), new Vector3(.04f, .05f, .074f), new Vector3(.022f, .026f, .036f), new Vector3(.03f, .04f, .062f), new Vector3(.06f, .085f, .145f), new Vector3(.03f, .048f, .1f), new Vector3(0, 0, 0), new Vector3(0, 0, 0), 1, 1.6f), // 깊은 밤 끝
+            new SkyKey(4.3f, new Vector3(1, .5f, .25f), 0, .2f, new Vector3(.034f, .051f, .092f), new Vector3(.026f, .039f, .068f), new Vector3(.014f, .019f, .031f), new Vector3(.03f, .04f, .062f), new Vector3(.06f, .085f, .145f), new Vector3(.03f, .048f, .1f), new Vector3(0, 0, 0), new Vector3(0, 0, 0), 1, 1.6f), // 깊은 밤 끝
             new SkyKey(5.4f, new Vector3(1, .45f, .2f), 0, 0, new Vector3(.085f, .092f, .125f), new Vector3(.08f, .075f, .086f), new Vector3(.036f, .036f, .044f), new Vector3(.085f, .08f, .095f), new Vector3(.2f, .19f, .24f), new Vector3(.075f, .095f, .17f), new Vector3(.55f, .26f, .13f), new Vector3(.1f, .05f, .02f), .35f, 1.5f), // 먼동
             new SkyKey(6.1f, new Vector3(1, .5f, .24f), .12f, 0, new Vector3(.17f, .165f, .19f), new Vector3(.19f, .155f, .145f), new Vector3(.075f, .066f, .066f), new Vector3(.22f, .165f, .135f), new Vector3(.42f, .33f, .31f), new Vector3(.22f, .24f, .34f), new Vector3(.95f, .42f, .16f), new Vector3(.45f, .24f, .1f), .04f, 1.4f), // 해돋이
             new SkyKey(7.4f, new Vector3(1, .72f, .48f), .95f, 0, new Vector3(.33f, .315f, .32f), new Vector3(.34f, .295f, .26f), new Vector3(.19f, .16f, .14f), new Vector3(.4f, .31f, .23f), new Vector3(.86f, .77f, .7f), new Vector3(.66f, .67f, .75f), new Vector3(.45f, .24f, .08f), new Vector3(.85f, .66f, .45f), 0, 1.3f), // 아침
-            new SkyKey(9.5f, new Vector3(1, 0.8900f, 0.7293f), 1.7f, 0, new Vector3(.52f, .51f, .5f), new Vector3(.48f, .45f, .41f), new Vector3(.34f, .3f, .26f), new Vector3(0.5071f, 0.4200f, 0.3185f), new Vector3(1.338f, 1.338f, 1.338f), new Vector3(1.338f, 1.338f, 1.338f), new Vector3(0, 0, 0), new Vector3(1, 1, 1), 0, 1.24f), // 한낮 시작(처음 고른 화면 값)
-            new SkyKey(14.5f, new Vector3(1, 0.8900f, 0.7293f), 1.7f, 0, new Vector3(.52f, .51f, .5f), new Vector3(.48f, .45f, .41f), new Vector3(.34f, .3f, .26f), new Vector3(0.5071f, 0.4200f, 0.3185f), new Vector3(1.338f, 1.338f, 1.338f), new Vector3(1.338f, 1.338f, 1.338f), new Vector3(0, 0, 0), new Vector3(1, 1, 1), 0, 1.24f), // 한낮 끝
-            new SkyKey(16.5f, new Vector3(1, .76f, .5f), 1.05f, 0, new Vector3(.37f, .345f, .325f), new Vector3(.38f, .32f, .265f), new Vector3(.22f, .18f, .15f), new Vector3(.45f, .335f, .23f), new Vector3(.96f, .82f, .68f), new Vector3(.76f, .73f, .74f), new Vector3(.45f, .21f, .05f), new Vector3(.95f, .7f, .42f), 0, 1.3f), // 늦은 오후
-            new SkyKey(17.8f, new Vector3(1, .42f, .16f), .22f, 0, new Vector3(.185f, .165f, .185f), new Vector3(.225f, .155f, .125f), new Vector3(.085f, .068f, .062f), new Vector3(.27f, .165f, .105f), new Vector3(.52f, .33f, .25f), new Vector3(.26f, .24f, .33f), new Vector3(1.25f, .43f, .1f), new Vector3(.6f, .25f, .07f), .03f, 1.4f), // 노을
+            new SkyKey(9.5f, new Vector3(1, 0.86f, 0.66f), 2.5f, 0, new Vector3(.25f, .30f, .38f), new Vector3(.22f, .24f, .27f), new Vector3(.17f, .145f, .12f), new Vector3(0.46f, 0.40f, 0.325f), new Vector3(1.12f, 1.0f, .86f), new Vector3(.62f, .74f, .84f), new Vector3(0, 0, 0), new Vector3(1, 1, 1), 0, 1.24f), // 한낮 시작(처음 고른 화면 값)
+            new SkyKey(14.5f, new Vector3(1, 0.86f, 0.66f), 2.5f, 0, new Vector3(.25f, .30f, .38f), new Vector3(.22f, .24f, .27f), new Vector3(.17f, .145f, .12f), new Vector3(0.46f, 0.40f, 0.325f), new Vector3(1.12f, 1.0f, .86f), new Vector3(.62f, .74f, .84f), new Vector3(0, 0, 0), new Vector3(1, 1, 1), 0, 1.24f), // 한낮 끝
+            new SkyKey(16.9f, new Vector3(1f, 0.6f, 0.29f), 4.4f, 0, new Vector3(0.14f, 0.235f, 0.42f), new Vector3(0.095f, 0.155f, 0.275f), new Vector3(0.045f, 0.056f, 0.074f), new Vector3(0.09f, 0.118f, 0.138f), new Vector3(0.205f, 0.225f, 0.225f), new Vector3(0.072f, 0.09f, 0.098f), new Vector3(1.3f, 0.52f, 0.13f), new Vector3(0.2f, 0.1f, 0.04f), 0, 1.3f), // 늦은 오후: 첫 풍경. 해는 금색, 그늘은 푸른 회색
+            new SkyKey(17.8f, new Vector3(1, .42f, .16f), .7f, 0, new Vector3(.095f, .10f, .13f), new Vector3(.11f, .09f, .09f), new Vector3(.042f, .035f, .034f), new Vector3(.085f, .085f, .105f), new Vector3(.26f, .19f, .17f), new Vector3(.06f, .08f, .11f), new Vector3(1.05f, .34f, .08f), new Vector3(.4f, .17f, .05f), .03f, 1.4f), // 노을
             new SkyKey(18.6f, new Vector3(1, .38f, .14f), 0, 0, new Vector3(.092f, .09f, .122f), new Vector3(.092f, .076f, .082f), new Vector3(.04f, .037f, .042f), new Vector3(.1f, .078f, .082f), new Vector3(.22f, .18f, .21f), new Vector3(.085f, .095f, .17f), new Vector3(.65f, .22f, .07f), new Vector3(.12f, .04f, .01f), .35f, 1.5f), // 땅거미
-            new SkyKey(20, new Vector3(1, .5f, .25f), 0, .26f, new Vector3(.052f, .066f, .1f), new Vector3(.04f, .05f, .074f), new Vector3(.022f, .026f, .036f), new Vector3(.03f, .04f, .062f), new Vector3(.06f, .085f, .145f), new Vector3(.03f, .048f, .1f), new Vector3(0, 0, 0), new Vector3(0, 0, 0), 1, 1.6f), // 밤
+            new SkyKey(20, new Vector3(1, .5f, .25f), 0, .2f, new Vector3(.034f, .051f, .092f), new Vector3(.026f, .039f, .068f), new Vector3(.014f, .019f, .031f), new Vector3(.03f, .04f, .062f), new Vector3(.06f, .085f, .145f), new Vector3(.03f, .048f, .1f), new Vector3(0, 0, 0), new Vector3(0, 0, 0), 1, 1.6f), // 밤
         };
 
         [Header("날씨")]

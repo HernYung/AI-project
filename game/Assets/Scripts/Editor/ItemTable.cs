@@ -212,7 +212,7 @@ namespace RPG.EditorTools
 
             kind = ItemKind.Material; void Mat(string id, string name, float kg, int stack, string piece, string text) => Add("mat_" + id, name, kg, stack, "parts_mats:Part_" + piece, text);
             Mat("iron", "철괴", 12f, 6, "IngotIron", "녹여서 부은 쇳덩이 셋.");
-            Mat("copper", "구리괴", 9f, 6, "IngotCopper", "긴 막대 다섯을 쇠띠로 묶었다.");
+            Mat("copper", "구리괴", 9f, 6, "IngotCopper", "긴 구리 막대를 엇갈려 쌓은 묶음.");
             Mat("alloy", "합금판 묶음", 8f, 6, "AlloySheets", "가볍고 단단한 얇은 판. 모서리가 날카롭다.");
             Mat("pellets", "플라스틱 알갱이", 5f, 8, "Pellets", "녹여서 틀에 붓는 원료.");
             Mat("glass", "유리 원판", 6f, 6, "GlassDiscs", "렌즈와 창을 깎는 원판 다섯 장.");

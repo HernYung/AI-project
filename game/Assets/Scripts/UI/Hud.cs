@@ -124,9 +124,9 @@ namespace RPG.UI
             if (player == null || eye == null) { Fade(edge, ref flashShown, 0f); Fade(dark, ref darkShown, 0f); Fade(scope, ref scopeShown, 0f); Fade(haze, ref hazeShown, 0f); return; }
             Body(now, dt, on); if (!on) { Fade(scope, ref scopeShown, 0f); return; }
             VehicleController ride = PlayerState.Riding; if (ride != car) { car = ride; driveAt = now; speedKey = -1; WriteKeys(); }
-            compass.Turn(eye.position, eye.eulerAngles.y); Weapon(real, dt); Hands(real, dt); Driving(now, dt); Ease(goal, ref goalShow, real - goalAt < GoalSeconds, dt);
+            compass.Turn(eye.position, eye.eulerAngles.y); Weapon(real, dt); Hands(real, dt); Driving(now, dt); Ease(goal, ref goalShow, Goal.Length > 0, dt); bool calm = real - goalAt >= GoalSeconds; if (calm != goalCalm) { goalCalm = calm; goal.EnableInClassList("quiet", calm); } // 큰 글이 물러나도 작은 한 줄은 남는다
         }
-        private bool shown;
+        private bool shown, goalCalm;
 
         private void FindPlayer()
         {
@@ -139,9 +139,9 @@ namespace RPG.UI
         private void Body(float now, float dt, bool on)
         {
             PlayerHealth p = PlayerHealth.I; if (p == null) { Fade(edge, ref flashShown, 0f); Fade(dark, ref darkShown, 0f); return; }
-            if (lastHealth < 0f) lastHealth = p.Health; if (p.Health < lastHealth) { flash = Mathf.Clamp01(flash + 0.25f + (lastHealth - p.Health) / p.maxHealth); healthAt = now; } else if (p.Health < p.maxHealth || p.Wounded) healthAt = now; lastHealth = p.Health; flash = Mathf.MoveTowards(flash, 0f, Time.deltaTime * 1.6f);
+            if (lastHealth < 0f) lastHealth = p.Health; if (p.Health < lastHealth) { float drop = lastHealth - p.Health; if (drop > 1.5f) flash = Mathf.Max(flash, Mathf.Clamp01(0.3f + drop / p.maxHealth)); healthAt = now; } else if (p.Health < p.maxHealth || p.Wounded) healthAt = now; lastHealth = p.Health; flash = Mathf.MoveTowards(flash, 0f, Time.deltaTime * 1.6f);
             if (p.Dead != dead) { dead = p.Dead; diedAt = now; if (!dead) { flash = 0f; for (int k = 0; k < hits.Length; k++) hits[k].at = -99f; } }
-            float low = 1f - p.Health / p.maxHealth; Fade(edge, ref flashShown, Hidden ? 0f : Mathf.Clamp01(flash * 0.8f + Mathf.InverseLerp(0.45f, 1f, low) * (0.65f + 0.2f * Mathf.Sin(now * 5f)))); Fade(dark, ref darkShown, dead ? Mathf.Clamp01((now - diedAt) / (p.respawnSeconds * 0.7f)) : 0f);
+            float low = 1f - p.Health / p.maxHealth; Fade(edge, ref flashShown, Hidden ? 0f : Mathf.Clamp01(flash * 0.8f + Mathf.InverseLerp(0.7f, 1f, low) * (0.65f + 0.2f * Mathf.Sin(now * 5f)))); Fade(dark, ref darkShown, dead ? Mathf.Clamp01((now - diedAt) / (p.respawnSeconds * 0.7f)) : 0f);
             if (!on) return; int v = Mathf.CeilToInt(p.Health); int key = v * 16 + (p.Bleeding > 0f ? 1 : 0) + (p.LegHurt > 0.3f ? 2 : 0) + (p.ArmHurt > 0.3f ? 4 : 0) + (p.Pressing ? 8 : 0); if (key != healthKey) { healthKey = key; healthText.text = v + (p.Pressing ? "  지혈 중" : p.Bleeding > 0f ? "  출혈" : "") + (p.LegHurt > 0.3f ? "  다리 부상" : "") + (p.ArmHurt > 0.3f ? "  팔 부상" : ""); Ui.Fill(healthFill, 1f - low); health.EnableInClassList("low", low > 0.65f); }
             Ease(health, ref healthShow, !dead && now - healthAt < HealthSeconds, dt); Vector3 ahead = eye.forward; ahead.y = 0f;
             for (int k = 0; k < hits.Length; k++)
@@ -170,7 +170,7 @@ namespace RPG.UI
             }
             Ease(ammo, ref ammoShow, g != null && real - ammoAt < AmmoSeconds, dt); if (arsenal == null || arsenal.Grenade == null) return;
             int t = arsenal.GrenadeIndex * 1000 + arsenal.GrenadeCount; if (t != tossKey) { tossKey = t; tossAt = real; tossText.text = $"{arsenal.Grenade.displayName} ×{arsenal.GrenadeCount}   [{GameInput.Label("Grenade")}] 던지기  [{GameInput.Label("GrenadeKind")}] 종류"; }
-            Ease(toss, ref tossShow, car == null && real - tossAt < AmmoSeconds, dt);
+            Ease(toss, ref tossShow, car == null && arsenal.GrenadeCount > 0 && real - tossAt < AmmoSeconds, dt);
         }
 
         private void Hands(float real, float dt)
@@ -179,7 +179,7 @@ namespace RPG.UI
             if (at != null && (at != target || real >= nextPrompt)) // 안내 글은 만들 때마다 새 문자열이라 띄엄띄엄 읽는다
             {
                 nextPrompt = real + 0.15f; string text = at.Prompt; if (text != promptWas) { promptWas = text; promptText.text = text; promptKey.text = GameInput.Label("Interact"); }
-                bool can = at.CanInteract; if (can != usable) { usable = can; prompt.EnableInClassList("off", !can); }
+                bool can = at.CanInteract; if (can != usable) { usable = can; prompt.EnableInClassList("off", !can); Ui.Show(promptKey, can); }
             }
             if (at != target) { target = at; dot.EnableInClassList("on", at != null); } Ease(prompt, ref promptShow, at != null, dt);
         }

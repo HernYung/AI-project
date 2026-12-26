@@ -89,6 +89,12 @@ namespace RPG.EditorTools
             Debug.Log($"[ItemCheck] 참고: 아이콘 없음(모델이 아직 없다) {string.Join(", ", all.Where(d => d.icon == null).Select(d => d.id))}"); Debug.Log($"[ItemCheck] 참고: 들 수 없는 도구 {string.Join(", ", all.Where(d => d.use == ItemUse.Hold && d.HeldPrefab == null).Select(d => d.id))}");
             var lost = Enumerable.Range(0, arsenal.WeaponCount).Select(i => arsenal.DataAt(i).id).Where(id => all.All(d => d.weaponId != id)).ToList(); Report("무기마다 물건이 있다", lost.Count == 0, string.Join(", ", lost));
             int wrong = RecipeTable.Read(Resources.Load<TextAsset>("Items/Recipes").text); Report("제작 표를 다 읽었다", wrong == 0 && RecipeTable.All.Count > 100, $"{RecipeTable.All.Count}줄, 틀린 줄 {wrong}");
+            {
+                var gain = new List<string>(); var loads = RecipeTable.All.Where(k => k.item.use == ItemUse.Load && k.item.rounds > 0).ToList(); // 만들고 분해하거나 태우거나 탄으로 바꿔서 에너지가 늘어나는 물건
+                foreach (Recipe k in RecipeTable.All) { if (k.energy <= 0f) gain.Add(k.item.id + " 0원"); float back = Mathf.Max(MassConverter.Worth(k.item), RecipeTable.Fuel(k.item)) * k.count; if (back >= k.energy) gain.Add($"{k.item.id} {k.energy:0.#}→{back:0.#}"); }
+                foreach (Recipe a in loads) foreach (Recipe b in loads) if (a.item.ammo == b.item.ammo && MassConverter.Worth(b.item) / b.item.rounds >= a.energy / a.count / a.item.rounds) gain.Add($"{a.item.id}→{b.item.id}");
+                Report("만들고 분해해서 에너지가 늘어나는 물건이 없다", gain.Count == 0, string.Join(", ", gain.Take(8)));
+            }
         }
 
         // ---------- 줍기, 버리기, 무게 ----------
@@ -135,7 +141,7 @@ namespace RPG.EditorTools
             int chips = 0; bool broke = false; void Chip(OreVein v, Pickup p) => chips++; void Broke(OreVein v) => broke = true; OreVein.Chipped += Chip; OreVein.Broken += Broke; t.Scripted = true; t.ScriptUse = true; float end = Time.time + 20f; bool shot = false;
             while (!broke && Time.time < end && vein != null) { Collider c = vein.GetComponentInChildren<Collider>(); LookAt(new Vector3(c.bounds.center.x, Mathf.Lerp(c.bounds.min.y, c.bounds.max.y, .45f), c.bounds.center.z)); if (chips == 3 && !shot) { shot = true; Shot("item_vein", eye.GetComponent<Camera>()); } yield return null; }
             t.ScriptUse = false; OreVein.Chipped -= Chip; OreVein.Broken -= Broke; yield return .8f; Report("광맥이 깨지며 덩이가 나온다", broke && chips == 6 && Lying(ore) == 6 && vein == null, $"덩이 {chips}, 바닥 {Lying(ore)}"); bag.Stow(); yield return 1f; Report("도구를 넣는다", RPG.Machines.HeldTool.InHand == null && bag.Store.Count(miner) == 1);
-            var second = Object.Instantiate(GearCatalog.Piece("field/ores", "Ore_CrystalVein"), spot + Vector3.right * 8f, Quaternion.identity); var made = second.AddComponent<OreVein>(); made.item = Of("ore_crystal"); made.TakeDamage(new DamageInfo { amount = 130f, type = DamageType.Blast, point = second.transform.position + Vector3.up * .5f }); yield return .1f; Report("폭발에도 덩이가 떨어진다", made.Left == 4 && Lying(Of("ore_crystal")) == 2, $"남은 {made.Left}"); Object.Destroy(second);
+            var second = Object.Instantiate(GearCatalog.Piece("field/ores", "Ore_CrystalVein"), spot + Vector3.right * 8f, Quaternion.identity); var made = second.AddComponent<OreVein>(); made.item = Of("ore_crystal"); made.TakeDamage(new DamageInfo { amount = 130f, type = DamageType.Blast, point = second.transform.position + Vector3.up * .5f }); yield return .1f; Report("폭발에도 덩이가 떨어진다", made.Left == 4 && Lying(Of("ore_crystal")) == 2, $"남은 {made.Left}"); string kept = made.Capture(); var third = Object.Instantiate(GearCatalog.Piece("field/ores", "Ore_CrystalVein"), spot + Vector3.right * 12f, Quaternion.identity); var again = third.AddComponent<OreVein>(); again.item = made.item; again.Restore(kept); Report("캐다 만 광맥은 불러와도 다시 차지 않는다", again.Left == 4 && Mathf.Abs(again.Crack - made.Crack) < .01f && third.transform.localScale.x < .95f, $"남은 {again.Left}, 크기 {third.transform.localScale.x:F2}"); Object.Destroy(third); Object.Destroy(second);
         }
 
         private static IEnumerator Box()

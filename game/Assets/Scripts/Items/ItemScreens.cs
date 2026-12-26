@@ -65,7 +65,7 @@ namespace RPG.Items
         // ---------- 여닫기 ----------
         public void ShowBag() => Show(Page.Bag);
         public void ShowBox(Storage s, Inventory who) { if (who != bag) return; if (root == null) { s.Close(); return; } Close(); box = s; box.Store.Changed += Mark; Show(Page.Box); }
-        public void ShowConverter(MassConverter c, Inventory who) { if (who != bag || root == null) return; Close(); converter = c; c.Started += OnConverter; c.Finished += OnConverter; c.EnergyChanged += OnConverter; c.Progress += OnProgress; breaking = false; shown = RecipeTable.All.Count > 0 ? RecipeTable.All[0].item : null; Show(Page.Converter); }
+        public void ShowConverter(MassConverter c, Inventory who) { if (who != bag || root == null) return; Close(); converter = c; c.Started += OnConverter; c.Finished += OnConverter; c.EnergyChanged += OnConverter; c.Progress += OnProgress; breaking = false; Recipe first = Needed() ?? (RecipeTable.All.Count > 0 ? RecipeTable.All[0] : null); shown = first?.item; Show(Page.Converter); }
         private void OnConverter(MassConverter c) => dirty = true;
         private void OnProgress(MassConverter c, float t, Vector3 at) { if (bar != null) Ui.Fill(bar, t); }
 
@@ -98,10 +98,15 @@ namespace RPG.Items
         private void Refresh()
         {
             dirty = false; bar = null; ItemStore from = pickedInBox && box != null ? box.Store : bag.Store; if (picked != null && !from.stacks.Contains(picked)) picked = null;
+            if (picked == null && Open == Page.Box) { pickedInBox = box.Store.stacks.Count > 0; ItemStore first = pickedInBox ? box.Store : bag.Store; if (first.stacks.Count > 0) picked = first.stacks[0]; } // 빈 판 대신 첫 물건을 보여 준다
+            window.EnableInClassList("items-small", Open == Page.Box); window.style.height = Open == Page.Box ? Mathf.Clamp(260f + 62f * Mathf.Max(Lines(bag.Store), Lines(box.Store)), 500f, 860f) : new StyleLength(StyleKeyword.Null);
             Vector2 l = Scrolled(left), r = Scrolled(right); left.Clear(); middle.Clear(); right.Clear(); title.text = Open == Page.Bag ? "소지품" : Open == Page.Box ? box.title : converter.title; StoreList(left, "소지품", bag.Store, false);
             if (Open == Page.Bag) { Detail(); Gear(); } else if (Open == Page.Box) { Detail(); StoreList(right, box.title, box.Store, true); } else Converter();
             Scroll(left, l); Scroll(right, r);
         }
+
+        /// <summary>목록이 차지하는 줄 수(종류 이름은 반 줄).</summary>
+        private static float Lines(ItemStore s) { float n = s.stacks.Count; int kinds = 0; foreach (Stack x in s.stacks) kinds |= 1 << (int)x.item.kind; for (; kinds != 0; kinds &= kinds - 1) n += 0.55f; return n; }
 
         // 다시 그려도 보던 자리를 지킨다
         private static Vector2 Scrolled(VisualElement side) => side.Q<ScrollView>()?.scrollOffset ?? Vector2.zero;
@@ -192,10 +197,16 @@ namespace RPG.Items
         }
 
         // ---------- 제작기 ----------
+        /// <summary>따라가는 목표가 만들라고 한 물건.</summary>
+        private static Recipe Needed()
+        {
+            var goals = RPG.Story.Objectives.I; if (goals == null) return null; for (int i = goals.All.Count - 1; i >= 0; i--) { string id = goals.All[i].step.make; if (!string.IsNullOrEmpty(id)) return RecipeTable.All.Find(r => r.item.id == id); } return null;
+        }
         private void Converter()
         {
-            MassConverter c = converter; Ui.Text(right, "에너지", "items-head"); Ui.Text(right, $"{c.Energy:F0} / {c.capacity:F0}", "items-note"); Ui.Fill(Ui.Bar(right, "bar-energy"), c.Energy / c.capacity);
+            MassConverter c = converter; Ui.Text(right, "거점 에너지", "items-head"); Ui.Text(right, "시술 캡슐과 함께 쓴다", "items-note"); Ui.Text(right, $"{c.Energy:F0} / {c.capacity:F0}", "items-note"); Ui.Fill(Ui.Bar(right, "bar-energy"), c.Energy / c.capacity);
             VisualElement feed = Ui.Box(right, "items-actions"); bool any = false; foreach (Stack s in bag.Store.stacks) { if (RecipeTable.Fuel(s.item) <= 0f) continue; any = true; ItemData ore = s.item; Ui.Button(feed, $"{ore.displayName} 넣기", () => Pour(ore, 1)); Ui.Button(feed, "모두", () => Pour(ore, int.MaxValue), "small"); break; } if (!any) Ui.Text(feed, "넣을 광석이 없다", "items-note");
+            Recipe need = Needed(); if (need != null) { Ui.Text(right, "지금 필요한 것", "items-head"); Row(right, need.item, need.count, $"{need.energy:0.#}", !breaking && shown == need.item, () => { shown = need.item; breaking = false; picked = null; dirty = true; }); }
             Ui.Text(right, "만들 수 있는 물건", "items-head"); ScrollView list = Ui.List(right);
             for (int k = 0; k < KindNames.Length; k++)
             {

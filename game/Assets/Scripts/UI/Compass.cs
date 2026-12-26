@@ -37,7 +37,8 @@ namespace RPG.UI
         /// <summary>찍힌 것을 하나씩 준다(지도 창).</summary>
         public void Each(System.Action<Vector3, string, bool> show) { foreach (Pin p in list) if (ReferenceEquals(p.follow, null) || p.follow != null) show(ReferenceEquals(p.follow, null) ? p.at : p.follow.position, p.name, p.goal); }
         public void Remove(string id) { int i = list.FindIndex(x => x.id == id); if (i >= 0) RemoveAt(i); }
-        private void RemoveAt(int i) { if (named == list[i]) { named = null; caption.text = ""; } list[i].icon.RemoveFromHierarchy(); list.RemoveAt(i); }
+        private void RemoveAt(int i) { if (named == list[i]) { named = null; Name(""); } list[i].icon.RemoveFromHierarchy(); list.RemoveAt(i); }
+        private void Name(string t) { caption.text = t; caption.EnableInClassList("on", t.Length > 0); } // 글이 있을 때만 뒤에 어둠을 깐다
         public void Clear() { for (int i = list.Count - 1; i >= 0; i--) RemoveAt(i); }
 
         public void Turn(Vector3 eye, float yaw)
@@ -49,10 +50,10 @@ namespace RPG.UI
                 Pin p = list[i]; if (!ReferenceEquals(p.follow, null)) { if (p.follow == null) { RemoveAt(i); continue; } p.at = p.follow.position; } // 따라가던 것이 사라졌다
                 Vector3 to = p.at - eye; float off = Mathf.DeltaAngle(yaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg); Place(p.icon, off, p.goal); if (Mathf.Abs(off) < bestOff - (p.goal ? 0f : 2f)) { bestOff = Mathf.Abs(off); best = p; }
             }
-            if (best == null) { if (named != null) { named = null; caption.text = ""; } return; }
+            if (best == null) { if (named != null) { named = null; Name(""); } return; }
             float now = Time.unscaledTime; if (best == named && now < nextText) return; nextText = now + 0.25f;
             float d = Vector3.Distance(best.at, eye); int m = d < 100f ? Mathf.RoundToInt(d) : Mathf.RoundToInt(d / 10f) * 10; if (best == named && m == best.meters) return;
-            named = best; best.meters = m; caption.text = m >= 1000 ? $"{best.name}  {m / 1000f:F1}km" : $"{best.name}  {m}m";
+            named = best; best.meters = m; Name(m >= 1000 ? $"{best.name}  {m / 1000f:F1}km" : $"{best.name}  {m}m");
         }
 
         /// <summary>띠 위의 자리. 밖으로 나가면 숨기고, 목표는 끝에 붙여 둔다.</summary>

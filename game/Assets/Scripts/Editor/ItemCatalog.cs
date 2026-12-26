@@ -75,7 +75,7 @@ namespace RPG.EditorTools
         private static Transform Shape(Transform from, Transform parent, string name = null)
         {
             var t = new GameObject(name ?? from.name).transform; t.SetParent(parent, false); t.localPosition = from.localPosition; t.localRotation = from.localRotation; t.localScale = from.localScale; t.gameObject.SetActive(from.gameObject.activeSelf);
-            if (from.TryGetComponent(out MeshFilter f) && from.TryGetComponent(out MeshRenderer r) && f.sharedMesh != null) { t.gameObject.AddComponent<MeshFilter>().sharedMesh = f.sharedMesh; t.gameObject.AddComponent<MeshRenderer>().sharedMaterials = r.sharedMaterials; }
+            if (from.TryGetComponent(out MeshFilter f) && from.TryGetComponent(out MeshRenderer r) && f.sharedMesh != null) { t.gameObject.AddComponent<MeshFilter>().sharedMesh = f.sharedMesh; var skin = t.gameObject.AddComponent<MeshRenderer>(); skin.sharedMaterials = r.sharedMaterials; skin.meshLodSelectionBias = r.meshLodSelectionBias; }
             foreach (Transform c in from) Shape(c, t); return t;
         }
 
@@ -114,16 +114,19 @@ namespace RPG.EditorTools
         /// <summary>총, 자리, 맞는 부착물, 자리의 위치. 위치가 없으면 모형에서 잰다. 적힌 값은 mods_build.py의 FIT(눈으로 맞춰 본 값)에서 왔다.</summary>
         private static readonly (string gun, ModSlot slot, string[] mods, Vector3? at)[] Fits =
         {
-            ("rifle_gauss", ModSlot.Sight, Optics, new Vector3(0, .153f, .16f)), ("rifle_gauss", ModSlot.Muzzle, new[] { "suppressor", "compensator", "barrel_long", "overcharge" }, new Vector3(0, .086f, .604f)),
-            ("rifle_gauss", ModSlot.Under, new[] { "grip_v", "grip_angled", "laser", "light", "bipod", "launcher", "shield" }, new Vector3(0, -.027f, .345f)), ("rifle_gauss", ModSlot.Magazine, new[] { "mag_ext", "mag_drum", "mag_clip" }, new Vector3(0, 0, .149f)),
+            ("rifle_gauss", ModSlot.Sight, Optics, new Vector3(0, .153f, .16f)), ("rifle_gauss", ModSlot.Muzzle, new[] { "suppressor", "compensator", "barrel_long", "overcharge" }, new Vector3(0, .086f, .584f)),
+            ("rifle_gauss", ModSlot.Under, new[] { "grip_v", "grip_angled", "laser", "light", "bipod", "launcher", "shield" }, new Vector3(0, -.020f, .388f)), ("rifle_gauss", ModSlot.Magazine, new[] { "mag_ext", "mag_drum", "mag_clip" }, new Vector3(0, 0, .149f)),
             ("rifle_gauss", ModSlot.Side, new[] { "cooler" }, new Vector3(.051f, .093f, .39f)), ("rifle_gauss", ModSlot.Stock, new[] { "battery" }, new Vector3(-.046f, .097f, -.178f)),
             ("pistol_gauss", ModSlot.Sight, new[] { "reflex" }, new Vector3(0, .0615f, .055f)), ("pistol_gauss", ModSlot.Muzzle, new[] { "suppressor_light" }, new Vector3(0, .030f, .214f)), ("pistol_gauss", ModSlot.Under, new[] { "laser" }, new Vector3(0, -.029f, .170f)), ("pistol_gauss", ModSlot.Magazine, new[] { "mag_ext_pistol" }, Vector3.zero),
-            ("shotgun_breach", ModSlot.Sight, new[] { "reflex", "ironsight" }, new Vector3(0, .094f, .05f)), ("shotgun_breach", ModSlot.Muzzle, new[] { "choke" }, new Vector3(0, .05f, .492f)),
-            ("smg_gauss", ModSlot.Sight, Close, null), ("smg_gauss", ModSlot.Muzzle, new[] { "suppressor_light" }, null),
-            ("carbine_scout", ModSlot.Sight, new[] { "reflex", "ironsight", "scope2", "scope4", "thermal" }, null), ("carbine_scout", ModSlot.Muzzle, new[] { "suppressor", "compensator" }, null), ("carbine_scout", ModSlot.Under, new[] { "grip_v", "grip_angled", "laser", "light" }, null),
-            ("lmg_support", ModSlot.Sight, new[] { "reflex", "ironsight", "scope2", "thermal" }, null), ("lmg_support", ModSlot.Under, new[] { "bipod", "grip_v", "light" }, null),
+            ("shotgun_breach", ModSlot.Sight, new[] { "reflex", "ironsight" }, new Vector3(0, .094f, .034f)), ("shotgun_breach", ModSlot.Muzzle, new[] { "choke" }, new Vector3(0, .05f, .492f)),
+            ("smg_gauss", ModSlot.Sight, Close, new Vector3(0, .0795f, -.012f)), ("smg_gauss", ModSlot.Muzzle, new[] { "suppressor_light" }, null),
+            ("carbine_scout", ModSlot.Sight, new[] { "reflex", "ironsight", "scope2", "scope4", "thermal" }, new Vector3(0, .1505f, -.003f)), ("carbine_scout", ModSlot.Muzzle, new[] { "suppressor", "compensator" }, null), ("carbine_scout", ModSlot.Under, new[] { "grip_v", "grip_angled", "laser", "light" }, null),
+            ("lmg_support", ModSlot.Sight, new[] { "reflex", "ironsight", "scope2", "thermal" }, new Vector3(0, .1718f, .180f)) /* 총열 밑에는 앞손과 접힌 양각대가 있어 붙일 자리가 없다 */,
             ("sniper_marksman", ModSlot.Muzzle, new[] { "suppressor", "compensator" }, null), ("sniper_marksman", ModSlot.Under, new[] { "bipod" }, null), ("sniper_rail", ModSlot.Under, new[] { "bipod" }, null), ("sniper_silent", ModSlot.Under, new[] { "bipod" }, null),
         };
+
+        /// <summary>레일이 좁은 총의 레일 반폭(m).</summary>
+        private static readonly Dictionary<string, float> Narrow = new Dictionary<string, float> { ["shotgun_breach"] = .009f, ["smg_gauss"] = .008f, ["carbine_scout"] = .010f };
 
         private static WeaponMounts[] Mounts(Dictionary<string, ItemData> by)
         {
@@ -131,7 +134,7 @@ namespace RPG.EditorTools
             foreach (var gun in Fits.GroupBy(f => f.gun))
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{WeaponAssembler.Arms}/{gun.Key}/{gun.Key}.prefab"); if (prefab == null) { Debug.LogWarning($"[Item] {gun.Key} 프리팹이 없어 부착 자리를 만들지 못했다"); continue; }
-                list.Add(new WeaponMounts { weaponId = gun.Key, mounts = gun.Select(f => new ModMount { slot = f.slot, at = f.at ?? Measure(prefab, f.slot), fits = f.mods.Select(m => by["mod_" + m]).ToArray() }).ToArray() });
+                list.Add(new WeaponMounts { weaponId = gun.Key, mounts = gun.Select(f => new ModMount { slot = f.slot, at = f.at ?? Measure(prefab, f.slot), narrow = f.slot == ModSlot.Sight && Narrow.TryGetValue(gun.Key, out float thin) ? thin : 0f, lift = gun.Key == "lmg_support" && f.slot == ModSlot.Sight ? .014f : 0f, shifts = f.mods.Select(m => m == "launcher" ? new Vector3(0, 0, -.043f) : gun.Key == "rifle_gauss" && m == "laser" ? new Vector3(0, 0, .022f) : gun.Key == "lmg_support" && f.slot == ModSlot.Sight ? new Vector3(0, .014f, 0) : Vector3.zero).ToArray(), fits = f.mods.Select(m => by["mod_" + m]).ToArray() }).ToArray() });
             }
             return list.ToArray();
         }

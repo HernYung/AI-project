@@ -15,6 +15,7 @@ namespace RPG.Creatures
         [Serializable] public class Entry { public CreatureData data; public int count = 3; public Hours hours; [NonSerialized] public int alive; [NonSerialized] public float nextAt; }
 
         public float radius = 60f;
+        [Tooltip("배 둘레의 안전 지대 안에도 나온다. 먼저 덤비지 않는 종에만 켠다")] public bool gentle;
         public Entry[] entries = Array.Empty<Entry>();
         [Tooltip("플레이어가 이보다 가까운 자리에는 내보내지 않는다")] public float minPlayerDistance = 70f;
         [Tooltip("플레이어가 이보다 멀면 비운다")] public float maxPlayerDistance = 420f;
@@ -57,7 +58,7 @@ namespace RPG.Creatures
             at = default;
             for (int i = 0; i < 8; i++)
             {
-                Vector2 r = Random.insideUnitCircle * radius; Vector3 p = transform.position + new Vector3(r.x, 0f, r.y); if ((p - player).sqrMagnitude < minPlayerDistance * minPlayerDistance || CreatureLand.Deep(p) || CreatureLand.Safe(p)) continue;
+                Vector2 r = Random.insideUnitCircle * radius; Vector3 p = transform.position + new Vector3(r.x, 0f, r.y); if ((p - player).sqrMagnitude < minPlayerDistance * minPlayerDistance || CreatureLand.Deep(p) || !gentle && CreatureLand.Safe(p)) continue;
                 if (CreatureWorld.Ground(p, 60f, 200f, out RaycastHit g) && g.normal.y > 0.8f) { at = g.point; return true; }
             }
             return false;

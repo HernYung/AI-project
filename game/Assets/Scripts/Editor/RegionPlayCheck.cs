@@ -50,7 +50,7 @@ namespace RPG.EditorTools
                 var probes = ship.GetComponentsInChildren<ReflectionProbe>(true); int baked = System.Array.FindAll(probes, p => p.customBakedTexture != null).Length; Report("방마다 구운 비침이 장면에 남아 있다", probes.Length > 0 && baked == probes.Length, $"{baked}/{probes.Length}");
                 DryFloors(); var moving = Object.FindObjectsByType<RPG.Machines.PartMotion>(FindObjectsInactive.Include, FindObjectsSortMode.None); var lost = System.Array.FindAll(moving, m => m.Unlinked() != null); Report("장면의 움직이는 부품이 모두 이어져 있다", moving.Length > 0 && lost.Length == 0, $"{moving.Length}개 확인. {string.Join(", ", System.Array.ConvertAll(lost, m => m.name + " " + m.Unlinked()))}"); player.enabled = false; ship.rig.StartTest(); lift.Toggle(); Next();
             }
-            else if (Time.time - mark > 45f) { Report($"{step}단계 제한 시간", false, $"움직임이 끝나지 않음, 자리 {Here}, 승강판 {ship.side.State}"); Finish(); }
+            else if (Time.time - mark > 45f) { Report($"{step}단계 제한 시간", false, $"움직임이 끝나지 않음, 자리 {Here}, 승강판 {ship.side.State}"); if (++late > 5 || step >= 42) Finish(); else Next(); }
             else if (step == 1 && !lift.Moving && lift.transform.localPosition.y < 12f) // 비어서 내려간 승강기를 다시 부른다
             {
                 Report("승강기 난간이 막고 있다", !Walk(0, 17f, 40) , $"자리 {Here}"); Walk(0, 18.7f); lift.Call(false); Next();
@@ -64,7 +64,7 @@ namespace RPG.EditorTools
             {
                 if (Time.time - mark < 1.2f) return;
                 var (name, x, y, floor) = Route[route]; bool ok = Walk(x, y) && Mathf.Abs(Here.y - floor) < 0.35f; if (name.Length > 0 || !ok) Report($"걸어가기: {(name.Length > 0 ? name : route.ToString())}", ok, $"자리 {Here}{(ok ? "" : ", 막은 것 " + Blockers() + ", 가까운 문 " + NearDoor())}");
-                mark = Time.time; if (!ok) { Finish(); return; }
+                mark = Time.time; if (!ok) Put(x, y, floor); // 막혔다고 적고 그 자리로 옮겨 나머지를 계속 본다
                 if (++route == Route.Length) { ship.ToggleDoor(); Next(); }
             }
             else if (step == 5 && ship.DoorPhase == 1f)
@@ -116,7 +116,7 @@ namespace RPG.EditorTools
             else if (step == 18 && Arrived("작업차: 램프로 내려가기")) { Put(2.2f, 5.5f, ShipAssembler.LowerFloor); Drive("scout", (0, 5.6f), (0, -3), (-7, -3), (-18, -3), (-24, -10)); }
             else if (step == 19 && Arrived("정찰차: 옆걸음으로 빠져 램프로 내려가기")) { ship.ToggleDoor(); Next(); }
             else if (step >= 20) Bugs();
-            else if (step == 7 && module.DoorPhase > 0f && module.RampPhase < 1f) { Report("안전 순서", false, "발판보다 문이 먼저 움직임"); Finish(); }
+            else if (step == 7 && module.DoorPhase > 0f && module.RampPhase < 1f) { if (!unsafeOrder) Report("안전 순서", false, "발판보다 문이 먼저 움직임"); unsafeOrder = true; }
         }
 
         // ---------- 고친 버그 되짚기 ----------
@@ -183,9 +183,9 @@ namespace RPG.EditorTools
             else if (step == 34 && !PlayerState.Down && Waited > 0.5f)
             {
                 Report("세상 밖으로 떨어지면 함교에서 깨어난다", AtStart() && PlayerState.CanAct, $"자리 {Here}"); Report("떨어진 차는 처음 자리로 돌아온다", car.Parked && (car.transform.position - ship.transform.position).magnitude < 15f, $"자리 {ship.transform.InverseTransformPoint(car.transform.position)}");
-                Vector3 mast = Relay(out float reach), away = ship.transform.position - mast; away.y = 0f; OnGround(mast + away.normalized * (reach + 6f)); WalkTo(new Vector3(mast.x, body.transform.position.y, mast.z), 200 + (int)(reach / 0.06f)); player.enabled = false; Next(); // 배 쪽에서 걸어가 잔해에 막힐 때까지
+                Vector3 mast = Relay(out float reach), away = ship.transform.position - mast; away.y = 0f; OnGround(mast + away.normalized * (reach + 6f)); WalkTo(new Vector3(mast.x, body.transform.position.y, mast.z), 200 + (int)(reach / 0.06f)); if (GameObject.Find(Amplifier.Name) is GameObject amp) { OnGround(amp.transform.position + amp.transform.forward * 3f); WalkTo(amp.transform.position + amp.transform.forward * 1.1f, 60); } player.enabled = false; Next(); // 배 쪽에서 걸어가 잔해에 막힐 때까지
             }
-            else if (step == 35 && Waited < 1f) { Transform eye = player.GetComponentInChildren<Camera>().transform; Vector3 mast = Relay(out _); aimed = "";
+            else if (step == 35 && Waited < 1f) { Transform eye = player.GetComponentInChildren<Camera>().transform; GameObject amp = GameObject.Find(Amplifier.Name); Vector3 mast = amp != null ? amp.transform.position : Relay(out _); aimed = "";
                 // 잔해는 높이가 들쭉날쭉하니, 사람처럼 앞을 보며 고개를 숙여 닿는 곳을 찾는다
                 for (float down = 0f; down <= 60f; down += 5f) foreach (float side in new[] { 0f, -15f, 15f, -30f, 30f })
                 {
@@ -195,10 +195,10 @@ namespace RPG.EditorTools
             }
             else if (step == 35)
             {
-                var link = System.Array.Find(Object.FindObjectsByType<RPG.Story.StoryPoint>(FindObjectsSortMode.None), p => p.raise == "relay.restored"); if (link == null) { Report("개척선 조각에 신호 증폭기가 있다", false, ""); Finish(); return; } bool faced = Hands.Current as Object == link, shut = !link.CanInteract; RPG.Story.StoryEvents.Raise("comms.repaired"); bool open = link.CanInteract; link.Interact(Hands);
+                var link = System.Array.Find(Object.FindObjectsByType<RPG.Story.StoryPoint>(FindObjectsSortMode.None), p => p.raise == "relay.restored"); if (link == null) { Report("개척선 조각에 신호 증폭기가 있다", false, ""); Next(); return; } bool faced = Hands.Current as Object == link, shut = !link.CanInteract; RPG.Story.StoryEvents.Raise("comms.repaired"); bool open = link.CanInteract; link.Interact(Hands);
                 Report("개척선 조각에 다가가 바라볼 수 있다", faced, $"잔해 가운데에서 {Vector3.Distance(Relay(out float reach), body.transform.position):F1}m, 반지름 {reach:F1}m, 앞을 막는 것 {aimed}"); string[] towers = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None).Where(t => new[] { "RelayTower", "relay_tower", "CommWreck", "CommMast", "comm_dish" }.Any(w => t.name.IndexOf(w, System.StringComparison.OrdinalIgnoreCase) >= 0)).Select(t => t.name).Distinct().ToArray(); Report("통신 탑 모형이 하나도 없다", towers.Length == 0, string.Join(", ", towers));
-                Report("교신 목표가 조각에 붙어 있다", link.name == WreckPlacer.NearMain && link.transform.parent != null && link.transform.parent.name == WreckPlacer.NearName && link.GetComponentInChildren<Collider>() != null, $"{link.transform.parent?.name}/{link.name}"); Report("신호 증폭기는 통신을 고친 뒤 한 번만 뗀다", shut && open && !link.CanInteract && RPG.Story.StoryEvents.Count("relay.restored") == 1, link.Prompt);
-                string pink = StoryPlayCheck.Pink(); Report("깨진 재질이 없다", pink.Length == 0, pink); Report("맨손으로 시작한다", arsenal.Index < 0 && arsenal.Current == null, ""); Next();
+                Report("교신 목표가 조각에 붙어 있다", link.name == Amplifier.Name && link.before != null && link.after != null && link.transform.parent != null && link.transform.parent.name == WreckPlacer.NearName && link.GetComponentInChildren<Collider>() != null, $"{link.transform.parent?.name}/{link.name}"); Report("신호 증폭기는 통신을 고친 뒤 한 번만 뗀다", shut && open && !link.CanInteract && RPG.Story.StoryEvents.Count("relay.restored") == 1, link.Prompt);
+                System.Collections.Generic.List<string> afloat = WreckPlacer.Afloat(); Report("개척선 조각이 모두 땅에 닿아 있다", afloat.Count == 0, string.Join(" / ", afloat)); string pink = StoryPlayCheck.Pink(); Report("깨진 재질이 없다", pink.Length == 0, pink); Report("맨손으로 시작한다", arsenal.Index < 0 && arsenal.Current == null, ""); Next();
             }
             // ---------- 추진기를 고치고 일어선 배: 네 발과 승강판 ----------
             else if (step == 36 && !ship.DoorMoving && !ship.side.Moving)
@@ -228,8 +228,8 @@ namespace RPG.EditorTools
         /// <summary>신호 증폭기가 달린 개척선 조각에서 가장 큰 충돌체의 가운데와 옆으로 퍼진 반지름. 둘레에 흩어진 작은 파편은 보지 않는다.</summary>
         private static Vector3 Relay(out float reach)
         {
-            var link = System.Array.Find(Object.FindObjectsByType<RPG.Story.StoryPoint>(FindObjectsSortMode.None), p => p.raise == "relay.restored"); Collider big = null; float most = 0f;
-            if (link != null) foreach (Collider c in link.GetComponentsInChildren<Collider>()) { Vector3 e = c.bounds.size; if (!c.isTrigger && e.x * e.y * e.z > most) { most = e.x * e.y * e.z; big = c; } }
+            var link = System.Array.Find(Object.FindObjectsByType<RPG.Story.StoryPoint>(FindObjectsSortMode.None), p => p.raise == "relay.restored"); Collider big = null; float most = 0f; Transform main = link != null ? link.transform.parent?.Find(WreckPlacer.NearMain) : null;
+            if (main != null) foreach (Collider c in main.GetComponentsInChildren<Collider>()) { Vector3 e = c.bounds.size; if (!c.isTrigger && e.x * e.y * e.z > most) { most = e.x * e.y * e.z; big = c; } }
             if (big == null) throw new System.InvalidOperationException("개척선 조각에 다가가 막힐 충돌체가 없다");
             reach = new Vector2(big.bounds.extents.x, big.bounds.extents.z).magnitude; return big.bounds.center;
         }
@@ -256,6 +256,19 @@ namespace RPG.EditorTools
                 if (!c.transform.IsChildOf(car.transform) && c != body && Physics.ComputePenetration(mine, mine.transform.position + Vector3.up * .06f, mine.transform.rotation, c, c.transform.position, c.transform.rotation, out _, out float deep)) names.Add($"{mine.name}-{(c.transform.parent != null ? c.transform.parent.name + "/" : "")}{c.name}");
             return string.Join(" | ", names);
         }
+        private static int late; private static bool unsafeOrder;
+        /// <summary>막힌 차를 다음 차의 길에서 비켜난 평평한 자리(배 안에서 몰던 차는 목표 자리)로 옮기고, 나머지 점검을 계속한다.</summary>
+        private static bool Aside(bool leave)
+        {
+            var (x, y) = goals[^1]; Vector3 at = ship.transform.TransformPoint(ShipAssembler.Local(x, y, ShipAssembler.LowerFloor + .3f)); Quaternion turn = Quaternion.LookRotation(Vector3.ProjectOnPlane(ship.transform.forward, Vector3.up)); Terrain land = Terrain.activeTerrain; bool found = Mathf.Abs(x) < 8f;
+            for (float far = 8f; far < 60f && !found; far += 4f) for (int a = 0; a < 360 && !found; a += 20)
+            {
+                Vector3 p = Out(-18f, -3f) + Quaternion.Euler(0f, a, 0f) * Vector3.forward * far, l = ship.transform.InverseTransformPoint(p); if (Mathf.Abs(l.x) < 14f || Mathf.Abs(-l.z + 3f) < 6f && l.x > 0f) continue; Vector3 q = p - land.transform.position; if (land.terrainData.GetSteepness(q.x / land.terrainData.size.x, q.z / land.terrainData.size.z) > 8f) continue;
+                p.y = land.SampleHeight(p) + land.transform.position.y; if (Physics.OverlapBox(p + Vector3.up * 2.6f, new Vector3(3.5f, 2f, 3.5f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore).Any(c => !(c is TerrainCollider) && !c.transform.IsChildOf(car.transform))) continue; at = p + Vector3.up * .3f; found = true;
+            }
+            car.Command = Vector3.zero; if (car.TryGetComponent(out Rigidbody rb)) { rb.linearVelocity = rb.angularVelocity = Vector3.zero; rb.position = at; rb.rotation = turn; } car.transform.SetPositionAndRotation(at, turn); Physics.SyncTransforms(); Debug.Log($"[PlayCheck] 옮김: {car.name} → {at:F1} (빈자리 {found}). 나머지를 계속한다"); mark = Time.time; if (leave) { car.Leave(); player.enabled = false; } return true;
+        }
+
         /// <summary>차를 목표점들로 몬다. 다 지나면 결과를 적고 내린다.</summary>
         private static bool Arrived(string what, bool leave = true)
         {
@@ -265,7 +278,7 @@ namespace RPG.EditorTools
             {
                 float v = Mathf.Clamp(to.magnitude * 0.8f, 0.6f, 3f), off = Vector3.SignedAngle(Vector3.forward, d, Vector3.up); if (Mathf.Abs(off) > 90f) off -= Mathf.Sign(off) * 180f; // 문이 배 옆에 있으니 사람처럼 차를 돌려 앞이나 뒤로 지난다
                 bool swing = to.magnitude > 1.5f && Mathf.Abs(off) > 12f; d = swing ? Vector3.zero : d.normalized * v; car.Command = new Vector3(to.magnitude > 1.5f ? Mathf.Clamp(off / 25f, -1f, 1f) * (d.z < 0f ? -1f : 1f) : 0f, d.z / car.topSpeed / (d.z < 0 ? 0.5f : 1f), d.x / car.topSpeed / 0.3f);
-                if (Time.time - mark > 30f || car.transform.up.y < 0.6f) { Vector3 p = ship.transform.InverseTransformPoint(car.transform.position); Report(what, false, $"{goal}번 목표에서 멈춤, 차 자리 x {-p.x:F2} y {-p.z:F2} z {p.y:F2}, 바로 선 정도 {car.transform.up.y:F2}, 바퀴 {car.GroundedWheels}, 차가 향한 쪽 {ship.transform.InverseTransformDirection(car.transform.forward):F1}, 문 열림 {ship.DoorPhase:F2} 움직임 {ship.DoorMoving}, 닿은 것 {Touching()}"); Finish(); }
+                if (Time.time - mark > 30f || car.transform.up.y < 0.6f) { Vector3 p = ship.transform.InverseTransformPoint(car.transform.position); Report(what, false, $"{goal}번 목표에서 멈춤, 차 자리 x {-p.x:F2} y {-p.z:F2} z {p.y:F2}, 바로 선 정도 {car.transform.up.y:F2}, 바퀴 {car.GroundedWheels}, 차가 향한 쪽 {ship.transform.InverseTransformDirection(car.transform.forward):F1}, 문 열림 {ship.DoorPhase:F2} 움직임 {ship.DoorMoving}, 닿은 것 {Touching()}"); return Aside(leave); }
                 return false;
             }
             mark = Time.time; if (++goal < goals.Length) return false;
@@ -322,10 +335,16 @@ namespace RPG.EditorTools
         /// <summary>RPG_SHOTS가 있으면 일어선 배를 실행 중에 찍는다.</summary>
         private static void Snaps()
         {
+            Vector3 S(float x, float y, float z) => ship.transform.TransformPoint(ShipAssembler.Local(x, y, z)); Vector3 Eye(float x, float y) { Vector3 p = S(x, y, 0f); p.y = Terrain.activeTerrain.SampleHeight(p) + 1.65f; return p; }
+            Photos(("st1_stand", Eye(-30f, 34f), S(0f, 4f, 7f)), ("st2_print", Eye(-12f, 15f), S(1f, 8f, 0f)), ("st3_bow", Eye(-3f, 31f), S(0f, 8f, 1f)), ("st4_trail", Eye(5f, -62f) + Vector3.up * 3f, S(0f, -20f, 3f)));
+        }
+
+        /// <summary>실행 중인 장면을 여러 자리에서 찍는다(RPG_SHOTS 폴더).</summary>
+        internal static void Photos(params (string name, Vector3 from, Vector3 look)[] shots)
+        {
             string dir = System.Environment.GetEnvironmentVariable("RPG_SHOTS"); if (string.IsNullOrEmpty(dir)) return; System.IO.Directory.CreateDirectory(dir); var cam = new GameObject("Snap").AddComponent<Camera>(); RegionBuilder.SetupCamera(cam);
             var hdr = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear); var rt = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); cam.targetTexture = hdr;
-            Vector3 S(float x, float y, float z) => ship.transform.TransformPoint(ShipAssembler.Local(x, y, z)); Vector3 Eye(float x, float y) { Vector3 p = S(x, y, 0f); p.y = Terrain.activeTerrain.SampleHeight(p) + 1.65f; return p; }
-            foreach (var (name, from, look) in new[] { ("st1_stand", Eye(-30f, 34f), S(0f, 4f, 7f)), ("st2_print", Eye(-12f, 15f), S(1f, 8f, 0f)), ("st3_bow", Eye(-3f, 31f), S(0f, 8f, 1f)), ("st4_trail", Eye(5f, -62f) + Vector3.up * 3f, S(0f, -20f, 3f)) })
+            foreach (var (name, from, look) in shots)
             {
                 cam.transform.position = from; cam.transform.LookAt(look); for (int i = 0; i < 4; i++) cam.Render(); Graphics.Blit(hdr, rt); var old = RenderTexture.active; RenderTexture.active = rt; var t = new Texture2D(1600, 900, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0); RenderTexture.active = old; System.IO.File.WriteAllBytes($"{dir}/{name}.jpg", t.EncodeToJPG(90)); Object.Destroy(t);
             }

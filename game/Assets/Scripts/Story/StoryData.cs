@@ -36,6 +36,7 @@ namespace RPG.Story
     {
         public string id, text, hint;
         [Tooltip("화면에 가리킬 자리(StoryWatch의 자리 이름)")] public string mark;
+        [Tooltip("제작기에서 만들어야 하는 물건 이름. 제작기 맨 위 '지금 필요한 것'에 나온다")] public string make;
         [Tooltip("시작할 때 나올 대사")] public string say;
         [Tooltip("이것이 모두 차면 끝난다")] public string[] done;
         [Tooltip("앞 단계가 끝났을 때 이것이 맞아야 시작한다(갈래)")] public string[] when;

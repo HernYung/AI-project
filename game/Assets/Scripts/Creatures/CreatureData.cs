@@ -116,6 +116,7 @@ namespace RPG.Creatures
         [Tooltip("엄폐하고 번갈아 쏘고 옆으로 돈다")] public bool covers;
         [Tooltip("둘레의 군체를 지휘한다")] public bool commands;
         [Tooltip("부서지는 벽을 부수고 지나간다")] public bool breaks;
+        [Tooltip("겉모습을 그림에 다 구워 넣은 몸: 군체의 젖은 막과 흐르는 빛무늬를 덧씌우지 않는다")] public bool ownSkin;
         [HideInInspector] public int ecology;
 
         [Header("모델에서 잰 값(조립할 때마다 새로 쓴다)")]

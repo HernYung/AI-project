@@ -33,6 +33,8 @@ namespace RPG.Items
 
         /// <summary>주웠다, 내려놓았다, 썼다.</summary>
         public static event Action<ItemData, int> Taken, Dropped;
+        /// <summary>상자에서 꺼냈다. 넣었다 꺼내기를 되풀이할 수 있어 Taken과 나눈다.</summary>
+        public static event Action<ItemData, int> Fetched;
         public static event Action<ItemData> Used;
         /// <summary>숨쉬기·설치 규칙이 생기면 여기에 넣는다. true를 돌려주면 하나 줄어든다.</summary>
         public static Func<ItemData, bool> Consume { get; set; }
@@ -57,9 +59,16 @@ namespace RPG.Items
         private Stack toolStack;
         private Gun fitted;
         private bool refit;
+        private ItemData draw;
+        /// <summary>손이 비었으면 방금 얻은 총이나 채광 도구를 든다. 창을 닫은 뒤에 든다.</summary>
+        private void Draw(ItemData item)
+        {
+            if (bombs.Length == 0 || item.use != ItemUse.Equip && !(item.use == ItemUse.Hold && item.kind == ItemKind.Tool)) return; if (item.use == ItemUse.Hold && Array.IndexOf(Quick, item) < 0) { int free = Array.IndexOf(Quick, null); if (free >= 0) SetQuick(free, item); } // 도구는 빈 빠른 칸에 저절로 걸린다
+            if (draw == null || draw.use == ItemUse.Hold) draw = item;
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ClearStatics() { I = null; Taken = Dropped = null; Used = null; Consume = null; Perform = null; Stops = null; Said = null; }
+        private static void ClearStatics() { I = null; Taken = Dropped = Fetched = null; Used = null; Consume = null; Perform = null; Stops = null; Said = null; }
 
         private void Awake()
         {
@@ -95,13 +104,13 @@ namespace RPG.Items
             if (Loads(item)) { n = s.count; arsenal.AddAmmo(item.ammo, item.rounds * n); }
             else if (s.Plain) n = Store.Add(item, s.count);
             else { var copy = new Stack(item, s.count) { mods = s.mods, used = s.used }; n = Store.Put(copy) ? s.count : 0; }
-            s.count -= n; if (n > 0) Taken?.Invoke(item, n); if (s.count > 0) Say("무거워서 더 들 수 없다"); return n;
+            s.count -= n; if (n > 0) { Draw(item); Taken?.Invoke(item, n); } if (s.count > 0) Say("무거워서 더 들 수 없다"); return n;
         }
 
         /// <summary>상자에서 꺼낸다.</summary>
         public int TakeFrom(ItemStore from, Stack s, int n)
         {
-            if (!Loads(s.item)) { n = Store.Pull(from, s, n); if (n == 0) Say("무거워서 더 들 수 없다"); return n; }
+            if (!Loads(s.item)) { ItemData item = s.item; n = Store.Pull(from, s, n); if (n == 0) Say("무거워서 더 들 수 없다"); else { Draw(item); Fetched?.Invoke(item, n); } return n; }
             Stack cut = from.Split(s, Mathf.Min(n, s.count)); return cut != null ? Take(cut) : 0;
         }
 
@@ -200,6 +209,7 @@ namespace RPG.Items
 
         private void LateUpdate()
         {
+            if (draw != null && PlayerState.CanAct && !RPG.UI.UiFocus.Busy) { ItemData d = draw; draw = null; if (tool == null && arsenal != null && arsenal.isActiveAndEnabled && arsenal.Current == null) { Stack had = Store.Find(d); if (had != null) { if (d.use == ItemUse.Equip) Equip(d); else Hold(had); } } }
             if (Cursor.lockState == CursorLockMode.Locked && PlayerState.CanAct) for (int i = 0; i < keys.Length; i++) if (keys[i].WasPressedThisFrame()) UseQuick(i);
             if (tool != null && (!tool.Held || toolFull > 0 && tool.Left <= 0 && (tool.motion == null || !tool.motion.Busy(PartMotion.Action)))) Stow(); // Q로 내려놓거나 총을 들면 소지품으로 돌아온다. 다 쓴 도구는 버린다
             if (arsenal == null || !refit && arsenal.Current == fitted) return; refit = false; fitted = arsenal.Current; if (fitted == null) return;

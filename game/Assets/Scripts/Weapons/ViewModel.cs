@@ -108,10 +108,15 @@ namespace RPG.Weapons
         public bool Act(string action, float seconds = 0f) => Act(HandClips.Action(Style, action), seconds);
         public bool Act(HandClip clip, float seconds = 0f)
         {
-            if (clip == null) return false; act = clip; actAt = 0f; actRate = seconds > 0f ? clip.length / seconds : 1f; if (shown == clip) Freeze(); shownAt = shown == clip ? 0f : shownAt; return true;
+            if (clip == null) return false; act = clip; actAt = stall = 0f; actRate = seconds > 0f ? clip.length / seconds : 1f; if (shown == clip) Freeze(); shownAt = shown == clip ? 0f : shownAt; return true;
         }
         /// <summary>반복하거나 버티는 동작(막기, 뚫기)을 끝낸다.</summary>
         public void StopAct() => act = null;
+        /// <summary>닿는 박자("Hit")에서 멈칫하는 길이(초). 0이면 멈추지 않는다. 맞을 것이 앞에 있을 때 든 도구가 정한다.</summary>
+        public float Stop { get; set; }
+        private float stall;
+        /// <summary>지금 동작에서 그 박자가 오는 때(초). 없으면 -1.</summary>
+        public float BeatAt(string beat) { if (act != null) foreach (HandClip.Beat b in act.beats) if (b.name == beat) return b.t / actRate; return -1f; }
         /// <summary>지금 동작의 진행 0~1.</summary>
         public float ActPhase => act != null ? Mathf.Clamp01(actAt / act.length) : 1f;
 
@@ -131,11 +136,16 @@ namespace RPG.Weapons
         }
 
         /// <summary>반동을 카메라에 얹는다. 시점 조작이 이번 프레임에 회전을 새로 썼으면 그것을, 아니면 지난번 깨끗한 값을 기준으로 한다.</summary>
+        private Vector3 lean;
+        /// <summary>권총을 쉬며 들 때 더 내리고 밀어 두는 만큼(m). 두 팔뚝이 화면 아래를 가리지 않게. PistolArm = 그때 어깨를 옮기는 만큼(팔꿈치가 내려가 팔뚝이 화면 밖으로 빠진다). 조준과 장전 때는 0으로 돌아간다.</summary>
+        public static Vector3 PistolRest = new Vector3(0.03f, -0.09f, 0.06f), PistolArm = new Vector3(0f, -0.25f, 0.15f);
+        private float low;
         public void Look(float dt)
         {
             Quaternion now = Eye.localRotation; if (now.x != written.x || now.y != written.y || now.z != written.z || now.w != written.w) clean = now;
             float rise = 1f - Mathf.Exp(-28f * dt), fall = 1f - Mathf.Exp(-7f * dt); kick = Vector2.Lerp(kick, kickTarget, rise); kickTarget = Vector2.Lerp(kickTarget, Vector2.zero, fall);
-            Eye.localRotation = clean * Quaternion.Euler(-kick.y, kick.x, 0f); written = Eye.localRotation;
+            lean = Vector3.Lerp(lean, act != null ? act.Head(actAt) * RPG.Core.PlayerFeel.Shake : Vector3.zero, rise); // 크게 휘두를 때 몸통이 따라 돈다
+            Eye.localRotation = clean * Quaternion.Euler(lean.x - kick.y, lean.y + kick.x, lean.z); written = Eye.localRotation;
             push = Mathf.Lerp(push, pushTarget, rise); pushTarget = Mathf.Lerp(pushTarget, 0f, 1f - Mathf.Exp(-14f * dt)); twist = Mathf.Lerp(twist, 0f, fall);
         }
 
@@ -188,6 +198,7 @@ namespace RPG.Weapons
             float pace = clock * Mathf.Lerp(1.5f, 2.3f, tired), chest = Mathf.Sin(pace + 0.35f * Mathf.Sin(pace)); Vector3 breath = new Vector3((Mathf.PerlinNoise(clock * 0.6f, 0f) - 0.5f) * 0.004f, chest * 0.0028f * (1f + 1.4f * tired), -chest * 0.0012f) * (calm * RPG.Growth.StatSheet.Player[RPG.Growth.Stat.Sway]);
             bool heavy = hold.z < 0.33f && gun != null;
             hip = hold + bob + breath + new Vector3(sway.x, -sway.y, 0f) * (0.0012f * calm) + Vector3.up * (air * calm) + (Style == "Bare" ? Vector3.zero : new Vector3(-0.03f, heavy ? -0.03f : -0.05f, -0.04f)) * sprint;
+            low = Mathf.MoveTowards(low, gun != null && Style == "Pistol" && !gun.Reloading ? 1f : 0f, dt * 3f); float down = Mathf.SmoothStep(0f, 1f, low) * (1f - Aiming); hip += PistolRest * down; if (arms != null) arms.Shift = PistolArm * down;
             hipTurn = new Vector3(sway.y * calm + (breath.y * 160f) + c * big * 0.6f - air * 120f * calm, sway.x * calm + s * big * 0.8f, -sway.x * 0.6f * calm + twist * 3f - s * big * 1.2f) + (gun == null ? new Vector3(6f, -8f, 0f) : heavy ? new Vector3(12f, -34f, 14f) : new Vector3(14f, -28f, 8f)) * sprint;
         }
 
@@ -196,7 +207,9 @@ namespace RPG.Weapons
             t = 0f; if (equip < 1f) { act = null; HandClip c = HandClips.Draw(Style, stowing); t = (stowing ? 1f - equip : equip) * c.length; return c; }
             if (act != null)
             {
-                actAt += dt * actRate; if (actAt >= act.length) { if (act.loop) actAt -= act.length; else if (act.hold) actAt = act.length; else act = null; }
+                if (stall > 0f) { stall -= dt; t = actAt; return act; } float was = actAt;
+                actAt += dt * actRate; if (Stop > 0f) foreach (HandClip.Beat b in act.beats) if (b.name == "Hit" && b.t > was && b.t <= actAt) { actAt = b.t; stall = Stop; break; }
+                if (actAt >= act.length) { if (act.loop) actAt -= act.length; else if (act.hold) actAt = act.length; else act = null; }
                 if (act != null) { t = actAt; return act; }
             }
             if (gun != null && gun.Reloading) { t = gun.ReloadPhase * gun.ReloadClip.length; return gun.ReloadClip; }
@@ -307,13 +320,13 @@ namespace RPG.Weapons
             Quaternion q = Quaternion.Euler(euler); Vector3 f = q * Vector3.forward, b = q * Vector3.right; if (isLeft) { f.x = -f.x; b.x = -b.x; } pos = p; rot = arms.HandTurn(isLeft, f, b);
         }
 
-        /// <summary>평소 손 자리: 오른손은 손잡이, 왼손은 앞 받침. 한 손 도구면 왼손은 화면 밖, 맨손이면 두 손을 가볍게 든다.</summary>
+        /// <summary>평소 손 자리: 오른손은 손잡이, 왼손은 앞 받침. 한 손 도구면 왼손은 화면 밖, 맨손이면 두 손은 화면 밖에 있다가 달릴 때 올라온다(집기·치기 같은 동작은 제 자세로 올라온다).</summary>
         private void Rest(bool isLeft, out Vector3 pos, out Quaternion rot, out Quaternion[] fingers)
         {
             Handholds.Hold h = holds != null ? holds.Find(isLeft ? "Fore" : "Grip", isLeft) : null; if (h != null) { OnRoot(h, out pos, out rot, out fingers, out _); return; }
             if (Style == "Bare")
             {
-                float side = isLeft ? -1f : 1f, swing = Mathf.Sin(phase) * side * stride, run = sprint; Vector3 p = new Vector3(side * 0.175f, -0.265f, 0.27f) + (at - hold) * 0.8f + new Vector3(-0.02f * side * run, (0.02f + 0.075f * swing) * run + 0.012f * swing, (0.10f * swing - 0.02f) * run + 0.02f * swing);
+                float side = isLeft ? -1f : 1f, swing = Mathf.Sin(phase) * side * stride, run = sprint; Vector3 p = new Vector3(side * 0.175f, Mathf.Lerp(-0.52f, -0.265f, run), 0.27f) + (at - hold) * 0.8f + new Vector3(-0.02f * side * run, (0.02f + 0.075f * swing) * run + 0.012f * swing, (0.10f * swing - 0.02f) * run + 0.02f * swing);
                 Free(isLeft, p, Vector3.Lerp(new Vector3(-10f, -14f, 52f), new Vector3(-38f - 22f * swing, -12f, 14f), run) + new Vector3(tilt.x, 0, 0) * 0.5f, out pos, out rot); fingers = arms.Fingers(run > 0.5f ? "Loose" : "Relax", isLeft); return;
             }
             if (isLeft && gun == null) { Free(true, new Vector3(-0.26f, -0.50f, 0.18f), new Vector3(0, 0, 40f), out pos, out rot); fingers = arms.Fingers("Relax", true); return; }

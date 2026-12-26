@@ -17,6 +17,8 @@ namespace RPG.Growth
         public string start = "";
         /// <summary>물건으로 들고 있지 않은 재료(처음 가진 에너지, 광석을 풀고 남은 몫).</summary>
         public List<CostLine> stock = new List<CostLine>();
+        /// <summary>끝까지 받은 시술의 수. 한 번이라도 받았으면 다음부터 건너뛸 수 있다.</summary>
+        public int surgeries;
     }
 
     /// <summary>

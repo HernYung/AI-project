@@ -9,13 +9,17 @@ namespace RPG.Items
     /// 캘 수 있는 광맥. 채광기·천공기가 닿으면(HeldTool.Mined) 금이 가고, 조금씩 덩어리가 튀어나오다 마지막에 깨진다. 폭발에도 깨진다.
     /// 장면의 Ore_…Vein 모형에 이 부품이 없으면 처음 캘 때 저절로 붙는다(Ore_IronVein → ore_iron).
     /// </summary>
-    public class OreVein : MonoBehaviour, IDamageable
+    public class OreVein : MonoBehaviour, IDamageable, RPG.Core.ISaved, RPG.Interaction.IInteractable
     {
         public ItemData item;
         [Tooltip("모두 몇 덩이가 나오는가")] public int chunks = 6;
         [Tooltip("한 덩이를 떼는 데 드는 양. 채광기는 초당 power(20)만큼 캔다")] public float toughness = 30f;
 
         public int Left { get; private set; }
+        /// <summary>바라보면 무엇인지와 캐는 방법만 알려 준다. 누르는 것은 없다.</summary>
+        public string Prompt => item == null ? "" : HeldTool.InHand != null && HeldTool.InHand.kind == HeldTool.Kind.Miner ? $"{item.displayName} 광맥: 방아쇠를 누르고 있으면 캔다" : $"{item.displayName} 광맥: 채광기로 캔다";
+        public bool CanInteract => false;
+        public void Interact(RPG.Interaction.Interactor who) { }
         /// <summary>다음 덩이가 떨어질 때까지 0~1.</summary>
         public float Crack => done / toughness;
         /// <summary>덩이가 나올 때(맥, 튀어나온 물건)와 맥이 다 깨졌을 때.</summary>
@@ -48,6 +52,12 @@ namespace RPG.Items
             return null;
         }
 
+        [Serializable] private struct Kept { public int left; public float done; }
+        public string Capture() => JsonUtility.ToJson(new Kept { left = Left, done = done });
+        /// <summary>캐다 만 만큼 되살린다. 저장하지 않으면 불러올 때마다 다시 가득 찬다.</summary>
+        public void Restore(string state) { var k = JsonUtility.FromJson<Kept>(state); Left = Mathf.Clamp(k.left, 1, chunks); done = k.done; Shrink(); }
+        private void Shrink() => transform.localScale = full * Mathf.Lerp(0.55f, 1f, (Left - done / toughness) / chunks); // 캘수록 줄어든다
+
         private void Awake() { Left = chunks; full = transform.localScale; hull = GetComponentInChildren<Collider>(); }
 
         public void TakeDamage(in DamageInfo hit) { if (hit.type == DamageType.Blast) Hit(hit.amount * 0.5f, hit.point); }
@@ -56,7 +66,7 @@ namespace RPG.Items
         {
             if (Left <= 0 || item == null) return; done += amount;
             while (done >= toughness && Left > 0) { done -= toughness; Left--; Chip(at); }
-            if (Left <= 0) Shatter(); else transform.localScale = full * Mathf.Lerp(0.55f, 1f, (Left - done / toughness) / chunks); // 캘수록 줄어든다
+            if (Left <= 0) Shatter(); else Shrink();
         }
 
         private void Chip(Vector3 at)

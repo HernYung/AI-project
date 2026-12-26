@@ -58,7 +58,7 @@ namespace RPG.EditorTools
 
         /// <summary>모델 폴더와 만드는 코드가 그대로인지 견주는 표시. 모두 다시 만들려면 Library/MachineCatalog를 지운다.</summary>
         private const string Notes = "Library/MachineCatalog";
-        private static string Stamp(string dir) => string.Join("|", Directory.GetFiles(dir).Where(f => !f.EndsWith(".meta") && !f.EndsWith(".mat")).Concat(new[] { "MachineCatalog", "WeaponAssembler" }.Select(c => $"Assets/Scripts/Editor/{c}.cs")).OrderBy(f => f, StringComparer.Ordinal).Select(f => $"{Path.GetFileName(f)}:{new FileInfo(f).Length}:{File.GetLastWriteTimeUtc(f).Ticks}"));
+        private static string Stamp(string dir) => string.Join("|", Directory.GetFiles(dir).Where(f => !f.EndsWith(".meta") && !f.EndsWith(".mat")).Concat(new[] { "MachineCatalog", "WeaponAssembler", "HandGripBaker" }.Select(c => $"Assets/Scripts/Editor/{c}.cs")).OrderBy(f => f, StringComparer.Ordinal).Select(f => $"{Path.GetFileName(f)}:{new FileInfo(f).Length}:{File.GetLastWriteTimeUtc(f).Ticks}"));
 
         private static IEnumerable<string> Folders()
         {
@@ -93,6 +93,8 @@ namespace RPG.EditorTools
             return made;
         }
 
+        /// <summary>면을 덜 줄일 부품(음수일수록 원래 모양을 오래 지킨다). PartsLodShots 사진을 보고 정한다.</summary>
+        private static readonly Dictionary<string, float> Firm = new Dictionary<string, float> { };
         private static readonly string[] SetNames = { "kit_", "parts_", "mods_" };
         /// <summary>맨 위 물체들이 서로 붙어 있으면(틈이 전체 크기의 15% 안) 부모 없이 내보낸 한 물건이다(레이저 울타리). 세트의 물건은 떨어져 있다.</summary>
         private static bool Together(List<Transform> tops)
@@ -112,8 +114,8 @@ namespace RPG.EditorTools
             if (motion != null && motion.TryGetValue("items", out object told)) // 세트가 물건을 적어 두었으면 그대로
                 foreach (var item in (Dictionary<string, object>)told) { var names = item.Value is Dictionary<string, object> say && say.TryGetValue("parts", out object parts) ? ((List<object>)parts).Cast<string>().ToList() : new List<string> { item.Key }; var mine = solid.Where(t => names.Contains(t.name)).OrderBy(t => t.name == item.Key ? 0 : 1).ToList(); if (mine.Count > 0) { list.Add((item.Key, mine)); solid = solid.Except(mine).ToList(); } }
             var taken = list.SelectMany(i => i.tops).ToList();
-            foreach (Transform t in solid.OrderBy(t => t.name.Length)) { int at = list.FindIndex(i => t.name.StartsWith(i.name)); if (at >= 0) list[at].tops.Add(t); else list.Add((t.name, new List<Transform> { t })); }
-            foreach (Transform p in tops.Except(solid).Except(taken)) { int at = list.FindIndex(i => p.name.Contains(i.name)); if (at < 0) at = list.IndexOf(list.OrderBy(i => (i.tops[0].position - p.position).sqrMagnitude).First()); list[at].tops.Add(p); } // 기준점은 이름이나 가까운 것으로
+            foreach (Transform t in solid.OrderBy(t => t.name.Length)) { int at = list.FindIndex(i => t.name.StartsWith(id.StartsWith("mods_") ? i.name + "_" : i.name)); if (at >= 0) list[at].tops.Add(t); else list.Add((t.name, new List<Transform> { t })); }
+            foreach (Transform p in tops.Except(solid).Except(taken)) { int at = -1; for (int i = 0; i < list.Count; i++) if (p.name.Contains(list[i].name) && (at < 0 || list[i].name.Length > list[at].name.Length)) at = i; if (at < 0) at = list.IndexOf(list.OrderBy(i => (i.tops[0].position - p.position).sqrMagnitude).First()); list[at].tops.Add(p); } // 기준점은 이름이나 가까운 것으로
             return list;
         }
 
@@ -125,12 +127,13 @@ namespace RPG.EditorTools
             var by = new Dictionary<string, Transform>(); foreach (Transform t in model.GetComponentsInChildren<Transform>(true)) if (t != model) by[t.name] = t;
             Bounds b = WeaponAssembler.BoundsOf(root.transform, null); if (b.size.magnitude < .02f || b.size.magnitude > (group == "landmarks" ? 500f : 80f)) throw new InvalidOperationException($"{name}: 크기가 {b.size}m다");
 
+            if (Firm.TryGetValue(name, out float firm)) foreach (Renderer r in root.GetComponentsInChildren<Renderer>()) r.meshLodSelectionBias = firm;
             MotionData data = Bake(name, model, by, json, $"{outDir}/{name}_motion.asset"); PartMotion motion = null; bool Has(string c) => data != null && data.Find(c) >= 0;
             if (data != null)
             {
                 motion = root.AddComponent<PartMotion>(); motion.data = data; motion.parts = data.parts.Select(p => by[p.name]).ToArray(); motion.points = FxPoints(by); motion.skins = root.GetComponentsInChildren<Renderer>(); motion.range = Mathf.Clamp(b.size.magnitude * 25f, 40f, 220f); motion.reach = b.extents.magnitude + b.center.magnitude + 2.5f;
             }
-            bool sways = Still(group, dir) || low.StartsWith("path_bridge"), worn = Worn.Contains(group) || sways, turret = !worn && (by.ContainsKey("Yaw") || low.StartsWith("turret_")) && by.Keys.Any(k => k.StartsWith("P_Muzzle")), robot = !worn && (Has("Walk") || Has("Fly")), held = !turret && !robot && (low.StartsWith("tool_") || group == "tools" && b.size.magnitude < 1.9f && !by.Keys.Any(k => k.StartsWith("P_Use")));
+            bool sways = Still(group, dir) || low.StartsWith("path_bridge"), worn = Worn.Contains(group) || sways, turret = !worn && (by.ContainsKey("Yaw") || low.StartsWith("turret_")) && by.Keys.Any(k => k.StartsWith("P_Muzzle")), robot = !worn && (Has("Walk") || Has("Fly")), held = !turret && !robot && (low.StartsWith("tool_") || low.StartsWith("melee_") || group == "tools" && b.size.magnitude < 1.9f && !by.Keys.Any(k => k.StartsWith("P_Use")));
             if (motion != null && sways) motion.idles = Has("Idle"); /* 밧줄다리는 흔들릴 뿐 켜고 끌 것이 없다 */ if (name == "cryo_pod_states") foreach (string off in new[] { "Glass_Heavy", "Sign_Off", "Sign_Warn", "Strips_Warn" }) by[off].gameObject.SetActive(false); // 상태 조각이 겹쳐 있다: 비어 있고 멀쩡한 모습이 기본
             Collider[] solids = low.StartsWith("hive_creep") ? Array.Empty<Collider>() : Collide(root, model, b, motion, held); if (motion != null && !held && !robot) motion.solids = solids.Where(c => !motion.idles && motion.parts.Any(p => c.transform.IsChildOf(p))).ToArray(); Fade(root, b); string title = Title(name);
             if (held) MakeTool(root, name, title, low, by, motion, solids, b);
@@ -275,10 +278,12 @@ namespace RPG.EditorTools
         private static void MakeTool(GameObject root, string name, string title, string low, Dictionary<string, Transform> by, PartMotion motion, Collider[] solids, Bounds b)
         {
             var t = root.AddComponent<HeldTool>(); t.title = title; t.motion = motion; t.solids = solids; t.rest = -b.min.y + .01f; bool Any(params string[] k) => k.Any(low.Contains);
-            t.kind = Any("inject", "med", "syringe", "stim") ? HeldTool.Kind.Medic : Any("extinguish") ? HeldTool.Kind.Extinguisher : Any("light", "lamp", "lantern") ? HeldTool.Kind.Lamp : Any("binoc", "scope") ? HeldTool.Kind.Binocular : Any("hack") ? HeldTool.Kind.Hacker : Any("weld", "repair") ? HeldTool.Kind.Welder : Any("scan", "detect", "survey") ? HeldTool.Kind.Scanner : Any("mine", "drill", "jackhammer", "pick", "sampl") ? HeldTool.Kind.Miner : Any("axe", "cut", "saw", "hammer", "wrench", "blade", "shovel", "crowbar", "spread", "break") ? HeldTool.Kind.Melee : HeldTool.Kind.Other;
+            t.kind = low.StartsWith("melee_") ? HeldTool.Kind.Melee : Any("inject", "med", "syringe", "stim") ? HeldTool.Kind.Medic : Any("extinguish") ? HeldTool.Kind.Extinguisher : Any("light", "lamp", "lantern") ? HeldTool.Kind.Lamp : Any("binoc", "scope") ? HeldTool.Kind.Binocular : Any("hack") ? HeldTool.Kind.Hacker : Any("weld", "repair") ? HeldTool.Kind.Welder : Any("scan", "detect", "survey") ? HeldTool.Kind.Scanner : Any("mine", "drill", "jackhammer", "pick", "sampl") ? HeldTool.Kind.Miner : Any("axe", "cut", "saw", "hammer", "wrench", "blade", "shovel", "crowbar", "spread", "break") ? HeldTool.Kind.Melee : HeldTool.Kind.Other;
             if (t.kind == HeldTool.Kind.Medic) t.charges = 4; if (t.kind == HeldTool.Kind.Melee) t.power = 45f; t.tip = new[] { "P_Muzzle", "P_Tip", "P_Tool", "P_Fx" }.Select(k => by.FirstOrDefault(p => p.Key.StartsWith(k)).Value).FirstOrDefault(p => p != null);
             if (t.tip == null) { t.tip = new GameObject("Point_Tip").transform; t.tip.SetParent(root.transform, false); t.tip.localPosition = new Vector3(b.center.x, b.center.y, b.max.z); }
-            if (t.kind == HeldTool.Kind.Lamp) { var l = Point(root, t.tip, "Beam").gameObject.AddComponent<Light>(); l.type = LightType.Spot; l.spotAngle = 62f; l.innerSpotAngle = 25f; l.range = 35f; l.intensity = 14f; l.color = new Color(.9f, .95f, 1f); l.shadows = LightShadows.Soft; l.enabled = false; t.lamp = l; }
+            if (t.kind == HeldTool.Kind.Lamp) { var l = Point(root, t.tip, "Beam").gameObject.AddComponent<Light>(); l.type = LightType.Spot; l.spotAngle = 62f; l.innerSpotAngle = 25f; l.range = 35f; l.intensity = 14f; l.color = new Color(.9f, .95f, 1f); l.shadows = LightShadows.Soft; l.enabled = false; t.lamp = l; if (low.Contains("flashlight")) TorchBeam.Fit(l); }
+            foreach (var part in by) if (low == "melee_knife" && part.Key.Contains("Sheath")) part.Value.gameObject.SetActive(false); // 뽑아 든 칼 옆에 칼집이 떠 있지 않게
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(WeaponAssembler.ArmsPrefab) != null) HandGripBaker.Item(root, name); // 새로 조립하면 손 자리가 지워지므로 여기서 다시 굽는다
         }
 
         // ---------- 전시 장면 ----------

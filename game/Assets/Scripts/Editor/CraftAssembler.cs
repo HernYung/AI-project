@@ -44,7 +44,7 @@ namespace RPG.EditorTools
             var made = new List<GameObject>(); Vector3 c = ship.transform.position;
             foreach (Spec s in Specs)
             {
-                GameObject prefab = Build(s); if (prefab == null) continue; if (!UseSetup.Spot(c.x, c.z, s.turnTo, s.far, s.body, 9f, out Vector3 at, out Vector3 up)) { Debug.LogWarning($"[Craft] {s.title}: 세울 평지가 없다"); continue; }
+                GameObject prefab = Build(s); if (prefab == null) continue; Vector3 at = c, up = Vector3.up; bool room = false; foreach (var (t, f) in new[] { (0f, 0f), (0f, 8f), (180f, 0f), (0f, 45f), (180f, 45f) }) if (UseSetup.Spot(c.x, c.z, s.turnTo + t, s.far + f, s.body, 9f, out at, out up)) { room = true; break; } if (!room) { Debug.LogWarning($"[Craft] {s.title}: 세울 평지가 없다"); continue; }
                 var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab); go.name = $"Craft_{s.key}"; Vector3 face = Vector3.ProjectOnPlane(Quaternion.Euler(0f, 90f, 0f) * (at - c), up); go.transform.SetPositionAndRotation(at + up * .04f, Quaternion.LookRotation(face, up));
                 var car = go.GetComponent<VehicleController>(); car.ship = ship; made.Add(go); PrefabUtility.RecordPrefabInstancePropertyModifications(car);
             }

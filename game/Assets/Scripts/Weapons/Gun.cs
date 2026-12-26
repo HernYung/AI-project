@@ -55,10 +55,20 @@ namespace RPG.Weapons
             stage = s; reloadAt = 0f; ReloadClip = s switch { Stage.Open => HandClips.LoadOpen(Style), Stage.Load => HandClips.LoadOne(Style), Stage.Close => HandClips.LoadClose(Style, fromEmpty), _ => HandClips.Reload(Style, fromEmpty) }; StepTime = s == Stage.Whole ? data.reloadTime * ReloadClip.length / HandClips.Reload(Style, false).length : s == Stage.Load ? data.reloadTime / data.magazine : ReloadClip.length;
         }
 
+        private bool seated, racked; // 이번 장전에서 끼우는 소리와 노리쇠 소리를 이미 틀었다
         /// <summary>장전 손동작의 박자에 맞춘 소리.</summary>
         public void OnBeat(string beat)
         {
-            if (!Reloading) return; if (beat == "MagOut") WeaponSounds.Play(SoundCue.MagOut, transform.position, 0.2f, data); else if (beat == "MagIn") WeaponSounds.Play(SoundCue.MagIn, transform.position, 0.2f, data); else if (beat == "Bolt") WeaponSounds.Play(SoundCue.Bolt, transform.position, 0.2f, data);
+            if (!Reloading) return; void Say(SoundCue cue, float loud = 0.2f) => WeaponSounds.Play(cue, transform.position, loud, data);
+            switch (beat)
+            {
+                case "MagOut": seated = racked = false; Say(SoundCue.MagOut); break;
+                case "Seat": seated = true; Say(SoundCue.MagIn); break;
+                case "MagIn": if (!seated) Say(SoundCue.MagIn); seated = false; break;
+                case "Slap": Say(SoundCue.Slap, 0.1f); break;
+                case "Rack": racked = true; Say(SoundCue.Bolt); break;
+                case "Bolt": if (!racked) Say(SoundCue.Bolt); racked = false; break;
+            }
         }
 
         public void Tick(bool held, bool pressed, Transform eye, float aim, float dt)

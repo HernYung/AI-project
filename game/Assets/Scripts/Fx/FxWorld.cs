@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using RPG.Weapons;
 using UnityEngine;
 using Random = UnityEngine.Random;
@@ -84,11 +85,33 @@ namespace RPG.Effects
             if (p > 1.2f) for (int i = c.Some(3 * k, at); i > 0; i--) c.Toss(Piece.Rock, at, (n + Ball * 0.6f) * R(1f, 2.5f), R(0.01f, 0.03f), 1.4f, dust * 0.5f, at.y);
         }
 
+        private static readonly Dictionary<Texture, Color> means = new Dictionary<Texture, Color>();
+        /// <summary>그 자리 땅의 평균 색(선형). 지형은 가장 많이 칠해진 층, 그 밖에는 재질의 바탕 그림에서 읽는다. 못 읽으면 흙먼지 색.</summary>
+        private static Color Soil(Vector3 at)
+        {
+            if (!Physics.Raycast(at + Vector3.up * 0.5f, Vector3.down, out RaycastHit hit, 2f, ~0, QueryTriggerInteraction.Ignore)) return DirtDust;
+            if (hit.collider is TerrainCollider && hit.collider.TryGetComponent(out Terrain land))
+            {
+                TerrainData t = land.terrainData; Vector3 p = at - land.transform.position; int w = t.alphamapResolution; float[,,] k = t.GetAlphamaps(Mathf.Clamp((int)(p.x / t.size.x * w), 0, w - 1), Mathf.Clamp((int)(p.z / t.size.z * w), 0, w - 1), 1, 1); int top = 0; for (int i = 1; i < k.GetLength(2); i++) if (k[0, 0, i] > k[0, 0, top]) top = i;
+                TerrainLayer l = top < t.terrainLayers.Length ? t.terrainLayers[top] : null; if (l == null || l.diffuseTexture == null) return DirtDust; Color m = Mean(l.diffuseTexture), x = l.diffuseRemapMax; return new Color(m.r * x.r, m.g * x.g, m.b * x.b);
+            }
+            Renderer r = hit.collider.GetComponentInChildren<Renderer>(); Material a = r != null ? r.sharedMaterial : null; if (a == null || !a.HasProperty("_BaseColor")) return DirtDust;
+            Color c = a.GetColor("_BaseColor").linear; Texture map = a.HasProperty("_BaseMap") ? a.GetTexture("_BaseMap") : null; return map == null ? c : c * Mean(map);
+        }
+        /// <summary>그림 한 장의 평균 색. 그래픽 카드에서 한 점을 읽어 오므로 그림마다 한 번만 한다.</summary>
+        private static Color Mean(Texture map)
+        {
+            if (means.TryGetValue(map, out Color c)) return c; var small = RenderTexture.GetTemporary(1, 1, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear); var old = RenderTexture.active; Graphics.Blit(map, small); RenderTexture.active = small;
+            var px = new Texture2D(1, 1, TextureFormat.RGBAHalf, false, true); px.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); c = px.GetPixel(0, 0); RenderTexture.active = old; RenderTexture.ReleaseTemporary(small); Object.Destroy(px); c.a = 1f; return means[map] = c;
+        }
+
         /// <summary>땅을 크게 내리쳤다.</summary>
         public static void Slam(Vector3 at, float r)
         {
             FxCore c = C; if (c == null) return; Vector3 n; if (!Ground(ref at, out n)) return; DustRing(c, at, r, DirtDust, 18, 0.8f); c.Add(new Bit { kind = BitKind.Shock, at = at, size = r * 0.4f, grow = r * 2.2f, life = 0.28f, color = A(Color.white, 0.6f), fadeIn = 0.01f });
-            for (int i = c.Some(14, at); i > 0; i--) c.Toss(Piece.Rock, at, (Vector3.up + Ball) * R(1.5f, 4.5f), R(0.03f, 0.09f), 3f, DirtDust * 0.5f, at.y); c.Stick(Mark.Dirt, at, n, r * 0.55f, 40f, Color.white);
+            Color soil = Soil(at);
+            for (int i = c.Some(40, at); i > 0; i--) { Vector3 d = Around(); float big = Random.value * Random.value; c.Toss(Piece.Rock, at + d * (r * R(0.05f, 0.45f)), d * R(0.4f, 2.6f) + Vector3.up * R(0.8f, 3.6f) * (1.2f - big), R(0.04f, 0.09f) + 0.2f * big, R(14f, 24f), soil * R(0.75f, 1.05f), at.y); } // 흩어져 남는 흙덩이
+            c.Stick(Mark.Crack, at, n, r * 0.75f, 40f, Color.white, growFor: 0.12f);
         }
 
         // ---------- 질량 변환, 순간 전송, 레이저 ----------

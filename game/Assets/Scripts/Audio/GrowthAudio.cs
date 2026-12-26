@@ -16,7 +16,13 @@ namespace RPG.Audio
             {
                 case GrowthCapsule.Cue.Enter: Sound.Play("body/capsule_close", at + Vector3.up); break;
                 case GrowthCapsule.Cue.Leave: Sound.Play("body/capsule_open", at + Vector3.up); break;
-                case GrowthCapsule.Cue.SurgeryStart: Sound.Play("body/surgery", at); break;
+                case GrowthCapsule.Cue.SurgeryStart: if (power > 0f) Sound.Play("body/surgery", at); break; // 팔이 있는 캡슐은 0으로 보내고 아래 신호를 때맞춰 낸다
+                case GrowthCapsule.Cue.Lock: Sound.Play("machine/latch", at, power, 0.8f); break;
+                case GrowthCapsule.Cue.MotorLeft: Sound.Keep(-7101, "machine/servo_loop", at, 0.55f * power, 0.8f + 0.35f * power); break;
+                case GrowthCapsule.Cue.MotorRight: Sound.Keep(-7102, "machine/servo_loop", at, 0.5f * power, 0.9f + 0.35f * power); break;
+                case GrowthCapsule.Cue.Scan: Sound.Play("tool/scan", at, 0.6f); break;
+                case GrowthCapsule.Cue.Inject: Sound.Play("tool/inject", at, power); break;
+                case GrowthCapsule.Cue.Release: Sound.Play("machine/steam", at, 0.6f, 1.15f); break;
                 case GrowthCapsule.Cue.SurgeryEnd: Sound.Play("body/breath", at); break;
                 case GrowthCapsule.Cue.HeartBeat: Sound.Flat("body/heart", power); break;
             }

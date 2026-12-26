@@ -13,7 +13,9 @@ namespace RPG.Story
         [Tooltip("다시 쓸 때까지(초)")] public float rest = 1f;
         [Tooltip("적으면 한 번만 되고, 그 뒤에는 이 글만 보인다")] public string donePrompt = "";
         [Tooltip("했을 때 나는 소리")] public string sound = "";
-        private Condition[] met; private float ready;
+        [Tooltip("하기 전에만 보이는 것(떼어 낼 물건)과 한 뒤에만 보이는 것(빈자리)")] public GameObject before, after;
+        private Condition[] met; private float ready; private int shown = -1;
+        private void Update() { if (before == null && after == null) return; int now = StoryEvents.Has(raise) ? 1 : 0; if (now == shown) return; shown = now; if (before != null) before.SetActive(now == 0); if (after != null) after.SetActive(now == 1); }
 
         private bool Passed => then != null && StoryEvents.Has(raise);
         private bool Finished => donePrompt.Length > 0 && StoryEvents.Has(raise);

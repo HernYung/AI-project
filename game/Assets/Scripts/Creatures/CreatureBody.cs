@@ -28,11 +28,22 @@ namespace RPG.Creatures
             public void Keep() => written = t.localRotation;
         }
 
+        /// <summary>땅을 딛는 발. CreatureAssembler가 걷기와 달리기 동작을 펼쳐 재서 채운다(GaitCheck.Feet).</summary>
+        [Serializable] public class Foot
+        {
+            [Tooltip("다리 뼈, 위에서부터. 마지막이 땅에 닿는 뼈")] public Transform[] bones = Array.Empty<Transform>();
+            [Tooltip("걷기, 달리기에서 땅에 닿는 점(마지막 뼈 기준)")] public Vector3 walkSole, runSole;
+            [Tooltip("땅에 닿아 있는 때(동작 길이의 0~1, 시작과 길이). 길이 0이면 붙잡지 않는다")] public Vector2 walk, run;
+            [NonSerialized] public Vector3 hold, off; [NonSerialized] public bool held, stub; [NonSerialized] public int clip;
+        }
+        public Foot[] feet = Array.Empty<Foot>();
+
         private const int Clips = (int)CreatureClip.Hide + 1;
         private readonly AnimationState[] states = new AnimationState[Clips];
         private readonly string[] names = new string[Clips];
         private CreatureData data;
         private Joint[] joints = Array.Empty<Joint>();
+        private Joint[][] legJoints = Array.Empty<Joint[]>();
         private int moving = -1;
         private float busyUntil, lookYaw, lookPitch, lookWeight, flinch, flinchSpeed;
         private Vector3 lookAt, flinchAxis;
@@ -48,6 +59,7 @@ namespace RPG.Creatures
         public void Prepare(CreatureData d)
         {
             data = d; joints = new Joint[spine.Length + neck.Length]; for (int i = 0; i < joints.Length; i++) joints[i] = new Joint(i < spine.Length ? spine[i] : neck[i - spine.Length]);
+            legJoints = new Joint[feet.Length][]; for (int n = 0; n < feet.Length; n++) { Foot f = feet[n]; legJoints[n] = Array.ConvertAll(f.bones, t => new Joint(t)); float leg = 0f; for (int i = 1; i < f.bones.Length; i++) leg += Vector3.Distance(f.bones[i].position, f.bones[i - 1].position); if (f.bones.Length > 0) { Transform tip = f.bones[f.bones.Length - 1]; f.stub = Vector3.Distance(tip.position, tip.TransformPoint(f.walk.y > 0f ? f.walkSole : f.runSole)) > leg * 0.35f; } } // 발목 없이 정강이 끝으로 딛는 다리는 마지막 뼈도 돌린다
             if (anim == null) return;
             foreach (AnimationState s in anim)
             {
@@ -78,19 +90,21 @@ namespace RPG.Creatures
         /// <summary>하던 동작을 놓고 걷기·쉬기로 돌아간다.</summary>
         public void Release() => busyUntil = 0f;
 
+        /// <summary>땅을 걷는 몸의 걸음과 재생 속도. 재생 속도를 덜 바꿔도 되는 쪽을 고르고, 둘 사이에서 떨지 않게 틈을 둔다.</summary>
+        public static CreatureClip Gait(CreatureData d, float speed, bool running, out float rate)
+        {
+            rate = 1f; if (speed < 0.12f) return CreatureClip.Idle; bool run = speed >= Mathf.Sqrt(d.clipWalk * d.clipRun) * (running ? 0.88f : 1.12f);
+            rate = Mathf.Clamp(speed / Mathf.Max(0.1f, run ? d.clipRun : d.clipWalk), 0.3f, 5f); return run ? CreatureClip.Run : CreatureClip.Walk;
+        }
+
         /// <summary>속도에 맞는 걸음. 발이 미끄러지지 않게 재생 속도를 맞춘다.</summary>
         public void Move(float speed, bool dive)
         {
-            if (Busy) return; float native; CreatureClip c;
-            if (data.flies) { c = dive ? CreatureClip.Dive : CreatureClip.Fly; native = data.walkSpeed; }
-            else
-            {
-                float middle = (data.clipWalk + data.clipRun) * (moving == (int)CreatureClip.Run ? 0.42f : 0.55f); // 걷기와 달리기 사이에서 떨지 않게
-                c = speed < 0.12f ? CreatureClip.Idle : speed < middle ? CreatureClip.Walk : CreatureClip.Run; native = c == CreatureClip.Run ? data.clipRun : data.clipWalk;
-            }
+            if (Busy) return; float rate = 1f; CreatureClip c;
+            if (data.flies) { c = dive ? CreatureClip.Dive : CreatureClip.Fly; rate = Mathf.Clamp(speed / Mathf.Max(0.1f, data.walkSpeed), 0.8f, 1.9f); } else c = Gait(data, speed, moving == (int)CreatureClip.Run, out rate);
             int i = Find(c); if (i < 0) return;
             if (i != moving) { if (moving < 0) states[i].time = 0f; moving = i; anim.CrossFade(names[i], 0.22f); }
-            states[i].speed = c == CreatureClip.Idle ? 1f : Mathf.Clamp(speed / Mathf.Max(0.1f, native), data.flies ? 0.8f : 0.4f, 1.9f);
+            states[i].speed = rate;
         }
 
         // ---------- 덧씌우기 ----------
@@ -105,7 +119,43 @@ namespace RPG.Creatures
 
         private void LateUpdate()
         {
-            float dt = Time.deltaTime; bool mount = yawLimit >= 180f && neck.Length == 2; lookWeight = Mathf.MoveTowards(lookWeight, looking ? 1f : 0f, dt * 2.5f);
+            Bend(Time.deltaTime); int now = Busy || !Visible || cheapFeet ? -1 : moving; AnimationState s = now >= 0 ? states[now] : null; Pin(now, s != null ? Mathf.Repeat(s.normalizedTime, 1f) : 0f, Time.deltaTime);
+        }
+
+        private bool cheapFeet;
+        /// <summary>멀리 있거나 공중에 뜬 몸은 발을 붙잡지 않는다.</summary>
+        public void LooseFeet(bool on) => cheapFeet = on;
+
+        /// <summary>
+        /// 디딘 발을 땅에 붙잡는다. 땅에 닿아 있는 동안 닿은 점이 제자리에 있도록 다리 뼈를 조금씩 돌리고, 발의 방향은 그대로 둔다. 떼면 어긋난 만큼을 짧게 푼다.
+        /// 너무 어긋나면(밀려나거나 급히 돌 때) 놓는다. 동작이 자세를 쓴 뒤에 부른다.
+        /// </summary>
+        public void Pin(int clip, float phase, float dt)
+        {
+            if (feet.Length == 0 || data == null) return; float most = data.height * 0.09f + 0.02f;
+            for (int n = 0; n < feet.Length; n++)
+            {
+                Foot f = feet[n]; int count = f.bones.Length; if (count < 2) continue; Joint[] legs = legJoints[n]; bool walk = clip == (int)CreatureClip.Walk, run = clip == (int)CreatureClip.Run; Vector2 on = run ? f.run : walk ? f.walk : Vector2.zero; bool down = on.y > 0f && Mathf.Repeat(phase - on.x, 1f) < on.y;
+                if (!down && f.off == Vector3.zero) { f.held = false; if (f.clip != 0) { for (int i = 0; i < count; i++) legs[i].Restore(); f.clip = 0; } continue; }
+                for (int i = 0; i < count; i++) legs[i].Restore(); Transform tip = f.bones[count - 1]; Vector3 sole = run ? f.runSole : f.walkSole, at = tip.TransformPoint(sole);
+                if (down)
+                {
+                    if (!f.held || f.clip != clip) { f.held = true; f.hold = at + f.off; } Vector3 off = f.hold - at; off.y = 0f; if (off.sqrMagnitude > most * most) { f.hold = at + Vector3.ClampMagnitude(off, most * 0.5f); off = f.hold - at; off.y = 0f; } f.off = off;
+                }
+                else { f.held = false; f.off *= Mathf.Exp(-dt / 0.05f); if (f.off.sqrMagnitude < 1e-7f) f.off = Vector3.zero; }
+                f.clip = clip > 0 ? clip : 1; Quaternion face = tip.rotation; Vector3 goal = at + f.off;
+                for (int turn = 0; turn < 4; turn++) for (int i = count - (f.stub ? 1 : 2); i >= 0; i--)
+                {
+                    Transform t = f.bones[i]; Vector3 from = tip.TransformPoint(sole) - t.position, to = goal - t.position; if (from.sqrMagnitude < 1e-6f) continue; t.rotation = Quaternion.FromToRotation(from, to) * t.rotation; if (!f.stub) tip.rotation = face;
+                    if ((goal - tip.TransformPoint(sole)).sqrMagnitude < 1e-7f) { turn = 4; break; }
+                }
+                for (int i = 0; i < count; i++) legs[i].Keep();
+            }
+        }
+
+        private void Bend(float dt)
+        {
+            bool mount = yawLimit >= 180f && neck.Length == 2; lookWeight = Mathf.MoveTowards(lookWeight, looking ? 1f : 0f, dt * 2.5f);
             if (flinch != 0f || flinchSpeed != 0f) { flinchSpeed += (-flinch * 220f - flinchSpeed * 18f) * Mathf.Min(dt, 0.03f); flinch += flinchSpeed * Mathf.Min(dt, 0.03f); if (Mathf.Abs(flinch) < 0.05f && Mathf.Abs(flinchSpeed) < 1f) flinch = flinchSpeed = 0f; }
             bool bend = Visible && (lookWeight > 0f && head != null && neck.Length > 0 || flinch != 0f); if (!bend && !bent || joints.Length == 0) return;
             for (int i = 0; i < joints.Length; i++) joints[i].Restore(); bent = bend; if (!bend) return;

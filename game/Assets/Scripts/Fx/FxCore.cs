@@ -25,7 +25,7 @@ namespace RPG.Effects
     public enum Piece { Rock, Shard, Plate, Blob }
 
     /// <summary>자국 그림의 칸. tex.py의 순서와 같다.</summary>
-    public enum Mark { Dirt, Rock, Metal, Shell, Scorch, Scorch2, Acid, Acid2, Pool, Splat, Splat2, Smear, Cut, Zap, Foot, Slime }
+    public enum Mark { Dirt, Rock, Metal, Shell, Scorch, Scorch2, Acid, Acid2, Pool, Splat, Splat2, Smear, Cut, Zap, Foot, Slime, Crack }
 
     /// <summary>
     /// 효과의 심장: 입자·조각·자국·불빛을 정해진 칸 안에서 굴리고 한 번에 그린다. 물체를 만들지 않고 도는 동안 할당하지 않는다. 처음 쓸 때 저절로 생긴다.

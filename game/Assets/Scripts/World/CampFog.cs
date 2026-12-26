@@ -32,7 +32,7 @@ namespace RPG.World
         [Tooltip("원경 안개 색에 곱하는 값")] public Vector3 tint = new Vector3(0.94f, 0.97f, 1.02f);
 
         private const int MapPixels = 64;
-        private static readonly int ClearId = Shader.PropertyToID("_FogClearTex"), AreaId = Shader.PropertyToID("_FogArea"), LockedId = Shader.PropertyToID("_FogLocked"), HazeId = Shader.PropertyToID("_FogHaze"), ColorId = Shader.PropertyToID("_FogColor"), HazeColorId = Shader.PropertyToID("_FogHazeColor"), SunColorId = Shader.PropertyToID("_FogSunColor");
+        private static readonly int ClearId = Shader.PropertyToID("_FogClearTex"), AreaId = Shader.PropertyToID("_FogArea"), LockedId = Shader.PropertyToID("_FogLocked"), LowId = Shader.PropertyToID("_FogLow"), HazeId = Shader.PropertyToID("_FogHaze"), ColorId = Shader.PropertyToID("_FogColor"), HazeColorId = Shader.PropertyToID("_FogHazeColor"), SunColorId = Shader.PropertyToID("_FogSunColor");
         private readonly byte[] pixels = new byte[MapPixels * MapPixels];
         private Texture2D clear;
         private Material mat;
@@ -96,10 +96,10 @@ namespace RPG.World
 
         private void Push()
         {
-            WeatherMix w = Weather.Now; Vector3 fog = new Vector3(0.5f, 0.42f, 0.32f), sun = Vector3.zero; float day = 1f, warm = 0f;
-            if (DayCycle.I != null) { SkyKey k = DayCycle.I.Now, noon = DayCycle.I.data.At(12f); fog = k.fog; day = k.sky.y / Mathf.Max(0.001f, noon.sky.y); sun = k.sun; warm = k.sunPower * 0.16f * (1f - w.dim); }
+            WeatherMix w = Weather.Now; Vector3 fog = new Vector3(0.5f, 0.42f, 0.32f), sun = Vector3.zero; float day = 1f, warm = 0f, low = 0f, thin = 5f, tall = height;
+            if (DayCycle.I != null) { SkyKey k = DayCycle.I.Now; fog = k.fog; day = k.sky.y / 0.51f; sun = k.sun; SkyData s = DayCycle.I.data; float slant = Mathf.Clamp01((0.5f - DayCycle.I.SunDirection.y) / 0.33f); warm = k.sunPower * Mathf.Lerp(0.16f, 0.28f, slant) * (1f - w.dim); low = s.lowFog * Mathf.Lerp(0.25f, 1f, slant); thin = s.lowFogHeight; tall = s.valleyHeight; } // 해가 낮을수록 바닥 안개가 짙고 해 쪽이 금색이다
             fog = Vector3.Scale(fog, tint) * (1f - w.dim * 0.45f); Vector3 haze = w.hazeColor * day;
-            mat.SetTexture(ClearId, clear); mat.SetVector(AreaId, new Vector4(mapMin.x, mapMin.y, 1f / mapSize, floor)); mat.SetVector(LockedId, new Vector4(density, 1f / Mathf.Max(1f, height), keep, reach));
+            mat.SetTexture(ClearId, clear); mat.SetVector(AreaId, new Vector4(mapMin.x, mapMin.y, 1f / mapSize, floor)); mat.SetVector(LockedId, new Vector4(density, 1f / Mathf.Max(1f, tall), keep, reach)); mat.SetVector(LowId, new Vector4(low, 1f / Mathf.Max(0.5f, thin), floor - 6f, 700f));
             mat.SetVector(HazeId, new Vector4(w.haze, 260f, Mathf.Clamp01(w.sand * w.sand))); mat.SetVector(ColorId, fog); mat.SetVector(HazeColorId, haze); mat.SetVector(SunColorId, sun * warm);
         }
 

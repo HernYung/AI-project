@@ -4,7 +4,10 @@ using UnityEngine;
 
 namespace RPG.Growth
 {
-    [Serializable] public class CostLine { public string id; public int amount; }
+    /// <summary>price가 있으면 값은 가격표(prices)의 그 줄에서 온다.</summary>
+    [Serializable] public class CostLine { public string id; public int amount; public string price; }
+    /// <summary>가격표 한 줄. 강화, 사이버웨어, 기술의 값은 모두 여기서 고친다.</summary>
+    [Serializable] public class PriceDef { public string id, note; public int amount; }
     /// <summary>비용으로 쓰는 재료 하나의 이름.</summary>
     [Serializable] public class MaterialDef { public string id, name; }
     /// <summary>성장 루트. 이름표일 뿐이고 무엇도 막지 않는다. open = 아직 열린 질문.</summary>
@@ -45,6 +48,7 @@ namespace RPG.Growth
         public string note;
         [Tooltip("배울 수 있는 루트 수. 0 = 제한 없음(섞어 배운다). Q-0007이 정해지면 바꾼다")] public int maxRoots;
         public float surgerySeconds = 4f, learnSeconds = 2.5f;
+        public PriceDef[] prices;
         public MaterialDef[] materials;
         public CostLine[] startStock;
         [Tooltip("처음부터 가진 사이버웨어(우주선 제작이 이어지기 전 시험용)")] public string[] startWares;
@@ -70,11 +74,11 @@ namespace RPG.Growth
 
         private GrowthData Prepare()
         {
-            materials ??= Array.Empty<MaterialDef>(); startStock ??= Array.Empty<CostLine>(); startWares ??= Array.Empty<string>(); roots ??= Array.Empty<RootDef>(); body ??= Array.Empty<BodyDef>(); slots ??= Array.Empty<SlotDef>();
+            prices ??= Array.Empty<PriceDef>(); materials ??= Array.Empty<MaterialDef>(); startStock ??= Array.Empty<CostLine>(); startWares ??= Array.Empty<string>(); roots ??= Array.Empty<RootDef>(); body ??= Array.Empty<BodyDef>(); slots ??= Array.Empty<SlotDef>();
             wares ??= Array.Empty<WareDef>(); skills ??= Array.Empty<SkillDef>(); abilities ??= Array.Empty<AbilityDef>(); starts ??= Array.Empty<StartDef>();
-            foreach (BodyDef b in body) { b.source = "body:" + b.id; foreach (BodyStep l in b.levels) Keys(l.mods, b.id); }
-            foreach (WareDef w in wares) { w.source = "ware:" + w.id; Keys(w.mods, w.id); }
-            foreach (SkillDef s in skills) { s.source = "skill:" + s.id; Keys(s.mods, s.id); }
+            foreach (BodyDef b in body) { b.source = "body:" + b.id; foreach (BodyStep l in b.levels) { Priced(l.cost, b.id); Keys(l.mods, b.id); } }
+            foreach (WareDef w in wares) { w.source = "ware:" + w.id; Priced(w.cost, w.id); Keys(w.mods, w.id); }
+            foreach (SkillDef s in skills) { s.source = "skill:" + s.id; Priced(s.cost, s.id); Keys(s.mods, s.id); }
             for (int i = 0; i < abilities.Length; i++)
             {
                 AbilityDef a = abilities[i]; a.index = i; a.source = "ability:" + a.id; Keys(a.mods, a.id); if (!Enum.TryParse(a.kind, out a.Kind)) Debug.LogError($"[Growth] {a.id}: 모르는 능력 갈래 {a.kind}");
@@ -82,6 +86,7 @@ namespace RPG.Growth
             return this;
         }
 
+        private void Priced(CostLine[] cost, string from) { if (cost != null) foreach (CostLine l in cost) { if (string.IsNullOrEmpty(l.price)) continue; PriceDef p = Array.Find(prices, x => x.id == l.price); if (p == null) Debug.LogError($"[Growth] {from}: 가격표에 없는 값 {l.price}"); else l.amount = p.amount; } }
         private static void Keys(StatMod[] mods, string from) { if (mods != null) foreach (StatMod m in mods) if (!Enum.TryParse(m.stat, out m.key)) Debug.LogError($"[Growth] {from}: 모르는 능력치 {m.stat}"); }
 
         public BodyDef Body(string id) => Array.Find(body, x => x.id == id);
@@ -94,7 +99,8 @@ namespace RPG.Growth
         public List<string> Problems()
         {
             var bad = new List<string>(); void Need(bool ok, string what) { if (!ok) bad.Add(what); }
-            void Costs(CostLine[] c, string at) { if (c != null) foreach (CostLine l in c) Need(Array.Exists(materials, m => m.id == l.id) && l.amount >= 0, $"{at}: 재료 {l.id}"); }
+            foreach (PriceDef p in prices) Need(p.amount > 0, $"가격표 {p.id}: 값이 없다");
+            void Costs(CostLine[] c, string at) { if (c != null) foreach (CostLine l in c) Need(Array.Exists(materials, m => m.id == l.id) && l.amount >= 0 && (string.IsNullOrEmpty(l.price) || Array.Exists(prices, p => p.id == l.price)), $"{at}: 재료 {l.id} {l.price}"); }
             void Needs(string[] n, string at) { if (n != null) foreach (string id in n) Need(Skill(id) != null || Ware(id) != null || Array.Exists(body, b => id.StartsWith(b.id + ":")), $"{at}: 필요한 것 {id}"); }
             Costs(startStock, "처음 재료"); foreach (string w in startWares) Need(Ware(w) != null, $"처음 사이버웨어 {w}");
             foreach (BodyDef b in body) foreach (BodyStep l in b.levels) { Costs(l.cost, b.id); Needs(l.needs, b.id); Need(l.mods != null && l.mods.Length > 0, $"{b.id}: 달라지는 것이 없다"); }

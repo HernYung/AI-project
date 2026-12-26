@@ -24,7 +24,7 @@ namespace RPG.EditorTools
         // ship_kit.py·gear_kit.py의 EMIT과 같은 표: sRGB 색과 세기
         private static readonly Dictionary<string, (Color color, float power)> Emit = new Dictionary<string, (Color, float)>
         {
-            ["EmitCoil"] = (new Color32(150, 214, 255, 255), 9f), ["EmitWhite"] = (new Color32(255, 238, 214, 255), 6f), ["EmitAmber"] = (new Color32(255, 150, 40, 255), 6f), ["EmitDot"] = (new Color32(255, 84, 6, 255), 1.4f),
+            ["EmitCoil"] = (new Color32(150, 214, 255, 255), 9f), ["EmitWhite"] = (new Color32(255, 238, 214, 255), 6f), ["EmitAmber"] = (new Color32(255, 150, 40, 255), 6f), ["EmitDot"] = (new Color32(255, 36, 8, 255), 1.1f),
             ["EmitGreen"] = (new Color32(90, 255, 130, 255), 4f), ["EmitRed"] = (new Color32(255, 40, 24, 255), 6f), ["EmitCyan"] = (new Color32(110, 220, 255, 255), 5f), ["EmitCrystal"] = (new Color32(132, 200, 244, 255), 1.5f), ["EmitTeal"] = (new Color32(110, 235, 215, 255), 4f), ["EmitViolet"] = (new Color32(170, 110, 255, 255), 4f), // 뒤의 둘은 군체(CreatureAssembler와 같은 값)
         };
         /// <summary>노리쇠가 뒤로 가는 거리(m). 모델마다 배출구 길이에 맞춰 정해 둔 값.</summary>
@@ -97,6 +97,21 @@ namespace RPG.EditorTools
         public static GrenadeData[] AllGrenades() => Grenades.Select(g => AssetDatabase.LoadAssetAtPath<GrenadeData>($"{DataDir}/G_{g.id}.asset")).Where(d => d != null && d.prefab != null).ToArray();
 
         // ---------- 총 ----------
+        /// <summary>총몸에 합쳐진 제식 조준기의 자리(뿌리 기준). 다른 조준기를 달면 숨길 수 있게 따로 떼어 낸다.</summary>
+        private static readonly Dictionary<string, Bounds[]> OwnSights = new Dictionary<string, Bounds[]> { ["shotgun_breach"] = new[] { new Bounds(new Vector3(0, 0.1072f, -0.0020f), new Vector3(0.0320f, 0.0325f, 0.0220f)), new Bounds(new Vector3(0, 0.1010f, 0.3880f), new Vector3(0.0200f, 0.0280f, 0.0260f)) }, ["smg_gauss"] = new[] { new Bounds(new Vector3(0, 0.0872f, -0.0320f), new Vector3(0.0250f, 0.0245f, 0.0180f)), new Bounds(new Vector3(0, 0.0817f, 0.2420f), new Vector3(0.0176f, 0.0245f, 0.0280f)) }, ["carbine_scout"] = new[] { new Bounds(new Vector3(0, 0.1725f, -0.0872f), new Vector3(0.0370f, 0.0306f, 0.0284f)), new Bounds(new Vector3(0, 0.1694f, 0.0657f), new Vector3(0.0056f, 0.0228f, 0.0096f)) }, ["lmg_support"] = new[] { new Bounds(new Vector3(0, 0.2215f, 0.0150f), new Vector3(0.0400f, 0.0410f, 0.0200f)), new Bounds(new Vector3(0, 0.2147f, 0.1040f), new Vector3(0.0320f, 0.0475f, 0.0140f)) } };
+
+        /// <summary>상자 안에 통째로 들어가는 조각(이어진 면 덩어리)만 OwnSight로 옮긴다. 원본 모델은 그대로 두고 나눈 메시를 따로 저장한다.</summary>
+        private static void SplitSight(GameObject root, Transform frame, Bounds[] own, string path)
+        {
+            var f = frame.GetComponent<MeshFilter>(); Mesh src = f.sharedMesh; Vector3[] at = src.vertices.Select(v => root.transform.InverseTransformPoint(frame.TransformPoint(v))).ToArray(); var same = new Dictionary<Vector3Int, int>(); int[] up = new int[at.Length];
+            for (int i = 0; i < at.Length; i++) { var k = Vector3Int.RoundToInt(at[i] * 200000f); if (!same.TryGetValue(k, out int j)) same[k] = j = i; up[i] = j; } int Top(int i) { while (up[i] != i) i = up[i] = up[up[i]]; return i; }
+            var tris = Enumerable.Range(0, src.subMeshCount).Select(s => src.GetIndices(s, 0, true)).ToArray(); foreach (int[] t in tris) for (int i = 0; i < t.Length; i += 3) { int a = Top(t[i]); up[Top(t[i + 1])] = a; up[Top(t[i + 2])] = a; }
+            var size = new Dictionary<int, Bounds>(); for (int i = 0; i < at.Length; i++) { int k = Top(i); if (size.TryGetValue(k, out Bounds b)) { b.Encapsulate(at[i]); size[k] = b; } else size[k] = new Bounds(at[i], Vector3.zero); } bool Mine(int i) { Bounds b = size[Top(i)]; return own.Any(o => o.Contains(b.min) && o.Contains(b.max)); }
+            Mesh Cut(bool sight, string file) { Mesh m = Object.Instantiate(src); m.name = src.name + (sight ? "_OwnSight" : "_Body"); m.lodCount = 1; for (int s = 0; s < tris.Length; s++) { int[] t = tris[s]; var keep = new List<int>(); for (int i = 0; i < t.Length; i += 3) if (Mine(t[i]) == sight) { keep.Add(t[i]); keep.Add(t[i + 1]); keep.Add(t[i + 2]); } m.SetTriangles(keep, s); } m.Optimize(); m.RecalculateBounds(); string p = $"{path}_{file}.asset"; var had = AssetDatabase.LoadAssetAtPath<Mesh>(p); if (had == null) { AssetDatabase.CreateAsset(m, p); return m; } EditorUtility.CopySerialized(m, had); Object.DestroyImmediate(m); EditorUtility.SetDirty(had); return had; }
+            Mesh sightMesh = Cut(true, "ownsight"); if (sightMesh.triangles.Length == 0) { Debug.LogError($"[Weapon] {root.name}: 떼어 낼 조준기를 찾지 못했다"); return; } var o = new GameObject("OwnSight"); o.transform.SetParent(frame, false); o.AddComponent<MeshFilter>().sharedMesh = sightMesh; var r = o.AddComponent<MeshRenderer>(); r.sharedMaterials = frame.GetComponent<MeshRenderer>().sharedMaterials; r.shadowCastingMode = frame.GetComponent<MeshRenderer>().shadowCastingMode; f.sharedMesh = Cut(false, "body");
+            Debug.Log($"[Weapon] {root.name}: 제식 조준기 {sightMesh.triangles.Length / 3}면을 떼었다, 자리 {string.Join(" / ", size.Where(k => own.Any(q => q.Contains(k.Value.min) && q.Contains(k.Value.max))).Select(k => k.Value.center.ToString("F3")))}");
+        }
+
         private static void BuildWeapon(string id, string title, Action<WeaponData> defaults)
         {
             string dir = $"{Arms}/{id}"; GameObject inst = Spawn($"{dir}/{id}.fbx"); var root = new GameObject(id);
@@ -135,6 +150,7 @@ namespace RPG.EditorTools
 
                 WeaponData data = LoadOrMake<WeaponData>($"{DataDir}/W_{id}.asset", d => { d.id = id; d.displayName = title; defaults(d); d.singleLoad = m.magazine == null && (id == "shotgun_breach" || id == "launcher_grenade"); });
                 m.chambers = data.magazine; gun.data = data; if (data.shot == ShotKind.Launch) { GrenadeData round = Round(id == "launcher_rocket", turn); if (data.projectile == null) data.projectile = round; }
+                if (OwnSights.TryGetValue(id, out Bounds[] own)) SplitSight(root, Need("Frame"), own, $"{dir}/{id}");
                 data.prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{dir}/{id}.prefab"); EditorUtility.SetDirty(data);
                 Debug.Log($"[Weapon] {id}: 길이 {all.size.z:F2}m, 높이 {all.size.y:F2}m, 총구 {m.muzzle.localPosition:F3}, 조준 {m.sight.localPosition:F3}, 움직이는 부품 {string.Join("·", new[] { "Trigger", "Magazine", "Bolt", "Pump", "Cylinder" }.Where(by.ContainsKey))}, 막대등 {m.pips.Length}, 숫자창 {(m.display != null ? "있음" : "없음")}, 코일 {m.coils.Length}");
             }
@@ -245,7 +261,7 @@ namespace RPG.EditorTools
         internal static GameObject Spawn(string fbx, bool clips = false)
         {
             var mi = (ModelImporter)AssetImporter.GetAtPath(fbx);
-            bool heavy = fbx.StartsWith(Gear + "/people/") || fbx.StartsWith(Gear + "/hive/"); // 조각이 촘촘한 것은 멀어지면 면을 줄인다
+            bool heavy = fbx.StartsWith(Gear + "/people/") || fbx.StartsWith(Gear + "/hive/") || fbx.StartsWith(Gear + "/parts/"); // 조각이 촘촘한 것은 멀어지면 면을 줄인다
             if (mi.materialImportMode != ModelImporterMaterialImportMode.ImportViaMaterialDescription || !mi.preserveHierarchy || mi.importAnimation != clips || heavy && !mi.generateMeshLods)
             {
                 mi.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription; mi.preserveHierarchy = true; mi.importAnimation = clips; mi.animationType = clips ? ModelImporterAnimationType.Legacy : ModelImporterAnimationType.None; mi.animationCompression = ModelImporterAnimationCompression.Off; mi.importCameras = mi.importLights = false; mi.isReadable = false; mi.generateMeshLods |= heavy;
@@ -277,7 +293,7 @@ namespace RPG.EditorTools
         {
             Material baked = Baked(dir, set);
             foreach (Renderer r in inst.GetComponentsInChildren<Renderer>(true))
-                r.sharedMaterials = r.sharedMaterials.Select(m => { string n = m == null ? "" : m.name.Split('.', ' ')[0]; return Emit.ContainsKey(n) || n == "Glass" || n == "Screen" ? Shared(n) : n.StartsWith("Frost") ? Frost(dir, set, n) : baked; }).ToArray();
+                r.sharedMaterials = r.sharedMaterials.Select(m => { string n = m == null ? "" : m.name.Split('.', ' ')[0]; return Emit.ContainsKey(n) || n == "Glass" || n == "Screen" || n == "SightBlack" ? Shared(n) : n.StartsWith("Frost") ? Frost(dir, set, n) : baked; }).ToArray();
         }
 
         /// <summary>서리 낀 유리: 색과 비치는 정도를 그림(세트_이름.png)에서 읽는다.</summary>
@@ -310,6 +326,7 @@ namespace RPG.EditorTools
             if (Emit.TryGetValue(name, out var e)) { m.SetColor("_BaseColor", e.color); m.SetFloat("_Smoothness", .5f); m.SetColor("_EmissionColor", e.color.linear * e.power); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive; m.EnableKeyword("_EMISSION"); } // 에셋을 만든 뒤에 켜야 URP가 발광을 끄지 않는다
             else if (name == "Glass") { Transparent(m, false); Color c = new Color(.03f, .045f, .05f).gamma; c.a = .55f; m.SetColor("_BaseColor", c); m.SetFloat("_Smoothness", .92f); }
             else if (name == "Screen") { m.SetColor("_BaseColor", new Color(.015f, .02f, .025f)); m.SetFloat("_Smoothness", .85f); }
+            else if (name == "SightBlack") { m.SetColor("_BaseColor", new Color(.003f, .003f, .0033f).gamma); m.SetFloat("_Metallic", 0f); m.SetFloat("_Smoothness", .04f); m.SetFloat("_SpecularHighlights", 0f); m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF"); m.SetFloat("_EnvironmentReflections", 0f); m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF"); } // 조준경 안쪽 벽: 빛을 먹는 무광
             else if (name == "PipOff") { m.SetColor("_BaseColor", new Color(.05f, .07f, .08f)); m.SetFloat("_Smoothness", .6f); }
             else { m.SetColor("_BaseColor", new Color32(62, 65, 58, 255)); m.SetFloat("_Metallic", .3f); m.SetFloat("_Smoothness", .5f); }
             EditorUtility.SetDirty(m); return mats[name] = m;

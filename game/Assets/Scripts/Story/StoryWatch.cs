@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using RPG.Core;
 using RPG.Creatures;
+using RPG.Items;
 using RPG.World;
 using UnityEngine;
 
@@ -10,7 +11,7 @@ namespace RPG.Story
     /// <summary>
     /// 이미 있는 체계를 지켜보다가 이야기에 알린다(0.2초마다). 지켜보는 쪽만 알면 되므로 배나 생물 코드는 이야기를 모른다.
     /// - 배: ship.left, ship.entered, ship.testing, ship.tested, ship.ramp / 모듈: hab.deploying, hab.landed, hab.entered
-    /// - 생물: creature.near, creature.killed, creature.avoided / 시간: night.began, day.began(CreatureWorld.Night)
+    /// - 생물: creature.near, creature.observed(가까이서 바라봄), creature.killed, creature.avoided / 시간: night.began, day.began(CreatureWorld.Night)
     /// - 자리(places): 가까이 가거나(angle 0) 잠시 바라보면(angle > 0) 그 이름
     /// 다른 체계가 직접 알릴 것: ore.mined, craft.made, relay.restored
     /// </summary>
@@ -31,7 +32,7 @@ namespace RPG.Story
         public Transform player, eye;
         public Place[] places = Array.Empty<Place>();
         [Tooltip("배 안으로 치는 가장 낮은 높이(배 기준). 격납고 바닥보다 조금 아래")] public float deckHeight = 4.7f;
-        public float nearCreature = 35f, farCreature = 55f, avoidSeconds = 8f;
+        [Tooltip("눈으로 보면 이만큼 멀어도 만난 것이다")] public float seeCreature = 65f; public float nearCreature = 35f, farCreature = 55f, avoidSeconds = 8f; [Tooltip("이 거리 안에서 이만큼 바라보면 살펴본 것이다")] public float watchCreature = 45f, watchSeconds = 3f;
         private const float Every = 0.2f;
 
         private float next, away; private bool known, inShip, testing, ramp, inHab, night, near;
@@ -39,7 +40,15 @@ namespace RPG.Story
         private readonly List<Creature> seen = new List<Creature>();
 
         /// <summary>목표가 가리키는 자리(화면 표시용).</summary>
-        public bool Find(string name, out Vector3 at) { foreach (Place p in places) if (p.name == name) { at = p.Point; return true; } at = default; return false; }
+        public bool Find(string name, out Vector3 at) 
+        {
+            foreach (Place p in places) if (p.name == name) { at = p.Point; return true; } at = default;
+            if (name == "hab" && ship != null && ship.hab != null) { at = ship.hab.transform.position + Vector3.up * 2f; return true; }
+            if (name == "maker") { var m = FindFirstObjectByType<MassConverter>(); if (m == null) return false; at = m.transform.position + Vector3.up; return true; }
+            if (name != "ore") return false; float best = float.MaxValue; Vector3 from = player != null ? player.position : transform.position; // 사람에게 가장 가까운, 아직 남은 결정 광맥
+            foreach (OreVein v in FindObjectsByType<OreVein>(FindObjectsSortMode.None)) { if (v.item == null || v.item.id != "ore_crystal" || v.Left <= 0) continue; float d = (v.transform.position - from).sqrMagnitude; if (d < best) { best = d; at = v.transform.position + Vector3.up; } }
+            return best < float.MaxValue;
+        }
 
         private void OnEnable() => Save.Loaded += Forget;
         private void OnDisable() { Save.Loaded -= Forget; foreach (Creature c in seen) if (c != null) c.Died -= Killed; seen.Clear(); }
@@ -74,17 +83,27 @@ namespace RPG.Story
             }
         }
 
+        private Creature met; private float metAt, watched;
+        /// <summary>멀어도 눈으로 본 것인가: 보는 쪽에 있고 가리는 것이 없다.</summary>
+        private bool Spotted(Creature c, float sqr)
+        {
+            if (eye == null || sqr > seeCreature * seeCreature || PlayerFeel.Locked) return false; Vector3 to = c.transform.position + Vector3.up * (c.data.height * 0.6f) - eye.position; float far = to.magnitude; if (Vector3.Angle(eye.forward, to) > 18f) return false;
+            return !Physics.Raycast(eye.position, to / far, Mathf.Max(0f, far - c.data.radius - 1.5f), CreatureWorld.Solid, QueryTriggerInteraction.Ignore);
+        }
+
         private void LookCreatures()
         {
-            float best = float.MaxValue;
+            float best = float.MaxValue; bool look = false, learn = near && !StoryEvents.Has("creature.observed");
             for (int i = 0; i < CreatureWorld.All.Count; i++)
             {
-                Creature c = CreatureWorld.All[i]; if (c == null || c.Dead) continue; float d = (c.transform.position - player.position).sqrMagnitude; if (d < best) best = d;
+                Creature c = CreatureWorld.All[i]; if (c == null || c.Dead) continue; float d = (c.transform.position - player.position).sqrMagnitude; if (c.Now != Creature.State.Hidden && d < best) { best = d; if (!near && Spotted(c, d)) met = c; } // 숨은 것은 드러난 뒤에 안다
+                if (learn && !look && c.Now != Creature.State.Hidden && d < watchCreature * watchCreature) look = Spotted(c, d);
                 if (d < farCreature * farCreature && !seen.Contains(c)) { seen.Add(c); c.Died += Killed; }
             }
+            if (learn) { watched = look ? watched + Every : Mathf.Max(0f, watched - Every * 0.5f); if (watched >= watchSeconds) StoryEvents.Raise("creature.observed"); }
             for (int i = seen.Count - 1; i >= 0; i--) if (seen[i] == null) seen.RemoveAt(i);
-            if (!near && best < nearCreature * nearCreature) { near = true; away = 0f; StoryEvents.Raise("creature.near"); }
-            else if (near) { away = best > farCreature * farCreature ? away + Every : 0f; if (away > avoidSeconds) { near = false; StoryEvents.Raise("creature.avoided"); } }
+            if (!near && (best < nearCreature * nearCreature || met != null)) { near = true; metAt = Mathf.Sqrt(best); met = null; away = 0f; StoryEvents.Raise("creature.near"); }
+            else if (near) { away = best > Mathf.Max(farCreature * farCreature, (metAt + 15f) * (metAt + 15f)) ? away + Every : 0f; if (away > avoidSeconds) { near = false; StoryEvents.Raise("creature.avoided"); } }
         }
 
         private void Killed(Creature c) { seen.Remove(c); c.Died -= Killed; StoryEvents.Raise("creature.killed"); }

@@ -24,8 +24,17 @@ namespace RPG.EditorTools
         public static void Place(ShipController ship, Vector3 relay)
         {
             Transform inside = ship.interior.transform; PersonalBox(inside); Converter(inside); FirstTool(inside); Cryo(ship, Reactor(inside));
-            if (Object.FindFirstObjectByType<Terrain>() != null) { Ores(); WreckPlacer.Place(relay); CraftAssembler.Park(ship); }
-            Physics.SyncTransforms(); List<string> extra = Audit(); if (extra.Count > 0) Debug.LogError("[Use] 처음부터 그냥 얻는 총이 더 있다: " + string.Join(", ", extra));
+            if (Object.FindFirstObjectByType<Terrain>() != null) { Ores(); Vector3 home = ship.transform.position; OreVein near = Object.FindObjectsByType<OreVein>(FindObjectsSortMode.None).Where(v => v.item != null && v.item.id == "ore_crystal").OrderBy(v => (v.transform.position - home).sqrMagnitude).FirstOrDefault(); if (near != null) CreaturePlacer.Grazers(home, near.transform.position); WreckPlacer.Place(relay); CraftAssembler.Park(ship); SalvageSetup.Place(ship); }
+            Physics.SyncTransforms(); List<string> extra = Audit(); if (extra.Count > 0) Debug.LogError("[Use] 처음부터 그냥 얻는 총이 더 있다: " + string.Join(", ", extra)); Tally();
+        }
+
+        /// <summary>놓인 물건을 모두 분해하면 나오는 에너지. 광석의 몫(1,400)과 견주려고 적는다.</summary>
+        private static void Tally()
+        {
+            float scrap = 0f; var worths = new Dictionary<string, float>(); void Melt(ItemData d, int n) { float w = d != null ? RPG.Items.MassConverter.Worth(d) * n : 0f; scrap += w; if (w > 0f) worths[d.displayName] = (worths.TryGetValue(d.displayName, out float was) ? was : 0f) + w; }
+            foreach (Pickup p in Object.FindObjectsByType<Pickup>(FindObjectsSortMode.None)) { var so = new SerializedObject(p); Melt(so.FindProperty("item").objectReferenceValue as ItemData, so.FindProperty("count").intValue); }
+            foreach (Storage s in Object.FindObjectsByType<Storage>(FindObjectsSortMode.None)) foreach (ItemAmount a in s.startsWith) Melt(a.item, a.count);
+            Debug.Log($"[Use] 놓인 물건을 모두 분해하면 에너지 {scrap:F0}: {string.Join(", ", worths.OrderByDescending(w => w.Value).Take(8).Select(w => $"{w.Key} {w.Value:F0}"))}");
         }
 
         internal static Vector3 Way(float dx, float dy) => new Vector3(-dx, 0f, -dy); // Blender 방향 → 배의 로컬 방향
@@ -43,7 +52,7 @@ namespace RPG.EditorTools
         {
             GameObject box = Put(ItemCatalog.FootlockerPath, inside, "Personal Box"); if (box == null) return; box.transform.localPosition = ShipAssembler.Local(-1.95f, 14.2f, ShipAssembler.UpperFloor + .03f); box.transform.localRotation = Quaternion.Euler(0f, 180f, 0f); // 긴 쪽이 침대를 따라, 앞은 통로 쪽
             var s = box.GetComponent<Storage>(); s.title = "내 개인 상자"; var list = new List<ItemAmount>(); void Add(string id, int n) { ItemData d = ItemBook.Find(id); if (d != null) list.Add(new ItemAmount { item = d, count = n }); else Debug.LogWarning("[Use] 없는 물건: " + id); }
-            Add("rifle_gauss", 1); Add("ration", 2); Add("water", 1); s.startsWith = list.ToArray(); PrefabUtility.RecordPrefabInstancePropertyModifications(s);
+            Add("rifle_gauss", 1); Add("ammo_rifle", 64); Add("ration", 2); Add("water", 1); s.startsWith = list.ToArray(); PrefabUtility.RecordPrefabInstancePropertyModifications(s);
         }
 
         /// <summary>정비실의 장식 기계 자리에 진짜 제작기를 놓는다. 첫날 목표가 이것을 쓴다.</summary>
@@ -54,7 +63,40 @@ namespace RPG.EditorTools
         }
 
         /// <summary>정비실에 채광기 하나. 제작기는 비어 있고 광석은 채광기로만 캐므로, 이것이 없으면 첫 광석을 얻을 길이 없다(임시 배치).</summary>
-        private static void FirstTool(Transform inside) => StorySetup.Weapon(inside, "tool_miner", 1.5f, 13.3f, ShipAssembler.LowerFloor, 0f);
+        private static void FirstTool(Transform inside)
+        {
+            // 작업대의 충돌 모양은 위가 막힌 1.9m 상자라, 물건이 상판이 아니라 그 속의 아래 선반에 놓이고 시선도 막혔다. 보이는 모양 그대로 바꾼다
+            Transform bench = Find(inside, "bench.377"); if (bench == null) { Debug.LogError("[Use] 정비소 작업대가 없어 채광기를 놓지 못했다"); return; }
+            foreach (BoxCollider b in bench.GetComponentsInChildren<BoxCollider>(true)) { b.enabled = false; if (PrefabUtility.IsPartOfPrefabInstance(b)) PrefabUtility.RecordPrefabInstancePropertyModifications(b); }
+            var shape = Need<MeshCollider>(bench.gameObject); shape.sharedMesh = bench.GetComponent<MeshFilter>().sharedMesh; Physics.SyncTransforms();
+            foreach (Pickup old in inside.GetComponentsInChildren<Pickup>(true)) if (old.name.StartsWith("tool_miner")) Object.DestroyImmediate(old.gameObject);
+            if (!Rest(inside, "tool_miner", -2.9f, 12.4f, .55f, 1.05f, -1f)) Debug.LogError("[Use] 작업대 상판에 채광기를 얹을 빈자리가 없다"); StorySetup.Lamp(inside, "Workshop Lamp", -2.6f, 12.4f, ShipAssembler.LowerFloor + 2.2f);
+        } // 공구 벽 앞 작업대 위
+
+        /// <summary>가구 상판의 빈자리에 물건을 얹는다. 네 모서리가 같은 높이의 상판에 닿고 다른 것과 겹치지 않는 자리 가운데 앞쪽에 가까운 곳.</summary>
+        private static bool Rest(Transform inside, string id, float x, float y, float wide, float deep, float wall)
+        {
+            // 모두 배 안 좌표로 잰다. 배가 조금 기울어 있어도 상판에 나란히 눕는다. 통이나 모터처럼 충돌 모양이 없는 소품도 겹치지 않게 꼭짓점으로 피한다
+            var prefab = Resources.Load<GameObject>("Items/World/" + id); if (prefab == null) return false; var box = prefab.GetComponent<BoxCollider>(); float floor = ShipAssembler.LowerFloor, best = float.MaxValue; Vector3 at = default, half = box.size * .5f, heart = ShipAssembler.Local(x, y, floor); Quaternion turn = default;
+            bool Top(Vector3 p, out float h) { h = 0f; if (!Physics.Raycast(inside.TransformPoint(new Vector3(p.x, floor + 1.7f, p.z)), -inside.up, out RaycastHit hit, 1.1f, ~0, QueryTriggerInteraction.Ignore) || Vector3.Dot(hit.normal, inside.up) < .95f) return false; h = inside.InverseTransformPoint(hit.point).y - floor; return true; }
+            var things = new List<Vector2>(); foreach (MeshFilter m in inside.GetComponentsInChildren<MeshFilter>())
+            {
+                if (m.sharedMesh == null || m.GetComponentInParent<Pickup>() != null || !m.TryGetComponent(out Renderer seen) || (seen.bounds.ClosestPoint(inside.TransformPoint(heart + Vector3.up)) - inside.TransformPoint(heart + Vector3.up)).magnitude > deep + .3f) continue;
+                foreach (Vector3 v in m.sharedMesh.vertices) { Vector3 p = inside.InverseTransformPoint(m.transform.TransformPoint(v)); if (Mathf.Abs(p.x - heart.x) < wide + .5f && Mathf.Abs(p.z - heart.z) < deep + .5f && Top(p, out float h) && p.y - floor > h + .015f && p.y - floor < h + .45f) things.Add(new Vector2(p.x, p.z)); }
+            }
+            foreach (float yaw in new[] { 0f, 180f, 8f, 172f, -8f, 188f, 16f, 164f, -16f, 196f, 25f, 155f, -25f, 205f }) for (float dx = -wide; dx <= wide; dx += .04f) for (float dy = -deep; dy <= deep; dy += .04f)
+            {
+                Vector3 p = ShipAssembler.Local(x + dx, y + dy, floor); Quaternion q = Quaternion.Euler(0f, yaw, 0f); if (!Top(p, out float h) || h < .7f || h > 1.15f) continue; bool flat = true;
+                foreach (float a in new[] { -.9f, 0f, .9f }) foreach (float c in new[] { -1f, 1f }) if (flat && (!Top(p + q * new Vector3(half.x * c, 0f, half.z * a), out float k) || Mathf.Abs(k - h) > .012f)) flat = false; if (!flat) continue;
+                Quaternion back = Quaternion.Inverse(q); if (things.Any(t => { Vector3 l = back * new Vector3(t.x - p.x, 0f, t.y - p.z); return Mathf.Abs(l.x) < half.x + .03f && Mathf.Abs(l.z) < half.z + .02f; })) continue;
+                float cost = dx * wall + wide + Mathf.Abs(dy) * .4f + Mathf.Abs(Mathf.DeltaAngle(0f, yaw * 2f)) * .003f; if (cost < best) { best = cost; at = new Vector3(p.x, floor + h + half.y, p.z); turn = q; }
+            }
+            Debug.Log($"[Use] {id}: 상판의 소품 점 {things.Count}개, 자리 {(best < float.MaxValue ? "찾음" : "없음")}");
+            if (best == float.MaxValue) return false; var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, inside); go.transform.localRotation = turn; go.transform.localPosition = at - turn * box.center + Vector3.up * .002f; if (go.TryGetComponent(out Rigidbody still)) { still.isKinematic = true; PrefabUtility.RecordPrefabInstancePropertyModifications(still); }
+            Debug.Log($"[Use] {id}: 바닥에서 {at.y - half.y - floor:F2}m, 배 안 {at:F2}, 돌림 {turn.eulerAngles.y:F0}"); return true;
+        }
+        /// <summary>지은 장면에서 채광기 자리만 다시 놓는다(점검이 저장하지 않고 쓴다).</summary>
+        internal static void Again() { var ship = Object.FindFirstObjectByType<ShipController>(); foreach (Transform t in ship.interior.GetComponentsInChildren<Transform>(true).Where(t => t.name == "Workshop Lamp").ToArray()) Object.DestroyImmediate(t.gameObject); FirstTool(ship.interior.transform); }
 
         private static ShipReactor Reactor(Transform inside)
         {
@@ -118,6 +160,25 @@ namespace RPG.EditorTools
             ("Ore_CrystalVein", "mine", 20f, 24f), ("Ore_CrystalVein", "mine", 80f, 38f), ("Ore_CrystalVein", "mine", 150f, 30f), ("Ore_IronVein", "mine", 210f, 34f), ("Ore_CopperVein", "mine", 270f, 40f), ("Ore_IceVein", "mine", 320f, 52f),
         };
 
+        // 첫 지역의 몫(2026-12-26 결정): 에너지 1,400 안팎 = 모든 강화의 절반(약 1,000) + 제작 400. 결정 하나가 12. 배 둘레와 광산 길목이 30개(360)이고 나머지는 멀고 위험할수록 크게 모아 둔다. 다시 생기지 않는다
+        // 자리, 방향(도), 거리(m), 결정 수, 큰 덩이의 배율
+        private static readonly (string site, float turn, float far, int count, float size)[] Troves = { ("farm", 60f, 44f, 12, 2.0f), ("relay", 320f, 46f, 15, 2.2f), ("mine", 335f, 56f, 18, 2.4f), ("nest", 200f, 44f, 20, 2.6f), ("spire", 240f, 42f, 20, 2.6f) };
+
+        /// <summary>멀리서 보이는 큰 결정 무리: 큰 것 하나에 절반, 둘레의 작은 둘에 나머지. 큰 것은 스스로 옅게 빛난다.</summary>
+        private static void Trove(Transform root, GameObject prefab, RegionBuilder.Site s, float turn, float far, int count, float size)
+        {
+            if (!Spot(s.x, s.z, turn, far, size, 22f, out Vector3 at, out Vector3 up)) { Debug.LogWarning($"[Use] 큰 결정: {s.name} 둘레에 놓을 자리가 없다"); return; }
+            OreVein Put(Vector3 p, Vector3 n, float k, int chunks, float yaw) { var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root); go.name = $"Ore_CrystalTrove {s.name} {k:F1} {yaw:F0}"; go.transform.SetPositionAndRotation(p - n * (.12f * k), Quaternion.FromToRotation(Vector3.up, n) * Quaternion.Euler(0f, yaw, 0f)); go.transform.localScale *= k; var v = Need<OreVein>(go); v.item = ItemBook.Find("ore_crystal"); v.chunks = chunks; return v; }
+            int big = (count + 1) / 2, rest = count - big; OreVein main = Put(at, up, size, big, turn); Bounds b = WeaponAssembler.BoundsOf(main.transform, null);
+            Material glow = AssetDatabase.LoadAssetAtPath<Material>("Assets/World/Props/gear/field/ores/M_ores_glow.mat"), plain = AssetDatabase.LoadAssetAtPath<Material>("Assets/World/Props/gear/field/ores/M_ores.mat");
+            if (glow == null && plain != null) { glow = new Material(plain) { name = "M_ores_glow" }; AssetDatabase.CreateAsset(glow, "Assets/World/Props/gear/field/ores/M_ores_glow.mat"); }
+            if (glow != null) { glow.EnableKeyword("_EMISSION"); glow.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; glow.SetTexture("_EmissionMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/World/Props/gear/field/ores/ores_glow.png")); glow.SetColor("_EmissionColor", new Color(.55f, .78f, 1f) * 1.6f); EditorUtility.SetDirty(glow); }
+            var lamp = new GameObject("Glow").AddComponent<Light>(); lamp.transform.SetParent(main.transform, true); lamp.transform.position = new Vector3(b.center.x, b.max.y + .4f, b.center.z); lamp.type = LightType.Point; lamp.color = new Color(.62f, .82f, 1f); lamp.range = 16f; lamp.intensity = 5f; lamp.shadows = LightShadows.None;
+            Terrain land = Object.FindFirstObjectByType<Terrain>(); for (int i = 0; i < 2; i++) { Vector3 side = Quaternion.Euler(0f, turn + 80f + i * 150f, 0f) * Vector3.forward * (Mathf.Max(b.extents.x, b.extents.z) + .9f), p = at + side; p.y = land.SampleHeight(p) + land.transform.position.y; Put(p, up, size * .5f, i == 0 ? (rest + 1) / 2 : rest / 2, turn + 130f * (i + 1)); }
+            if (glow != null) foreach (OreVein v in root.GetComponentsInChildren<OreVein>()) if (v.name.StartsWith("Ore_CrystalTrove " + s.name)) foreach (Renderer r in v.GetComponentsInChildren<Renderer>()) r.sharedMaterials = r.sharedMaterials.Select(m => m == plain ? glow : m).ToArray();
+            Debug.Log($"[Use] 큰 결정 {s.name}: {at:F0}, {count}개, 키 {b.size.y:F1}m");
+        }
+
         private static void Ores()
         {
             var info = JsonUtility.FromJson<RegionBuilder.Region>(File.ReadAllText("Assets/World/Region01/Source~/region.json")); Transform root = new GameObject("Ore Veins").transform; int made = 0;
@@ -129,7 +190,9 @@ namespace RPG.EditorTools
                 if (!Spot(s.x, s.z, turn, far, 1.6f, 22f, out Vector3 at, out Vector3 up)) { Debug.LogWarning($"[Use] {piece}: {site} 둘레에 놓을 자리가 없다"); continue; }
                 var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root); go.name = $"{piece} {made}"; go.transform.SetPositionAndRotation(at - up * .12f, Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0f, made * 77f, 0f)); var v = Need<OreVein>(go); v.item = ItemBook.Find("ore_" + piece.Substring(4, piece.Length - 8).ToLowerInvariant()); made++;
             }
-            Debug.Log($"[Use] 광맥 {made}/{Veins.Length}개");
+            GameObject crystal = GearCatalog.Piece("field/ores", "Ore_CrystalVein"); foreach (var t in Troves) if (info.sites.FirstOrDefault(o => o.name == t.site) is RegionBuilder.Site place) Trove(root, crystal, place, t.turn, t.far, t.count, t.size);
+            foreach (OreVein v in Object.FindObjectsByType<OreVein>(FindObjectsSortMode.None)) if (PrefabUtility.IsPartOfPrefabInstance(v)) PrefabUtility.RecordPrefabInstancePropertyModifications(v);
+            int sum = Object.FindObjectsByType<OreVein>(FindObjectsSortMode.None).Where(v => v.item != null && v.item.id == "ore_crystal").Sum(v => v.chunks); Debug.Log($"[Use] 광맥 {made}/{Veins.Length}개, 지역의 결정 {sum}개 = 에너지 {sum * 12}"); if (sum * 12 < 1250 || sum * 12 > 1550) Debug.LogWarning("[Use] 지역의 에너지가 정한 몫(1,400 안팎)에서 벗어났다");
         }
 
         /// <summary>어느 자리에서 그 방향과 거리쯤, 비탈지지 않고 물에 잠기지 않고 다른 것과 겹치지 않는 곳.</summary>

@@ -22,6 +22,8 @@ namespace RPG.Weapons
 
         private const float WristLimit = 52f;
         [Tooltip("카메라에서 본 오른쪽 어깨(왼쪽은 대칭)")] public Vector3 shoulder = new Vector3(0.20f, -0.25f, -0.10f);
+        /// <summary>어깨를 옮기는 만큼(오른쪽 기준, 왼쪽은 대칭). 권총을 쉬며 들 때 ViewModel이 정한다.</summary>
+        public Vector3 Shift { get; set; }
         public Side right, left;
         public Grip pistol, rifle, support;
         public Shape[] shapes = Array.Empty<Shape>();
@@ -49,7 +51,7 @@ namespace RPG.Weapons
         /// <summary>손을 눈 기준 자리에 두고 팔을 잇는다.</summary>
         public void Place(bool isLeft, Vector3 wristAt, Quaternion handTurn, Quaternion[] fingers)
         {
-            Side s = isLeft ? left : right; Vector3 from = isLeft ? new Vector3(-shoulder.x, shoulder.y, shoulder.z) : shoulder, wrist = eye.TransformPoint(wristAt), anchor = eye.TransformPoint(from); Quaternion hand = eye.rotation * handTurn;
+            Side s = isLeft ? left : right; Vector3 from = shoulder + Shift; if (isLeft) from.x = -from.x; Vector3 wrist = eye.TransformPoint(wristAt), anchor = eye.TransformPoint(from); Quaternion hand = eye.rotation * handTurn;
             float a = s.upperLength, b = s.lowerLength, reach = Vector3.Distance(anchor, wrist), most = (a + b) * 0.97f; Vector3 dir = (wrist - anchor) / Mathf.Max(reach, 1e-4f); if (reach > most) { anchor += dir * (reach - most); reach = most; }
             reach = Mathf.Max(reach, Mathf.Abs(a - b) + 0.01f); float along = (a * a - b * b + reach * reach) / (2f * reach), side = Mathf.Sqrt(Mathf.Max(0f, a * a - along * along));
             Vector3 point = hand * (s.frame * Vector3.forward), pole = Vector3.ProjectOnPlane(eye.right * (Mathf.Sign(from.x) * 0.6f) - eye.up - point * 0.7f, dir).normalized, elbow = anchor + dir * along + pole * side;

@@ -53,7 +53,7 @@ namespace RPG.Weapons
                 if (!stop) { stop = b.pierce-- <= 0; b.damage *= 0.75f; }
                 }
                 if (hit.rigidbody != null && !hit.rigidbody.isKinematic) hit.rigidbody.AddForceAtPosition(b.dir * (b.damage * 0.1f), hit.point, ForceMode.Impulse);
-                if (WeaponFx.I != null) WeaponFx.I.Impact(hit.point, hit.normal, b.damage);
+                if (WeaponFx.I != null && hit.collider.GetComponentInParent<RPG.Creatures.Creature>() == null) WeaponFx.I.Impact(hit.point, hit.normal, b.damage); // 생물의 피는 Creature가 낸다
                 RPG.Audio.Impacts.Hit(hit, b.damage);
                 b.at = hit.point + b.dir * 0.02f;
                 if (stop) { b.at = hit.point; alive = false; break; }

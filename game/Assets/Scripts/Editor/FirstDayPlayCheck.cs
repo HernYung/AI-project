@@ -79,6 +79,11 @@ namespace RPG.EditorTools
 
             // ---------- 2 권총, 3 소총 ----------
             Pickup Lying(string id) => Object.FindObjectsByType<Pickup>(FindObjectsSortMode.None).FirstOrDefault(p => p.Stack != null && p.Stack.item.id == id);
+            Pickup lies = Lying("pistol_gauss"); Transform cart = GameObject.Find("Armory Cart")?.transform; if (lies != null && cart != null)
+            {
+                float top = cart.GetComponent<MeshFilter>().sharedMesh.bounds.max.y, gap = lies.GetComponentsInChildren<MeshFilter>().Where(f => f.sharedMesh != null && f.GetComponent<Renderer>() is Renderer r && r.enabled).SelectMany(f => f.sharedMesh.vertices.Select(v => (cart.InverseTransformPoint(f.transform.TransformPoint(v)).y - top) * cart.lossyScale.y)).Min();
+                Report("권총이 수레 상판에 닿아 있다", gap > -.004f && gap < .004f, $"틈 {gap * 1000f:F1}mm"); Vector3 mid = WeaponAssembler.BoundsOf(lies.transform, null).center, front = cart.forward; RegionPlayCheck.Photos(("n1_play", mid + front * .62f + Vector3.up * .5f, mid), ("n1_low", mid + front * .5f + cart.right * .25f + Vector3.up * .07f, mid));
+            }
             yield return Use(Lying("pistol_gauss")); Report("배 무기고에서 권총을 집는다", Store.Count(Of("pistol_gauss")) == 1, said);
             var box = Object.FindObjectsByType<Storage>(FindObjectsSortMode.None).FirstOrDefault(s => s.name == "Personal Box"); yield return Use(box); Report("개인 상자를 연다", used && (!screens.Usable || screens.Open == ItemScreens.Page.Box), said);
             if (box != null && used) foreach (Stack s in box.Store.stacks.ToArray()) bag.TakeFrom(box.Store, s, s.count); if (screens.Usable) screens.Close(); yield return .3f; Report("소총과 먹을 것을 꺼낸다", Store.Count(Of("rifle_gauss")) == 1 && Store.Count(Of("ration")) > 0, $"짐 {bag.Load:F1}kg");

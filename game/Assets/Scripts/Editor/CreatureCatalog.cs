@@ -81,6 +81,8 @@ namespace RPG.EditorTools
 
         /// <summary>표를 고쳐 이미 있는 에셋에도 다시 넣으려면 올린다.</summary>
         public const int EcologyVersion = 1;
+        /// <summary>새 방식으로 만든 몸: 겉모습을 그림에 구워 넣었고 빛줄기도 가늘고 어둡다.</summary>
+        internal static bool OwnSkin(string id) => id == "hive_runner" || id == "hive_spitter" || id == "hive_siege";
 
         /// <summary>관계표: 먹이, 두려움, 적(갈래 이름 wild·hive는 그 갈래 전부). 그리고 시체 냄새를 맡는 거리, 나오는 때, 밤눈, 전술.</summary>
         public static void Ecology(CreatureData d)
@@ -100,7 +102,7 @@ namespace RPG.EditorTools
                 case "hive_builder": Set("", "wild_stalker wild_brachiator wild_apex", ""); break;
                 case "hive_runner": case "hive_warrior": case "hive_spitter": case "hive_siege": case "hive_overseer": Set("", "", "wild_stalker wild_brachiator wild_apex wild_crystalback"); break;
             }
-            d.covers = d.id == "hive_warrior"; d.commands = d.id == "hive_overseer"; d.breaks = d.id == "hive_siege";
+            d.covers = d.id == "hive_warrior"; d.commands = d.id == "hive_overseer"; d.breaks = d.id == "hive_siege"; d.ownSkin = OwnSkin(d.id);
         }
 
         /// <summary>땅을 덮기만 하는 장식 조각(여러 개가 한 FBX에 든다).</summary>

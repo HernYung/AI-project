@@ -20,6 +20,8 @@ namespace RPG.FirstPerson
         public bool Shown { get; private set; } = true;
         public Transform Root => root;
         /// <summary>목의 자리(플레이어 기준). 검사가 눈을 가리는지 본다.</summary>
+        /// <summary>몸을 바닥까지 내린 거리(m). 이동용 캡슐은 접촉 여유(skinWidth)만큼, 비탈에서는 둥근 바닥만큼 더 떠 있다.</summary>
+        public float Drop { get; private set; }
         public Vector3 Neck => transform.InverseTransformPoint(neck.position);
         public bool Has(string motion) { int i = Array.IndexOf(Names, motion); return i >= 0 && has[i]; }
         public float Weight(string motion) => weight[Array.IndexOf(Names, motion)];
@@ -63,7 +65,13 @@ namespace RPG.FirstPerson
             bool on = view.OnFoot; if (on != Shown) { Show(on); lastYaw = transform.eulerAngles.y; yaw = 0f; turning = false; } if (!on) return;
             float dt = Mathf.Min(Time.deltaTime, 0.1f); Vector3 v = view.Velocity, go = transform.InverseTransformDirection(new Vector3(v.x, 0f, v.z)), eye = view.Eye.localPosition; float pace = new Vector2(go.x, go.z).magnitude, low = Mathf.InverseLerp(1.6f, 1.1f, eye.y); // 눈이 내려온 만큼 앉는다
             Ground(v.y, dt); Face(go, pace, dt); Mix(go, pace, low, dt);
-            root.localRotation = Quaternion.Euler(0f, yaw, 0f); root.localPosition = new Vector3(0f, 0f, eye.z - bank.bodyBack); graph.Evaluate(0f); Stretch(); Straighten(eye, dt);
+            root.localRotation = Quaternion.Euler(0f, yaw, 0f); Settle(dt); root.localPosition = new Vector3(0f, -Drop, eye.z - bank.bodyBack); graph.Evaluate(0f); Stretch(); Straighten(eye, dt);
+        }
+
+        /// <summary>눈과 충돌은 그대로 두고 보이는 몸만 바닥에 내려놓는다.</summary>
+        private void Settle(float dt)
+        {
+            float gap = !view.Grounded ? 0f : Physics.Raycast(transform.position + Vector3.up * 0.5f, Vector3.down, out RaycastHit floor, 1f, ~0, QueryTriggerInteraction.Ignore) ? Mathf.Clamp(floor.distance - 0.5f, 0f, 0.16f) : Drop; Drop = Mathf.Lerp(Drop, gap, 1f - Mathf.Exp(-20f * dt));
         }
 
         private void Ground(float rise, float dt)

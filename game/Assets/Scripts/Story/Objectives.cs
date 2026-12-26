@@ -67,8 +67,8 @@ namespace RPG.Story
 
         private static string Key(Quest q, Step s) => q.id + "." + s.id;
 
-        /// <summary>목표 글. 여럿 모으는 단계면 뒤에 (2/5)를 붙인다.</summary>
-        public static string TextOf(Active a) { Condition[] c = a.step.doneMet; return c.Length == 1 && c[0].Need > 1 ? $"{a.step.text} ({c[0].Now(a.from[0])}/{c[0].Need})" : a.step.text; }
+        /// <summary>목표 글. 여럿 모으거나 여러 일을 해야 하는 단계면 뒤에 (2/5)를 붙인다.</summary>
+        public static string TextOf(Active a) { Condition[] c = a.step.doneMet; if (c.Length == 1) return c[0].Need > 1 ? $"{a.step.text} ({c[0].Now(a.from[0])}/{c[0].Need})" : a.step.text; int met = 0; for (int i = 0; i < c.Length; i++) if (c[i].Met(a.from[i])) met++; return $"{a.step.text} ({met}/{c.Length})"; }
 
         private void Show() { Active a = Current; string t = a == null ? "" : TextOf(a); if (t == shown) return; shown = t; Shown?.Invoke(t, a?.step.hint ?? ""); }
 

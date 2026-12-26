@@ -24,7 +24,7 @@ namespace RPG.EditorTools
 
         // creature_kit.py와 같은 표: sRGB 색과 세기
         private static readonly Dictionary<string, (Color color, float power)> Emit = new Dictionary<string, (Color, float)>
-        { ["EmitTeal"] = (new Color32(110, 235, 215, 255), 4f), ["EmitViolet"] = (new Color32(170, 110, 255, 255), 4f), ["EmitEye"] = (new Color32(255, 190, 90, 255), 1.6f) };
+        { ["EmitTeal"] = (new Color32(110, 235, 215, 255), 4f), ["EmitViolet"] = (new Color32(170, 110, 255, 255), 4f), ["EmitEye"] = (new Color32(255, 190, 90, 255), 1.6f), ["VeinTeal"] = (new Color32(38, 178, 158, 255), 1.6f), ["VeinViolet"] = (new Color32(116, 60, 205, 255), 1.9f) }; // Vein*은 새 군체 셋의 가는 빛줄기
 
         /// <summary>모델 json. 시간은 초, 옛 파일이 프레임으로 적었으면 초로 바꿔 읽는다.</summary>
         [Serializable] private class Spec
@@ -43,17 +43,18 @@ namespace RPG.EditorTools
         [MenuItem("RPG/생물 만들기(있는 모델만)")] public static void Build() => Build(false);
         [MenuItem("RPG/생물 만들기(없는 모델은 대역)")] public static void BuildWithStandIns() => Build(true);
 
-        /// <summary>만들지 못한 종의 이름을 돌려준다.</summary>
+        /// <summary>만들지 못한 종의 이름을 돌려준다. 환경 변수 CREATURES = hive_siege,wild_sporebag 처럼 적으면 그 종만 만든다.</summary>
         public static List<string> Build(bool standIns)
         {
             Directory.CreateDirectory(DataDir); Directory.CreateDirectory(FxDir); if (standIns) Directory.CreateDirectory(CreatureStandIn.Dir); AssetDatabase.Refresh(); var missing = new List<string>(); var failed = new List<string>(); int real = 0, fake = 0;
+            string[] only = (Environment.GetEnvironmentVariable("CREATURES") ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries); bool Skip(string id) => only.Length > 0 && !only.Contains(id);
             foreach (CreatureCatalog.Entry e in CreatureCatalog.All)
             {
-                bool model = File.Exists($"{Root}/{e.id}/{e.id}.fbx") || InGear(e.id); if (!model) missing.Add(e.id); if (!model && !standIns) continue;
+                if (Skip(e.id)) continue; bool model = File.Exists($"{Root}/{e.id}/{e.id}.fbx") || InGear(e.id); if (!model) missing.Add(e.id); if (!model && !standIns) continue;
                 try { BuildOne(e, model); if (model) real++; else fake++; } catch (Exception x) { failed.Add(e.id); Debug.LogError($"[Creature] {e.id} 실패: {x.Message}\n{x.StackTrace}"); }
             }
-            foreach (CreatureCatalog.Entry e in CreatureCatalog.All.Where(e => e.brood.Length > 0)) LinkBrood(e);
-            foreach (string id in CreatureCatalog.Pieces) try { if (File.Exists($"{Root}/{id}/{id}.fbx")) BuildPieces(id); } catch (Exception x) { failed.Add(id); Debug.LogError($"[Creature] {id} 실패: {x.Message}"); }
+            foreach (CreatureCatalog.Entry e in CreatureCatalog.All.Where(e => e.brood.Length > 0 && !Skip(e.id))) LinkBrood(e);
+            foreach (string id in CreatureCatalog.Pieces) try { if (!Skip(id) && File.Exists($"{Root}/{id}/{id}.fbx")) BuildPieces(id); } catch (Exception x) { failed.Add(id); Debug.LogError($"[Creature] {id} 실패: {x.Message}"); }
             AssetDatabase.SaveAssets(); Debug.Log($"[Creature] 모델 {real}, 대역 {fake}, 모델이 없는 것 {missing.Count}({string.Join(", ", missing)}), 실패 {failed.Count}({string.Join(", ", failed)})"); return failed;
         }
 
@@ -74,7 +75,7 @@ namespace RPG.EditorTools
                 Quaternion turn = gear ? Quaternion.identity : Quaternion.Inverse(Axes(e, by, head, chest, mouth, fire)); inst.transform.SetPositionAndRotation(turn * inst.transform.position, turn * inst.transform.rotation); inst.transform.SetParent(root.transform, true); if (model && !gear) Paint(inst, dir, e.id);
 
                 Spec spec = model && File.Exists($"{dir}/{e.id}.json") ? JsonUtility.FromJson<Spec>(File.ReadAllText($"{dir}/{e.id}.json")) : new Spec(); if (model && !gear && spec.height <= 0f) Debug.LogWarning($"[Creature] {e.id}: json이 없거나 크기가 비어 도감 값을 쓴다");
-                CreatureData d = LoadOrMake<CreatureData>($"{DataDir}/C_{e.id}.asset", x => { x.id = e.id; x.displayName = e.name; e.set(x); }); if (d.ecology < CreatureCatalog.EcologyVersion) { CreatureCatalog.Ecology(d); d.ecology = CreatureCatalog.EcologyVersion; } if (e.zone != null) { GrenadeData zone = Zone(e.zone); foreach (CreatureAttack a in d.attacks) if ((a.kind == AttackKind.Burst || a.kind == AttackKind.Spit && a.radius > 2f) && a.zone == null) a.zone = zone; }
+                CreatureData d = LoadOrMake<CreatureData>($"{DataDir}/C_{e.id}.asset", x => { x.id = e.id; x.displayName = e.name; e.set(x); }); if (d.ecology < CreatureCatalog.EcologyVersion) { CreatureCatalog.Ecology(d); d.ecology = CreatureCatalog.EcologyVersion; } d.ownSkin = CreatureCatalog.OwnSkin(d.id); if (e.zone != null) { GrenadeData zone = Zone(e.zone); foreach (CreatureAttack a in d.attacks) if ((a.kind == AttackKind.Burst || a.kind == AttackKind.Spit && a.radius > 2f) && a.zone == null) a.zone = zone; }
                 float Or(float a, float b) => a > 0f ? a : b; d.height = Or(spec.height, e.height); d.length = Or(spec.length, e.length); d.radius = Or(spec.radius, e.radius); d.centered = spec.origin == null || spec.origin == "" ? e.centered : spec.origin == "center"; d.deathLie = d.centered ? Mathf.Max(0f, -(spec.deathGround != 0f ? spec.deathGround : spec.clips?.Death?.low ?? 0f)) : 0f; d.deathFall = spec.deathFall; d.clipWalk = Or(spec.walkSpeed, d.walkSpeed); d.clipRun = Or(spec.runSpeed, d.runSpeed); d.hit1 = Spec.Hit(spec.clips?.Attack1, .4f * Mathf.Clamp(Mathf.Sqrt(d.height), .7f, 1.8f)); d.hit2 = Spec.Hit(spec.clips?.Attack2, .5f * Mathf.Clamp(Mathf.Sqrt(d.height), .7f, 1.8f));
                 if (fires > 0f) d.hit1 = fires; if (gear && e.id == "hive_turret") d.stealth = Stealth.Still; // 접힌 채 기다리다 다가오면 펴진다(Hide, Emerge)
                 if (d.Rooted || d.stealth == Stealth.Burrow) d.length = Mathf.Min(d.length, d.radius * 2f); // 서 있는 몸은 앞뒤로 길지 않다
@@ -91,6 +92,7 @@ namespace RPG.EditorTools
                 if (e.structure) { var s = root.AddComponent<HiveStructure>(); s.work = e.work; s.most = e.most; s.every = e.every; s.reach = e.reach; }
 
                 if (model && Flowing.Contains(e.id)) foreach (Renderer r in body.skins) { int[] lit = Enumerable.Range(0, r.sharedMaterials.Length).Where(i => r.sharedMaterials[i].name.Contains("_Emit")).ToArray(); if (lit.Length > 0) { var g = root.AddComponent<GlowFlow>(); g.skin = r; g.slots = lit; } }
+                if (model && !gear && !e.structure && !d.flies && !d.Rooted) { body.feet = GaitCheck.Feet(root.transform, body.anim, d.height); if (body.feet.Length == 0) Debug.LogWarning($"[Creature] {e.id}: 디디는 발을 찾지 못했다"); }
                 if (gear) Distant(root, inst, e.id); if (spec.swellGlow != null && !string.IsNullOrEmpty(spec.swellGlow.bone)) Swelling(root, body, Find(spec.swellGlow.bone), spec.swellGlow);
 
                 d.prefab = PrefabUtility.SaveAsPrefabAsset(root, model ? $"{dir}/{e.id}.prefab" : $"{CreatureStandIn.Dir}/{e.id}.prefab"); EditorUtility.SetDirty(d); if (!e.structure && Posture(e) is string odd && odd != "") Debug.LogWarning($"[Creature] 자세가 어긋남: {odd}");
@@ -273,7 +275,7 @@ namespace RPG.EditorTools
         {
             Material baked = Baked(dir, id, false);
             foreach (Renderer r in inst.GetComponentsInChildren<Renderer>(true))
-                r.sharedMaterials = r.sharedMaterials.Select(m => { string n = m == null ? "" : m.name.Split('.', ' ')[0]; return Emit.ContainsKey(n) ? Flowing.Contains(id) && n != "EmitEye" ? Stream(dir, id, n) : Glow(n) : n.StartsWith("membrane", StringComparison.OrdinalIgnoreCase) ? Baked(dir, id, true) : n.StartsWith("sac_") ? Sac(dir, id) : baked; }).ToArray();
+                r.sharedMaterials = r.sharedMaterials.Select(m => { string n = m == null ? "" : m.name.Split('.', ' ')[0]; return Emit.ContainsKey(n) ? Flowing.Contains(id) && n != "EmitEye" ? Stream(dir, id, n) : Glow(CreatureCatalog.OwnSkin(id) ? n.Replace("Emit", "Vein") : n) : n.StartsWith("membrane", StringComparison.OrdinalIgnoreCase) ? Baked(dir, id, true) : n.StartsWith("sac_") ? Sac(dir, id) : baked; }).ToArray();
         }
 
         /// <summary>서 있는 모습(Idle 첫 자세)의 크기. FBX의 기본 자세는 땅속에 있거나 몸을 편 모습일 수 있다. 재고 나면 자세를 되돌린다.</summary>
