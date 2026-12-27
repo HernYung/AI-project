@@ -100,7 +100,7 @@ namespace RPG.EditorTools
 
             new Trial { name = "허물벗이", limit = 20f, start = () => { one = Put("hive_molter", 0, 16); a = b = 0f; }, watch = t =>
                 {
-                    Hunt(one); if (t < 3f) return false; if (!saw) { saw = true; one.Weaken(one.data.health * .52f); one.TakeDamage(new DamageInfo { amount = one.data.health * .1f, type = DamageType.Fire, point = one.Center, direction = Vector3.up }); saw2 = one.Shed && Object.FindFirstObjectByType<Husk>() != null; c = one.body.skins.Length; }
+                    Hunt(one); if (t < 1.4f) return false; if (!saw) { saw = true; one.Weaken(one.data.health * .52f); one.TakeDamage(new DamageInfo { amount = one.data.health * .1f, type = DamageType.Fire, point = one.Center, direction = Vector3.up }); saw2 = one.Shed && Object.FindFirstObjectByType<Husk>() != null; c = one.body.skins.Length; }
                     b = Mathf.Max(b, one.Mover.Speed); if (t < 9f) return false; return Say("허물벗이가 많이 다치면 껍질을 두고 빠르게 뛰쳐나온다", saw2 && c > 0f && b > one.data.runSpeed * 1.05f, $"껍질 남음 {saw2}, 남은 겉 {c}, 가장 빠르게 {b:F1}m/s (달리기 {one.data.runSpeed:F1})");
                 } },
 

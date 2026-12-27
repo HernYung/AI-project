@@ -1,0 +1,127 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 875b03dc4c5f06740bd0e347d4fac1c5, type: 3}
+  m_Name: C_wild_sheller
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Creatures.CreatureData
+  id: wild_sheller
+  displayName: "\uAECD\uC9C8\uC9C0\uAE30"
+  faction: 0
+  prefab: {fileID: 9188482412564769315, guid: 9419854279c18854a95089fa95b83e8d, type: 3}
+  health: 620
+  pierce: 0.6
+  blast: 1.2
+  fire: 0.7
+  poison: 0.8
+  shock: 0.8
+  headMultiplier: 2
+  frontArmor: 0.4
+  frontAngle: 70
+  blood:
+    serializedVersion: 2
+    rgba: 2853442144
+  walkSpeed: 0.9
+  runSpeed: 4.8
+  acceleration: 8
+  turnSpeed: 110
+  maxSlope: 45
+  tilt: 1
+  flies: 0
+  altitude: 8
+  sight: 34
+  sightAngle: 280
+  hearing: 65
+  smell: 5
+  temper: 1
+  stealth: 0
+  territory: 13
+  warnSeconds: 4.5
+  leash: 40
+  memory: 8
+  fleeBelow: 0
+  ring: 5
+  attackers: 2
+  callRadius: 30
+  pack: {x: 3, y: 5}
+  attacks:
+  - kind: 0
+    clip: 3
+    type: 0
+    damage: 20
+    minRange: 0
+    range: 1.6
+    cooldown: 1.8
+    hitAt: -1
+    speed: 10
+    radius: 0
+    shots: 1
+    interval: 0.12
+    spread: 1.5
+    push: 6
+    weight: 1
+    aim: 0
+    arc: 0
+    status: 0
+    statusSeconds: 0
+    statusPerSecond: 0
+    zone: {fileID: 0}
+  - kind: 1
+    clip: 4
+    type: 1
+    damage: 28
+    minRange: 4
+    range: 12
+    cooldown: 7
+    hitAt: -1
+    speed: 7.5
+    radius: 0
+    shots: 1
+    interval: 0.12
+    spread: 1.5
+    push: 9
+    weight: 1
+    aim: 0
+    arc: 0
+    status: 0
+    statusSeconds: 0
+    statusPerSecond: 0
+    zone: {fileID: 0}
+  prey: []
+  fears:
+  - wild_apex
+  foes:
+  - hive
+  - wild_stalker
+  huntsWounded: 0
+  scent: 0
+  hungerSeconds: 420
+  nightSight: 0.6
+  hours: 0
+  covers: 0
+  commands: 0
+  breaks: 0
+  ownSkin: 0
+  ecology: 1
+  armorSide: 0
+  opens: 0
+  shedBelow: 0
+  shedPace: 1
+  bare: 1
+  height: 1.6
+  length: 3.294
+  radius: 0.95
+  clipWalk: 0.62
+  clipRun: 3.4
+  hit1: 0.76
+  hit2: 1.12
+  centered: 0
+  deathLie: 0
+  deathFall: 0

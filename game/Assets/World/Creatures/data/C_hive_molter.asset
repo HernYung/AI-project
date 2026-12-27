@@ -1,0 +1,125 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 875b03dc4c5f06740bd0e347d4fac1c5, type: 3}
+  m_Name: C_hive_molter
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Creatures.CreatureData
+  id: hive_molter
+  displayName: "\uD5C8\uBB3C\uBC97\uC774"
+  faction: 1
+  prefab: {fileID: 1786772517404833000, guid: 8d5c532598d7f634a886885189171fe3, type: 3}
+  health: 900
+  pierce: 0.7
+  blast: 1.1
+  fire: 1.2
+  poison: 0.5
+  shock: 0.8
+  headMultiplier: 2
+  frontArmor: 0.6
+  frontAngle: 110
+  blood:
+    serializedVersion: 2
+    rgba: 3022524536
+  walkSpeed: 1.1
+  runSpeed: 5
+  acceleration: 12
+  turnSpeed: 120
+  maxSlope: 45
+  tilt: 1
+  flies: 0
+  altitude: 8
+  sight: 50
+  sightAngle: 220
+  hearing: 100
+  smell: 6
+  temper: 2
+  stealth: 0
+  territory: 12
+  warnSeconds: 3
+  leash: 130
+  memory: 11
+  fleeBelow: 0
+  ring: 0
+  attackers: 2
+  callRadius: 40
+  pack: {x: 1, y: 2}
+  attacks:
+  - kind: 0
+    clip: 3
+    type: 0
+    damage: 26
+    minRange: 0
+    range: 2
+    cooldown: 1.5
+    hitAt: -1
+    speed: 10
+    radius: 0
+    shots: 1
+    interval: 0.12
+    spread: 1.5
+    push: 4
+    weight: 1
+    aim: 0
+    arc: 0
+    status: 0
+    statusSeconds: 0
+    statusPerSecond: 0
+    zone: {fileID: 0}
+  - kind: 2
+    clip: 4
+    type: 0
+    damage: 34
+    minRange: 3.5
+    range: 9
+    cooldown: 5
+    hitAt: -1
+    speed: 12
+    radius: 0
+    shots: 1
+    interval: 0.12
+    spread: 1.5
+    push: 6
+    weight: 1.4
+    aim: 0
+    arc: 0
+    status: 0
+    statusSeconds: 0
+    statusPerSecond: 0
+    zone: {fileID: 0}
+  prey: []
+  fears: []
+  foes:
+  - wild
+  huntsWounded: 0
+  scent: 0
+  hungerSeconds: 600
+  nightSight: 1
+  hours: 0
+  covers: 0
+  commands: 0
+  breaks: 0
+  ownSkin: 1
+  ecology: 1
+  armorSide: 0
+  opens: 0
+  shedBelow: 0.5
+  shedPace: 1.7
+  bare: 1.7
+  height: 2.8
+  length: 4.105
+  radius: 1.1
+  clipWalk: 0.85
+  clipRun: 4.2
+  hit1: 0.98
+  hit2: 1.2
+  centered: 0
+  deathLie: 0
+  deathFall: 0
