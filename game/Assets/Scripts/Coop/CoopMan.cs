@@ -10,7 +10,7 @@ namespace RPG.Coop
 {
     /// <summary>다른 사람의 몸. 알려 온 자리와 속도로 매끄럽게 움직이고 걷기, 달리기, 앉기, 총 들기를 섞어 튼다. 생물이 노릴 수 있다.</summary>
     [DefaultExecutionOrder(60)]
-    public class CoopMan : MonoBehaviour, RPG.Interaction.IInteractable
+    public class CoopMan : MonoBehaviour
     {
         /// <summary>한 번 보내는 모습.</summary>
         internal struct Look
@@ -72,7 +72,7 @@ namespace RPG.Coop
         /// <summary>쓰러져 있는 동안에만 시선에 잡히는 낮은 몸.</summary>
         private void Lying(bool down)
         {
-            if (down && (lying == null || !lying.enabled)) RPG.UI.Hud.Notice($"{Name} 님이 쓰러졌습니다.", true); if (lying == null) { if (!down) return; var go = new GameObject("Fallen"); go.transform.SetParent(transform, false); lying = go.AddComponent<BoxCollider>(); lying.center = Vector3.up * 0.3f; lying.size = new Vector3(1.3f, 0.6f, 1.7f); }
+            if (down && (lying == null || !lying.enabled)) RPG.UI.Hud.Notice($"{Name} 님이 쓰러졌습니다.", true); if (lying == null) { if (!down) return; var go = new GameObject("Fallen"); go.transform.SetParent(transform, false); go.AddComponent<CoopFallen>().man = this; lying = go.AddComponent<BoxCollider>(); lying.center = Vector3.up * 0.3f; lying.size = new Vector3(1.3f, 0.6f, 1.7f); }
             if (lying.enabled != down) lying.enabled = down;
         }
 
@@ -119,5 +119,14 @@ namespace RPG.Coop
                 at[i] = speed[i] > 0f ? step * length[i] : (Do)i == Do.DeathBack ? Mathf.Min(at[i] + dt, length[i] - 0.01f) : Mathf.Repeat(at[i] + dt, length[i]); clips[i].SetTime(at[i]);
             }
         }
+    }
+
+    /// <summary>쓰러진 동료의 몸에만 붙는 손잡이. 서 있는 동료를 볼 때는 "일으키기"가 뜨지 않는다.</summary>
+    public class CoopFallen : MonoBehaviour, RPG.Interaction.IInteractable
+    {
+        public CoopMan man;
+        public string Prompt => man.Prompt;
+        public bool CanInteract => man.CanInteract;
+        public void Interact(RPG.Interaction.Interactor who) => man.Interact(who);
     }
 }
