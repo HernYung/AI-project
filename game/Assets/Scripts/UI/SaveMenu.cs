@@ -16,7 +16,7 @@ namespace RPG.UI
             GameMenu.NewGame = () => Save.NewGame(GameMenu.FirstScene);
             GameMenu.Items.Add(new GameMenu.Item { label = "이어하기", title = true, shown = () => SaveDisk.List().Count > 0, click = () => { List<SaveInfo> all = SaveDisk.List(); if (all.Count > 0) Save.Load(all[0].slot); } });
             GameMenu.Items.Add(new GameMenu.Item { label = "저장", pause = true, shown = () => Save.WhyNot == null, click = () => GameMenu.Page("저장", WriteList) });
-            GameMenu.Items.Add(new GameMenu.Item { label = "불러오기", title = true, pause = true, shown = () => SaveDisk.List().Count > 0, click = () => GameMenu.Page("불러오기", ReadList) });
+            GameMenu.Items.Add(new GameMenu.Item { label = "불러오기", title = true, pause = true, shown = () => !RPG.Coop.Party.On && SaveDisk.List().Count > 0, click = () => GameMenu.Page("불러오기", ReadList) });
             Save.Written += (slot, ok) => Hud.Notice(ok ? "저장했습니다." : "저장하지 못했습니다. 디스크 공간을 확인하세요.", !ok); Save.Failed += why => Hud.Notice(why, true);
             Shake(); GameSettings.Changed += Shake;
         }

@@ -36,7 +36,7 @@ namespace RPG.Items
         private Storage box;
         private MassConverter converter;
         private VisualElement root, window, left, middle, right, bar;
-        private Label title;
+        private Label title, hint; private readonly int[] kinds = { -1, -1, -1 }; // 소지품, 상자, 제작 목록에서 고른 갈래. -1 = 모두
         private InputAction toggle, close;
         private Stack picked;
         private ItemData shown; // 제작 목록에서 고른 것
@@ -48,7 +48,7 @@ namespace RPG.Items
             bag = GetComponent<Inventory>(); arsenal = GetComponent<WeaponArsenal>(); toggle = RPG.Core.GameInput.Make("Bag"); close = new InputAction("CloseBag", InputActionType.Button, "<Keyboard>/escape"); close.AddBinding("<Gamepad>/buttonEast");
             if (Resources.Load<PanelSettings>("UI/Panel") == null || Resources.Load<StyleSheet>("UI/Ui") == null) { Debug.LogWarning("[Item] Resources/UI/Panel과 Ui가 없어 소지품 창을 띄우지 않는다"); return; }
             var host = new GameObject("ItemScreens"); host.transform.SetParent(transform, false); root = Ui.Root(host, 10); window = Ui.Box(root, "items-window"); title = Ui.Text(window, "", "panel-title"); VisualElement columns = Ui.Box(window, "items-columns");
-            left = Ui.Box(columns, "items-side"); middle = Ui.Box(columns, "items-detail"); right = Ui.Box(columns, "items-side"); Ui.Show(window, false);
+            left = Ui.Box(columns, "items-side"); middle = Ui.Box(columns, "items-detail"); right = Ui.Box(columns, "items-side"); hint = Ui.Text(window, "", "items-hint"); Ui.Show(window, false);
         }
 
         private void OnEnable()
@@ -99,14 +99,12 @@ namespace RPG.Items
         {
             dirty = false; bar = null; ItemStore from = pickedInBox && box != null ? box.Store : bag.Store; if (picked != null && !from.stacks.Contains(picked)) picked = null;
             if (picked == null && Open == Page.Box) { pickedInBox = box.Store.stacks.Count > 0; ItemStore first = pickedInBox ? box.Store : bag.Store; if (first.stacks.Count > 0) picked = first.stacks[0]; } // 빈 판 대신 첫 물건을 보여 준다
-            window.EnableInClassList("items-small", Open == Page.Box); window.style.height = Open == Page.Box ? Mathf.Clamp(260f + 62f * Mathf.Max(Lines(bag.Store), Lines(box.Store)), 500f, 860f) : new StyleLength(StyleKeyword.Null);
-            Vector2 l = Scrolled(left), r = Scrolled(right); left.Clear(); middle.Clear(); right.Clear(); title.text = Open == Page.Bag ? "소지품" : Open == Page.Box ? box.title : converter.title; StoreList(left, "소지품", bag.Store, false);
+                        Vector2 l = Scrolled(left), r = Scrolled(right); int at = Focused(); hint.text = ""; left.Clear(); middle.Clear(); right.Clear(); title.text = Open == Page.Bag ? "소지품" : Open == Page.Box ? box.title : converter.title; StoreList(left, "소지품", bag.Store, false);
             if (Open == Page.Bag) { Detail(); Gear(); } else if (Open == Page.Box) { Detail(); StoreList(right, box.title, box.Store, true); } else Converter();
-            Scroll(left, l); Scroll(right, r);
+            Scroll(left, l); Scroll(right, r); if (at >= 0) window.schedule.Execute(() => { List<Button> all = window.Query<Button>().ToList(); if (all.Count > 0) all[Mathf.Min(at, all.Count - 1)].Focus(); });
         }
-
-        /// <summary>목록이 차지하는 줄 수(종류 이름은 반 줄).</summary>
-        private static float Lines(ItemStore s) { float n = s.stacks.Count; int kinds = 0; foreach (Stack x in s.stacks) kinds |= 1 << (int)x.item.kind; for (; kinds != 0; kinds &= kinds - 1) n += 0.55f; return n; }
+        /// <summary>초점이 간 단추의 차례. 다시 그린 뒤 같은 자리로 돌려놓아 패드가 처음으로 튀지 않게 한다.</summary>
+        private int Focused() => window.panel?.focusController?.focusedElement is Button now ? window.Query<Button>().ToList().IndexOf(now) : -1;
 
         // 다시 그려도 보던 자리를 지킨다
         private static Vector2 Scrolled(VisualElement side) => side.Q<ScrollView>()?.scrollOffset ?? Vector2.zero;
@@ -117,18 +115,32 @@ namespace RPG.Items
 
         private void StoreList(VisualElement parent, string name, ItemStore store, bool inBox)
         {
-            float load = store.Weight + store.extra; Ui.Text(parent, name, "items-head"); Ui.Text(parent, store.limit > 0f ? $"{load:F1} / {store.limit:F0}kg" : $"{load:F1}kg", "items-note"); if (store.limit > 0f) Ui.Fill(Ui.Bar(parent), load / store.limit);
-            ScrollView list = Ui.List(parent); if (store.stacks.Count == 0) Ui.Text(list, "비어 있다", "items-note");
+            float load = store.Weight + store.extra; VisualElement top = Ui.Box(parent, "items-top"); Ui.Text(top, name, "items-head"); Ui.Text(top, store.limit > 0f ? $"{load:F1} / {store.limit:F0}kg" : $"{load:F1}kg", "items-load num"); if (store.limit > 0f) { VisualElement full = Ui.Bar(parent, load > store.limit * 0.9f ? "thin warn" : "thin"); Ui.Fill(full, load / store.limit); }
+            int page = inBox ? 1 : 0, mask = 0; foreach (Stack s in store.stacks) mask |= 1 << (int)s.item.kind; Kinds(parent, mask, page);
+            ScrollView list = Ui.List(parent); VisualElement grid = Ui.Box(list, "grid"); if (store.stacks.Count == 0) Ui.Text(list, "비어 있다", "items-note");
             for (int k = 0; k < KindNames.Length; k++)
-            {
-                bool head = false;
                 foreach (Stack s in store.stacks)
                 {
-                    if ((int)s.item.kind != k) continue; if (!head) { head = true; Ui.Text(list, KindNames[k], "items-kind"); }
-                    Stack one = s; Row(list, s.item, s.count, Kg(s.Weight), picked == s, () => { picked = one; pickedInBox = inBox; breaking = Open == Page.Converter; dirty = true; });
+                    if ((int)s.item.kind != k || kinds[page] >= 0 && kinds[page] != k) continue; Stack one = s;
+                    Cell(grid, s.item, s.count > 1 ? s.count.ToString() : "", $"{s.item.displayName} · {Kg(s.Weight)}", picked == s, () => { picked = one; pickedInBox = inBox; breaking = Open == Page.Converter; dirty = true; });
                 }
-            }
         }
+
+        /// <summary>갈래 탭. 있는 갈래만 보인다. 하나뿐이면 탭을 두지 않는다.</summary>
+        private void Kinds(VisualElement parent, int mask, int page)
+        {
+            if (kinds[page] >= 0 && (mask & 1 << kinds[page]) == 0) kinds[page] = -1; VisualElement row = Ui.Box(parent, "items-tabs"); if ((mask & mask - 1) == 0) return;
+            for (int k = -1; k < KindNames.Length; k++) { if (k >= 0 && (mask & 1 << k) == 0) continue; int to = k; Ui.Button(row, k < 0 ? "모두" : KindNames[k], () => { kinds[page] = to; dirty = true; }, kinds[page] == k ? "items-tab on" : "items-tab"); }
+        }
+
+        /// <summary>그림 칸 하나. 가리키면 아래 줄에 이름과 할 일이 나온다.</summary>
+        private Button Cell(VisualElement parent, ItemData item, string count, string says, bool on, Action click, string css = "")
+        {
+            Button b = Ui.Button(parent, "", click, "cell " + css + (on ? " on" : "")); VisualElement icon = Ui.Box(b, "icon"); icon.pickingMode = PickingMode.Ignore; if (item.icon != null) icon.style.backgroundImage = new StyleBackground(item.icon); if (count != "") Ui.Text(b, count, "count").pickingMode = PickingMode.Ignore;
+            b.RegisterCallback<PointerEnterEvent>(_ => hint.text = says); b.RegisterCallback<PointerLeaveEvent>(_ => hint.text = ""); b.RegisterCallback<FocusEvent>(_ => hint.text = says); return b;
+        }
+        /// <summary>빈칸. 무엇이 들어갈 자리인지 작게 적는다.</summary>
+        private static void Hole(VisualElement parent, string name, string css = "") { VisualElement e = Ui.Box(parent, "cell hole " + css); Ui.Text(e, name, "hole-name"); }
 
         private static void Row(VisualElement parent, ItemData item, int count, string note, bool on, Action click)
         {
@@ -138,12 +150,23 @@ namespace RPG.Items
 
         private void About(ItemData item, Stack s)
         {
-            VisualElement icon = Ui.Box(middle, "item-picture"); if (item.icon != null) icon.style.backgroundImage = new StyleBackground(item.icon);
-            Ui.Text(middle, item.displayName, "items-head"); Ui.Text(middle, $"{KindNames[(int)item.kind]} · {Kg(item.weight)} · 길이 {Long(item.Length)}", "items-note"); Ui.Text(middle, item.description, "text item-text");
-            if (item.wear != WearSlot.None) Ui.Text(middle, $"입는 자리: {SlotNames[(int)item.wear]}" + (item.carryBonus > 0f ? $", 더 들 수 있는 무게 {item.carryBonus:F0}kg" : ""), "items-note");
-            foreach (ModEffect e in item.effects) Ui.Text(middle, e.axis == ModAxis.Zoom ? $"배율 {e.value:0.#}배" : $"{AxisNames[(int)e.axis]} {(e.value - 1f) * 100f:+0;-0}%", "items-note");
+            VisualElement stage = Ui.Box(middle, "stage"); Ui.Box(stage, "stage-glow"); Ui.Box(stage, "stage-ring"); Ui.Box(stage, "stage-ring thin"); VisualElement icon = Ui.Box(stage, "item-picture"); if (item.icon != null) icon.style.backgroundImage = new StyleBackground(item.icon);
+            Ui.Text(middle, KindNames[(int)item.kind], "goal-title"); Ui.Text(middle, item.displayName, "item-title"); Ui.Text(middle, item.description, "text item-text");
+            VisualElement specs = Ui.Box(middle, "specs"); if (item.kind == ItemKind.Weapon) Power(specs, item); Spec(specs, "무게", Kg(item.weight)); Spec(specs, "길이", Long(item.Length));
+            if (item.wear != WearSlot.None) Spec(specs, "입는 자리", SlotNames[(int)item.wear]); if (item.carryBonus > 0f) Spec(specs, "더 들 수 있는 무게", $"+{item.carryBonus:F0}kg");
+            foreach (ModEffect e in item.effects) Spec(specs, e.axis == ModAxis.Zoom ? "배율" : AxisNames[(int)e.axis], e.axis == ModAxis.Zoom ? $"{e.value:0.#}×" : $"{(e.value - 1f) * 100f:+0;-0}%");
             if (s != null && s.item.mod != ModSlot.None) Ui.Text(middle, "맞는 총: " + Guns(item), "items-note");
         }
+        /// <summary>이름과 값 한 줄. fill이 0보다 크면 가는 막대로 견준다.</summary>
+        private static void Spec(VisualElement parent, string name, string value, float fill = -1f) { VisualElement row = Ui.Box(parent, "spec"); Ui.Text(row, name, "spec-name"); if (fill >= 0f) Ui.Fill(Ui.Bar(row, "thin spec-bar"), fill); Ui.Text(row, value, "spec-value num"); }
+
+        /// <summary>총의 세기를 다른 총과 견주어 보인다. 막대는 가장 센 총이 가득 찬 것.</summary>
+        private void Power(VisualElement parent, ItemData item)
+        {
+            if (arsenal == null) return; WeaponData gun = null; float hit = 1f, rate = 1f, far = 1f, clip = 1f; for (int i = 0; i < arsenal.WeaponCount; i++) { WeaponData w = arsenal.DataAt(i); if (w == null) continue; if (w.id == item.weaponId) gun = w; hit = Mathf.Max(hit, Hit(w)); rate = Mathf.Max(rate, w.rpm); far = Mathf.Max(far, w.range); clip = Mathf.Max(clip, w.magazine); }
+            if (gun == null) return; float Root(float a, float most) => Mathf.Sqrt(a / most); Spec(parent, "피해", $"{Hit(gun):F0}", Root(Hit(gun), hit)); Spec(parent, "연사", $"{gun.rpm:F0}", Root(gun.rpm, rate)); Spec(parent, "사거리", $"{gun.range:F0}m", Root(gun.range, far)); Spec(parent, "장탄 수", $"{gun.magazine}", Root(gun.magazine, clip));
+        }
+        private static float Hit(WeaponData w) => w.damage * Mathf.Max(1, w.pellets);
 
         private static string Guns(ItemData mod)
         {
@@ -186,14 +209,15 @@ namespace RPG.Items
             }
         }
 
-        /// <summary>입은 장비, 빠른 칸, 예비 탄.</summary>
+        /// <summary>입은 장비는 몸 둘레의 칸에, 그 밑에 빠른 칸과 예비 탄.</summary>
         private void Gear()
         {
-            ScrollView list = Ui.List(right); Ui.Text(list, "입은 장비", "items-head");
-            for (int i = 1; i < SlotNames.Length; i++) { var slot = (WearSlot)i; Stack w = bag.Worn(slot); if (w == null) { Ui.Text(list, SlotNames[i] + ": 없음", "items-note"); continue; } Row(list, w.item, 1, SlotNames[i] + " · 벗기", false, () => bag.TakeOff(slot)); }
-            Ui.Text(list, "빠른 칸", "items-head"); for (int i = 0; i < bag.Quick.Length; i++) { ItemData q = bag.Quick[i]; if (q == null) Ui.Text(list, bag.QuickKey(i) + ": 없음", "items-note"); else { int at = i; Row(list, q, bag.Store.Count(q), bag.QuickKey(i) + " · 비우기", false, () => bag.SetQuick(at, null)); } }
-            if (arsenal == null || ItemBook.Data == null) return; Ui.Text(list, "예비 탄", "items-head");
-            foreach (ItemData d in ItemBook.Data.items) { if (d.use != ItemUse.Load || d.kind != ItemKind.Ammo || d.rounds > 30) continue; ItemData one = d; Row(list, d, 1, $"{arsenal.Ammo(d.ammo)} · 덜어내기", false, () => { if (!bag.Unload(one)) Toast("덜어낼 수 없다"); dirty = true; }); }
+            ScrollView list = Ui.List(right); Ui.Text(list, "입은 장비", "items-head"); VisualElement doll = Ui.Box(list, "doll"), near = Ui.Box(doll, "doll-side"); Ui.Box(Ui.Box(doll, "doll-mid"), "doll-body"); VisualElement away = Ui.Box(doll, "doll-side");
+            for (int i = 1; i < SlotNames.Length; i++) { var slot = (WearSlot)i; Stack w = bag.Worn(slot); VisualElement to = i % 2 == 1 ? near : away; if (w == null) Hole(to, SlotNames[i]); else Cell(to, w.item, "", $"{SlotNames[i]} · {w.item.displayName} · 벗기", false, () => bag.TakeOff(slot)); }
+            Ui.Text(list, "빠른 칸", "items-head"); VisualElement quick = Ui.Box(list, "grid");
+            for (int i = 0; i < bag.Quick.Length; i++) { ItemData q = bag.Quick[i]; int at = i; if (q == null) Hole(quick, bag.QuickKey(i)); else { Button b = Cell(quick, q, bag.Store.Count(q) > 1 ? bag.Store.Count(q).ToString() : "", $"{q.displayName} · 비우기", false, () => bag.SetQuick(at, null)); Ui.Text(b, bag.QuickKey(i), "cell-key").pickingMode = PickingMode.Ignore; } }
+            if (arsenal == null || ItemBook.Data == null) return; Ui.Text(list, "예비 탄", "items-head"); VisualElement rounds = Ui.Box(list, "grid");
+            foreach (ItemData d in ItemBook.Data.items) { if (d.use != ItemUse.Load || d.kind != ItemKind.Ammo || d.rounds > 30) continue; ItemData one = d; Button b = Cell(rounds, d, arsenal.Ammo(d.ammo).ToString(), $"{d.displayName} · 덜어내기", false, () => { if (!bag.Unload(one)) Toast("덜어낼 수 없다"); dirty = true; }); b.EnableInClassList("empty", arsenal.Ammo(d.ammo) == 0); }
         }
 
         // ---------- 제작기 ----------
@@ -204,14 +228,16 @@ namespace RPG.Items
         }
         private void Converter()
         {
-            MassConverter c = converter; Ui.Text(right, "거점 에너지", "items-head"); Ui.Text(right, "시술 캡슐과 함께 쓴다", "items-note"); Ui.Text(right, $"{c.Energy:F0} / {c.capacity:F0}", "items-note"); Ui.Fill(Ui.Bar(right, "bar-energy"), c.Energy / c.capacity);
+            MassConverter c = converter; VisualElement top = Ui.Box(right, "items-top"); Ui.Text(top, "거점 에너지", "items-head"); Ui.Text(top, $"{c.Energy:F0} / {c.capacity:F0}", "items-load num"); Ui.Fill(Ui.Bar(right, "thin bar-energy"), c.Energy / c.capacity); Ui.Text(right, "시술 캡슐과 함께 쓴다", "items-note small");
             VisualElement feed = Ui.Box(right, "items-actions"); bool any = false; foreach (Stack s in bag.Store.stacks) { if (RecipeTable.Fuel(s.item) <= 0f) continue; any = true; ItemData ore = s.item; Ui.Button(feed, $"{ore.displayName} 넣기", () => Pour(ore, 1)); Ui.Button(feed, "모두", () => Pour(ore, int.MaxValue), "small"); break; } if (!any) Ui.Text(feed, "넣을 광석이 없다", "items-note");
             Recipe need = Needed(); if (need != null) { Ui.Text(right, "지금 필요한 것", "items-head"); Row(right, need.item, need.count, $"{need.energy:0.#}", !breaking && shown == need.item, () => { shown = need.item; breaking = false; picked = null; dirty = true; }); }
-            Ui.Text(right, "만들 수 있는 물건", "items-head"); ScrollView list = Ui.List(right);
+            Ui.Text(right, "만들 수 있는 물건", "items-head"); int mask = 0; foreach (Recipe x in RecipeTable.All) if (x.item.Carried) mask |= 1 << (int)x.item.kind; Kinds(right, mask, 2); VisualElement grid = Ui.Box(Ui.List(right), "grid");
             for (int k = 0; k < KindNames.Length; k++)
-            {
-                bool head = false; foreach (Recipe r in RecipeTable.All) { if ((int)r.item.kind != k || !r.item.Carried) continue; if (!head) { head = true; Ui.Text(list, KindNames[k], "items-kind"); } ItemData one = r.item; Row(list, r.item, r.count, $"{r.energy:0.#}", !breaking && shown == r.item, () => { shown = one; breaking = false; picked = null; dirty = true; }); }
-            }
+                foreach (Recipe x in RecipeTable.All)
+                {
+                    if ((int)x.item.kind != k || !x.item.Carried || kinds[2] >= 0 && kinds[2] != k) continue; ItemData one = x.item; Button b = Cell(grid, x.item, $"{x.energy:0.#}", x.count > 1 ? $"{x.item.displayName} ×{x.count}" : x.item.displayName, !breaking && shown == x.item, () => { shown = one; breaking = false; picked = null; dirty = true; });
+                    b.EnableInClassList("empty", c.Why(x, bag.Store) != null); // 지금 만들 수 없는 것은 흐리게
+                }
 
             if (c.Now != MassConverter.State.Idle)
             {
@@ -225,8 +251,8 @@ namespace RPG.Items
                 else Ui.Text(middle, "제작기로 분해할 수 없다", "items-note"); return;
             }
             Recipe pick = shown != null ? RecipeTable.For(shown) : null; if (pick == null) { Ui.Text(middle, "만들 물건을 고른다", "items-note"); return; }
-            About(pick.item, null); Ui.Text(middle, $"에너지 {pick.energy:0.#} · {pick.seconds:0.#}초" + (pick.count > 1 ? $" · {pick.count}개" : ""), "items-note"); foreach (ItemAmount m in pick.materials) Ui.Text(middle, $"{m.item.displayName} {bag.Store.Count(m.item)}/{m.count}", "items-note");
-            string why = c.Why(pick, bag.Store); if (why != null) Ui.Text(middle, why, "items-note"); Button make = Ui.Button(Ui.Box(middle, "items-actions"), "만들기", () => { string no = c.Why(pick, bag.Store); if (no != null) Toast(no); else c.Make(pick, bag.Store); dirty = true; }); make.SetEnabled(why == null);
+            About(pick.item, null); Ui.Text(middle, $"에너지 {pick.energy:0.#} · {pick.seconds:0.#}초" + (pick.count > 1 ? $" · {pick.count}개" : ""), "items-note"); if (pick.materials.Length > 0) { VisualElement needs = Ui.Box(middle, "grid"); foreach (ItemAmount m in pick.materials) { int have = bag.Store.Count(m.item); Button b = Cell(needs, m.item, $"{have}/{m.count}", m.item.displayName, false, null); b.focusable = false; b.EnableInClassList("lack", have < m.count); } }
+            string why = c.Why(pick, bag.Store); if (why != null) Ui.Text(middle, why, "items-note"); Button make = Ui.Button(Ui.Box(middle, "items-actions"), "만들기", () => { string no = c.Why(pick, bag.Store); if (no != null) Toast(no); else c.Make(pick, bag.Store); dirty = true; }, "do"); make.SetEnabled(why == null);
         }
         private void Pour(ItemData ore, int n) { if (converter.Feed(bag.Store, ore, n) == 0) Toast("에너지를 더 담을 수 없다"); dirty = true; }
     }

@@ -142,7 +142,7 @@ namespace RPG.UI
             PlayerHealth p = PlayerHealth.I; if (p == null) { Fade(edge, ref flashShown, 0f); Fade(dark, ref darkShown, 0f); return; }
             if (lastHealth < 0f) lastHealth = p.Health; if (p.Health < lastHealth) { float drop = lastHealth - p.Health; if (drop > 1.5f) flash = Mathf.Max(flash, Mathf.Clamp01(0.3f + drop / p.maxHealth)); healthAt = now; } else if (p.Health < p.maxHealth || p.Wounded) healthAt = now; lastHealth = p.Health; flash = Mathf.MoveTowards(flash, 0f, Time.deltaTime * 1.6f);
             if (p.Dead != dead) { dead = p.Dead; diedAt = now; if (dead) Fell(); if (!dead) { flash = 0f; for (int k = 0; k < hits.Length; k++) hits[k].at = -99f; } }
-            float low = 1f - p.Health / p.maxHealth; Fade(edge, ref flashShown, Hidden ? 0f : Mathf.Clamp01(flash * 0.8f + Mathf.InverseLerp(0.7f, 1f, low) * (0.65f + 0.2f * Mathf.Sin(now * 5f)))); Fade(dark, ref darkShown, dead ? Mathf.Clamp01((now - diedAt) / (p.respawnSeconds * 0.7f)) : 0f);
+            float low = 1f - p.Health / p.maxHealth; Fade(edge, ref flashShown, Hidden ? 0f : Mathf.Clamp01(flash * 0.8f + Mathf.InverseLerp(0.7f, 1f, low) * (0.65f + 0.2f * Mathf.Sin(now * 5f)))); Fade(dark, ref darkShown, dead ? Mathf.Clamp01((now - diedAt) / (p.WakeSeconds * 0.7f)) * (p.WakeSeconds > p.respawnSeconds ? 0.75f : 1f) : 0f);
             if (!on) return; int v = Mathf.CeilToInt(p.Health); int key = v * 16 + (p.Bleeding > 0f ? 1 : 0) + (p.LegHurt > 0.3f ? 2 : 0) + (p.ArmHurt > 0.3f ? 4 : 0) + (p.Pressing ? 8 : 0); if (key != healthKey) { healthKey = key; healthText.text = v.ToString(); healthState.text = ((p.Pressing ? "  지혈 중" : p.Bleeding > 0f ? "  출혈" : "") + (p.LegHurt > 0.3f ? "  다리 부상" : "") + (p.ArmHurt > 0.3f ? "  팔 부상" : "")).Trim(); Ui.Show(bodyArm, p.ArmHurt > 0.3f); Ui.Show(bodyLeg, p.LegHurt > 0.3f); lifeRing.Line(1f - low, low > 0.65f); health.EnableInClassList("low", low > 0.65f); }
             Ease(health, ref healthShow, !dead && now - healthAt < HealthSeconds, dt); Vector3 ahead = eye.forward; ahead.y = 0f;
             for (int k = 0; k < hits.Length; k++)
@@ -217,7 +217,7 @@ namespace RPG.UI
         private void Fell()
         {
             Creature by = null; float near = 8f; foreach (Creature c in CreatureWorld.All) { if (c == null || c.data == null) continue; float d = Vector3.Distance(c.transform.position, hurtFrom); if (d < near) { near = d; by = c; } }
-            AddNote(by != null ? $"쓰러졌다: {by.data.displayName}의 공격" : "쓰러졌다: 상처가 너무 깊었다", true, 8f);
+            if (PlayerHealth.I != null && PlayerHealth.I.WakeSeconds > PlayerHealth.I.respawnSeconds) AddNote("동료가 일으켜 줄 때까지 기다립니다.", false, 8f); AddNote(by != null ? $"쓰러졌다: {by.data.displayName}의 공격" : "쓰러졌다: 상처가 너무 깊었다", true, 8f);
         }
 
         private void AddNote(string text, bool warn, float seconds)

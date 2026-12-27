@@ -25,7 +25,7 @@ namespace RPG.EditorTools
             {
                 for (int i = 0; i < n; i++) { QualitySettings.SetQualityLevel(i, false); was[i] = QualitySettings.globalTextureMipmapLimit; QualitySettings.globalTextureMipmapLimit = drop; }
                 QualitySettings.SetQualityLevel(level, false); PlayerSettings.mipStripping = true; PlayerSettings.enableFrameTimingStats = true;
-                r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { TitleSceneBuilder.ScenePath, "Assets/Scenes/Region01.unity" }, locationPathName = $"{to}/RPG.exe", target = BuildTarget.StandaloneWindows64, options = BuildOptions.None });
+                r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { TitleSceneBuilder.ScenePath, "Assets/Scenes/Region01.unity" }, locationPathName = $"{to}/RPG.exe", target = BuildTarget.StandaloneWindows64, options = Environment.GetEnvironmentVariable("RPG_DEV") == "1" ? BuildOptions.Development : BuildOptions.None });
             }
             finally { for (int i = 0; i < n; i++) { QualitySettings.SetQualityLevel(i, false); QualitySettings.globalTextureMipmapLimit = was[i]; } QualitySettings.SetQualityLevel(level, false); PlayerSettings.mipStripping = strip; AssetDatabase.SaveAssets(); }
             Debug.Log($"[Build] 가벼운 판 {r.summary.result}, {r.summary.totalSize / 1048576}MB, {r.summary.totalTime.TotalSeconds:F0}초, 오류 {r.summary.totalErrors}, 줄인 단계 {drop}"); if (Application.isBatchMode) RunMany.Exit(r.summary.result == BuildResult.Succeeded ? 0 : 1);

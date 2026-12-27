@@ -20,11 +20,13 @@ namespace RPG.Creatures
         internal static void Tell(Creature c, Sign s) => Signed?.Invoke(c, s);
         /// <summary>밤인가. 낮밤이 생기면 여기에 넣는다. 서식지가 읽는다.</summary>
         public static bool Night { get; set; }
+        /// <summary>방장이 알려 준 생물을 만드는 중.</summary>
+        internal static bool Mirroring;
         private static int packs;
         public static int NewPack() => ++packs;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ClearStatics() { All.Clear(); Corpses.Clear(); Signed = null; Night = false; packs = 0; }
+        private static void ClearStatics() { All.Clear(); Corpses.Clear(); Signed = null; Mirroring = false; Night = false; packs = 0; }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Listen() { WeaponSounds.Played -= Heard; WeaponSounds.Played += Heard; }
 
@@ -58,11 +60,13 @@ namespace RPG.Creatures
             return false;
         }
 
-        public static bool IsPlayer(Collider c) => PlayerHealth.I != null && c == PlayerHealth.I.Body;
+        public static bool IsPlayer(Collider c) => Man(c);
+        private static bool Man(Collider c) { for (int i = 0; i < PlayerHealth.All.Count; i++) if (PlayerHealth.All[i].Body == c) return true; return false; }
 
         public static Creature Spawn(CreatureData data, Vector3 at, float yaw, int pack = 0)
         {
-            if (data == null || data.prefab == null) return null; if (Ground(at, 20f, 200f, out RaycastHit g)) at = g.point;
+            if (data == null || data.prefab == null || RPG.Coop.Party.Guest && !Mirroring) return null; // 들어온 사람의 세상에서는 방장이 알려 준 생물만 나온다
+            if (Ground(at, 20f, 200f, out RaycastHit g)) at = g.point;
             Vector3 up = data.flies ? Vector3.up * data.altitude : data.centered ? Vector3.up * (data.height * 0.5f) : Vector3.zero;
             var c = Object.Instantiate(data.prefab, at + up, Quaternion.Euler(0f, yaw, 0f)).GetComponent<Creature>(); c.name = data.id; c.Settle(at, pack); return c;
         }

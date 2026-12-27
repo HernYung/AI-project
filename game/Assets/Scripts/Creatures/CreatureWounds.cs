@@ -77,8 +77,8 @@ namespace RPG.Creatures
         public float Shot(in DamageInfo hit, Collider part, float power, bool fresh, out Zone zone)
         {
             zone = Zone.Chest; if (partOf.TryGetValue(part, out Part p)) zone = p.zone; else p.limb = -1; if (Dead || Buried) return 1f; if (Immortal || power <= 0f) return 0f;
-            Vector3 way = hit.direction.normalized; if (oneTrunk && zone == Zone.Gut && Vector3.Cross(way, body.Chest - hit.point).magnitude < data.radius * 0.6f) zone = Zone.Chest; Vector3 from = new Vector3(-way.x, 0f, -way.z); bool front = data.frontArmor > 0f && from.sqrMagnitude > 0.01f && Vector3.Angle(from, Mover.Heading) < data.frontAngle; float thick = Thickness(zone, front), through = power / Mathf.Max(0.01f, thick), left = Mathf.Clamp01(1f - 0.7f / Mathf.Max(0.01f, through)); if (!fresh) return left;
-            bool mine = PlayerHealth.I != null && hit.source == PlayerHealth.I.gameObject; Color blood = ((Color)data.blood).linear;
+            Vector3 way = hit.direction.normalized; if (oneTrunk && zone == Zone.Gut && Vector3.Cross(way, body.Chest - hit.point).magnitude < data.radius * 0.6f) zone = Zone.Chest; Vector3 from = new Vector3(-way.x, 0f, -way.z); bool front = Armored(from); float thick = Thickness(zone, front) / Bare, through = power / Mathf.Max(0.01f, thick), left = Mathf.Clamp01(1f - 0.7f / Mathf.Max(0.01f, through)); if (!fresh) return left;
+            bool mine = PlayerHealth.Of(hit.source) != null; Color blood = ((Color)data.blood).linear;
             if (through < 0.5f) // 튕겼다. 아프지는 않지만 어디서 쏘는지는 안다
             {
                 LastWound = "튕김"; if (WeaponFx.I != null) WeaponFx.I.Sparks(hit.point, Vector3.Reflect(way, from.sqrMagnitude > 0.01f ? from.normalized : Vector3.up) * 2f, 9, 7f, WeaponFx.Hot);
@@ -98,10 +98,11 @@ namespace RPG.Creatures
                 case Zone.Shell: loss = w * 0.2f; flow = 0f; LastWound = "등딱지"; break;
                 default: loss = w * 0.06f; flow = w * 0.02f; LastWound = "꼬리·장식"; break;
             }
-            bleed = Mathf.Min(bleed + flow, 0.6f); if (kill) loss = 10f; hurtAtTime = Time.time; float n = Mathf.Min(loss, 1f) * data.health;
+            bleed = Mathf.Min(bleed + flow, 0.6f); if (kill) loss = 10f; hurtAtTime = Time.time; float n = Mathf.Min(loss * (kill ? 1f : Bare), 1f) * data.health;
             if (ShowNumbers) { if (hurt > 0f && hurtType != hit.type) ShowHurt(); hurt += n; hurtType = hit.type; hurtAt = hit.point; }
             Fx.Wound(hit.point, -way, through < 1f || data.faction == Faction.Hive, Mathf.Clamp(0.6f + w, 0.6f, 1.8f), blood); if (left > 0.3f) Fx.Wound(hit.point + way * Mathf.Min(data.radius, 0.8f), way, false, Mathf.Clamp(0.5f + w, 0.5f, 1.6f), blood); // 뚫고 나간 쪽
             Health -= n; if (Health <= 0f) { if (mine) CreatureCodex.Add(data, CreatureCodex.Note.Killed); Die(way); return left; }
+            Molt(Time.time);
 
             float now = Time.time; body.Flinch(way, Mathf.Clamp(w * 1.5f, 0.1f, 1f));
             if (w > 0.22f && data.radius < 1.1f && now >= nextStagger && !Mover.Airborne && body.Has(CreatureClip.Hit)) { nextStagger = now + 1.2f; if (Now == State.Attack) { attacker.Cancel(); Fight(); } pauseUntil = now + Mathf.Min(body.Play(CreatureClip.Hit, 0.06f), 0.8f); }

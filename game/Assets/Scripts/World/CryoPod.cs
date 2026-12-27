@@ -60,9 +60,13 @@ namespace RPG.World
         }
         private static bool Hidden(Camera c, Vector3 at) { Vector3 to = at - c.transform.position; return to.magnitude > Away * 5f || to.magnitude > Away && Vector3.Angle(c.transform.forward, to) > c.fieldOfView; }
 
+        /// <summary>함께 하는 사람이 이 승무원의 몸을 쓴다. 장치는 비고, 서 있는 모습은 나오지 않는다. 그 사람이 나가면 몸은 배에 남는다.</summary>
+        internal void Lend(bool on) { if (lent == on) return; lent = on; if (on && Now != State.Awake) { Now = State.Awake; opened = true; if (motion != null) motion.Snap("Open", PartMotion.Hold, 1f); if (crew.Length > 0 && !StoryEvents.Has("crew." + crew)) { StoryEvents.Raise("crew.awake"); StoryEvents.Raise("crew." + crew); } } Look(); }
+        private bool lent;
+
         private void Look()
         {
-            bool gone = Now == State.Awake; if (sleeper != null) sleeper.SetActive(!warning && !gone); if (bed != null) bed.SetActive(gone); if (awake != null) awake.SetActive(gone);
+            bool gone = Now == State.Awake; if (sleeper != null) sleeper.SetActive(!warning && !gone); if (bed != null) bed.SetActive(gone); if (awake != null) awake.SetActive(gone && !lent);
             if (warning) return; if (signOn != null) signOn.SetActive(lit); if (signOff != null) signOff.SetActive(!lit);
         }
 

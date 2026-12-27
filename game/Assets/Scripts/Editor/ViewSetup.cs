@@ -58,7 +58,7 @@ namespace RPG.EditorTools
         }
 
         /// <summary>뼈대가 있는 FBX를 Generic으로 들인다.</summary>
-        private static GameObject Rig(string fbx)
+        internal static GameObject Rig(string fbx)
         {
             var mi = AssetImporter.GetAtPath(fbx) as ModelImporter; if (mi == null) throw new FileNotFoundException("모델이 없다: " + fbx);
             if (mi.animationType != ModelImporterAnimationType.Generic || !mi.preserveHierarchy || !mi.importAnimation || mi.materialImportMode != ModelImporterMaterialImportMode.ImportViaMaterialDescription)
@@ -69,16 +69,16 @@ namespace RPG.EditorTools
         }
 
         /// <summary>뼈만(Root 아래). Chest라는 이름은 메시에도 있다.</summary>
-        private static Dictionary<string, Transform> Bones(GameObject inst)
+        internal static Dictionary<string, Transform> Bones(GameObject inst)
         {
             var d = new Dictionary<string, Transform>(); Transform root = inst.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Root" && t.childCount > 0); if (root == null) throw new InvalidOperationException("뼈 Root가 없다"); foreach (Transform t in root.GetComponentsInChildren<Transform>(true)) if (!d.ContainsKey(t.name)) d[t.name] = t; return d;
         }
 
         /// <summary>동작을 이 몸의 뼈 길로 옮겨 적는다. 뼈의 회전과 골반의 자리만 가져와 뼈 길이는 몸 것을 지킨다.</summary>
-        private static ViewBank.Motion Motion(GameObject inst, Dictionary<string, Transform> bones, string fbx, string name, float speed)
+        internal static ViewBank.Motion Motion(GameObject inst, Dictionary<string, Transform> bones, string fbx, string name, float speed, string file = null)
         {
             AnimationClip from = AssetDatabase.LoadAllAssetsAtPath(fbx).OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview") && c.name.Split('|').Last() == name); if (from == null) { Debug.LogWarning($"[View] 동작 {name}이 {Path.GetFileName(fbx)}에 없다"); return null; }
-            string path = $"{BodyDir}/view/Body_{name}.anim"; var to = new AnimationClip { name = "Body_" + name, frameRate = from.frameRate }; int n = 0;
+            string path = file ?? $"{BodyDir}/view/Body_{name}.anim"; var to = new AnimationClip { name = "Body_" + name, frameRate = from.frameRate }; int n = 0;
             foreach (EditorCurveBinding b in AnimationUtility.GetCurveBindings(from))
             {
                 if (b.type != typeof(Transform) || !bones.TryGetValue(b.path.Substring(b.path.LastIndexOf('/') + 1), out Transform bone)) continue; bool turn = b.propertyName.StartsWith("m_LocalRotation") || b.propertyName.StartsWith("localEuler"), move = b.propertyName.StartsWith("m_LocalPosition") && bone.name == "Hips"; if (!turn && !move) continue;
@@ -202,7 +202,7 @@ namespace RPG.EditorTools
         }
 
         // ---------- 도우미 ----------
-        private static Dictionary<string, object> Read(string path) => (Dictionary<string, object>)MachineCatalog.Json.Read(File.ReadAllText(path));
+        internal static Dictionary<string, object> Read(string path) => (Dictionary<string, object>)MachineCatalog.Json.Read(File.ReadAllText(path));
         private static float Number(Dictionary<string, object> d, string key) => d.TryGetValue(key, out object v) && v is double n ? (float)n : 0f;
         private static Vector3 Vector(List<object> v) => new Vector3(Convert.ToSingle(v[0]), Convert.ToSingle(v[1]), Convert.ToSingle(v[2]));
         private static Material Mat(string name, string shader)

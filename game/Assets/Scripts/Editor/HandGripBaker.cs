@@ -130,7 +130,7 @@ namespace RPG.EditorTools
             Vector3 none = Vector3.zero;
             return id switch
             {
-                "pistol_gauss" => ("Pistol", none, new[] { L("Fore", null, new Vector3(-.02f, -.055f, .022f), new Vector3(.93f, 0, -.30f), new Vector3(.30f, -.12f, 1f)), Cup(-.128f, -.030f), Over(.061f, .004f) }),
+                "pistol_gauss" => ("Pistol", none, new[] { L("Fore", null, new Vector3(-.03f, -.078f, .012f), new Vector3(.93f, 0, -.30f), new Vector3(.30f, -.05f, 1f)), Cup(-.128f, -.030f), Over(.061f, .004f) }),
                 "smg_gauss" => ("Smg", none, new[] { Post(-.02f, -.030f, .135f), Side(-.014f, -.085f, .135f), Slap(-.112f, .13f), Over(.075f, .125f) }),
                 "shotgun_breach" => ("Shotgun", new Vector3(-.012f, -.046f, .160f), new[] { Under("Pump", -.016f, .300f) }),
                 "rifle_gauss" => ("Rifle", none, new[] { Under(null, -.027f, .340f), Side(-.027f, -.105f, .160f), Slap(-.153f, .160f), Knob(-.092f, .106f, .115f) }),
@@ -153,7 +153,7 @@ namespace RPG.EditorTools
             var asset = AssetDatabase.LoadAssetAtPath<GameObject>(WeaponAssembler.ArmsPrefab); if (asset == null) return; var rig = Object.Instantiate(asset).GetComponent<ArmsRig>(); rig.transform.position = new Vector3(0, 100, 0);
             try
             {
-                foreach (WeaponData w in WeaponAssembler.AllWeapons()) Gun(rig, w); ArmsRig.PropEntry[] props = Props(rig);
+                foreach (WeaponData w in WeaponAssembler.AllWeapons()) if (Environment.GetEnvironmentVariable("HAND_QUICK") != "pistol" || w.id == "pistol_gauss") Gun(rig, w); if (Environment.GetEnvironmentVariable("HAND_QUICK") is "1" or "pistol") { AssetDatabase.SaveAssets(); return; } /* 총만 되풀이해 볼 때 */ ArmsRig.PropEntry[] props = Props(rig);
                 using (var scope = new PrefabUtility.EditPrefabContentsScope(WeaponAssembler.ArmsPrefab)) scope.prefabContentsRoot.GetComponent<ArmsRig>().props = props;
                 foreach (string path in AssetDatabase.FindAssets("t:Prefab", new[] { WeaponAssembler.Gear }).Select(AssetDatabase.GUIDToAssetPath)) // 다른 작업이 조립한 손 도구
                 {
@@ -170,8 +170,8 @@ namespace RPG.EditorTools
             string path = AssetDatabase.GetAssetPath(w.prefab); GameObject copy = Object.Instantiate(w.prefab); copy.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity); var (style, feed, defs) = Weapon(w.id); List<GameObject> solid = Solid(copy); var holds = new List<Handholds.Hold>(); string note = "";
             try
             {
-                ArmsRig.Grip grip = w.slot == 1 ? rig.pistol : rig.rifle; if (w.id == "pistol_gauss") solid.AddRange(RightHand(rig, grip)); // 권총은 왼손이 오른손을 감싼다
-                HashSet<Collider> bolt = Of(copy, solid, "Bolt"); foreach (Def d in defs) { int touch; if (d.name == "Bolt" && w.id == "rifle_gauss") holds.Add(Knob(rig, d, copy, w.id, out touch)); else if (d.name == "Bolt" && w.id == "pistol_gauss") holds.Add(Best(rig, d, bolt, w.id, out touch)); else holds.Add(Make(rig, d, out touch)); note += $" {d.name}({(d.way == Way.Wrap ? touch + "/5" : d.way.ToString())})"; }
+                Handholds.Hold main = Handle(rig, copy, w.id); holds.Add(main); var grip = new ArmsRig.Grip { hand = main.hand, wrist = main.wrist, fingers = main.fingers }; if (w.id == "pistol_gauss") solid.AddRange(RightHand(rig, grip)); // 권총은 왼손이 오른손을 감싼다
+                HashSet<Collider> bolt = Of(copy, solid, "Bolt"); foreach (Def d in defs) { int touch; if (d.name == "Bolt" && w.id == "rifle_gauss") holds.Add(Knob(rig, d, copy, w.id, out touch)); else if (d.name == "Fore" && w.id == "pistol_gauss") holds.Add(Cover(rig, d, w.id, out touch)); else if (d.name == "Bolt" && w.id == "pistol_gauss") holds.Add(Best(rig, d, bolt, w.id, out touch)); else holds.Add(Make(rig, d, out touch)); note += $" {d.name}({(d.way == Way.Wrap ? touch + "/5" : d.way.ToString())})"; }
             }
             finally { Clear(solid); Object.DestroyImmediate(copy); }
             using (var scope = new PrefabUtility.EditPrefabContentsScope(path))
@@ -180,6 +180,71 @@ namespace RPG.EditorTools
                 if (style == "Shotgun") root.GetComponent<WeaponModel>().magazine = null; // 통을 빼지 않고 한 발씩 밀어 넣는다
             }
             if (style == "Shotgun" && !w.singleLoad) { w.singleLoad = true; EditorUtility.SetDirty(w); } Debug.Log($"[Hands] {w.id} → {style}, 닿은 손가락:{note}");
+        }
+
+        // ---------- 권총 손잡이 ----------
+        /// <summary>
+        /// 방아쇠가 있는 손잡이를 오른손으로 쥔다. 손잡이의 앞뒤 면과 기운 각을 재고, 손을 손잡이 축에 맞춰 세운 뒤 여러 각도와 깊이로 대어 본다.
+        /// 엄지와 검지 사이가 손잡이 뒤 위쪽에 붙고, 중지·약지·새끼가 앞을 돌아 왼쪽 면에 닿고, 검지 끝이 방아쇠에 가는 자세가 점수가 좋다.
+        /// </summary>
+        private static Handholds.Hold Handle(ArmsRig rig, GameObject copy, string id)
+        {
+            ArmsRig.Side s = rig.right; Quaternion[] open = rig.Fingers("Open", false), fist = rig.Fingers("Fist", false), wrapA = rig.Fingers("Grenade", false), wrapB = rig.Fingers("ThumbWrap", false); bool In(Vector3 p, float r) => Touch(p, p + Vector3.up * .0002f, r);
+            // 손잡이 재기: 높이마다 뒤 면과 앞 면. 앞은 손잡이 안에서 앞으로 나가며 처음 비는 곳(방아쇠울은 그보다 앞이다)
+            var ys = new List<float>(); var backs = new List<float>(); var fronts = new List<float>(); float z0 = 0f;
+            for (float y = -.030f; y > -.100f; y -= .005f)
+            {
+                float zb = 1f, zf = -1f, run = 0f; for (float z = -.085f; z < .075f; z += .001f) { bool solid = Slice(y, z); if (solid) { if (zb > .9f) zb = z; zf = z; run = 0f; } else if (zb < .9f) { run += .001f; if (run > .006f) { if (zf - zb > .018f) break; zb = 1f; run = 0f; } } }
+                if (zb < .9f && zf - zb > .018f && zf - zb < .085f) { ys.Add(y); backs.Add(zb); fronts.Add(zf); }
+            }
+            bool Slice(float y, float z) => Physics.Raycast(new Vector3(-.08f, y, z), Vector3.right, .16f, 1 << Layer);
+            if (ys.Count < 4) { Debug.LogWarning($"[Hands] {id}: 손잡이를 재지 못했다"); return new Handholds.Hold { name = "Grip", wrist = rig.rifle.wrist, hand = rig.rifle.hand, toward = Left, fingers = (Quaternion[])rig.rifle.fingers.Clone() }; }
+            float Fit(List<float> v, out float at) { float my = ys.Average(), mv = v.Average(), k = ys.Select((y, i) => (y - my) * (v[i] - mv)).Sum() / ys.Sum(y => (y - my) * (y - my)); at = mv - k * my; return k; }
+            float slope = Mathf.Clamp((Fit(backs, out float back0) + Fit(fronts, out float front0)) / 2f, -.1f, .55f), midY = -.045f, backAt = Mean(backs, midY), frontAt = Mean(fronts, midY), half = Half(midY, (backAt + frontAt) / 2f);
+            float Mean(List<float> v, float y) { int best = 0; for (int i = 1; i < ys.Count; i++) if (Mathf.Abs(ys[i] - y) < Mathf.Abs(ys[best] - y)) best = i; return v[best]; }
+            float Half(float y, float z) => Physics.Raycast(new Vector3(.08f, y, z), Vector3.left, out RaycastHit h, .16f, 1 << Layer) ? Mathf.Clamp(h.point.x, .006f, .04f) : .015f;
+            Vector3 axis = new Vector3(0, 1, slope).normalized, ahead = Vector3.ProjectOnPlane(Fwd, axis).normalized; Transform trig = copy.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Trigger" || t.name == "Part_Trigger"); Vector3 pull = trig != null && trig.GetComponentInChildren<Renderer>() != null ? trig.GetComponentInChildren<Renderer>().bounds.center : new Vector3(0, -.018f, frontAt + .032f);
+            Transform J(int f, int k) => s.fingers.First(t => t.name.StartsWith(Names[f] + k)); Vector3 TipOf(int f) { Transform j = J(f, 3); return j.position + j.TransformDirection(j.localPosition.normalized) * (Tip[f] - Radius[f] * .6f); }
+            float Gap(Vector3 a, Vector3 b, float own) { for (float q = .003f; q < .05f; q += .0015f) if (Touch(a, b, q)) return q - own; return .05f - own; }
+            Handholds.Hold best = null; float least = float.MaxValue; string note = "";
+            foreach (float yaw in new[] { 8f, 17f, 26f, 35f }) foreach (float pitch in new[] { -18f, -12f, -6f, 0f }) foreach (float high in new[] { -.027f, -.021f, -.015f, -.009f, -.003f }) foreach (float deep in new[] { .066f, .074f, .082f, .090f })
+            {
+                Vector3 up = Quaternion.AngleAxis(pitch, Right) * axis, fwd = Vector3.ProjectOnPlane(ahead, up).normalized, side = Vector3.Cross(up, fwd), f = (fwd * Mathf.Cos(yaw * Mathf.Deg2Rad) + side * Mathf.Sin(yaw * Mathf.Deg2Rad)).normalized, n = Vector3.Cross(f, up).normalized; if (n.x > 0f) n = -n;
+                Quaternion turn = Quaternion.LookRotation(f, -n) * Quaternion.Inverse(s.frame); Set(s, open); s.hand.SetPositionAndRotation(Vector3.zero, turn); Vector3 mid = J(1, 1).position, row = (J(1, 1).position + J(2, 1).position + J(3, 1).position) / 3f;
+                // 손가락 뿌리 줄이 손잡이 앞쪽 오른 모서리에 오게 두고, 손바닥 쪽으로 다가가 닿으면 멈춘다. deep = 손목에서 앞 면까지
+                float topY = -.030f + high; Vector3 wrist = new Vector3(0, topY, backAt + slope * (topY - midY)) + ahead * ((frontAt - backAt) * .5f) - f * deep - Vector3.Project(mid, up); Vector3[] pads = { row * .92f, row * .55f + up * .012f, row * .55f - up * .014f, row * .28f - up * .012f };
+                float near = float.NaN; for (float off = .07f; off > -.02f; off -= .001f) { bool hit = false; foreach (Vector3 p in pads) hit |= In(wrist - n * off + p + n * .004f, .0155f); if (hit) { near = off + .001f; break; } } if (float.IsNaN(near)) continue; wrist -= n * near; s.hand.position = wrist;
+                var pose = (Quaternion[])open.Clone(); int touch = 0; float cost = 0f; string tips = "";
+                for (int k = 1; k < 4; k++)
+                {
+                    if (Close(s, k, pose, open, fist, wrapA, wrapB, 1.12f)) touch++; Vector3 a = J(k, 2).position, b = J(k, 3).position, t = TipOf(k); if (k == 3 && t.x > 0f) { /* 새끼손가락이 손잡이 밑의 상자에 걸려 펴지면 약손가락만큼 굽힌다 */ for (int q = 1; q < 4; q++) { int me = Array.FindIndex(s.fingers, x => x.name.StartsWith(Names[3] + q)), by = Array.FindIndex(s.fingers, x => x.name.StartsWith(Names[2] + q)); float span = Quaternion.Angle(open[by], fist[by]); pose[me] = Quaternion.SlerpUnclamped(open[me], fist[me], span < 1f ? 1f : Quaternion.Angle(open[by], pose[by]) / span); s.fingers[me].localRotation = pose[me]; } a = J(k, 2).position; b = J(k, 3).position; t = TipOf(k); cost += .02f; } float g2 = Mathf.Abs(Gap(a, b, Radius[k])), g3 = Mathf.Abs(Gap(b, t, Radius[k])); cost += g2 * 1.2f + g3 * 1.6f; // 가운데 마디와 끝마디가 겉면에
+                    float over = Mathf.Max(0f, t.x + half * .4f); cost += over * 4f; float ahead1 = Mathf.Max(0f, Vector3.Dot(t - new Vector3(0, t.y, frontAt + slope * (t.y - midY)), Fwd)); cost += ahead1 * 2f; tips += $" {t.x * 1000f:F0}/{g3 * 1000f:F0}"; // 끝이 왼쪽 면까지 돌아가고, 앞으로 튀어나오지 않는다
+                }
+                if (Close(s, 4, pose, open, fist, wrapA, wrapB, 1f)) touch++; Vector3 th = TipOf(4); float thumb = Mathf.Abs(Gap(J(4, 3).position, th, Radius[4])); cost += thumb * .8f + Mathf.Max(0f, th.x + half * .3f) * .8f;
+                Vector3 web = (J(4, 2).position + J(0, 1).position) * .5f; cost += Mathf.Abs(Gap(web - up * .004f, web + up * .004f, .017f)) * 1.2f; for (int k = 0; k < 4; k++) if (In(J(k, 1).position, Radius[k] * .55f)) cost += .03f; if (In(wrist + row * .3f, .010f) || In(wrist, .016f)) cost += .05f;
+                // 검지: 마디마다 굽혀 보고 끝이 방아쇠 앞면에 가장 가까운 것
+                int[] ij = Enumerable.Range(1, 3).Select(k => Array.FindIndex(s.fingers, t => t.name.StartsWith("Index" + k))).ToArray(); float reach = 1f, fan = 0f; Vector3 use = Vector3.zero; Quaternion Lifted(Quaternion q, float deg) => Quaternion.Inverse(s.fingers[ij[0]].parent.rotation) * Quaternion.AngleAxis(deg, n) * s.fingers[ij[0]].parent.rotation * q; /* 검지 뿌리를 손바닥 면 안에서 위로 벌린다 */ foreach (float lift in new[] { 0f, 7f, 14f, 21f }) for (float a = -.1f; a <= .9f; a += .1f) for (float b = 0f; b <= .9f; b += .1f) for (float c = 0f; c <= .6f; c += .2f)
+                {
+                    s.fingers[ij[0]].localRotation = Lifted(Quaternion.SlerpUnclamped(open[ij[0]], fist[ij[0]], a), lift); s.fingers[ij[1]].localRotation = Quaternion.SlerpUnclamped(open[ij[1]], fist[ij[1]], b); s.fingers[ij[2]].localRotation = Quaternion.SlerpUnclamped(open[ij[2]], fist[ij[2]], c); Vector3 t = TipOf(0); float d = (t - (pull + Fwd * (Radius[0] + .002f))).magnitude + Mathf.Abs(b - a) * .003f + lift * .0001f; if (d >= reach) continue;
+                    if (Touch(Vector3.Lerp(J(0, 1).position, J(0, 2).position, .5f), J(0, 2).position, Radius[0] * .7f) || Touch(J(0, 2).position, Vector3.Lerp(J(0, 2).position, J(0, 3).position, .9f), Radius[0] * .7f)) d += .012f; if (Touch(J(0, 3).position, Vector3.Lerp(J(0, 3).position, t, .8f), Radius[0] * .6f)) d += .008f; if (d < reach) { reach = d; use = new Vector3(a, b, c); fan = lift; }
+                }
+                for (int k = 0; k < 3; k++) { pose[ij[k]] = Quaternion.SlerpUnclamped(open[ij[k]], fist[ij[k]], use[k]); if (k == 0) pose[ij[0]] = Lifted(pose[ij[0]], fan); s.fingers[ij[k]].localRotation = pose[ij[k]]; } cost += Mathf.Max(0f, -.006f - high) * 2.2f + reach * 1.6f + Mathf.Abs(yaw - 22f) * .00025f + Mathf.Abs(pitch) * .0004f;
+                if (cost >= least) continue; least = cost; best = new Handholds.Hold { name = "Grip", wrist = wrist, hand = turn, toward = n, fingers = pose }; note = $"돌림 {yaw}, 숙임 {pitch}, 높이 {high * 1000f:F0}, 깊이 {deep * 1000f:F0}, 손끝(왼쪽 자리/틈 mm){tips}, 엄지 {th.x * 1000f:F0}/{thumb * 1000f:F0}, 검지 {reach * 1000f:F0} 벌림 {fan}, 닿음 {touch}/4";
+            }
+            Debug.Log($"[Hands] {id} 손잡이: 뒤 {backAt * 1000f:F0} 앞 {frontAt * 1000f:F0} 반폭 {half * 1000f:F0} 기울기 {slope:F2} | {note} | 점수 {least * 1000f:F0}"); return best;
+        }
+
+        /// <summary>권총을 받치는 왼손: 손바닥은 손잡이 왼쪽 빈 곳에 대고, 네 손가락은 방아쇠울 아래에서 오른손 손가락 위를 돌아 감싼다.</summary>
+        private static Handholds.Hold Cover(ArmsRig rig, Def d, string id, out int contacts)
+        {
+            ArmsRig.Side s = rig.left; Handholds.Hold best = null; float least = float.MaxValue; string note = ""; contacts = 0; Transform J(int f, int k) => s.fingers.First(t => t.name.StartsWith(Names[f] + k)); Vector3 TipOf(int f) { Transform j = J(f, 3); return j.position + j.TransformDirection(j.localPosition.normalized) * (Tip[f] - Radius[f] * .6f); }
+            foreach (float yaw in new[] { 0f, 12f, 24f, 36f }) foreach (float y in new[] { -.062f, -.070f, -.078f, -.086f }) foreach (float z in new[] { -.030f, -.018f, -.006f, .006f }) foreach (float reach in new[] { .066f, .078f }) foreach (float droop in new[] { -.25f, -.10f, .05f })
+            {
+                float a = yaw * Mathf.Deg2Rad; Handholds.Hold h = Make(rig, L(d.name, d.part, new Vector3(-.03f, y, z), new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)), new Vector3(-Mathf.Sin(a), droop, Mathf.Cos(a)), Way.Wrap, null, reach), out int c); s.hand.SetPositionAndRotation(h.wrist, h.hand); Set(s, h.fingers); float cost = (5 - c) * .012f; string tips = "";
+                for (int k = 0; k < 4; k++) { Vector3 t = TipOf(k), m = J(k, 3).position; cost += Mathf.Max(0f, .012f - t.x) * 1.2f + Mathf.Max(0f, Mathf.Max(t.z, m.z) - .062f) * 1.5f; if (k == 0) cost += Mathf.Max(0f, t.y + .050f) * 2f; tips += $" {t.x * 1000f:F0}/{t.z * 1000f:F0}"; }
+                Vector3 th = TipOf(4); cost += Mathf.Max(0f, th.x + .012f) * 2f + Mathf.Max(0f, -.02f - th.z) * .6f + Mathf.Abs(h.wrist.x + .05f) * .3f + Mathf.Abs(yaw - 14f) * .0002f; if (cost >= least) continue; least = cost; best = h; contacts = c; note = $"돌림 {yaw}, 자리 {y * 1000f:F0}/{z * 1000f:F0}, 숙임 {droop}, 손끝(오른쪽/앞 mm){tips}, 엄지 {th * 1000f:F0}, 닿음 {c}/5";
+            }
+            Debug.Log($"[Hands] {id} 받치는 손잡이: {note} | 점수 {least * 1000f:F0}"); return best;
         }
 
         /// <summary>부품 이름에 딸린 콜라이더들.</summary>
@@ -300,7 +365,7 @@ namespace RPG.EditorTools
                 {
                     bool lying = style == "Spear" || b.size.z > b.size.y * 2.2f; Handholds.Hold g = Make(rig, lying ? R("Grip", null, Lay(new Vector3(0, -.02f, 0)), Lay(Up * .8f + Left * .6f), Lay(new Vector3(-.85f, .1f, .35f))) : R("Grip", null, new Vector3(0, -.055f, 0), Left, Fwd), out int touch); holds.Add(g); note += $" Grip({touch}/5)";
                 }
-                else holds.Add(new Handholds.Hold { name = "Grip", wrist = rig.rifle.wrist, hand = rig.rifle.hand, toward = Left, fingers = (Quaternion[])rig.rifle.fingers.Clone() });
+                else holds.Add(Handle(rig, root, name));
                 Transform point = Find("P_HandL", "Point_HandL");
                 if (point != null)
                 {

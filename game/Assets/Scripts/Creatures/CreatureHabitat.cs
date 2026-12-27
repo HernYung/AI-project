@@ -26,13 +26,13 @@ namespace RPG.Creatures
 
         private void Update()
         {
-            if (Time.time < nextLook) return; nextLook = Time.time + 0.5f; PlayerHealth p = PlayerHealth.I; if (p == null) return; Vector3 player = p.transform.position;
+            if (Time.time < nextLook) return; nextLook = Time.time + 0.5f; if (RPG.Coop.Party.Guest) return; PlayerHealth p = PlayerHealth.Nearest(transform.position); if (p == null) return; Vector3 player = p.transform.position;
             if ((player - transform.position).magnitude - radius > maxPlayerDistance) { Clear(); return; }
             Retire(player);
             foreach (Entry e in entries) // 한 번에 한 무리만
             {
-                if (e.data == null || Time.time < e.nextAt || e.alive >= e.count || !Now(Of(e))) continue;
-                if (!Spot(player, out Vector3 at)) continue; int n = Mathf.Min(e.count - e.alive, Random.Range(e.data.pack.x, e.data.pack.y + 1)), pack = n > 1 ? CreatureWorld.NewPack() : 0;
+                if (e.data == null || Time.time < e.nextAt || e.alive >= RPG.Coop.Party.Many(e.count) || !Now(Of(e))) continue;
+                if (!Spot(player, out Vector3 at)) continue; int n = Mathf.Min(RPG.Coop.Party.Many(e.count) - e.alive, Random.Range(e.data.pack.x, e.data.pack.y + 1)), pack = n > 1 ? CreatureWorld.NewPack() : 0;
                 for (int i = 0; i < n; i++)
                 {
                     Vector2 r = i == 0 ? Vector2.zero : Random.insideUnitCircle * (2f + e.data.radius * 2f * n); Creature c = CreatureWorld.Spawn(e.data, at + new Vector3(r.x, 0f, r.y), Random.Range(0f, 360f), pack); if (c == null) break;
@@ -47,10 +47,13 @@ namespace RPG.Creatures
         {
             for (int i = mine.Count - 1; i >= 0; i--)
             {
-                Creature c = mine[i]; if (c.Busy || (c.transform.position - player).sqrMagnitude < minPlayerDistance * minPlayerDistance) continue;
+                Creature c = mine[i]; if (c.Busy || Close(c.transform.position)) continue;
                 foreach (Entry e in entries) if (e.data == c.data && !Now(Of(e))) { c.Died -= Lost; mine.RemoveAt(i); e.alive--; Destroy(c.gameObject); return; }
             }
         }
+
+        /// <summary>누구든 한 사람에게 가까운가.</summary>
+        private bool Close(Vector3 at) { for (int i = 0; i < PlayerHealth.All.Count; i++) if ((at - PlayerHealth.All[i].transform.position).sqrMagnitude < minPlayerDistance * minPlayerDistance) return true; return false; }
 
         /// <summary>너무 가파르지 않고 플레이어와 먼 자리.</summary>
         private bool Spot(Vector3 player, out Vector3 at)
@@ -58,7 +61,7 @@ namespace RPG.Creatures
             at = default;
             for (int i = 0; i < 8; i++)
             {
-                Vector2 r = Random.insideUnitCircle * radius; Vector3 p = transform.position + new Vector3(r.x, 0f, r.y); if ((p - player).sqrMagnitude < minPlayerDistance * minPlayerDistance || CreatureLand.Deep(p) || !gentle && CreatureLand.Safe(p)) continue;
+                Vector2 r = Random.insideUnitCircle * radius; Vector3 p = transform.position + new Vector3(r.x, 0f, r.y); if (Close(p) || CreatureLand.Deep(p) || !gentle && CreatureLand.Safe(p)) continue;
                 if (CreatureWorld.Ground(p, 60f, 200f, out RaycastHit g) && g.normal.y > 0.8f) { at = g.point; return true; }
             }
             return false;

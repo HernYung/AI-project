@@ -15,13 +15,13 @@ namespace RPG.UI
     /// </summary>
     public class MapWindow : MonoBehaviour
     {
-        private const int Pixels = 320; private const float Side = 860f;
+        private const int Pixels = 512; private const float Side = 900f;
         private static MapWindow i;
         public static MapWindow I => i;
         public bool Open { get; private set; }
         public int Shown { get; private set; }
 
-        private VisualElement root, window, sheet, marks, me; private Label place; private InputAction toggle, close; private Texture2D picture; private Color32[] land; private Terrain drawn; private Vector2 min; private float size = 1f, next;
+        private VisualElement root, window, sheet, marks, me; private Label place, foot; private InputAction toggle, close; private Texture2D picture; private Color32[] land; private Terrain drawn; private Vector2 min; private float size = 1f, next;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void ClearStatics() => i = null;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)] private static void Begin() { if (i != null) return; var go = new GameObject("MapWindow"); DontDestroyOnLoad(go); i = go.AddComponent<MapWindow>(); }
@@ -30,10 +30,11 @@ namespace RPG.UI
         {
             toggle = GameInput.Make("Map"); close = new InputAction("CloseMap", InputActionType.Button, "<Keyboard>/escape"); close.AddBinding("<Gamepad>/buttonEast"); toggle.Enable(); close.Enable(); SceneManager.sceneLoaded += OnScene;
             if (Resources.Load<PanelSettings>("UI/Panel") == null || Resources.Load<StyleSheet>("UI/Ui") == null) return; root = Ui.Root(gameObject, 12); root.pickingMode = PickingMode.Ignore;
-            window = Ui.Box(root, "panel"); IStyle w = window.style; w.position = Position.Absolute; w.left = Length.Percent(50f); w.top = Length.Percent(50f); w.translate = new Translate(Length.Percent(-50f), Length.Percent(-50f));
-            VisualElement head = Ui.Box(window, "row"); head.style.justifyContent = Justify.SpaceBetween; Ui.Text(head, "지도", "title"); place = Ui.Text(head, "", "text small muted");
-            sheet = Ui.Box(window, ""); sheet.style.width = sheet.style.height = Side; sheet.style.overflow = Overflow.Hidden; marks = Ui.Box(sheet, "full"); me = Ui.Box(sheet, ""); me.style.position = Position.Absolute; me.style.width = me.style.height = 0f; me.generateVisualContent += Arrow; Ui.Show(window, false);
+            window = Ui.Box(root, "screen map");
+            VisualElement head = Ui.Box(window, "map-head"); Ui.Text(head, "지도", "goal-title"); place = Ui.Text(head, "", "item-title"); foot = Ui.Text(head, "", "muted small"); VisualElement keys = Ui.Box(window, "map-keys"); Key(keys, "pin goal", "목표"); Key(keys, "pin", "우주선과 차량");
+            sheet = Ui.Box(window, "map-sheet"); sheet.style.width = sheet.style.height = Side; sheet.style.overflow = Overflow.Hidden; for (int g = 1; g < 6; g++) { VisualElement a = Ui.Box(sheet, "map-line"), b = Ui.Box(sheet, "map-line"); a.style.left = Length.Percent(g * 100f / 6f); a.style.width = 1f; a.style.top = a.style.bottom = 0f; b.style.top = Length.Percent(g * 100f / 6f); b.style.height = 1f; b.style.left = b.style.right = 0f; } marks = Ui.Box(sheet, "full"); me = Ui.Box(sheet, ""); me.style.position = Position.Absolute; me.style.width = me.style.height = 0f; me.generateVisualContent += Arrow; Ui.Show(window, false);
         }
+        private static void Key(VisualElement parent, string pin, string name) { VisualElement row = Ui.Box(parent, "map-key"); VisualElement dot = Ui.Box(row, pin); dot.style.position = Position.Relative; dot.style.left = dot.style.top = 0f; dot.style.marginLeft = 0f; dot.style.marginRight = 14f; Ui.Text(row, name, "small"); }
         private void OnDestroy() { SceneManager.sceneLoaded -= OnScene; toggle.Dispose(); close.Dispose(); if (picture != null) Destroy(picture); if (i == this) i = null; }
         private void OnScene(Scene s, LoadSceneMode mode) { if (mode == LoadSceneMode.Single) { Hide(); drawn = null; } }
 
@@ -55,18 +56,18 @@ namespace RPG.UI
         {
             drawn = t; TerrainData d = t.terrainData; min = new Vector2(t.transform.position.x, t.transform.position.z); size = d.size.x; float low = float.MaxValue, high = float.MinValue; var h = new float[Pixels * Pixels]; land = new Color32[h.Length];
             for (int y = 0; y < Pixels; y++) for (int x = 0; x < Pixels; x++) { float v = h[y * Pixels + x] = d.GetInterpolatedHeight((x + 0.5f) / Pixels, (y + 0.5f) / Pixels); low = Mathf.Min(low, v); high = Mathf.Max(high, v); }
-            float cell = size / Pixels, step = Mathf.Max(8f, Mathf.Round((high - low) / 14f / 5f) * 5f); Color deep = new Color(0.16f, 0.17f, 0.13f), top = new Color(0.62f, 0.60f, 0.50f), sea = new Color(0.12f, 0.25f, 0.33f);
+            float cell = size / Pixels, step = Mathf.Max(8f, Mathf.Round((high - low) / 14f / 5f) * 5f); Color deep = new Color(0.045f, 0.075f, 0.09f), top = new Color(0.20f, 0.29f, 0.34f), sea = new Color(0.03f, 0.16f, 0.25f), rim = new Color(0.55f, 0.78f, 0.92f); // 빛으로 띄운 지형
             for (int y = 0; y < Pixels; y++) for (int x = 0; x < Pixels; x++)
             {
                 bool wet = WaterFlow.Still(min.x + (x + 0.5f) * cell, min.y + (y + 0.5f) * cell, out float w); float water = wet ? w - t.transform.position.y : float.MinValue, v = h[y * Pixels + x], e = h[y * Pixels + Mathf.Min(x + 1, Pixels - 1)], n = h[Mathf.Min(y + 1, Pixels - 1) * Pixels + x]; Color c = v < water ? sea : Color.Lerp(deep, top, Mathf.InverseLerp(low, high, v)) * Mathf.Clamp(1f + ((e - v) + (v - n)) / cell * 0.9f, 0.55f, 1.5f); // 북서쪽에서 드는 빛
-                if (v >= water && (Mathf.Floor(v / step) != Mathf.Floor(e / step) || Mathf.Floor(v / step) != Mathf.Floor(n / step))) c *= 0.8f; c.a = 1f; land[y * Pixels + x] = c;
+                if (v >= water && (Mathf.Floor(v / step) != Mathf.Floor(e / step) || Mathf.Floor(v / step) != Mathf.Floor(n / step))) c = Color.Lerp(c, rim, Mathf.Floor(v / step) % 5f == 0f || Mathf.Floor(e / step) % 5f == 0f ? 0.42f : 0.2f); c.a = 1f; land[y * Pixels + x] = c;
             }
         }
 
         /// <summary>안개가 걷히지 않은 곳을 가린다. 열 때마다 다시 칠한다.</summary>
         private void Veil()
         {
-            if (picture == null) { picture = new Texture2D(Pixels, Pixels, TextureFormat.RGBA32, false) { name = "Map", wrapMode = TextureWrapMode.Clamp }; sheet.style.backgroundImage = new StyleBackground(picture); } var c = new Color32[land.Length]; CampFog fog = CampFog.I; const int block = 4; var hide = new Color32(20, 23, 19, 255);
+            if (picture == null) { picture = new Texture2D(Pixels, Pixels, TextureFormat.RGBA32, false) { name = "Map", wrapMode = TextureWrapMode.Clamp }; sheet.style.backgroundImage = new StyleBackground(picture); } var c = new Color32[land.Length]; CampFog fog = CampFog.I; const int block = 4; var hide = new Color32(8, 12, 15, 255);
             for (int y = 0; y < Pixels; y += block) for (int x = 0; x < Pixels; x += block)
             {
                 float k = fog == null ? 1f : fog.ClearAt(new Vector3(min.x + (x + block * 0.5f) / Pixels * size, 0f, min.y + (y + block * 0.5f) / Pixels * size)); k = Mathf.Lerp(0.12f, 1f, k);
@@ -89,9 +90,9 @@ namespace RPG.UI
             foreach (ShipController s in FindObjectsByType<ShipController>(FindObjectsSortMode.None)) Pin(s.transform.position, "우주선", false, true);
             foreach (VehicleController v in FindObjectsByType<VehicleController>(FindObjectsSortMode.None)) if (v.ship == null || (v.transform.position - v.ship.transform.position).magnitude > 25f) if (v != PlayerState.Riding) Pin(v.transform.position, v.displayName, false, true); // 배 안에 묶인 차는 적지 않는다
             Hud.EachMark((at, name, goal) => { if (goal) Pin(at, name, true, true); });
-            Camera eye = Camera.main; if (eye == null) return; Vector3 p = eye.transform.position; Vector2 m = At(p); me.style.left = m.x; me.style.top = m.y; me.style.rotate = new Rotate(eye.transform.eulerAngles.y); string near = ""; if (CampFog.I != null) { float best = float.MaxValue; foreach (CampFog.Area a in CampFog.I.areas) { float d = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(a.center.x, a.center.z)); if (a.open && d < a.radius && d < best) { best = d; near = a.displayName; } } } place.text = $"{near}   [{GameInput.Label("Map")}] 닫기";
+            Camera eye = Camera.main; if (eye == null) return; Vector3 p = eye.transform.position; Vector2 m = At(p); me.style.left = m.x; me.style.top = m.y; me.style.rotate = new Rotate(eye.transform.eulerAngles.y); string near = ""; if (CampFog.I != null) { float best = float.MaxValue; foreach (CampFog.Area a in CampFog.I.areas) { float d = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(a.center.x, a.center.z)); if (a.open && d < a.radius && d < best) { best = d; near = a.displayName; } } } place.text = near; foot.text = $"[{GameInput.Label("Map")}] 닫기";
         }
 
-        private static void Arrow(MeshGenerationContext c) { Painter2D p = c.painter2D; p.fillColor = new Color(1f, 0.54f, 0.16f); p.BeginPath(); p.MoveTo(new Vector2(0f, -13f)); p.LineTo(new Vector2(9f, 11f)); p.LineTo(new Vector2(0f, 6f)); p.LineTo(new Vector2(-9f, 11f)); p.ClosePath(); p.Fill(); }
+        private static void Arrow(MeshGenerationContext c) { Painter2D p = c.painter2D; p.fillColor = new Color(1f, 1f, 1f); p.BeginPath(); p.MoveTo(new Vector2(0f, -13f)); p.LineTo(new Vector2(9f, 11f)); p.LineTo(new Vector2(0f, 6f)); p.LineTo(new Vector2(-9f, 11f)); p.ClosePath(); p.Fill(); }
     }
 }

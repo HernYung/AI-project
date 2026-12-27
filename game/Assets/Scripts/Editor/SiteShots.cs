@@ -13,7 +13,7 @@ namespace RPG.EditorTools
     /// <summary>추락 자리를 사람 눈높이에서 찍고, 문 끝과 네 발이 땅에 닿는 자리를 잰다. 사진 폴더는 RPG_SHOTS 아래 site.</summary>
     public static class SiteShots
     {
-        [MenuItem("RPG/점검/추락 자리 사진")] public static void Run() => RunIn("SiteShots", "Assets/Scenes/Region01.unity");
+        [MenuItem("RPG/점검/추락 자리 사진")] public static void Run() => RunIn("SiteShots", "Assets/Scenes/Region01.unity", () => { var o = Object.FindFirstObjectByType<RPG.Story.Opening>(FindObjectsInactive.Include); if (o != null) o.play = false; });
 
         private static Camera cam; private static RenderTexture hdr, ldr; private static Texture2D page; private static string dir;
         private static float Y(Vector3 p) => Terrain.activeTerrain.SampleHeight(p) + Terrain.activeTerrain.transform.position.y;
@@ -23,8 +23,8 @@ namespace RPG.EditorTools
         private static IEnumerator Shot(string name, Vector3 from, Vector3 look, float fov = 60f)
         {
             string only = System.Environment.GetEnvironmentVariable("RPG_SITE_ONLY"); if (!string.IsNullOrEmpty(only) && !only.Split(',').Any(k => name.StartsWith(k))) yield break; /* 메모리가 모자라 몇 장씩 나눠 찍을 때 */
-            Stand(from - Vector3.up * 1.65f); yield return 1.6f; cam.fieldOfView = fov; cam.transform.position = from; cam.transform.LookAt(look); for (int i = 0; i < 4; i++) cam.Render();
-            Graphics.Blit(hdr, ldr); RenderTexture.active = ldr; page.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0); RenderTexture.active = null; File.WriteAllBytes($"{dir}/{name}.jpg", page.EncodeToJPG(90));
+            Stand(from - Vector3.up * 1.65f); yield return 1.6f; foreach (var r in Man.GetComponentsInChildren<Renderer>()) r.enabled = false; /* 시점이 바뀌면 헬멧과 몸이 다시 켜진다 */ cam.fieldOfView = fov; cam.transform.position = from; cam.transform.LookAt(look); for (int i = 0; i < 4; i++) cam.Render();
+            Graphics.Blit(hdr, ldr); RenderTexture.active = ldr; page.ReadPixels(new Rect(0, 0, page.width, page.height), 0, 0); RenderTexture.active = null; File.WriteAllBytes($"{dir}/{name}.jpg", page.EncodeToJPG(90));
         }
 
         /// <summary>램프를 나와 처음 보는 자리(고정 촬영 자리). 격납고 옆문 문턱 안쪽에 선 사람의 눈에서 경사판이 뻗은 쪽을 수평으로 본다. foot이면 경사판을 다 내려온 땅 위.</summary>
@@ -37,8 +37,8 @@ namespace RPG.EditorTools
         internal static IEnumerator Script()
         {
             string to = System.Environment.GetEnvironmentVariable("RPG_SHOTS"); dir = (string.IsNullOrEmpty(to) ? Path.GetFullPath("Temp/Shots") : to) + "/site"; Directory.CreateDirectory(dir);
-            cam = new GameObject("SiteEye").AddComponent<Camera>(); RegionBuilder.SetupCamera(cam); cam.enabled = false; hdr = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear); ldr = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); page = new Texture2D(1600, 900, TextureFormat.RGB24, false); cam.targetTexture = hdr;
-            var ship = Object.FindFirstObjectByType<ShipController>(); Man.GetComponent<RPG.Player.FirstPersonController>().enabled = false; foreach (var r in Man.GetComponentsInChildren<Renderer>()) r.enabled = false; foreach (var c in Object.FindObjectsByType<RPG.Creatures.Creature>(FindObjectsSortMode.None)) c.gameObject.SetActive(false);
+            int pixels = System.Environment.GetEnvironmentVariable("RPG_SITE") == "covers" ? 2560 : 1600; cam = new GameObject("SiteEye").AddComponent<Camera>(); RegionBuilder.SetupCamera(cam); cam.enabled = false; hdr = new RenderTexture(pixels, pixels * 9 / 16, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear); ldr = new RenderTexture(pixels, pixels * 9 / 16, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); page = new Texture2D(pixels, pixels * 9 / 16, TextureFormat.RGB24, false); cam.targetTexture = hdr;
+            var ship = Object.FindFirstObjectByType<ShipController>(); if (RPG.Creatures.PlayerHealth.I != null) RPG.Creatures.PlayerHealth.I.Invulnerable = true; Man.GetComponent<RPG.Player.FirstPersonController>().enabled = false; foreach (var r in Man.GetComponentsInChildren<Renderer>()) r.enabled = false; foreach (var c in Object.FindObjectsByType<RPG.Creatures.Creature>(FindObjectsSortMode.None)) c.gameObject.SetActive(false);
             DayCycle.I.speed = 0f; if (Weather.I != null) { Weather.I.data.autoWeather = false; Weather.I.Set(WeatherKind.Clear, true); } yield return 2f;
             Vector3 W(float x, float y, float z) => ship.transform.TransformPoint(ShipAssembler.Local(x, y, z)); Vector3 middle = W(0f, 0f, 9f);
 
@@ -52,6 +52,18 @@ namespace RPG.EditorTools
                 }
                 foreach (var w in Object.FindObjectsByType<RPG.Destruction.BreakWall>(FindObjectsSortMode.None).Where(w => w.name.EndsWith("_0"))) { Vector3 at = w.transform.position + Vector3.up, side = -w.transform.forward + w.transform.right * .5f; yield return Shot(w.name, On(w.transform.position + side * 6.5f), at, 60f); CheckKit.Report($"벽 {w.name}", w.Standing > 12, $"조각 {w.Standing}/{w.Total}"); }
                 foreach (var pool in Object.FindObjectsByType<RPG.Items.PsiPool>(FindObjectsSortMode.None)) { string n = pool.name.Substring(8); Vector3 at = pool.transform.position, side = Quaternion.Euler(0f, 40f, 0f) * Vector3.forward; yield return Shot($"pool_{n}_far", On(at + side * 9f), at, 60f); yield return Shot($"pool_{n}_near", On(at - side * 3.6f), at, 60f); if (n == "base") { DayCycle.I.SetHour(23f); yield return 1f; yield return Shot("pool_base_night", On(at + side * 6f), at, 60f); DayCycle.I.SetHour(10f); yield return 1f; } }
+                yield break;
+            }
+            if (System.Environment.GetEnvironmentVariable("RPG_SITE") == "covers") // 첫 화면과 불러오는 화면의 풍경 후보. 고른 것을 Resources/UI/Covers에 넣는다
+            {
+                var info = JsonUtility.FromJson<RegionBuilder.Region>(File.ReadAllText("Assets/World/Region01/Source~/region.json")); Vector3 Place(string n) { var s = info.sites.First(q => q.name == n); return new Vector3(s.x, 0f, s.z); } foreach (var (n, hour, from, look, fov) in Views()) { if (!string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("RPG_SITE_ONLY")) && !System.Environment.GetEnvironmentVariable("RPG_SITE_ONLY").Split(',').Any(k => ("cover_" + n).StartsWith(k))) continue; DayCycle.I.SetHour(hour); yield return 1f; yield return Shot("cover_" + n, from, look, fov); }
+                IEnumerable<(string, float, Vector3, Vector3, float)> Views()
+                {
+                    foreach (float h in new[] { 6.3f, 18.4f, 23f }) for (int k = 0; k < 4; k++) { Vector3 way = Quaternion.Euler(0f, 45f + k * 90f, 0f) * Vector3.forward; yield return ($"ship_{h:F0}_{k}", h, On(middle + way * 62f, 3f), middle + Vector3.up * 5f, 50f); }
+                    foreach (string s in new[] { "spire", "nest", "jungle", "wreck", "mine", "relay", "gate" }) { Vector3 at = Place(s); for (int k = 0; k < 3; k++) { Vector3 way = Quaternion.Euler(0f, 30f + k * 120f, 0f) * Vector3.forward; yield return ($"{s}_{k}", k == 1 ? 18.2f : 7f, On(at + way * (s == "spire" ? 95f : 55f), 3.5f), On(at, s == "spire" ? 10f : 4f), 50f); } }
+                    Vector3 west = Quaternion.Euler(0f, 315f, 0f) * Vector3.forward; yield return ("title", 18.25f, On(middle + west * 74f, 2.6f), middle + Vector3.up * 13f + Quaternion.Euler(0f, 90f, 0f) * west * 12f, 42f); // 첫 화면: 배를 오른쪽에 두고 왼쪽은 메뉴 자리로 비운다
+                    for (int k = 0; k < 4; k++) { Vector3 at = Place("nest") + new Vector3(-190f, 0f, -60f), way = Quaternion.Euler(0f, k * 90f, 0f) * Vector3.forward; yield return ($"shore_{k}", 18.4f, On(at, 3f), On(at, 3f) + way * 60f + Vector3.up * 4f, 55f); }
+                }
                 yield break;
             }
             string part = System.Environment.GetEnvironmentVariable("RPG_SITE"); if (part != "late") // 한 번에 다 찍으면 편집기 메모리가 한도를 넘는다: early, late로 나눈다

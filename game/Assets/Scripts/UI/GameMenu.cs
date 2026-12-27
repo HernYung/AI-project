@@ -37,7 +37,7 @@ namespace RPG.UI
         private readonly List<Vector2Int> screens = new List<Vector2Int>();
         private VisualElement root, box, asking;
         private Label keepText; private float keepUntil; private int keepShown;
-        private VisualElement last;
+        private VisualElement last, titleBack; // titleBack: 첫 화면의 풍경. 천천히 다가가며 흐른다
         private InputAction pause, back, tabLeft, tabRight;
         private bool title, stopped; private int tab, focusFrame, wantW, wantH; private bool wantWindow, inSettings; private float timeWas = 1f, quietUntil;
 
@@ -76,7 +76,8 @@ namespace RPG.UI
             if (keepText != null) { Revert(); return; } if (pages.Count > 1) { pages.RemoveAt(pages.Count - 1); Draw(); } else if (!title) Close();
         }
         private void Close() { if (pages.Count == 0) { Stop(false); return; } pages.Clear(); root.Clear(); box = asking = null; keepText = null; last = null; title = inSettings = false; Stop(false); UiFocus.Pop(); }
-        private void Stop(bool on) { if (on == stopped) return; stopped = on; if (on) { timeWas = Time.timeScale; Time.timeScale = 0f; } else Time.timeScale = timeWas; Paused?.Invoke(on); }
+        private void Stop(bool on) { if (on == stopped) return; stopped = on; if (on) { timeWas = Time.timeScale; if (!RPG.Coop.Party.On) Time.timeScale = 0f; } else Time.timeScale = timeWas; // 함께 할 때는 세상이 멈추지 않는다
+            Paused?.Invoke(on); }
 
         private VisualElement Shade() => Ui.Box(root, title ? "screen title-shade" : "screen");
         /// <summary>패드로 바로 움직일 수 있게 첫 항목을 잡는다.</summary>
@@ -85,6 +86,7 @@ namespace RPG.UI
         private void Update()
         {
             if (pages.Count == 0) { if (pause.WasPressedThisFrame() && !UiFocus.Busy && focusFrame != Time.frameCount && FindFirstObjectByType<FirstPersonController>() != null) Pause(); return; }
+            if (title && titleBack?.panel != null) { float t = Time.unscaledTime * 0.045f; titleBack.style.scale = new Scale(Vector3.one * (1.06f + 0.025f * Mathf.Sin(t))); titleBack.style.translate = new Translate(Length.Percent(1.2f * Mathf.Sin(t * 0.7f)), Length.Percent(0.5f * Mathf.Cos(t))); }
             UnityEngine.Cursor.visible = !GameInput.Pad; if (keepText != null) CountKeep(); if (GameInput.Asking || Time.unscaledTime < quietUntil) return;
             if (focusFrame != Time.frameCount && (back.WasPressedThisFrame() || pause.WasPressedThisFrame())) { if (pause.WasPressedThisFrame() && !back.WasPressedThisFrame() && !title) Close(); else GoBack(); return; }
             if (inSettings && keepText == null) { int step = (tabRight.WasPressedThisFrame() ? 1 : 0) - (tabLeft.WasPressedThisFrame() ? 1 : 0); if (step != 0) { tab = (tab + step + Tabs.Length) % Tabs.Length; Draw(); } }
@@ -94,10 +96,10 @@ namespace RPG.UI
         // ---------- 첫 화면과 일시정지 ----------
         private void TitlePage()
         {
-            VisualElement col = Ui.Box(Ui.Box(root, "screen title"), "title-col"); Ui.Text(col, Application.productName == WorkName ? "\u00a0" : Application.productName, "title-name"); Ui.Text(col, "개척함 단말", "title-sub");
+            VisualElement full = Ui.Box(root, "screen title"); titleBack = Ui.Box(full, "load-back"); Loading.Cover(titleBack, "title"); Ui.Box(full, "title-side"); VisualElement col = Ui.Box(full, "title-col"); Ui.Text(col, Application.productName == WorkName ? "\u00a0" : Application.productName, "title-name"); Ui.Text(col, "개척함 단말", "title-sub");
             AddItems(col, true, true); Ui.Button(col, "새로 시작", StartNew, "wide"); AddItems(col, true, false); Ui.Button(col, "설정", () => Show(SettingsPage), "wide"); Ui.Button(col, "게임 종료", () => Confirm("게임을 종료할까요?", "종료", Application.Quit), "wide"); Ui.Text(Ui.Box(root, "title-foot"), "버전 " + Application.version, "muted small");
         }
-        private static void StartNew() { if (NewGame != null) NewGame(); else if (Application.CanStreamedLevelBeLoaded(FirstScene)) SceneManager.LoadScene(FirstScene); else Debug.LogWarning($"[Menu] 장면이 빌드 목록에 없다: {FirstScene}"); }
+        private static void StartNew() { if (NewGame != null) NewGame(); else if (Application.CanStreamedLevelBeLoaded(FirstScene)) Loading.Go(FirstScene); else Debug.LogWarning($"[Menu] 장면이 빌드 목록에 없다: {FirstScene}"); }
 
         private void PausePage()
         {

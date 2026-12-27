@@ -39,6 +39,15 @@ namespace RPG.Story
             return JsonUtility.ToJson(s);
         }
 
+        /// <summary>남의 방에 들어갈 때: 시각, 안개, 떨어진 물건은 방장의 것, 소지품과 성장은 내 것. 처음 온 사람은 새 소지품으로 시작한다.</summary>
+        internal static string Visit(string host, string mine)
+        {
+            Saved h = JsonUtility.FromJson<Saved>(host), m = string.IsNullOrEmpty(mine) ? new Saved() : JsonUtility.FromJson<Saved>(mine);
+            m.sky = h.sky; m.day = h.day; m.hour = h.hour; m.weather = h.weather; m.fog = h.fog; m.loose = h.loose; return JsonUtility.ToJson(m);
+        }
+        /// <summary>내 것만: 소지품, 성장, 도감.</summary>
+        internal string Own() { var s = JsonUtility.FromJson<Saved>(Capture()); s.fog.Clear(); s.loose.Clear(); return JsonUtility.ToJson(s); }
+
         public void Restore(string state)
         {
             var s = JsonUtility.FromJson<Saved>(state); RPG.FirstPerson.SuitHelmet.Set(s.bare); if (s.sky && DayCycle.I != null) { DayCycle.I.Restore(s.day, s.hour); if (s.weather >= 0 && Weather.I != null) Weather.I.Set((WeatherKind)s.weather, true); }

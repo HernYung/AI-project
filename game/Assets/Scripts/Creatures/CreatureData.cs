@@ -44,6 +44,9 @@ namespace RPG.Creatures
         [Tooltip("여러 공격이 가능할 때 고르는 비중")]
         public float weight = 1f;
 
+        [Tooltip("때리는 방향(도, 음수 = 제 왼쪽)과 그 둘레로 닿는 각(도, 한쪽). arc가 0이면 공격 방식의 기본 각")]
+        public float aim, arc;
+
         [Header("걸리는 효과와 남는 구역")]
         public StatusKind status;
         public float statusSeconds, statusPerSecond;
@@ -118,6 +121,13 @@ namespace RPG.Creatures
         [Tooltip("부서지는 벽을 부수고 지나간다")] public bool breaks;
         [Tooltip("겉모습을 그림에 다 구워 넣은 몸: 군체의 젖은 막과 흐르는 빛무늬를 덧씌우지 않는다")] public bool ownSkin;
         [HideInInspector] public int ecology;
+
+        [Header("버릇")]
+        [Tooltip("갑옷이 치우친 쪽(도, 음수 = 제 왼쪽)")] public float armorSide;
+        [Tooltip("겁주거나 덤빌 때 몸이 열려 갑옷이 없어진다")] public bool opens;
+        [Tooltip("체력이 이 비율 아래로 내려가면 껍질을 버린다. 0이면 버리지 않는다")] public float shedBelow;
+        [Tooltip("껍질을 버린 뒤 빨라지는 배율")] public float shedPace = 1f;
+        [Tooltip("드러난 살이 받는 피해 배율")] public float bare = 1f;
 
         [Header("모델에서 잰 값(조립할 때마다 새로 쓴다)")]
         public float height = 1f;

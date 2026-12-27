@@ -126,7 +126,7 @@ namespace RPG.EditorTools
         /// <summary>헬멧 테가 가리는 넓이를 잰다: 테를 한 가지 색으로 칠해 화면에서 센다. 네 헬멧, 16:9와 21:9.</summary>
         private static IEnumerable<float> Helmets(DayCycle day)
         {
-            var visor = Object.FindFirstObjectByType<RPG.FirstPerson.Visor>(); var view = visor.GetComponent<RPG.FirstPerson.PlayerView>(); var bag = Object.FindFirstObjectByType<RPG.Items.Inventory>(); arsenal.EquipBare(); yield return 1.5f; var paint = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = Color.magenta }; var post = eye.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+            var visor = Object.FindFirstObjectByType<RPG.FirstPerson.Visor>(); var view = visor.GetComponent<RPG.FirstPerson.PlayerView>(); var bag = Object.FindFirstObjectByType<RPG.Items.Inventory>(); arsenal.EquipBare(); yield return 1.5f; var paint = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = Color.magenta }; paint.SetFloat("_Cull", 0f); var post = eye.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
             foreach (var h in view.Bank.helmets)
             {
                 if (visor.Worn != h.item) { var item = RPG.Items.ItemBook.Find(h.item); if (bag == null || item == null) { Debug.Log("[GunView] 헬멧을 바꿀 수 없다 " + h.item); continue; } bag.Store.Add(item, 1); bag.Wear(bag.Store.Find(item)); yield return 1.5f; }

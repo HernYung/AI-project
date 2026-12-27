@@ -69,7 +69,7 @@ namespace RPG.Items
         /// <summary>하던 일은 그만큼 된 데서 이어 가고, 작업판에 남은 물건은 다시 놓는다.</summary>
         public void Restore(string state)
         {
-            var s = JsonUtility.FromJson<Saved>(state); Energy = Mathf.Clamp(s.energy, 0f, capacity); if (s.made.id.Length > 0) { Stack k = s.made.Back(); if (k != null) Lay(k, plate.position + Vector3.up * 0.2f, Quaternion.identity); }
+            if (output != null && Holds(output)) Destroy(output.gameObject); output = null; var s = JsonUtility.FromJson<Saved>(state); Energy = Mathf.Clamp(s.energy, 0f, capacity); if (s.made.id.Length > 0) { Stack k = s.made.Back(); if (k != null) Lay(k, plate.position + Vector3.up * 0.2f, Quaternion.identity); }
             ItemData d = s.now != State.Idle ? ItemBook.Find(s.item) : null; recipe = d != null ? RecipeTable.For(d) : null; if (recipe != null) { Set(s.now, d, s.now == State.Making ? recipe.seconds : recipe.seconds * RecipeTable.Rule("breakTime", 0.5f)); elapsed = s.elapsed; } EnergyChanged?.Invoke(this);
         }
 

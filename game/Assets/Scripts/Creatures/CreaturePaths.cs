@@ -36,9 +36,9 @@ namespace RPG.Creatures
         private static int At(int x, int z) => Mod(z) * N + Mod(x);
 
         /// <summary>at에서 플레이어에게 가는 다음 자리. 곧장 가면 되거나 길을 모르면 false.</summary>
-        public static bool Way(Vector3 at, CreatureData d, out Vector3 to)
+        public static bool Way(Vector3 at, CreatureData d, PlayerHealth prey, out Vector3 to)
         {
-            to = default; PlayerHealth p = PlayerHealth.I; if (p == null) return false; if (one == null) one = new GameObject("CreaturePaths").AddComponent<CreaturePaths>();
+            to = default; PlayerHealth p = PlayerHealth.I; if (p == null || prey != p) return false; /* 길 지도는 방장 둘레에만 있다. 다른 사람에게는 곧장 간다 */ if (one == null) one = new GameObject("CreaturePaths").AddComponent<CreaturePaths>();
             Field f = one.fields[(int)(d.breaks ? Size.Breaker : d.radius <= 0.55f ? Size.Small : d.radius <= 1.1f ? Size.Medium : Size.Large)]; f.wanted = Time.time + 1.5f; if (!f.ready) return false;
             int x = Mathf.FloorToInt(at.x), z = Mathf.FloorToInt(at.z), here = f.Cost(x, z); if (here == Far && !Nearest(f, ref x, ref z, ref here) || Mathf.Abs(one.high[At(x, z)] - at.y) > 2.5f) return false;
             Vector3 flat = p.transform.position - at; flat.y = 0f; if (here < flat.magnitude * 11.5f + 18f) return false; // 돌아갈 것이 없다

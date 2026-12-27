@@ -127,14 +127,31 @@ def drop(r): return mix((clunk(r, 330, .4), 1), (clack(r, 1500, .03), .35, .06),
 
 # ---------- 화면 조작 ----------
 def tick(r, f, t60=.018, soft=.0004, low=.3): n = N(.09); return mix((strike(n, r, bank(r, f, 7, t60=t60, damp=3500, kind="shell"), soft, .12), 1), (push(r, 260, 150, .018, .4), low))
+def ui_glass(r, f, sec, bend=0.0, soft=.0015, bright=1.0):
+    """헬멧 유리에 뜬 빛을 건드린 소리. 어긋난 배음 넷이 높은 것부터 죽고, 시작에서 음이 살짝 미끄러진다."""
+    n = N(sec); t = T(n); y = np.zeros(n); f = f * (1 + r.uniform(-.008, .008))
+    for k, (m, g, d) in enumerate(((1, 1, 1), (2.01, .34, .6), (2.76, .20 * bright, .42), (5.40, .09 * bright, .2))): y += g * np.sin(2 * np.pi * f * m * (t + bend * .02 * (1 - np.exp(-t / .02))) + r.uniform(0, 6.28)) * np.exp(-6.91 * t / (sec * d))
+    return y * np.clip(t / soft, 0, 1) * np.clip((sec - t) / .01, 0, 1)
+
+def ui_thumb(r, f=95, sec=.06):
+    """장갑 끝에 돌아오는 짧은 떨림."""
+    t = T(N(sec)); return np.sin(2 * np.pi * (f * t + 30 * .012 * (1 - np.exp(-t / .012)))) * np.exp(-t / (sec / 5)) * np.clip(t / .001, 0, 1)
+
+def ui_air(r, sec, a, b):
+    """좁은 바람 띠가 a에서 b로 옮겨 간다."""
+    n = N(sec); return unit(tvnoise(n, r, lambda t, f: bump(f, a * (b / a) ** (t / sec), .55))) * np.sin(np.pi * (T(n) / sec) ** .7) ** 2
+
+def ui_near(r, x, amount=.16, sec=.35): return wet(x, tail_ir(r, sec, sec * .8, 5200), amount)
+
 def ui(name, r):
-    if name == "hover": return tick(r, 1500, .014, .0003, .0)
-    if name == "click": return mix((tick(r, 1150, .02, .0005, .5), 1), (tick(r, 1700, .012), .35, .034))
-    if name == "deny": return mix((tick(r, 420, .035, .0012, .9), 1), (tick(r, 400, .035, .0012, .9), .8, .10))
-    if name == "confirm": return mix((tick(r, 1000, .02, .0005, .5), .8), (tick(r, 1450, .035, .0004, .4), 1, .075))
-    if name == "pickup": return mix((cloth(r, .15), .45), (tick(r, 900, .025, .0006, .6), .9, .05))
-    if name == "notice": return mix((tick(r, 760, .05, .0007), 1), (tick(r, 1020, .06, .0006), .8, .11))  # 단단한 판을 손끝으로 두 번 두드린 소리
-    n = N(.22); up = name == "open"; x = unit(tvnoise(n, r, lambda t, f: bump(f, (700 + 1500 * t / .22) if up else (2200 - 1500 * t / .22), .7)) * np.sin(np.pi * T(n) / .22) ** 1.5); return mix((x, .35), (tick(r, 700 if up else 560, .03, .0008, .8), 1, .015 if up else .12))
+    if name == "hover": return mix((ui_glass(r, 2350, .035, soft=.002, bright=.5), .7), (ui_air(r, .03, 5200, 6800), .3))
+    if name == "click": return ui_near(r, mix((ui_thumb(r, 120), .8), (ui_glass(r, 1180, .09, .5), .75), (ui_air(r, .02, 6500, 4200), .35)), .12, .2)
+    if name == "deny": return ui_near(r, mix((ui_thumb(r, 82, .09), 1), (lp(drive(ui_glass(r, 233, .11, bright=1.4), 2.2), 1900), .5), (ui_thumb(r, 74, .11), .95, .105), (lp(drive(ui_glass(r, 208, .14, bright=1.4), 2.2), 1700), .5, .105)), .1, .25)
+    if name == "confirm": return ui_near(r, mix((ui_thumb(r, 110), .8), (ui_glass(r, 880, .16), .6), (ui_glass(r, 1318.5, .34), .7, .07), (ui_air(r, .16, 2500, 7000), .16)), .2)
+    if name == "pickup": return ui_near(r, mix((cloth(r, .15), .32), (ui_thumb(r, 135), .7, .045), (ui_glass(r, 1568, .16, .4, bright=.7), .42, .055)), .14, .25)
+    if name == "notice": return ui_near(r, mix((ui_air(r, .3, 1500, 5200), .18), (ui_glass(r, 659.3, .5), .7, .05), (ui_glass(r, 987.8, .8, bright=.8), .62, .17), (ui_thumb(r, 88, .1), .5, .05)), .3, .8)
+    up = name == "open"; sweep = ui_air(r, .30, 900 if up else 4200, 4600 if up else 800); tones = ((440, .02), (659.3, .06), (1108.7, .10)) if up else ((880, .0), (587.3, .05), (392, .09))
+    return ui_near(r, mix((sweep, .34), (ui_thumb(r, 78, .1), .75, .015 if up else .10), *[(ui_glass(r, f, .30, soft=.012, bright=.6), .30, at) for f, at in tones]), .24, .5)
 
 
 def build(out):

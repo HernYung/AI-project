@@ -63,9 +63,17 @@ namespace RPG.Weapons
         public void Prepare()
         {
             if (Mount != null) return; if (cam == null) cam = GetComponentInChildren<Camera>(); Eye = cam.transform; clean = written = Eye.localRotation; lastView = Eye.rotation;
-            Mount = new GameObject("WeaponMount").transform; Mount.SetParent(Eye, false);
-            if (armsPrefab != null) { arms = Instantiate(armsPrefab, Eye, false).GetComponent<ArmsRig>(); arms.Prepare(Eye); }
+            Near = new GameObject("ViewNear").transform; Near.SetParent(Eye, false); Mount = new GameObject("WeaponMount").transform; Mount.SetParent(Near, false);
+            if (armsPrefab != null) { arms = Instantiate(armsPrefab, Near, false).GetComponent<ArmsRig>(); arms.Prepare(Eye); }
         }
+
+        // ---------- 총과 팔의 시야각 ----------
+        /// <summary>총과 팔만 이 세로 시야각으로 본 것처럼 그린다(세상은 설정의 시야각). 넓은 시야각에서 총이 길게 늘어나고 개머리판이 눈앞에 뜨는 것을 막는다.</summary>
+        public static float NearFov = 50f;
+        /// <summary>팔과 든 물건을 담는 마디. 눈 쪽으로 납작하게 눌러 좁은 시야각과 같은 그림을 만든다. 총구 같은 자리도 함께 눌려 보이는 곳과 맞는다. 자세를 셈하는 동안만 원래 크기로 돌린다.</summary>
+        public Transform Near { get; private set; }
+        private void Unpress() => Near.localScale = Vector3.one;
+        private void Press() => Near.localScale = new Vector3(1f, 1f, Mathf.Min(1f, Mathf.Tan(NearFov * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad)));
 
         // ---------- 숫자창 빛 ----------
         /// <summary>숫자창과 잔량등이 총과 손에 비치는 빛의 세기: 뒤(창 위), 앞(총열 위 가장자리). 밤에만 다 켜지고 실내는 반, 낮의 바깥은 끈다. 1m 안쪽만 닿아 밤 풍경은 밝아지지 않는다.</summary>
@@ -85,7 +93,7 @@ namespace RPG.Weapons
         // ---------- 무엇을 들었나 ----------
         public void SetGun(Gun g)
         {
-            Take(g.transform, g.TryGetComponent(out Handholds h) ? h : null); gun = g; model = g.model; if (holds == null) Style = "Rifle"; sight = root.InverseTransformPoint(model.sight.position); hold = Hold(g.data.hip, sight); holdTurn = Vector3.zero; PlaceGlow();
+            Take(g.transform, g.TryGetComponent(out Handholds h) ? h : null); gun = g; model = g.model; if (holds == null) Style = "Rifle"; sight = root.InverseTransformPoint(model.sight.position); hold = Hold(g.data.hip, sight); holdTurn = Vector3.zero; Handholds.Hold fore = holds != null ? holds.Find("Fore", true) : null; under = fore != null && fore.toward.x > 0.9f && Style != "Pistol" && Style != "Smg"; if (under) hold += new Vector3(0f, 0.012f, 0f); PlaceGlow();
         }
 
         /// <summary>도구·근접 무기를 든다. item은 Mount의 자식으로 옮겨지고, Handholds가 있어야 손이 맞는다(없으면 기본 손잡이로 쥔다).</summary>
@@ -123,10 +131,12 @@ namespace RPG.Weapons
         /// <summary>손과 든 물건을 툭 친다. push = m/s, turn = 도/s(눈 축).</summary>
         public void Jolt(Vector3 push, Vector3 turnSpeed) { bumpSpeed += push; tiltSpeed += turnSpeed; }
 
-        /// <summary>들고 있는 자리. 조준기 꼭대기가 눈보다 6cm 아래로 가게 낮추고, 큰 총은 몸 쪽으로 당겨 개머리판이 화면을 가리지 않게 한다.</summary>
+        /// <summary>들고 있는 자리. 조준기 꼭대기가 눈보다 5cm 아래로 가게 낮추고, 큰 총은 몸 쪽으로 당겨 개머리판이 화면을 가리지 않게 한다.</summary>
+        /// <summary>자리를 고를 때만 쓰는 옮김(HandShots).</summary>
+        public static Vector3 Shift = Vector3.zero;
         private static Vector3 Hold(Vector3 hip, Vector3 sight)
         {
-            float size = Mathf.InverseLerp(0.06f, 0.18f, sight.y); return new Vector3(hip.x + 0.02f * size, Mathf.Min(hip.y, -sight.y - 0.062f), hip.z - 0.08f * size);
+            float size = Mathf.InverseLerp(0.06f, 0.18f, sight.y); return new Vector3(hip.x * 0.74f + 0.01f * size, Mathf.Min(hip.y + 0.015f, -sight.y - 0.046f), hip.z - 0.03f * size) + Shift;
         }
 
         public void Kick(WeaponData d)
@@ -137,8 +147,9 @@ namespace RPG.Weapons
 
         /// <summary>반동을 카메라에 얹는다. 시점 조작이 이번 프레임에 회전을 새로 썼으면 그것을, 아니면 지난번 깨끗한 값을 기준으로 한다.</summary>
         private Vector3 lean;
+        private bool under; // 왼손이 총 아래의 세로 손잡이를 쥔다. 총을 조금 더 뉘어야 그 손이 보인다
         /// <summary>권총을 쉬며 들 때 더 내리고 밀어 두는 만큼(m). 두 팔뚝이 화면 아래를 가리지 않게. PistolArm = 그때 어깨를 옮기는 만큼(팔꿈치가 내려가 팔뚝이 화면 밖으로 빠진다). 조준과 장전 때는 0으로 돌아간다.</summary>
-        public static Vector3 PistolRest = new Vector3(0.03f, -0.09f, 0.06f), PistolArm = new Vector3(0f, -0.25f, 0.15f);
+        public static Vector3 PistolRest = new Vector3(0.012f, -0.022f, 0.05f), PistolArm = new Vector3(0f, -0.12f, 0.06f);
         private float low;
         public void Look(float dt)
         {
@@ -159,15 +170,16 @@ namespace RPG.Weapons
 
         // ---------- 프레임마다 ----------
         /// <summary>equip = 든 정도 0~1, stowing = 넣는 중.</summary>
-        public void Pose(float dt, float equip, bool stowing, Vector3 velocity, bool grounded)
+        public void Pose(float dt, float equip, bool stowing, Vector3 velocity, bool grounded) { Unpress(); Posed(dt, equip, stowing, velocity, grounded); Press(); }
+        private void Posed(float dt, float equip, bool stowing, Vector3 velocity, bool grounded)
         {
             clock += dt; bool busy = act != null || gun != null && gun.Reloading || equip < 1f; Move(dt, velocity, grounded, busy, out Vector3 hip, out Vector3 hipTurn);
             HandClip clip = Choose(dt, equip, stowing, out float t);
             if (clip != shown) { if (shown != null || clip != null) Freeze(); if (model != null) model.RestParts(); shown = clip; shownAt = 0f; Dress(clip); } if (!posed) { posed = true; fade = 0f; } // 처음에는 섞어 올 자세가 없다. 섞으면 손이 눈앞에서 나온다
             Beats(clip, shownAt, t); shownAt = t; fade = Mathf.MoveTowards(fade, 0f, dt / FadeSeconds); float keep = fade * fade * (3f - 2f * fade);
 
-            Vector3 move = Vector3.zero, spin = Vector3.zero; clip?.Body(t, out move, out spin); if (clip != null && clip.shake > 0f) Shake(clip.shake, ref move, ref spin); clipPos = Vector3.Lerp(move, oldPos, keep); clipTurn = Quaternion.Slerp(Quaternion.Euler(spin), oldTurn, keep);
-            float calm = Mathf.Lerp(1f, 0.12f, Aiming); Vector3 eye = -sight + (hip - hold) * 0.05f;
+            Vector3 move = Vector3.zero, spin = Vector3.zero; clip?.Body(t, out move, out spin); if (gun != null && clip != null && clip.name.Contains("Reload")) move += new Vector3(-0.012f, Style == "Pistol" ? 0.055f : 0.02f, 0.03f) * Mathf.SmoothStep(0f, 1f, Mathf.Min(t, clip.length - t) / 0.3f); // 탄창을 갈아 끼우는 손이 화면 안에 들어오게 if (clip != null && clip.shake > 0f) Shake(clip.shake, ref move, ref spin); clipPos = Vector3.Lerp(move, oldPos, keep); clipTurn = Quaternion.Slerp(Quaternion.Euler(spin), oldTurn, keep);
+            float calm = Mathf.Lerp(1f, 0.12f, Aiming); Vector3 eye = -sight + (hip - hold) * 0.05f + Vector3.forward * (gun != null && !gun.data.scope ? Style == "Smg" || Style == "Shotgun" || Style == "Rifle" ? 0.03f : 0.055f : 0f);
             at = Vector3.Lerp(hip, eye, Aiming) + clipPos + bump * calm + Vector3.back * (push * Mathf.Lerp(1f, 0.6f, Aiming));
             turn = Quaternion.Slerp(Quaternion.Euler(hipTurn), Quaternion.Euler(sway.y * 0.1f, sway.x * 0.1f, 0f), Aiming) * Quaternion.Euler(tilt * calm) * clipTurn * Quaternion.Euler(holdTurn) * Quaternion.Euler(-push * 40f * Mathf.Lerp(1f, 0.15f, Aiming), 0f, 0f);
             Mount.localPosition = at; Mount.localRotation = turn; ShowAll(Scope < 0.5f); if (model != null) model.LookThrough(Aiming > 0.7f); GlowNow(); if (Scope >= 0.5f) return;
@@ -197,9 +209,10 @@ namespace RPG.Weapons
             // 숨: 들이쉴 때 천천히 올라가고 내쉴 때 조금 빨리 내려간다. 달린 뒤에는 가쁘다
             float pace = clock * Mathf.Lerp(1.5f, 2.3f, tired), chest = Mathf.Sin(pace + 0.35f * Mathf.Sin(pace)); Vector3 breath = new Vector3((Mathf.PerlinNoise(clock * 0.6f, 0f) - 0.5f) * 0.004f, chest * 0.0028f * (1f + 1.4f * tired), -chest * 0.0012f) * (calm * RPG.Growth.StatSheet.Player[RPG.Growth.Stat.Sway]);
             bool heavy = hold.z < 0.33f && gun != null;
-            hip = hold + bob + breath + new Vector3(sway.x, -sway.y, 0f) * (0.0012f * calm) + Vector3.up * (air * calm) + (Style == "Bare" ? Vector3.zero : new Vector3(-0.03f, heavy ? -0.03f : -0.05f, -0.04f)) * sprint;
+            hip = hold + bob + breath + new Vector3(sway.x, -sway.y, 0f) * (0.0012f * calm) + Vector3.up * (air * calm) + (Style == "Bare" ? Vector3.zero : gun == null || Style == "Pistol" ? new Vector3(-0.03f, -0.02f, -0.02f) : new Vector3(-0.015f, heavy ? 0f : 0.012f, 0.02f)) * sprint;
             low = Mathf.MoveTowards(low, gun != null && Style == "Pistol" && !gun.Reloading ? 1f : 0f, dt * 3f); float down = Mathf.SmoothStep(0f, 1f, low) * (1f - Aiming); hip += PistolRest * down; if (arms != null) arms.Shift = PistolArm * down;
-            hipTurn = new Vector3(sway.y * calm + (breath.y * 160f) + c * big * 0.6f - air * 120f * calm, sway.x * calm + s * big * 0.8f, -sway.x * 0.6f * calm + twist * 3f - s * big * 1.2f) + (gun == null ? new Vector3(6f, -8f, 0f) : heavy ? new Vector3(12f, -34f, 14f) : new Vector3(14f, -28f, 8f)) * sprint;
+            hipTurn = new Vector3(sway.y * calm + (breath.y * 160f) + c * big * 0.6f - air * 120f * calm, sway.x * calm + s * big * 0.8f, -sway.x * 0.6f * calm + twist * 3f - s * big * 1.2f) + (gun == null ? new Vector3(6f, -8f, 0f) : Style == "Pistol" ? new Vector3(10f, -24f, 6f) : heavy ? new Vector3(5f, -34f, 6f) : new Vector3(4f, -40f, 4f)) * sprint;
+            if (gun != null) hipTurn += new Vector3(0f, under ? -3f : -1.5f, under ? -13f : Style == "Pistol" ? 0f : -5f) * (1f - sprint); // 총을 살짝 뉘어 든다
         }
 
         private HandClip Choose(float dt, float equip, bool stowing, out float t)
@@ -236,7 +249,7 @@ namespace RPG.Weapons
         {
             string want = clip?.prop == "Grenade" ? grenadeProp : clip?.prop; if (want == propId && prop != null) { prop.SetActive(true); if (pin != null) pin.t.gameObject.SetActive(true); return; }
             if (prop != null) { if (want == null) { prop.SetActive(false); return; } Discard(prop); } prop = null; propHolds = null; pin = null; propId = want; if (want == null || arms == null) return;
-            GameObject asset = arms.PropOf(want); if (asset == null) return; prop = Instantiate(asset, Eye, false); propHolds = prop.GetComponent<Handholds>(); if (propHolds != null && propHolds.pin != null) pin = new WeaponModel.Part(propHolds.pin, prop.transform);
+            GameObject asset = arms.PropOf(want); if (asset == null) return; prop = Instantiate(asset, Near, false); propHolds = prop.GetComponent<Handholds>(); if (propHolds != null && propHolds.pin != null) pin = new WeaponModel.Part(propHolds.pin, prop.transform);
         }
         private string grenadeProp = "gren_frag";
         /// <summary>다음에 던질 수류탄의 소품 이름.</summary>
@@ -344,8 +357,8 @@ namespace RPG.Weapons
         /// <summary>멈춘 자세. 편집기에서 1인칭 사진을 찍을 때 쓴다.</summary>
         public void PoseStill(Gun g, bool aimed)
         {
-            SetGun(g); shown = null; Dress(null); at = aimed ? -sight : hold; turn = Quaternion.identity; Mount.localPosition = at; Mount.localRotation = turn; cam.fieldOfView = aimed ? Zoomed(baseFov, g.data.scope ? 1f : g.data.zoom) : baseFov; if (arms == null) return;
-            Solve(null, null, 0f, false, right, right, 0f); Solve(null, null, 0f, true, left, left, 0f); arms.Place(false, right.pos, right.rot, right.fingers); arms.Place(true, left.pos, left.rot, left.fingers);
+            Unpress(); SetGun(g); shown = null; Dress(null); at = aimed ? -sight : hold; turn = Quaternion.identity; Mount.localPosition = at; Mount.localRotation = turn; cam.fieldOfView = aimed ? Zoomed(baseFov, g.data.scope ? 1f : g.data.zoom) : baseFov; if (arms == null) { Press(); return; }
+            Solve(null, null, 0f, false, right, right, 0f); Solve(null, null, 0f, true, left, left, 0f); arms.Place(false, right.pos, right.rot, right.fingers); arms.Place(true, left.pos, left.rot, left.fingers); Press();
         }
     }
 }

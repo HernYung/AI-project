@@ -26,7 +26,7 @@ namespace RPG.Audio
 
         private static Button ButtonOf(IEventHandler target) => target as Button ?? (target as VisualElement)?.GetFirstAncestorOfType<Button>();
         private static void Hover(Button b) { if (b == over) return; over = b; if (b != null && b.enabledInHierarchy && Time.unscaledTime > quiet) Sound.Flat("ui/hover"); }
-        private static void Click(Button b) { if (b == null) return; quiet = Time.unscaledTime + 0.12f; Sound.Flat("ui/click"); }
+        private static void Click(Button b) { if (b == null) return; quiet = Time.unscaledTime + 0.12f; Sound.Flat(b.ClassListContains("do") ? "ui/confirm" : "ui/click"); } // do = 되돌리기 어려운 일(시술, 만들기)
 
         private static void Window(bool open) { quiet = Time.unscaledTime + 0.25f; Sound.Flat(open ? "ui/open" : "ui/close"); }
         private static void Pause(bool on) => AudioListener.pause = on; // 화면음은 ignoreListenerPause라 그대로 난다

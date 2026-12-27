@@ -17,9 +17,8 @@ namespace RPG.Growth
 
         private readonly GrowthCapsule capsule;
         private readonly VisualElement root, tabs, detail;
-        private readonly Label stock, note;
+        private readonly Label note; private readonly VisualElement stock;
         private readonly ScrollView list;
-        private readonly StringBuilder line = new StringBuilder();
         private Tab tab;
         private string picked;
 
@@ -28,9 +27,9 @@ namespace RPG.Growth
 
         public GrowthWindow(GrowthCapsule capsule)
         {
-            this.capsule = capsule; var host = new GameObject("GrowthWindow"); host.transform.SetParent(capsule.transform, false); root = Ui.Root(host, 10); VisualElement body = Ui.Panel(Ui.Box(root, "screen"), "시술 캡슐", "w-l"); body.style.height = 620f;
-            VisualElement top = Row(body, "between gap"); tabs = Row(top, ""); stock = Ui.Text(top, "", "text num");
-            VisualElement main = Row(body, "grow gap"); main.style.alignItems = Align.Stretch; list = Ui.List(main, "gap-x"); list.style.flexGrow = 0f; list.style.width = Length.Percent(42f); detail = Ui.Box(main, "pad"); detail.style.width = Length.Percent(58f);
+            this.capsule = capsule; var host = new GameObject("GrowthWindow"); host.transform.SetParent(capsule.transform, false); root = Ui.Root(host, 10); VisualElement body = Ui.Panel(Ui.Box(root, "screen"), "시술 캡슐", "growth");
+            VisualElement top = Row(body, "between gap"); tabs = Row(top, ""); stock = Ui.Box(top, "row");
+            VisualElement main = Row(body, "grow gap"); main.style.alignItems = Align.Stretch; list = Ui.List(main, "gap-x"); list.style.flexGrow = 0f; list.style.width = Length.Percent(32f); VisualElement mid = Ui.Box(main, "growth-mid"); Ui.Box(mid, "stage-glow"); Ui.Box(mid, "growth-body"); detail = Ui.Box(main, "growth-detail");
             VisualElement foot = Row(body, "between"); note = Ui.Text(foot, "", "text warn-text"); Ui.Button(foot, "나가기", capsule.Leave); Ui.Show(root, false);
         }
 
@@ -47,7 +46,7 @@ namespace RPG.Growth
         // ---------- 목록 ----------
         private void Draw()
         {
-            GrowthData d = GrowthData.I; line.Clear(); foreach (MaterialDef m in d.materials) line.Append(line.Length > 0 ? "   " : "").Append(m.name).Append(' ').Append(Guest.Stock(m.id)); stock.text = line.Append(" (지닌 광석 포함)").ToString();
+            GrowthData d = GrowthData.I; stock.Clear(); foreach (MaterialDef m in d.materials) { VisualElement chip = Ui.Box(stock, "chip"); Ui.Text(chip, m.name, "muted small"); Ui.Text(chip, Guest.Stock(m.id).ToString(), "chip-num"); }
             tabs.Clear(); for (int i = 0; i < TabNames.Length; i++) { var t = (Tab)i; Ui.Button(tabs, TabNames[i], () => Open(t), t == tab ? "tab on" : "tab"); }
             list.Clear(); detail.Clear();
             switch (tab)

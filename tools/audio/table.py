@@ -15,7 +15,7 @@ RULES = [
     (r"weather/", (-14, 60, 3000, 2, .06)), (r"ambience/(rain|sand)", (-25, 1, 0, 1, 0)), (r"ambience/(ship|hab)", (-36, 1, 0, 1, 0)), (r"ambience/", (-31, 1, 0, 1, 0)),
 ]
 # 몸 크기(가까운 거리 배율, 크기 dB)
-BODY = {"wild_apex": (4, 6), "wild_hulkback": (3.5, 3), "hive_siege": (3.2, 4), "hive_watcher": (3, 1), "wild_brachiator": (2, 2), "hive_overseer": (2, 1), "wild_skyray": (2, 0), "wild_burrower": (1.6, 0), "wild_crystalback": (1.4, -1), "hive_spitter": (1.5, 0), "wild_scuttler": (.6, -8), "hive_builder": (.7, -5), "hive_mimic": (.7, -4)}
+BODY = {"wild_apex": (4, 6), "wild_hulkback": (3.5, 3), "hive_siege": (3.2, 4), "hive_watcher": (3, 1), "wild_brachiator": (2, 2), "hive_overseer": (2, 1), "wild_skyray": (2, 0), "wild_burrower": (1.6, 0), "wild_crystalback": (1.4, -1), "hive_spitter": (1.5, 0), "wild_scuttler": (.6, -8), "hive_builder": (.7, -5), "hive_mimic": (.7, -4), "wild_longarm": (2.2, 1), "wild_sheller": (1.6, 0), "wild_basker": (1.4, -1), "hive_onearm": (2.6, 2), "hive_molter": (1.8, 1), "hive_gullet": (2.2, 2)}
 VOICE = {"idle": (-32, 1.6, 55), "threat": (-21, 3.5, 190), "attack": (-19, 3.5, 170), "hurt": (-23, 3, 120), "death": (-20, 3.5, 170)}
 
 def rule(key):

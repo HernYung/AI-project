@@ -20,6 +20,11 @@ namespace RPG.Interaction
         /// <summary>지금 바라보고 있는 대상. 없으면 null.</summary>
         public IInteractable Current { get; private set; }
 
+        /// <summary>무엇을 눌렀다. 함께 하기가 다른 사람에게 알릴 때를 안다.</summary>
+        public static event System.Action<IInteractable> Used;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearStatics() => Used = null;
+
         private void Awake()
         {
             if (viewOrigin == null)
@@ -39,7 +44,7 @@ namespace RPG.Interaction
             Current = PlayerState.CanAct ? FindTarget() : null; // 쓰러졌거나, 차에 탔거나, 창이 열렸으면 아무것도 누르지 못한다
             if (Current != null && Current.CanInteract && interactAction.WasPressedThisFrame())
             {
-                Current.Interact(this);
+                Used?.Invoke(Current); Current.Interact(this);
             }
         }
 

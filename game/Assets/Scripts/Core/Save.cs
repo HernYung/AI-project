@@ -27,7 +27,7 @@ namespace RPG.Core
     /// - 연출 중처럼 저장하면 안 될 때: Save.Hold(this) … Save.Release(this)
     /// 불러오기는 늘 장면을 새로 연 뒤 상태를 입힌다. 파일 쓰기는 다른 스레드에서 한다.
     /// </summary>
-    public static class Save
+    public static partial class Save
     {
         public const int AutoSlots = 3;
         /// <summary>자동 저장 간격(초). 0이면 정한 때에만.</summary>
@@ -64,7 +64,7 @@ namespace RPG.Core
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ClearStatics()
         {
-            Restoring = leaving = begun = autoWanted = false; PlaySeconds = nextAuto = 0f; lastAuto = float.NegativeInfinity; autoSlot = 0; AutoSeconds = 300f; Describe = null; OpenScene = null; Written = null; Loaded = null; Failed = null; writing = null; writingSlot = null;
+            Restoring = leaving = begun = autoWanted = false; PlaySeconds = nextAuto = 0f; lastAuto = float.NegativeInfinity; autoSlot = 0; AutoSeconds = 300f; Describe = null; OpenScene = null; Written = null; Loaded = null; Failed = null; Vanished = null; writing = null; writingSlot = null;
             objects.Clear(); systems.Clear(); states.Clear(); gone.Clear(); holds.Clear(); SceneManager.sceneLoaded -= SceneOpened;
         }
 
@@ -129,9 +129,15 @@ namespace RPG.Core
         {
             Finish(); SaveData d = SaveDisk.Read(slot, out string problem); if (d == null) { Debug.LogWarning($"[Save] {slot}: {problem}"); Failed?.Invoke(problem); return false; }
             if (OpenScene == null && !Application.CanStreamedLevelBeLoaded(d.info.scene)) { Failed?.Invoke("저장된 장소를 찾을 수 없습니다."); return false; }
+            Open(d); return true;
+        }
+
+        /// <summary>파일이나 다른 사람에게서 받은 내용으로 장면을 연다.</summary>
+        private static void Open(SaveData d)
+        {
             Clear(); Restoring = true; PlaySeconds = d.info.playSeconds;
             foreach (var e in d.entries) states[e.id] = e.state;
-            gone.UnionWith(d.gone); Leave(d.info.scene); return true;
+            gone.UnionWith(d.gone); Leave(d.info.scene);
         }
 
         public static void NewGame(string scene) { Finish(); Clear(); begun = false; PlaySeconds = 0f; Leave(scene); }
@@ -179,6 +185,6 @@ namespace RPG.Core
         public static void Unregister(string id) { if (!systems.TryGetValue(id, out var s)) return; if (!leaving && !Restoring) Capture(id, s); systems.Remove(id); }
 
         /// <summary>물체가 사라질 때. 장면이 닫히는 것이 아니면 다시 나오지 않게 적어 둔다.</summary>
-        internal static void Lost(SaveId o) { if (!leaving && !Restoring && o.gameObject.scene.isLoaded && objects.Remove(o)) gone.Add(o.id); }
+        internal static void Lost(SaveId o) { if (!leaving && !Restoring && o.gameObject.scene.isLoaded && objects.Remove(o)) { gone.Add(o.id); Vanished?.Invoke(o); } }
     }
 }

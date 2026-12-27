@@ -20,7 +20,9 @@ namespace RPG.Items
         private int saidCount = -1;
 
         // ---------- 저장: 장면에 놓인 것은 제 ID로, 생겨난 것(Loose)은 WorldState가 목록째 ----------
-        [Serializable] public class Saved { public SavedStack stack; public Vector3 at; public Quaternion turn; public bool set; }
+        [Serializable] public class Saved { public SavedStack stack; public Vector3 at; public Quaternion turn; public bool set; public string tag = ""; }
+        /// <summary>함께 하기에서 생겨난 물건마다 붙이는 이름표.</summary>
+        internal string Tag = "";
         /// <summary>플레이 중에 생겨난 물건들: 떨어뜨린 것, 캐낸 것. 제작기 작업판에 놓인 것은 제작기가 저장한다.</summary>
         public static readonly List<Pickup> Loose = new List<Pickup>();
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -30,11 +32,11 @@ namespace RPG.Items
         public static event Action<Pickup> Stood;
         public void Stand() { Standing = true; Stood?.Invoke(this); }
         private void OnDestroy() => Loose.Remove(this);
-        public Saved State() => new Saved { stack = SavedStack.Of(Stack), at = transform.position, turn = transform.rotation, set = Standing };
+        public Saved State() => new Saved { stack = SavedStack.Of(Stack), at = transform.position, turn = transform.rotation, set = Standing, tag = Tag };
         public string Capture() => Stack != null ? JsonUtility.ToJson(State()) : "";
         public void Restore(string state) { if (state.Length == 0) return; var s = JsonUtility.FromJson<Saved>(state); Stack k = s.stack.Back(); if (k != null) Set(k); Place(s); }
         /// <summary>적힌 자리에 그대로 놓는다.</summary>
-        public void Place(Saved s) { var body = GetComponent<Rigidbody>(); transform.SetPositionAndRotation(s.at, s.turn); body.position = s.at; body.rotation = s.turn; if (!body.isKinematic) body.linearVelocity = body.angularVelocity = Vector3.zero; if (s.set) Stand(); }
+        public void Place(Saved s) { if (!string.IsNullOrEmpty(s.tag)) Tag = s.tag; var body = GetComponent<Rigidbody>(); transform.SetPositionAndRotation(s.at, s.turn); body.position = s.at; body.rotation = s.turn; if (!body.isKinematic) body.linearVelocity = body.angularVelocity = Vector3.zero; if (s.set) Stand(); }
 
         public void Configure(ItemData i, int n) { item = i; count = n; }
         private void Awake() { if (Stack == null && item != null) Set(new Stack(item, count)); }

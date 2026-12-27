@@ -22,7 +22,9 @@ namespace RPG.Weapons
         private float born, fireAt, nextLook, doneAt, nextTrail;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ClearStatics() => pool.Clear();
+        private static void ClearStatics() { pool.Clear(); Burst = null; }
+        /// <summary>터졌다: 무엇이, 어디서, 누가.</summary>
+        public static event System.Action<GrenadeData, Vector3, GameObject> Burst;
 
         public static Grenade Launch(GrenadeData data, Vector3 at, Quaternion rotation, Vector3 velocity, GameObject source, Collider ignore)
         {
@@ -98,7 +100,7 @@ namespace RPG.Weapons
 
         private void Explode(Vector3 at)
         {
-            if (spent) return; spent = true; Payload p = data.payload;
+            if (spent) return; spent = true; Payload p = data.payload; Burst?.Invoke(data, at, source);
             WeaponSounds.Play(p == Payload.Smoke || p == Payload.Gas ? SoundCue.Hiss : p == Payload.Fire ? SoundCue.Ignite : p == Payload.Shock ? SoundCue.Zap : SoundCue.Explosion, at, p == Payload.Smoke || p == Payload.Gas ? 0.4f : 3f, data);
             if (data.damage > 0f || data.status != StatusKind.None && data.zoneRadius <= 0f) Area.Explode(at, data.radius, data.damage, data.damageType, data.status, data.statusSeconds, data.statusPerSecond, source);
             if (data.zoneRadius > 0f && AreaZones.I != null) AreaZones.I.Add(data, at, source);

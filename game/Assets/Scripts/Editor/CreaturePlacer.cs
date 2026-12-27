@@ -25,21 +25,21 @@ namespace RPG.EditorTools
         /// <summary>서식지 표: 이름, 기준 자리(region.json), 거기서 동쪽·북쪽으로, 반경, 종과 수.</summary>
         private static readonly (string name, string site, float east, float north, float radius, string who)[] Homes =
         {
-            ("Farm", "farm", 70, 60, 70, "wild_scuttler 6, wild_hulkback 2"),
-            ("Waste_South", "base", 330, -160, 110, "wild_hulkback 2, wild_scuttler 6, wild_skyray 2"),
+            ("Farm", "farm", 70, 60, 70, "wild_scuttler 6, wild_hulkback 2, wild_longarm 3"),
+            ("Waste_South", "base", 330, -160, 110, "wild_longarm 4, wild_scuttler 6, wild_skyray 2, wild_basker 1"),
             ("Waste_East", "base", 420, 130, 100, "wild_stalker 4, wild_burrower 2"),
             ("Mine_Road", "mine", 130, -110, 90, "wild_stalker 4, wild_scuttler 6"),
-            ("Mine", "mine", 0, 20, 60, "wild_crystalback 3, wild_burrower 2"),
+            ("Mine", "mine", 0, 20, 60, "wild_crystalback 3, wild_burrower 1, wild_basker 2"),
             ("Relay", "relay", -130, 150, 80, "wild_skyray 3, wild_stalker 4, wild_crystalback 1"),
             ("Jungle_Edge", "jungle", 210, 170, 90, "wild_lurker 4, wild_scuttler 6, wild_brachiator 3"),
             ("Jungle", "jungle", 60, 60, 120, "wild_lurker 5, wild_sporebag 5, wild_brachiator 4"),
             ("Jungle_Deep", "jungle", 20, -10, 90, "wild_apex 1, wild_sporebag 4"),
-            ("Shore", "nest", -190, -60, 80, "wild_scuttler 6, wild_hulkback 2, wild_burrower 2"),
-            ("Gate", "gate", 0, 0, 80, "hive_warrior 3, hive_runner 6, hive_watcher 1"),
-            ("Wreck", "wreck", 0, 0, 70, "hive_mimic 2, hive_builder 3, hive_spitter 1, wild_scuttler 5"),
-            ("Nest", "nest", 0, 0, 80, "hive_warrior 4, hive_builder 3, hive_overseer 1, hive_siege 1"),
-            ("Nest_Watch", "nest", 90, -60, 60, "hive_watcher 2, hive_spitter 1, hive_mimic 1"),
-            ("Spire", "spire", 0, 0, 90, "hive_warrior 4, hive_spitter 2, hive_overseer 1, hive_watcher 1"),
+            ("Shore", "nest", -190, -60, 80, "wild_scuttler 6, wild_sheller 4, wild_burrower 2"),
+            ("Gate", "gate", 0, 0, 80, "hive_warrior 3, hive_runner 6, hive_watcher 1, hive_onearm 1"),
+            ("Wreck", "wreck", 0, 0, 70, "hive_mimic 1, hive_builder 3, hive_molter 2, wild_scuttler 5"),
+            ("Nest", "nest", 0, 0, 80, "hive_warrior 4, hive_builder 3, hive_overseer 1, hive_siege 1, hive_molter 1"),
+            ("Nest_Watch", "nest", 90, -60, 60, "hive_watcher 2, hive_spitter 1, hive_mimic 1, hive_onearm 1"),
+            ("Spire", "spire", 0, 0, 90, "hive_warrior 4, hive_spitter 2, hive_overseer 1, hive_watcher 1, hive_gullet 2"),
         };
 
         /// <summary>큰길 옆 표: 배에서 길을 따라 이만큼 간 곳. 군체는 뒤쪽에만 있다.</summary>

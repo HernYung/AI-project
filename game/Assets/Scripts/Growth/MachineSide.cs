@@ -35,7 +35,7 @@ namespace RPG.Growth
 
         private void Update()
         {
-            if (side != Side.Hostile || Time.time < nextLook) return; nextLook = Time.time + 0.25f; PlayerHealth p = PlayerHealth.I; Vector3 from = transform.position + Vector3.up;
+            if (side != Side.Hostile || Time.time < nextLook) return; nextLook = Time.time + 0.25f; PlayerHealth p = PlayerHealth.Nearest(transform.position); Vector3 from = transform.position + Vector3.up;
             Aim(p != null && !p.Dead && (p.Center - from).sqrMagnitude < sight * sight && Sees(p, from) ? p.transform : null);
         }
 

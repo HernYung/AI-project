@@ -33,6 +33,12 @@ namespace RPG.EditorTools
                 hdr = new RenderTexture(W, H, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear); ldr = new RenderTexture(W, H, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
                 var stand = new GameObject("Stand").transform; stand.position = new Vector3(0, 0, -60); WeaponRangeBuilder.Target("ShotTarget", stand.position + Vector3.forward * 14f, 0f, true); var cam = Object.FindFirstObjectByType<ViewModel>().GetComponentInChildren<Camera>().gameObject; // 플레이어의 카메라 설정을 그대로 베낀다
                 eye = Object.Instantiate(cam, stand).GetComponent<Camera>(); eye.transform.localPosition = new Vector3(0, 1.65f, 0); eye.transform.localRotation = Quaternion.identity; side = Object.Instantiate(cam, stand).GetComponent<Camera>(); view = stand.gameObject.AddComponent<ViewModel>(); view.Configure(eye, AssetDatabase.LoadAssetAtPath<GameObject>(WeaponAssembler.ArmsPrefab)); view.Prepare();
+                string tries = Environment.GetEnvironmentVariable("VIEW_TRY"); // "시야각,x,y,z;…": 자리를 바꿔 가며 쉬는 자세만 찍는다
+                if (!string.IsNullOrEmpty(tries))
+                {
+                    int k = 0; string home = dir; foreach (string one in tries.Split(';')) { float[] v = one.Split(',').Select(s => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); ViewModel.NearFov = v[0]; ViewModel.Shift = new Vector3(v[1], v[2], v[3]); dir = $"{home}/try{k++}"; Directory.CreateDirectory(dir); foreach (WeaponData w in WeaponAssembler.AllWeapons()) Weapon(w); }
+                    return;
+                }
                 foreach (WeaponData w in WeaponAssembler.AllWeapons()) Weapon(w); Bare(); foreach (string t in new[] { "tool_axe", "tool_miner", "tool_scanner", "tool_flashlight", "tool_cutter", "tool_welder" }) Tool("supply", t); More();
                 Debug.Log($"[Hands] 사진 {made}장: {dir}");
             }
@@ -45,7 +51,7 @@ namespace RPG.EditorTools
         {
             string style = w.id; if (only.Length > 0 && !only.Any(o => o.StartsWith(w.id) || w.id.Contains(o.Split('.')[0]))) return;
             var held = Object.Instantiate(w.prefab, view.Mount, false); foreach (Renderer r in held.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off; var m = held.GetComponent<WeaponModel>(); m.Prepare(); var gun = held.GetComponent<Gun>(); gun.data = w; void Ammo(int n) => m.SetAmmo(n, w.magazine);
-            view.SetGun(gun); style = view.Style; Ammo(w.magazine); Film($"{w.id}.rest", null, 0.2f, 2);
+            view.SetGun(gun); style = view.Style; Ammo(w.magazine); if (Environment.GetEnvironmentVariable("HAND_GRIP") == "1") { Grips(w.id); Object.DestroyImmediate(held); return; } Film($"{w.id}.rest", null, 0.2f, 2); Aimed(w);
             if (w.singleLoad)
             {
                 Ammo(w.magazine / 2); Chain($"{w.id}.load", (HandClips.LoadOpen(style), 3), (HandClips.LoadOne(style), 6), (HandClips.LoadClose(style, true), 3));
@@ -54,6 +60,29 @@ namespace RPG.EditorTools
             Ammo(w.magazine); bool full = w.id == "rifle_gauss" || w.id == "pistol_gauss" || w.id == "launcher_rocket"; if (full) { Film($"{w.id}.draw", HandClips.Draw(style, false)); Film($"{w.id}.stow", HandClips.Draw(style, true), 0, 4); Film($"{w.id}.inspect", HandClips.Action(style, "Inspect")); Film($"{w.id}.bash", HandClips.Action(style, "Bash")); }
             if (w.id == "rifle_gauss") { foreach (string g in new[] { "frag", "sticky" }) { view.SetGrenade(g); Film($"throw_{g}", HandClips.Action(style, g == "frag" ? "Throw" : "ThrowArm"), 0, 12); } view.SetGrenade("mine"); Film("throw_mine", HandClips.Action(style, "Lay")); Film("rifle_press", HandClips.Action(style, "Press")); Film("rifle_grab", HandClips.Action(style, "Grab")); Walk("rifle"); }
             Object.DestroyImmediate(held);
+        }
+
+        /// <summary>조준과 달리기 한 장씩.</summary>
+        private static void Aimed(WeaponData w)
+        {
+            if (!Wants(w.id + ".aim")) return; const float dt = 1f / 60f; var sheet = new Texture2D(W * 2, H, TextureFormat.RGB24, false); void Go(bool aim, float speed) { for (float t = 0; t < 1.2f; t += dt) { view.Aim(aim, w, dt); view.Pose(dt, 1f, false, new Vector3(0, 0, speed), true); } }
+            Columns2(true, 0f, 0); Columns2(false, 7.5f, 1); Go(false, 0f); File.WriteAllBytes($"{dir}/{w.id}.aim.jpg", sheet.EncodeToJPG(88)); Object.DestroyImmediate(sheet); made++;
+            void Columns2(bool aim, float speed, int i) { Go(aim, speed); Skin(); Snap(eye, sheet, i * W, 0); }
+        }
+
+        /// <summary>손잡이를 쥔 오른손만 가까이: 오른쪽, 왼쪽(왼팔 숨김), 뒤 위.</summary>
+        private static void Grips(string id)
+        {
+            var sheet = new Texture2D(W * 3, H, TextureFormat.RGB24, false); for (float t = 0; t < .7f; t += 1f / 60f) view.Pose(1f / 60f, 1f, false, Vector3.zero, true); Skin(); view.Near.localScale = Vector3.one; float near = side.nearClipPlane; side.nearClipPlane = .01f; side.fieldOfView = 34f;
+            var hide = view.GetComponentsInChildren<SkinnedMeshRenderer>(true).ToDictionary(s => s, s => s.bones.Select(b => b != null && b.name.EndsWith("_L")).ToArray()); if (Environment.GetEnvironmentVariable("HAND_BOTH") != "1") foreach (var s in hide.Keys) CutLeft(s, hide[s]);
+            Transform m = view.Mount; Vector3 c = m.position + m.rotation * new Vector3(0, -.03f, .02f); Vector3[] from = { new Vector3(.5f, .02f, .06f), new Vector3(-.5f, .02f, .06f), new Vector3(-.12f, .22f, -.42f) };
+            for (int i = 0; i < 3; i++) { side.transform.position = c + m.rotation * from[i]; side.transform.LookAt(c); Snap(side, sheet, i * W, 0); }
+            side.nearClipPlane = near; File.WriteAllBytes($"{dir}/{id}.grip.jpg", sheet.EncodeToJPG(88)); Object.DestroyImmediate(sheet); made++;
+        }
+        private static void CutLeft(SkinnedMeshRenderer s, bool[] left)
+        {
+            Mesh m = s.transform.Find("ShotSkin").GetComponent<MeshFilter>().sharedMesh; BoneWeight[] w = s.sharedMesh.boneWeights; if (w.Length == 0) return;
+            for (int k = 0; k < m.subMeshCount; k++) { int[] t = m.GetTriangles(k); var keep = new System.Collections.Generic.List<int>(); for (int i = 0; i < t.Length; i += 3) if (!left[w[t[i]].boneIndex0]) { keep.Add(t[i]); keep.Add(t[i + 1]); keep.Add(t[i + 2]); } m.SetTriangles(keep, k); }
         }
 
         private static void Bare()

@@ -43,20 +43,20 @@ namespace RPG.Creatures
 
         private void Update()
         {
-            if (work != Work.Egg && work != Work.Nest || Time.time < nextAt || PlayerHealth.I == null) return; nextAt = Time.time + 0.25f; float gap = body.PlayerGap;
+            if (work != Work.Egg && work != Work.Nest || Time.time < nextAt || body.Prey == null || RPG.Coop.Party.Guest) return; nextAt = Time.time + 0.25f; float gap = body.PlayerGap;
             if (work == Work.Egg)
             {
                 if (openAt <= 0f) { if (gap < reach) { openAt = Time.time + 0.7f * body.body.Play(CreatureClip.Emerge, 0.1f, true); nextAt = openAt; } return; }
-                for (int i = 0; i < most; i++) Hatch(); Fx.Spores(body.body.Chest, 1.5f); enabled = false; body.Explode(); return; // 빈 껍질은 곧 시들어 가라앉는다
+                for (int i = 0; i < RPG.Coop.Party.Many(most); i++) Hatch(); Fx.Spores(body.body.Chest, 1.5f); enabled = false; body.Explode(); return; // 빈 껍질은 곧 시들어 가라앉는다
             }
-            nextAt = Time.time + every * Random.Range(0.8f, 1.2f); if (gap < reach && alive < most) Hatch();
+            nextAt = Time.time + every * Random.Range(0.8f, 1.2f); if (gap < reach && alive < RPG.Coop.Party.Many(most)) Hatch();
         }
 
         /// <summary>둘레로 하나 내보내고, 플레이어가 있는 쪽을 알려 준다.</summary>
         private void Hatch()
         {
             if (brood.Length == 0) return; CreatureData d = brood[Random.Range(0, brood.Length)]; float yaw = Random.Range(0f, 360f); Vector3 at = transform.position + Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * (body.data.radius + d.radius + 0.4f);
-            if (CreatureWorld.Ground(at, 1.5f, 6f, out RaycastHit g)) at = g.point; Creature c = CreatureWorld.Spawn(d, at, yaw); if (c == null) return; alive++; c.Died += Gone; if (!PlayerHealth.I.Dead) c.Rally(PlayerHealth.I.transform.position);
+            if (CreatureWorld.Ground(at, 1.5f, 6f, out RaycastHit g)) at = g.point; Creature c = CreatureWorld.Spawn(d, at, yaw); if (c == null) return; alive++; c.Died += Gone; if (!body.Prey.Dead) c.Rally(body.Prey.transform.position);
         }
 
         private void Gone(Creature c) { c.Died -= Gone; alive--; }

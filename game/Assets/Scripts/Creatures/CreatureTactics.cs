@@ -76,7 +76,7 @@ namespace RPG.Creatures
         /// <summary>전사체의 자리 잡기. 처리했으면 true.</summary>
         private bool Skirmish(float dt, Vector3 target, Vector3 face, bool cheap)
         {
-            PlayerHealth p = PlayerHealth.I; if (p == null || Rival != null || Shaken) return false;
+            PlayerHealth p = Prey; if (p == null || Rival != null || Shaken) return false;
             if (Flanking) // 플레이어의 옆구리로
             {
                 Vector3 from = new Vector3(-face.x, 0f, -face.z), side = Quaternion.Euler(0f, 100f * flankSide, 0f) * p.transform.forward; if (Vector3.Angle(from, side) < 15f) { flankUntil = 0f; return false; }
@@ -89,7 +89,7 @@ namespace RPG.Creatures
         /// <summary>플레이어 눈에서 내 쪽으로 다섯 줄을 쏘아, 가린 물건의 뒤를 찾는다.</summary>
         private bool FindCover()
         {
-            PlayerHealth p = PlayerHealth.I; if (p == null) return false; Vector3 eye = p.Eye, here = transform.position, to = here - eye; to.y = 0f; float far = to.magnitude, best = 14f; bool found = false; if (far < 6f) return false; to /= far; Vector3 low = new Vector3(eye.x, p.transform.position.y + 1.2f, eye.z);
+            PlayerHealth p = Prey; if (p == null) return false; Vector3 eye = p.Eye, here = transform.position, to = here - eye; to.y = 0f; float far = to.magnitude, best = 14f; bool found = false; if (far < 6f) return false; to /= far; Vector3 low = new Vector3(eye.x, p.transform.position.y + 1.2f, eye.z);
             for (int i = -2; i <= 2; i++)
             {
                 Vector3 dir = Quaternion.Euler(0f, i * 11f, 0f) * to; if (!Physics.Raycast(low + dir * 0.5f, dir, out RaycastHit hit, data.ring * 1.7f, CreatureWorld.Solid, QueryTriggerInteraction.Ignore) || hit.distance < 5f || hit.normal.y > 0.6f) continue;

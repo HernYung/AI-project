@@ -60,11 +60,14 @@ namespace RPG.World
         public Vector3 Wish { get; private set; }
         public bool Braking { get; private set; }
         public bool Driven => driver != null;
+        /// <summary>다른 컴퓨터의 사람이 몰고 있다. 여기서는 알려 온 자리로만 움직인다.</summary>
+        internal bool Borrowed { get; private set; }
+        internal void Borrow(bool on) { if (Borrowed == on) return; Borrowed = on; if (on) body.isKinematic = true; else Wake(); }
         public bool Parked => body.isKinematic;
         public int GroundedWheels { get; private set; }
         public float Speed => Vector3.Dot(body.linearVelocity, transform.forward);
         public string Prompt => $"{displayName}: 타기" + (Flat > 0 ? $"\n바퀴 {Flat}개가 주저앉았다. 용접기로 때운다" : "");
-        public bool CanInteract => !Driven;
+        public bool CanInteract => !Driven && !Borrowed;
 
         private void Awake()
         {
@@ -94,7 +97,7 @@ namespace RPG.World
 
         public void Board(FirstPersonController player, Interactor hands)
         {
-            if (Driven || player == null || PlayerState.Riding != null || PlayerState.Down) return;
+            if (Driven || Borrowed || player == null || PlayerState.Riding != null || PlayerState.Down) return;
             if (HeldTool.InHand != null) HeldTool.InHand.Drop();
             Holster(player.GetComponent<WeaponArsenal>()); PlayerState.Riding = this; driver = player; driverHands = hands; cam = player.GetComponentInChildren<Camera>().transform; camParent = cam.parent; camHome = cam.localPosition; camTurn = cam.localRotation;
             player.enabled = false; player.GetComponent<CharacterController>().enabled = false; if (hands != null) hands.enabled = false;

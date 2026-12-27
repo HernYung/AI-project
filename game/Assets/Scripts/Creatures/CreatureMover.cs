@@ -119,7 +119,11 @@ namespace RPG.Creatures
         /// <summary>플레이어 몸속으로 들어가지 않는다. 겹쳤으면 천천히 비킨다.</summary>
         private Vector3 KeepOff(Vector3 at, Vector3 next, float dt)
         {
-            PlayerHealth p = PlayerHealth.I; if (p == null || p.Dead) return next; Vector3 feet = p.transform.position; Vector3 off = Off(next, feet); float need = d.radius + PlayerRadius, m = off.magnitude;
+            for (int i = 0; i < PlayerHealth.All.Count; i++) next = KeepOff(PlayerHealth.All[i], at, next, dt); return next;
+        }
+        private Vector3 KeepOff(PlayerHealth p, Vector3 at, Vector3 next, float dt)
+        {
+            if (p == null || p.Dead) return next; Vector3 feet = p.transform.position; Vector3 off = Off(next, feet); float need = d.radius + PlayerRadius, m = off.magnitude;
             if (m >= need || feet.y > next.y + d.height || feet.y + PlayerHeight < next.y) return next;
             if (Vector3.Dot(next - at, off) > 0f) { next.x = at.x; next.z = at.z; }
             return m > 1e-3f ? next - off * (Mathf.Min(need - m, 3f * dt / Mathf.Max(0.5f, d.radius)) / m) : next;

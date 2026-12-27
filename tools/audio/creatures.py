@@ -228,8 +228,57 @@ def mimic(r, s):  # 숨어 다니는 침투체. 떨림 없는 속삭임, 사람 
     return mix((hive(r, 1.2, [(0, 520), (.2, 430), (1, 95)], v, [(0, 1), (.5, .5), (1, .1)], FALL, breath=1.0, rough=.8, sub=.5, jitter=.1, hot=1.5), 1), (pant(r, 1.0, v, 1, .5), .4, 1.0), (thud(r, .7), .5, .95), (ticks(r, .5, 20, 1700, .008, .3, FALL), .4, 1.0))
 
 
-ALL = {"wild_stalker": stalker, "wild_hulkback": hulkback, "wild_burrower": burrower, "wild_skyray": skyray, "wild_scuttler": scuttler, "wild_crystalback": crystalback, "wild_lurker": lurker, "wild_sporebag": sporebag, "wild_brachiator": brachiator, "wild_apex": apex,
-       "hive_runner": runner, "hive_warrior": warrior, "hive_spitter": spitter, "hive_watcher": watcher, "hive_siege": siege, "hive_overseer": overseer, "hive_builder": builder, "hive_mimic": mimic}
+def longarm(r, s):  # 비탈등: 말보다 큰 순한 초식수. 긴 주둥이가 콧소리를 낸다. 낮은 콧노래와 놀란 나팔
+    v, j = .72, r.uniform(.93, 1.07)
+    if s == "idle": return mix((voice(r, 2.0, [(0, 44 * j), (.35, 58 * j), (.7, 52 * j), (1, 40 * j)], v, [(0, .02), (.5, .08), (1, .02)], SWELL, .2, .08, 0, .02, .7), 1), (snort(r, .5, .4), .3, 1.5))
+    if s == "threat": return mix((voice(r, 1.7, [(0, 90 * j), (.2, 190 * j), (.55, 230 * j), (1, 120 * j)], v, OPEN, SWELL, .3, .35, .15, .03, hot=1.8), 1), (snort(r, .5, .35), .5, 1.45))
+    if s == "attack": return mix((voice(r, .7, [(0, 130 * j), (.2, 260 * j), (1, 120 * j)], v, [(0, .3), (.2, 1), (1, .3)], BURST, .3, .6, .3, .05, hot=2.2), 1), (thud(r, 1.6), .6, .3))
+    if s == "hurt": return voice(r, .6, [(0, 220 * j), (.25, 330 * j), (1, 150 * j)], v, [(0, .5), (.3, 1), (1, .3)], FALL, .3, .4, .2, .04, hot=1.7)
+    return mix((voice(r, 2.2, [(0, 240 * j), (.15, 210 * j), (.6, 95 * j), (1, 34 * j)], v, [(0, .9), (.5, .4), (1, .05)], FALL, .45, .4, .3, .05, hot=1.5), 1), (thud(r, 2.6), 1, 1.6))
+
+def sheller(r, s):  # 껍질지기: 성대가 없다. 등딱지 밑 빈 방을 배로 두드려 북처럼 울린다. 무리가 이 박자로 모인다
+    v, j = .55, r.uniform(.94, 1.06); drum = lambda big, f: mix((push(r, f * j, f * .62 * j, .22, .9), 1), (strike(N(.4), r, [(f * 2.3 * j, .16, 1), (f * 3.7 * j, .1, .6), (f * 5.2 * j, .06, .35)], .0008, .15), .35 * big))
+    if s == "idle": return mix((drum(.5, 78), .8), (drum(.4, 70), .5, .5), (ticks(r, 1.6, 9, 800, .012, .7, SWELL), .35, .2))
+    if s == "threat": return mix(*[(drum(1, 92 + 5 * i), .7 + .07 * i, .05 + .26 * i - .012 * i * i) for i in range(6)], (creak(r, 1.5, 420, SWELL), .35))
+    if s == "attack": return mix((drum(1.2, 120), 1), (hush(r, .5, 700, BURST, .9), .6), (creak(r, .3, 600, BURST), .5, .1))
+    if s == "hurt": return mix((hush(r, .55, 1100, FALL, .8, .9), .9), (creak(r, .4, 700, FALL), .6), (drum(.7, 105), .5))
+    return mix((hush(r, 1.9, 620, FALL, 1.0, .8), .9), (drum(1, 82), .7), (drum(.7, 62), .6, .7), (thud(r, 2), .9, 1.3), (creak(r, 1.0, 380, FALL), .4, .9))
+
+def basker(r, s):  # 볕뱀: 7m 뱀. 긴 허파 하나로 끊지 않고 내뿜는다. 펼친 갈비가 딱딱 맞부딪힌다
+    ribs = lambda sec, rate, loud: ticks(r, sec, rate, 1250, .009, .5, loud)
+    if s == "idle": return mix((hush(r, 1.8, 1700, SWELL, .6, .3), .5), (unit(lp(noise(N(1.8), r, -5), 220) * curve(N(1.8), [(0, 0), (.8, 1), (1.8, 0)])), .4))
+    if s == "threat": return mix((hush(r, 2.1, 2600, [(0, 0), (.15, .8), (.8, 1), (1, 0)], .75, .45), 1), (hush(r, 2.0, 900, SWELL, .6, .3), .5), (ribs(1.8, 24, SWELL), .6, .15))
+    if s == "attack": return mix((hush(r, .45, 3200, BURST, .9, .3), 1), (tear(r, .2, 1900, 500, .15, 1.0), .5, .12), (thud(r, .9), .6, .2), (ribs(.15, 70, BURST), .5, .2))
+    if s == "hurt": return mix((hush(r, .4, 2800, FALL, .7, 1.1), 1), (ribs(.3, 50, FALL), .5))
+    return mix((hush(r, 2.0, 1900, FALL, .9, .9), 1), (ribs(1.4, 30, FALL), .6, .2), (thud(r, 1.4), .8, 1.1), (wetness(r, 1.0, 24, 150, 600, FALL), .4, .9))
+
+def onearm(r, s):  # 외팔이: 비탈등의 목이 남아 있다. 콧노래가 두 목으로 갈라지고, 옆구리의 입이 따로 헐떡인다
+    v, j = .82, r.uniform(.93, 1.07); side = lambda sec, n: pant(r, sec, .3, n, .8)
+    if s == "idle": return mix((hive(r, 2.0, [(0, 38 * j), (.35, 50 * j), (1, 33 * j)], v, [(0, .02), (.5, .15), (1, .03)], SWELL, breath=.35, rough=.4, sub=.4, jitter=.05), 1), (side(1.8, 3), .45, .15), (wetness(r, 1.6, 26, 180, 800, SWELL), .3, .2))
+    if s == "threat": return mix((hive(r, 2.1, [(0, 62 * j), (.25, 140 * j), (.6, 165 * j), (1, 70 * j)], v, OPEN, SWELL, breath=.45, rough=1.0, sub=.5, jitter=.07, hot=2.8, bright=.1), 1), (hive(r, 1.2, [(0, 210 * j), (.5, 300 * j), (1, 190 * j)], .28, OPEN, SWELL, breath=.7, rough=.9, sub=.5, jitter=.1, hot=1.8), .4, .55))
+    if s == "attack": return mix((hive(r, .95, [(0, 90 * j), (.2, 175 * j), (1, 75 * j)], v, [(0, .3), (.2, 1), (1, .3)], BURST, breath=.4, rough=1.0, sub=.5, jitter=.08, hot=3.0, bright=.1), 1), (hush(r, .5, 500, SWELL, 1.0), .5, .1), (thud(r, 3), .8, .5))
+    if s == "hurt": return mix((hive(r, .65, [(0, 150 * j), (.2, 250 * j), (1, 100 * j)], v, [(0, .5), (.3, 1), (1, .2)], FALL, breath=.45, rough=.8, sub=.5, jitter=.09, hot=2.2), 1), (wetness(r, .5, 80, 200, 900, FALL), .5))
+    return mix((hive(r, 2.4, [(0, 210 * j), (.15, 180 * j), (.55, 80 * j), (1, 24 * j)], v, [(0, 1), (.5, .5), (1, .05)], FALL, breath=.6, rough=1.0, sub=.5, jitter=.1, hot=2.2), 1), (side(1.8, 2), .5, 1.2), (thud(r, 3.6), 1.1, 1.6), (wetness(r, 1.4, 50, 120, 600, FALL), .5, 1.0))
+
+def molter(r, s):  # 허물벗이: 빈 껍질 속에서 젖은 새 목이 울린다. 껍질이 쪼개지는 소리가 늘 섞인다
+    v, j = .4, r.uniform(.93, 1.07); split = lambda sec, loud, f=520: creak(r, sec, f, loud)
+    if s == "idle": return mix((split(1.6, SWELL, 360), .5), (hive(r, 1.2, [(0, 70 * j), (1, 58 * j)], v, [(0, .1), (.5, .3), (1, .1)], SWELL, breath=.6, rough=.5, sub=.5, jitter=.08), .7, .3), (wetness(r, 1.6, 34, 220, 1100, SWELL), .45))
+    if s == "threat": return mix((hive(r, 1.6, [(0, 120 * j), (.35, 240 * j), (.7, 290 * j), (1, 130 * j)], v, OPEN, SWELL, breath=.6, rough=1.0, sub=.5, jitter=.1, hot=2.4), 1), (split(1.5, SWELL), .55, .05), (ticks(r, 1.4, 28, 1100, .012, .5, SWELL), .4, .1))
+    if s == "attack": return mix((hive(r, .5, [(0, 230 * j), (.2, 430 * j), (1, 190 * j)], v, [(0, .3), (.2, 1), (1, .4)], BURST, breath=.5, rough=.9, sub=.5, jitter=.1, hot=2.6), 1), (split(.35, BURST, 800), .5, .05), (wetness(r, .4, 90, 300, 1300, FALL), .5, .15))
+    if s == "hurt": return mix((split(.45, FALL, 900), .9), (hive(r, .4, [(0, 380 * j), (.2, 520 * j), (1, 240 * j)], v, [(0, .5), (1, .4)], FALL, breath=.5, rough=.7, sub=.5, jitter=.1, hot=2.0), .7))
+    return mix((hive(r, 1.8, [(0, 420 * j), (.2, 330 * j), (.6, 120 * j), (1, 40 * j)], v, [(0, .9), (.5, .4), (1, .05)], FALL, breath=.8, rough=.9, sub=.5, jitter=.12, hot=1.9), 1), (split(1.3, FALL, 480), .7, .5), (wetness(r, 1.6, 80, 120, 700, FALL), .6, .4), (thud(r, 2), .9, 1.3))
+
+def gullet(r, s):  # 배열림뱀: 9m. 배가 열리면 갈비가 하나씩 떨어지며 젖은 큰 방이 울린다
+    v, j = 1.3, r.uniform(.94, 1.06); ribs = lambda sec, rate, loud: ticks(r, sec, rate, 620, .02, .4, loud)
+    if s == "idle": return mix((hush(r, 2.0, 700, SWELL, .8, .3), .7), (hive(r, 1.8, [(0, 27 * j), (1, 22 * j)], v, [(0, .1), (.5, .25), (1, .1)], SWELL, breath=.5, rough=.4, sub=.4, jitter=.06), .7), (wetness(r, 1.6, 20, 100, 420, SWELL), .4))
+    if s == "threat": return mix((ribs(1.5, 16, [(0, .3), (.6, 1), (1, .2)]), .8), (wetness(r, 2.0, 60, 90, 500, SWELL), .7, .1), (hive(r, 2.1, [(0, 34 * j), (.4, 62 * j), (.75, 74 * j), (1, 36 * j)], v, OPEN, SWELL, breath=1.0, rough=1.0, sub=.5, jitter=.1, hot=2.6, bright=.1), 1, .15))
+    if s == "attack": return mix((hush(r, .6, 600, BURST, 1.1, .7), .8), (hive(r, .7, [(0, 60 * j), (.2, 120 * j), (1, 50 * j)], v, [(0, .4), (.2, 1), (1, .2)], BURST, breath=.8, rough=1.0, sub=.5, jitter=.1, hot=2.8), 1), (ribs(.2, 90, BURST), .9, .35), (thud(r, 2.4), .8, .38))
+    if s == "hurt": return mix((hush(r, .6, 1000, FALL, 1.0, 1.1), .9), (ribs(.4, 45, FALL), .6), (wetness(r, .5, 100, 100, 500, FALL), .6))
+    return mix((hush(r, 2.4, 520, FALL, 1.1, .8), .9), (hive(r, 2.0, [(0, 110 * j), (.2, 80 * j), (1, 18 * j)], v, [(0, 1), (.5, .5), (1, .05)], FALL, breath=1.0, rough=.9, sub=.5, jitter=.1, hot=1.8), .9), (ribs(1.6, 18, FALL), .6, .5), (thud(r, 3), 1, 1.4), (wetness(r, 1.8, 45, 70, 380, FALL), .6, .5))
+
+
+ALL = {"wild_stalker": stalker, "wild_hulkback": hulkback, "wild_burrower": burrower, "wild_skyray": skyray, "wild_scuttler": scuttler, "wild_crystalback": crystalback, "wild_lurker": lurker, "wild_sporebag": sporebag, "wild_brachiator": brachiator, "wild_apex": apex, "wild_longarm": longarm, "wild_sheller": sheller, "wild_basker": basker,
+       "hive_runner": runner, "hive_warrior": warrior, "hive_spitter": spitter, "hive_watcher": watcher, "hive_siege": siege, "hive_overseer": overseer, "hive_builder": builder, "hive_mimic": mimic, "hive_onearm": onearm, "hive_molter": molter, "hive_gullet": gullet}
 
 def build(out):
     for name, fn in ALL.items():

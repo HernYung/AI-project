@@ -92,6 +92,27 @@ namespace RPG.EditorTools
             new Trial { name = "침투체", limit = 40f, start = () => { one = Put("hive_mimic", 0, 14); a = -1f; }, watch = t =>
                 { if (one.Now == Creature.State.Hidden || one.Now == Creature.State.Stalk) { saw |= one.body.Visible && t > 1f; } if (one.body.Visible && one.Engaged && one.Now != Creature.State.Stalk && Fired(CreatureWorld.Sign.Ambush)) { if (a < 0f) a = Time.time - signs.First(x => x.sign == CreatureWorld.Sign.Ambush).at; } if (a < 0f && t < 40f) return false; return Say("침투체가 숨어 다가와 신호를 내고 덮친다", a > .4f && a < 1.5f, $"{t:F1}초, 신호에서 나타나기까지 {a:F2}초"); } },
 
+            new Trial { name = "외팔이", limit = 12f, start = () => { one = Put("hive_onearm", 0, 20, 0); one.enabled = false; }, watch = t =>
+                {
+                    if (t < .3f) return false; float Hit(float side) { float was = one.Health; one.TakeDamage(new DamageInfo { amount = 100f, type = DamageType.Blast, point = one.Center, direction = -(Quaternion.Euler(0f, side, 0f) * one.Mover.Heading) }); return was - one.Health; }
+                    a = Hit(-60f); b = Hit(80f); return Say("외팔이의 큰 팔 쪽은 단단하고 오른쪽은 무르다", b > a * 2.5f && a > 0f, $"왼쪽에서 {a:F0}, 오른쪽에서 {b:F0}");
+                } },
+
+            new Trial { name = "허물벗이", limit = 20f, start = () => { one = Put("hive_molter", 0, 16); a = b = 0f; }, watch = t =>
+                {
+                    Hunt(one); if (t < 3f) return false; if (!saw) { saw = true; one.Weaken(one.data.health * .52f); one.TakeDamage(new DamageInfo { amount = one.data.health * .1f, type = DamageType.Fire, point = one.Center, direction = Vector3.up }); saw2 = one.Shed && Object.FindFirstObjectByType<Husk>() != null; c = one.body.skins.Length; }
+                    b = Mathf.Max(b, one.Mover.Speed); if (t < 9f) return false; return Say("허물벗이가 많이 다치면 껍질을 두고 빠르게 뛰쳐나온다", saw2 && c > 0f && b > one.data.runSpeed * 1.05f, $"껍질 남음 {saw2}, 남은 겉 {c}, 가장 빠르게 {b:F1}m/s (달리기 {one.data.runSpeed:F1})");
+                } },
+
+            new Trial { name = "배열림뱀", limit = 25f, start = () => { one = Put("hive_gullet", 0, 14); one.Immortal = false; a = b = 0f; }, watch = t =>
+                {
+                    Hunt(one); float Hit() { float was = one.Health; one.TakeDamage(new DamageInfo { amount = 20f, type = DamageType.Blast, point = one.Center, direction = -one.Mover.Heading }); return was - one.Health; }
+                    if (a <= 0f && !one.Open && t > .5f) a = Hit(); if (b <= 0f && one.Open) b = Hit(); if ((a <= 0f || b <= 0f) && t < 25f) return false; return Say("배열림뱀은 배를 열었을 때만 크게 다친다", a > 0f && b > a * 4f, $"{t:F1}초, 닫혔을 때 {a:F1}, 열었을 때 {b:F1}");
+                } },
+
+            new Trial { name = "껍질지기", limit = 20f, start = () => { for (int i = 0; i < 4; i++) Put("wild_sheller", i * 3 - 4.5f, 12, 180, 76); a = 0f; }, watch = t =>
+                { if (t > 2f && !saw) { saw = true; group[0].TakeDamage(new DamageInfo { amount = 5f, type = DamageType.Blast, point = group[0].Center, direction = Vector3.forward, source = Player.gameObject }); } a = Mathf.Max(a, group.Count(k => k.Engaged)); if (a < 4f && t < 20f) return false; return Say("껍질지기는 하나를 건드리면 무리가 함께 맞선다", a >= 4f, $"{t:F1}초, 맞선 수 {a}"); } },
+
             new Trial { name = "죽음 낙하", limit = 6f, start = () => { one = Put("hive_watcher", 0, 14); var d = Object.Instantiate(one.data); made.Add(d); d.deathLie = .8f; d.deathFall = .9f; one.data = d; a = b = -1f; }, watch = t =>
                 {
                     if (t < .5f) return false; if (a < 0f) { a = Time.time; one.TakeDamage(new DamageInfo { amount = 1e6f, point = one.Center, direction = Vector3.forward }); c = one.transform.position.y; return false; }

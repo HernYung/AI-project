@@ -45,6 +45,12 @@ namespace RPG.EditorTools
                 d.attacks = new[] { A(AttackKind.Melee, 1, 4, .5f, 1f) }; }),
             Of("wild_crystalback", "결정게", Plan.Hexa, 1.2f, 1.8f, .8f, d => { Wild(d, 480, .9f, 4.2f, Temper.Territorial); Move(d, 10, 130, 48); Sense(d, 30, 260, 60, 5); Hide(d, .55f, 1.1f, .7f, .4f, .7f); d.frontArmor = .5f; d.territory = 11f; d.leash = 45f; d.blood = new Color32(90, 130, 150, 170);
                 d.attacks = new[] { A(AttackKind.Melee, 1, 24, 1.7f, 1.8f, a => a.push = 5f), A(AttackKind.Melee, 2, 18, 2f, 4f, a => { a.type = DamageType.Blast; a.radius = 2.8f; a.push = 6f; a.weight = .7f; }) }; }),
+            Of("wild_longarm", "비탈등", Plan.Quad, 2.9f, 4.4f, 1f, d => { Wild(d, 760, 1.1f, 7f, Temper.Docile); Move(d, 7, 85, 36); Sense(d, 55, 300, 85, 5); Hide(d, .85f, 1f, 1f, 1f, 1f); d.pack = new Vector2Int(2, 4); d.territory = 7f; d.warnSeconds = 3f; d.leash = 90f;
+                d.attacks = new[] { A(AttackKind.Melee, 1, 26, 2f, 2.4f, a => a.push = 8f), A(AttackKind.Melee, 2, 34, 2.4f, 5f, a => { a.type = DamageType.Blast; a.radius = 3.2f; a.push = 9f; }) }; }),
+            Of("wild_sheller", "껍질지기", Plan.Hexa, 1.6f, 3f, 1f, d => { Wild(d, 620, .9f, 4.8f, Temper.Territorial); Move(d, 8, 110, 45); Sense(d, 34, 280, 65, 5); Hide(d, .6f, 1.2f, .7f, .8f, .8f); d.frontArmor = .4f; d.frontAngle = 70f; d.territory = 13f; d.warnSeconds = 4.5f; d.leash = 40f; d.callRadius = 30f; d.pack = new Vector2Int(3, 5); d.ring = 5f; d.attackers = 2;
+                d.attacks = new[] { A(AttackKind.Melee, 1, 20, 1.6f, 1.8f, a => a.push = 6f), A(AttackKind.Charge, 2, 28, 12f, 7f, a => { a.type = DamageType.Blast; a.minRange = 4f; a.speed = 7.5f; a.push = 9f; }) }; }),
+            Of("wild_basker", "볕뱀", Plan.Worm, 2.2f, 7f, .5f, d => { Wild(d, 380, 1.4f, 5.5f, Temper.Territorial); Move(d, 14, 170, 46); Sense(d, 38, 250, 30, 8); Hide(d, 1f, 1.2f, .7f, .4f, 1.1f); d.tilt = .5f; d.territory = 12f; d.warnSeconds = 3.5f; d.leash = 40f; d.fleeBelow = .3f;
+                d.attacks = new[] { A(AttackKind.Melee, 1, 22, 2.6f, 1.6f, a => { a.status = StatusKind.Poisoned; a.statusSeconds = 5f; a.statusPerSecond = 3f; }), A(AttackKind.Leap, 2, 28, 8f, 5f, a => { a.minRange = 3f; a.speed = 12f; a.push = 4f; }) }; }),
             // ---------- 야생: 정글 ----------
             Of("wild_lurker", "덩굴매복수", Plan.Stem, 2.2f, 1.6f, .8f, d => { Wild(d, 360, 1f, 1f, Temper.Rooted); Sense(d, 14, 360, 30, 6); Hide(d, .9f, 1f, 1.9f, .3f, .8f); d.stealth = Stealth.Still; d.territory = 5f; d.memory = 7f; d.blood = new Color32(80, 110, 40, 170);
                 d.attacks = new[] { A(AttackKind.Melee, 1, 19, 3.6f, 1.6f, a => a.push = 3f), A(AttackKind.Melee, 2, 28, 1.6f, 3.5f, a => { a.status = StatusKind.Poisoned; a.statusSeconds = 4f; a.statusPerSecond = 4f; }) }; }),
@@ -70,6 +76,12 @@ namespace RPG.EditorTools
             Of("hive_builder", "일꾼체", Plan.Hexa, 1.1f, 1.3f, .45f, d => { Hive(d, 80, 1.4f, 5.5f, Temper.Docile); Move(d, 18, 260, 50); Sense(d, 30, 220, 70, 4); d.territory = 14f; d.fleeBelow = 1f; d.pack = new Vector2Int(1, 3); }),
             Of("hive_mimic", "침투체", Plan.Biped, 2f, 1.1f, .4f, d => { Hive(d, 170, 1.8f, 7f, Temper.Ambush); Move(d, 20, 320); Sense(d, 60, 200, 120, 8); Hide(d, 1f, 1.1f, 1.4f, 1f, 1.2f); d.tilt = .1f; d.stealth = Stealth.Cloak; d.territory = 35f;
                 d.attacks = new[] { A(AttackKind.Melee, 1, 24, 1.6f, 1.2f), A(AttackKind.Leap, 2, 38, 7f, 6f, a => { a.minRange = 1.5f; a.speed = 12f; a.push = 5f; a.weight = 2f; }) }; }),
+            Of("hive_onearm", "외팔이", Plan.Quad, 3.2f, 4.3f, 1.2f, d => { Hive(d, 1700, 1.2f, 5.2f, Temper.Hunter); Move(d, 7, 62, 34); Sense(d, 55, 150, 100, 6); Hide(d, .8f, 1f, 1.3f, .5f, .6f); d.frontArmor = .75f; d.frontAngle = 62f; d.armorSide = -42f; d.leash = 110f;
+                d.attacks = new[] { A(AttackKind.Melee, 1, 38, 3.4f, 2.4f, a => { a.push = 12f; a.aim = -32f; a.arc = 62f; }), A(AttackKind.Melee, 2, 55, 3f, 5f, a => { a.type = DamageType.Blast; a.radius = 4.2f; a.push = 11f; a.aim = -26f; a.arc = 58f; a.weight = 1.2f; }) }; }),
+            Of("hive_molter", "허물벗이", Plan.Hexa, 2.8f, 3.4f, 1.1f, d => { Hive(d, 900, 1.1f, 5f, Temper.Hunter); Move(d, 12, 120, 45); Sense(d, 50, 220, 100, 6); Hide(d, .7f, 1.1f, 1.2f, .5f, .8f); d.frontArmor = .6f; d.frontAngle = 110f; d.shedBelow = .5f; d.shedPace = 1.7f; d.bare = 1.7f; d.pack = new Vector2Int(1, 2);
+                d.attacks = new[] { A(AttackKind.Melee, 1, 26, 2f, 1.5f, a => a.push = 4f), A(AttackKind.Leap, 2, 34, 9f, 5f, a => { a.minRange = 3.5f; a.speed = 12f; a.push = 6f; a.weight = 1.4f; }) }; }),
+            Of("hive_gullet", "배열림뱀", Plan.Worm, 3.4f, 9f, .7f, d => { Hive(d, 1100, 1.6f, 6.2f, Temper.Hunter); Move(d, 14, 130, 46); Sense(d, 45, 260, 110, 9); Hide(d, .8f, 1f, 1.3f, .4f, .8f); d.tilt = .5f; d.frontArmor = .8f; d.frontAngle = 180f; d.opens = true; d.bare = 1.9f;
+                d.attacks = new[] { A(AttackKind.Melee, 1, 34, 2.6f, 2.6f, a => a.push = 3f), A(AttackKind.Melee, 2, 52, 2.2f, 7f, a => { a.status = StatusKind.Poisoned; a.statusSeconds = 4f; a.statusPerSecond = 5f; a.weight = 1.3f; }) }; }),
             // ---------- 군체 구조물 ----------
             Structure("hive_egg", "알주머니", Plan.Lump, 1.2f, .5f, 60, HiveStructure.Work.Egg, 1, 0, 7f, d => { d.fire = 2f; }, "hive_runner"),
             Structure("hive_nest", "산란 둥지", Plan.Lump, 6f, 3f, 2600, HiveStructure.Work.Nest, 6, 9f, 75f, d => { d.fire = 1.6f; d.blast = 1.4f; d.pierce = .5f; }, "hive_runner", "hive_runner", "hive_runner", "hive_warrior"),
@@ -82,7 +94,7 @@ namespace RPG.EditorTools
         /// <summary>표를 고쳐 이미 있는 에셋에도 다시 넣으려면 올린다.</summary>
         public const int EcologyVersion = 1;
         /// <summary>새 방식으로 만든 몸: 겉모습을 그림에 구워 넣었고 빛줄기도 가늘고 어둡다.</summary>
-        internal static bool OwnSkin(string id) => id == "hive_runner" || id == "hive_spitter" || id == "hive_siege";
+        internal static bool OwnSkin(string id) => id == "hive_runner" || id == "hive_spitter" || id == "hive_siege" || id == "hive_onearm" || id == "hive_molter" || id == "hive_gullet";
 
         /// <summary>관계표: 먹이, 두려움, 적(갈래 이름 wild·hive는 그 갈래 전부). 그리고 시체 냄새를 맡는 거리, 나오는 때, 밤눈, 전술.</summary>
         public static void Ecology(CreatureData d)
@@ -99,6 +111,10 @@ namespace RPG.EditorTools
                 case "wild_crystalback": Set("", "wild_apex", "hive", .7f); break;
                 case "wild_brachiator": Set("wild_scuttler", "wild_apex", "hive", 1.3f); d.huntsWounded = true; d.hours = CreatureHabitat.Hours.Night; break;
                 case "wild_apex": Set("wild_hulkback wild_stalker wild_brachiator", "", "hive"); d.hungerSeconds = 600f; break;
+                case "wild_longarm": Set("", "wild_apex wild_stalker hive", "", .8f); break;
+                case "wild_sheller": Set("", "wild_apex", "hive wild_stalker", .6f); break;
+                case "wild_basker": Set("wild_scuttler", "wild_apex", "", .3f); d.hours = CreatureHabitat.Hours.Day; break;
+                case "hive_onearm": case "hive_molter": case "hive_gullet": Set("", "", "wild"); d.hungerSeconds = 600f; break;
                 case "hive_builder": Set("", "wild_stalker wild_brachiator wild_apex", ""); break;
                 case "hive_runner": case "hive_warrior": case "hive_spitter": case "hive_siege": case "hive_overseer": Set("", "", "wild_stalker wild_brachiator wild_apex wild_crystalback"); break;
             }

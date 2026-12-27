@@ -23,7 +23,7 @@ namespace RPG.Creatures
 
         /// <summary>노리거나 달아나고 있는 다른 생물. 없으면 플레이어를 상대한다.</summary>
         public Creature Rival { get; private set; }
-        public ICreatureTarget Target => Rival != null ? (ICreatureTarget)Rival : PlayerHealth.I;
+        public ICreatureTarget Target => Rival != null ? (ICreatureTarget)Rival : Prey;
         /// <summary>0 = 배부름, 1 = 굶주림.</summary>
         public float Hunger { get; private set; }
         /// <summary>시체에 남은 먹을 것(초).</summary>

@@ -1,0 +1,107 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 79d8051808dc3444a89cd129dda8087f, type: 3}
+  m_Name: CoopBank
+  m_EditorClassIdentifier: Assembly-CSharp::RPG.Coop.CoopBank
+  bodies:
+  - {fileID: 3059357306200395205, guid: 296cc35567936de43b908297b94135bc, type: 3}
+  - {fileID: 8025194144512056882, guid: df85d30460c48384db063f829d2bf05c, type: 3}
+  - {fileID: 4114074779795240081, guid: 027fa9cabc90ae44ba931ff411723a23, type: 3}
+  - {fileID: 4849685381141536828, guid: 2a24086ddfa24a945af28b21d7fd1668, type: 3}
+  - {fileID: 2902118790481005066, guid: f6450af9d48b62c44a51515cd76725de, type: 3}
+  hips:
+  - 1
+  - 0.90882546
+  - 0.9410516
+  - 0.9396067
+  - 0.9747486
+  motions:
+  - name: Idle
+    clip: {fileID: 7400000, guid: 0bdda8a0e07d6d0429d82a96b52f7a18, type: 2}
+    speed: 0
+  - name: Walk
+    clip: {fileID: 7400000, guid: ac95cd771b1550f4b8e13a85fd321149, type: 2}
+    speed: 0.924
+  - name: WalkBack
+    clip: {fileID: 7400000, guid: 5309b6a71e5583e4c8b87fc6374e76d7, type: 2}
+    speed: 0.777
+  - name: StrafeL
+    clip: {fileID: 7400000, guid: 8263556313538a540ae49ee0bfbe6271, type: 2}
+    speed: 0.62
+  - name: StrafeR
+    clip: {fileID: 7400000, guid: 6a124ec7208af3544a95a03b74747a42, type: 2}
+    speed: 0.62
+  - name: Run
+    clip: {fileID: 7400000, guid: 8b4f1ebf674141041899385de4ac05a5, type: 2}
+    speed: 2.599
+  - name: Sprint
+    clip: {fileID: 7400000, guid: f2ff3f30bb551ee4590c11a1e70e85ce, type: 2}
+    speed: 3.833
+  - name: CrouchIdle
+    clip: {fileID: 7400000, guid: 0c386a5522f4be7499c087ecb0571d95, type: 2}
+    speed: 0
+  - name: CrouchWalk
+    clip: {fileID: 7400000, guid: c8180bc6ffbfb0b45a65cdb96b707c5b, type: 2}
+    speed: 0.85
+  - name: JumpAir
+    clip: {fileID: 7400000, guid: 5b30a52605e536d4abdf012d94d3739e, type: 2}
+    speed: 0
+  - name: RifleIdle
+    clip: {fileID: 7400000, guid: b08029057d304b64d8bc24830278a851, type: 2}
+    speed: 0
+  - name: RifleAim
+    clip: {fileID: 7400000, guid: 394e4393347d2c24ca9a4a2e027d401a, type: 2}
+    speed: 0
+  - name: RifleWalk
+    clip: {fileID: 7400000, guid: c6129ca5f23e3f7439750a77e8e1dad5, type: 2}
+    speed: 0.924
+  - name: RifleRun
+    clip: {fileID: 7400000, guid: 443aac3842fc9eb42852926ba24d4d85, type: 2}
+    speed: 2.599
+  - name: RifleReload
+    clip: {fileID: 7400000, guid: 4970893930682714ba1a753dbe204091, type: 2}
+    speed: 0
+  - name: DeathBack
+    clip: {fileID: 7400000, guid: 5f334302aced8f14c92662197844ef86, type: 2}
+    speed: 0
+  - name: SitIdle
+    clip: {fileID: 7400000, guid: 1444f4ca29d320a4c8257a8d4197ddb0, type: 2}
+    speed: 0
+  creatures:
+  - {fileID: 11400000, guid: c8ba24d66f6c21842854c94adb19b347, type: 2}
+  - {fileID: 11400000, guid: 4a771704d0647164bbf248b4f70db1d6, type: 2}
+  - {fileID: 11400000, guid: 9762805095221fe4f853d65a851b9576, type: 2}
+  - {fileID: 11400000, guid: 564a824ccad0383469d615c8344a7844, type: 2}
+  - {fileID: 11400000, guid: 34dd7e7095773d1489c3102d65ba541b, type: 2}
+  - {fileID: 11400000, guid: 7d902ebd39c3ff246b462c8565d01082, type: 2}
+  - {fileID: 11400000, guid: b24e4b8b89acd4b4d8342ef12d3f63f3, type: 2}
+  - {fileID: 11400000, guid: 2d55977988b21eb448c75c4a86f28ac5, type: 2}
+  - {fileID: 11400000, guid: 44d640829816cee4980aecbbea9fab46, type: 2}
+  - {fileID: 11400000, guid: 1e006f10ac3e3e04197ebe79d08f49f9, type: 2}
+  - {fileID: 11400000, guid: 60b296b84b880574899113dbfdc6b8f4, type: 2}
+  - {fileID: 11400000, guid: 1feb0ab7538f99c4880ee9d18e21b4d5, type: 2}
+  - {fileID: 11400000, guid: b7e791a95d4596c4496aebf9868e8686, type: 2}
+  - {fileID: 11400000, guid: 8f993d1a521053841bf034b1f8aac291, type: 2}
+  - {fileID: 11400000, guid: 5457d6d04c50a8845a14f95a46866974, type: 2}
+  - {fileID: 11400000, guid: d886a34f3a52a6c42926df5d2b70a298, type: 2}
+  - {fileID: 11400000, guid: 17685c74e0f1c22488e0c83c61d64825, type: 2}
+  - {fileID: 11400000, guid: 2964058936a259541b466626b2f407aa, type: 2}
+  - {fileID: 11400000, guid: 8776d69cf90510940b42bb500afa734e, type: 2}
+  - {fileID: 11400000, guid: 8e8f596391ab0544492003aa1180be62, type: 2}
+  - {fileID: 11400000, guid: 48a98b6fc2626304298ed08e2d0e9901, type: 2}
+  - {fileID: 11400000, guid: ebf377634f45c604a9bfef150f448630, type: 2}
+  - {fileID: 11400000, guid: 2baa5c29dc449dc4294936974b1eb147, type: 2}
+  - {fileID: 11400000, guid: 4f3cff68eb64e914eb37d5e6a3744946, type: 2}
+  - {fileID: 11400000, guid: c86aafb0433ec8b4d946a5f1e1a43fb7, type: 2}
+  gunAt: {x: -0.042, y: -0.0537, z: -0.0901}
+  gunAhead: {x: -0.2607, y: -0.7396, z: -0.6206}
+  gunUp: {x: -0.9654, y: 0.1997, z: 0.1676}

@@ -50,6 +50,12 @@ namespace RPG.Creatures
         private bool looking, bent;
 
         public bool Visible { get; private set; } = true;
+        /// <summary>마지막에 바란 걸음 빠르기와 내리꽂기, 위장으로 숨었는가. 함께 하기가 다른 사람에게 보낸다.</summary>
+        public float Pace { get; private set; }
+        public bool Diving { get; private set; }
+        public bool Veiled { get; private set; }
+        /// <summary>한 번 하는 동작을 시작했다: 동작, 끝 자세로 남는가.</summary>
+        public event Action<CreatureClip, bool> Acted;
         public bool Busy => Time.time < busyUntil;
         public Vector3 Eye => head != null ? head.position : Chest;
         public Vector3 Chest => chest != null ? chest.position : transform.position + Vector3.up * (data != null && !data.centered ? data.height * 0.55f : 0f);
@@ -83,7 +89,7 @@ namespace RPG.Creatures
         /// <summary>한 번 하는 동작. 길이(초)를 돌려준다. hold = 끝 자세로 남는다.</summary>
         public float Play(CreatureClip clip, float fade = 0.12f, bool hold = false)
         {
-            int i = Find(clip); if (i < 0) { if (hold) busyUntil = float.PositiveInfinity; return 0.6f; }
+            Acted?.Invoke(clip, hold); int i = Find(clip); if (i < 0) { if (hold) busyUntil = float.PositiveInfinity; return 0.6f; }
             AnimationState s = states[i]; s.speed = 1f; s.time = 0f; anim.CrossFade(names[i], fade); moving = -1; busyUntil = hold ? float.PositiveInfinity : Time.time + s.length - 0.1f; return s.length;
         }
 
@@ -100,7 +106,7 @@ namespace RPG.Creatures
         /// <summary>속도에 맞는 걸음. 발이 미끄러지지 않게 재생 속도를 맞춘다.</summary>
         public void Move(float speed, bool dive)
         {
-            if (Busy) return; float rate = 1f; CreatureClip c;
+            Pace = speed; Diving = dive; if (Busy) return; float rate = 1f; CreatureClip c;
             if (data.flies) { c = dive ? CreatureClip.Dive : CreatureClip.Fly; rate = Mathf.Clamp(speed / Mathf.Max(0.1f, data.walkSpeed), 0.8f, 1.9f); } else c = Gait(data, speed, moving == (int)CreatureClip.Run, out rate);
             int i = Find(c); if (i < 0) return;
             if (i != moving) { if (moving < 0) states[i].time = 0f; moving = i; anim.CrossFade(names[i], 0.22f); }
@@ -174,8 +180,14 @@ namespace RPG.Creatures
         /// <summary>veil = 그리기를 끄는 대신 위장한다(풍경이 휘어 보인다).</summary>
         public void Show(bool on, bool veil = false)
         {
-            if (Visible == on) return; Visible = on; if (!on && veil && FxCore.I != null) { SurfaceFx.On(gameObject, skins).Cloak(true); return; } if (on && TryGetComponent(out SurfaceFx fx)) fx.Cloak(false, 0.25f);
+            Veiled = !on && veil; if (Visible == on) return; Visible = on; if (!on && veil && FxCore.I != null) { SurfaceFx.On(gameObject, skins).Cloak(true); return; } if (on && TryGetComponent(out SurfaceFx fx)) fx.Cloak(false, 0.25f);
             for (int i = 0; i < skins.Length; i++) skins[i].enabled = on;
+        }
+        /// <summary>이름이 맞는 겉과 부딪히는 몸을 영영 떼어 낸다.</summary>
+        public void Drop(Predicate<string> named)
+        {
+            foreach (Renderer r in skins) if (r != null && named(r.name)) r.enabled = false; foreach (Collider c in parts) if (c != null && named(c.name)) c.enabled = false;
+            skins = Array.FindAll(skins, r => r != null && !named(r.name)); parts = Array.FindAll(parts, c => c != null && !named(c.name));
         }
         public void Solid(bool on) { for (int i = 0; i < parts.Length; i++) parts[i].enabled = on; }
     }

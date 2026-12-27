@@ -30,6 +30,10 @@ namespace RPG.World
             if (twin == null || GetInstanceID() < twin.GetInstanceID()) Sound.Play((kind == Kind.Slide ? "machine/drawer_" : "machine/locker_") + (open ? "open" : "close"), transform.position);
         }
 
+        /// <summary>다른 사람이 여닫았다. 짝은 따로 소식이 온다.</summary>
+        internal void Swing(bool open) { if (Opened == open) return; Clear(PlayerBody()); Set(open); }
+        private static CharacterController PlayerBody() => RPG.Creatures.PlayerHealth.I != null ? RPG.Creatures.PlayerHealth.I.GetComponent<CharacterController>() : null;
+
         /// <summary>문짝이 여는 사람을 밀거나 가두지 않는다.</summary>
         private void Clear(CharacterController body)
         {
@@ -48,6 +52,6 @@ namespace RPG.World
         }
 
         public string Capture() => Opened ? "1" : "0";
-        public void Restore(string state) { Ready(); Opened = state == "1"; at = Opened ? 1f : 0f; Pose(); if (inside != null) inside.Show(Opened); if (Opened) Clear(FindFirstObjectByType<CharacterController>()); }
+        public void Restore(string state) { Ready(); Opened = state == "1"; at = Opened ? 1f : 0f; Pose(); if (inside != null) inside.Show(Opened); if (Opened) Clear(PlayerBody()); }
     }
 }

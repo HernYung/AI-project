@@ -45,7 +45,7 @@ namespace RPG.Creatures
             Vector3 to = p.Feet - self.transform.position; to.y = 0f; float off = to.sqrMagnitude > 0.04f ? Vector3.Angle(self.Mover.Heading, to) : 0f, score = 0f; int best = -1;
             for (int i = 0; i < ready.Length; i++)
             {
-                CreatureAttack a = d.attacks[i]; if (now < ready[i] || gap < a.minRange || gap > a.range || a.clip == CreatureClip.Emerge || !a.Ranged && !mayClose || !seen && a.kind != AttackKind.Melee) continue; if (self.Pace < 0.6f && (a.kind == AttackKind.Leap || a.kind == AttackKind.Charge)) continue; // 다리를 다치면 뛰거나 돌진하지 못한다
+                CreatureAttack a = d.attacks[i]; if (a.aim != 0f && to.sqrMagnitude > 0.04f) off = Vector3.Angle(Quaternion.Euler(0f, a.aim, 0f) * self.Mover.Heading, to); if (now < ready[i] || gap < a.minRange || gap > a.range || a.clip == CreatureClip.Emerge || !a.Ranged && !mayClose || !seen && a.kind != AttackKind.Melee) continue; if (self.Pace < 0.6f && (a.kind == AttackKind.Leap || a.kind == AttackKind.Charge)) continue; // 다리를 다치면 뛰거나 돌진하지 못한다
                 if (!d.Rooted && !d.flies && off > (a.kind == AttackKind.Melee ? 55f : 25f)) continue; // 먼저 몸을 돌린다
                 float s = a.weight * Random.Range(0.3f, 1f); if (s > score) { score = s; best = i; }
             }
@@ -142,8 +142,8 @@ namespace RPG.Creatures
         /// <summary>닿는 거리와 각 안에 있고 사이에 벽이 없으면 때린다.</summary>
         private bool Strike(CreatureAttack a, float reach, float angle)
         {
-            ICreatureTarget p = self.Target; if (p == null || p.Dead) return false; float gap = self.Mover.Gap(p); if (gap > reach) return false;
-            Vector3 chest = self.body.Chest, to = p.Center - chest, flat = p.Center - self.transform.position; flat.y = 0f; if (!d.Rooted && gap > 0.3f && Vector3.Angle(self.Mover.Heading, flat) > angle) return false;
+            if (a.arc > 0f) angle = a.arc; ICreatureTarget p = self.Target; if (p == null || p.Dead) return false; float gap = self.Mover.Gap(p); if (gap > reach) return false;
+            Vector3 chest = self.body.Chest, to = p.Center - chest, flat = p.Center - self.transform.position; flat.y = 0f; if (!d.Rooted && (gap > 0.3f || a.arc > 0f) && Vector3.Angle(Quaternion.Euler(0f, a.aim, 0f) * self.Mover.Heading, flat) > angle) return false;
             if (Physics.Linecast(chest, p.Center, out RaycastHit wall, CreatureWorld.Solid, QueryTriggerInteraction.Ignore) && !wall.collider.transform.IsChildOf(p.Thing.transform) && !wall.collider.transform.IsChildOf(self.transform)) return false;
             to = to.sqrMagnitude > 0.01f ? to.normalized : self.Mover.Heading; p.TakeDamage(new DamageInfo { amount = a.damage * self.Grip, type = a.type, point = p.Center - to * 0.3f, direction = to, source = self.gameObject });
             if (!p.Dead) StatusEffects.Apply((Component)p, a.status, a.statusSeconds, a.statusPerSecond, self.gameObject); if (a.push > 0f && !p.Dead) p.Push((flat.sqrMagnitude > 0.01f ? flat.normalized : self.Mover.Heading) * a.push); return true;
@@ -172,7 +172,7 @@ namespace RPG.Creatures
         /// <summary>몸이 터진다. 남는 구역(독 구름)이 있으면 깐다.</summary>
         public void BurstNow()
         {
-            CreatureAttack a = d.attacks[burst]; Vector3 at = self.body.Chest; Area.Explode(at, a.radius, a.damage, a.type, a.status, a.statusSeconds, a.statusPerSecond, self.gameObject); if (a.zone != null && AreaZones.I != null) AreaZones.I.Add(a.zone, at, self.gameObject);
+            CreatureAttack a = d.attacks[burst]; Vector3 at = self.body.Chest; if (!self.Puppet) Area.Explode(at, a.radius, a.damage, a.type, a.status, a.statusSeconds, a.statusPerSecond, self.gameObject); if (a.zone != null && AreaZones.I != null) AreaZones.I.Add(a.zone, at, self.gameObject);
             if (WeaponFx.I != null) WeaponFx.I.Explosion(at, a.radius, a.type == DamageType.Poison ? Payload.Gas : a.type == DamageType.Shock ? Payload.Shock : Payload.Blast);
         }
     }
