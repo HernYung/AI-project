@@ -274,12 +274,12 @@
 - [IDEA-0056](ideas/IDEA-0056.md) 2026-12-24 · 미공유 · → ART-0008
 - [IDEA-0057](ideas/IDEA-0057.md) 2026-12-24 · 미공유 · → 
 - [IDEA-0058](ideas/IDEA-0058.md) 2026-12-25 · 미공유 · → SYS-0009
-- [IDEA-0059](ideas/IDEA-0059.md) 2026-12-25 · 미공유 · → SYS-0009, ART-0011
-- [IDEA-0060](ideas/IDEA-0060.md) 2026-12-26 · 미공유 · → 
-- [IDEA-0061](ideas/IDEA-0061.md) 2026-12-27 · 미공유 · → WLD-0006
-- [IDEA-0062](ideas/IDEA-0062.md) 2026-12-27 · 미공유 · → 
-- [IDEA-0063](ideas/IDEA-0063.md) 2026-12-27 · 미공유 · → 
-- [IDEA-0064](ideas/IDEA-0064.md) 2026-12-27 · 미공유 · → SYS-0010
-- [IDEA-0065](ideas/IDEA-0065.md) 2026-12-27 · 미공유 · → ART-0012, PRJ-0003, PRJ-0004, SYS-0012
-- [IDEA-0066](ideas/IDEA-0066.md) 2026-12-27 · 미공유 · → 
-- [IDEA-0067](ideas/IDEA-0067.md) 2026-12-27 · 미공유 · → 
+- [IDEA-0059](ideas/IDEA-0059.md) 2026-12-25 · 공유됨 · → SYS-0009, ART-0011
+- [IDEA-0060](ideas/IDEA-0060.md) 2026-12-26 · 공유됨 · → 
+- [IDEA-0061](ideas/IDEA-0061.md) 2026-12-27 · 공유됨 · → WLD-0006
+- [IDEA-0062](ideas/IDEA-0062.md) 2026-12-27 · 공유됨 · → 
+- [IDEA-0063](ideas/IDEA-0063.md) 2026-12-27 · 공유됨 · → 
+- [IDEA-0064](ideas/IDEA-0064.md) 2026-12-27 · 공유됨 · → SYS-0010
+- [IDEA-0065](ideas/IDEA-0065.md) 2026-12-27 · 공유됨 · → ART-0012, PRJ-0003, PRJ-0004, SYS-0012
+- [IDEA-0066](ideas/IDEA-0066.md) 2026-12-27 · 공유됨 · → 
+- [IDEA-0067](ideas/IDEA-0067.md) 2026-12-27 · 공유됨 · → 
