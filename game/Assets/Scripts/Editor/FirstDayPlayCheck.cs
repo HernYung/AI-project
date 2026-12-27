@@ -91,7 +91,7 @@ namespace RPG.EditorTools
             // ---------- 4 채광기와 광맥 ----------
             ItemData miner = Of("tool_miner"), ore = Of("ore_crystal"); yield return Use(Lying("tool_miner")); Report("광석을 캘 도구를 얻는다", Store.Count(miner) == 1, said); if (Store.Count(miner) == 0) yield break;
             OreVein[] veins = Object.FindObjectsByType<OreVein>(FindObjectsSortMode.None).Where(v => v.item == ore).OrderBy(v => (v.transform.position - ship.transform.position).sqrMagnitude).ToArray(); Report("배 가까이에 결정 광맥이 있다", veins.Length > 1 && (veins[1].transform.position - ship.transform.position).magnitude < 160f, veins.Length > 1 ? $"{veins.Length}곳, 가까운 둘 {(veins[0].transform.position - ship.transform.position).magnitude:F0}m, {(veins[1].transform.position - ship.transform.position).magnitude:F0}m" : $"{veins.Length}곳");
-            foreach (OreVein v in veins.Take(2)) yield return Dig(v, miner, ore);
+            OreVein[] field = veins.Take(1).Concat(veins.Skip(1).OrderBy(v => (v.transform.position - veins[0].transform.position).sqrMagnitude)).ToArray(); for (int i = 0; i < 10 && i < field.Length && Store.Count(ore) < 5 + 3; i++) yield return Dig(field[i], miner, ore); // 한 밭에서 필요한 만큼 캔다
             int need = 5 + 3; Report("고치고 깨울 만큼 광석을 모은다", Store.Count(ore) >= need, $"{Store.Count(ore)}/{need}개, 짐 {bag.Load:F1}kg"); Report("광석이 이야기에 세어진다", StoryEvents.Count("ore.mined") >= Store.Count(ore), $"{StoryEvents.Count("ore.mined")}"); if (Store.Count(ore) < need) yield break;
 
             // ---------- 5 제작기 ----------
@@ -118,12 +118,12 @@ namespace RPG.EditorTools
         private static void OnGround(Vector3 at) { Terrain t = Terrain.activeTerrain; at.y = t.SampleHeight(at) + t.transform.position.y; Stand(at); }
 
         private static IEnumerator Dig(OreVein v, ItemData miner, ItemData ore)
-        {
+        { int chunks = v.chunks;
             string name = v.name; if (!Face(v)) { Report($"{name}: 광맥 앞에 선다", false); yield break; } bag.Use(Store.Find(miner)); yield return 2f; HeldTool t = HeldTool.InHand; Report($"{name}: 채광기를 든다", t != null); if (t == null) yield break;
             t.Scripted = true; t.ScriptUse = true; float end = Time.time + 25f; while (v != null && v.Left > 0 && Time.time < end) { Collider c = v.GetComponentInChildren<Collider>(); if (c != null) LookAt(new Vector3(c.bounds.center.x, Mathf.Lerp(c.bounds.min.y, c.bounds.max.y, .45f), c.bounds.center.z)); yield return null; }
             t.ScriptUse = false; bool broke = v == null || v.Left <= 0; Collider hull = broke ? null : v.GetComponentInChildren<Collider>(); string stuck = broke ? "다 캠" : $"남은 {v.Left}, 눈에서 광맥까지 {Vector3.Distance(eye.position, hull.ClosestPoint(eye.position)):F2}m, 앞에 맞는 것 {(RPG.Weapons.Area.Ray(eye.position, eye.forward, out RaycastHit front, 6f, Man.gameObject) ? $"{front.collider.name} {front.distance:F2}m" : "없음")}, 닿는 거리 {t.reach}"; yield return 1.5f; bag.Stow(); yield return 1f; int had = Store.Count(ore), lying = 0; Terrain land = Terrain.activeTerrain; Vector3 here = Man.position; string spots = string.Join(" ", Pickup.Loose.Where(p => p != null && p.Stack != null && p.Stack.item == ore).Select(p => $"[{(p.transform.position - here).magnitude:F1}m, 땅에서 {p.transform.position.y - land.SampleHeight(p.transform.position) - land.transform.position.y:F1}m, {p.GetComponent<Rigidbody>().linearVelocity.magnitude:F1}m/s]"));
             foreach (Pickup p in Object.FindObjectsByType<Pickup>(FindObjectsSortMode.None).Where(p => p.Stack != null && p.Stack.item == ore && (p.transform.position - Man.position).magnitude < 12f).ToArray()) { lying++; if (p != null) yield return Use(p); }
-            Report($"{name}: 캐서 덩이를 줍는다", broke && Store.Count(ore) - had >= 5, $"나온 것 {lying}, 주운 것 {Store.Count(ore) - had}, 마지막 {said}, 덩이 자리 {spots}, {stuck}");
+            Report($"{name}: 캐서 덩이를 줍는다", broke && (Store.Count(ore) - had >= chunks || said != null && said.Contains("무거워") && lying >= chunks && Store.Count(ore) >= 5 + 3), /* 짐이 꽉 차면 남기는 것이 맞다 */ $"나온 것 {lying}, 주운 것 {Store.Count(ore) - had}, 마지막 {said}, 덩이 자리 {spots}, {stuck}");
         }
     }
 }

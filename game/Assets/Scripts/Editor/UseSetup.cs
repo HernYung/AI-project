@@ -202,6 +202,7 @@ namespace RPG.EditorTools
             GameObject crystal = GearCatalog.Piece("field/ores", "Ore_CrystalVein"); foreach (var t in Troves) if (info.sites.FirstOrDefault(o => o.name == t.site) is RegionBuilder.Site place) Trove(root, crystal, place, t.turn, t.far, t.count, t.size);
             // 녹은 형태: 추출기로 빠는 샘. 배에서 가까운 하나와 멀리 셋
             int pools = 0; foreach (var (site, turn, far) in new[] { ("base", 120f, 95f), ("farm", 200f, 60f), ("mine", 120f, 60f), ("nest", 60f, 70f) }) if (info.sites.FirstOrDefault(o => o.name == site) is RegionBuilder.Site s && Spot(s.x, s.z, turn, far, 2.6f, 9f, out Vector3 at, out Vector3 up)) { PsiPoolMaker.Place(root, site, at, up, 40 + pools++); Debug.Log($"[Use] 사이오닉 샘 {site}: {at:F0}"); }
+            var home = UnityEngine.Object.FindFirstObjectByType<RPG.World.ShipController>(); if (home != null) OpenSetup.Settle(home.gameObject); // 뒤에 놓은 물건이 가린 문을 다시 본다
             BreakSetup.Place(root, info.sites.Select(s => (s.name, s.x, s.z)));
             foreach (OreVein v in Object.FindObjectsByType<OreVein>(FindObjectsSortMode.None)) if (PrefabUtility.IsPartOfPrefabInstance(v)) PrefabUtility.RecordPrefabInstancePropertyModifications(v);
             int sum = Object.FindObjectsByType<OreVein>(FindObjectsSortMode.None).Where(v => v.item != null && v.item.id == "ore_crystal").Sum(v => v.chunks); Debug.Log($"[Use] 광맥 {made}/{Veins.Length}개, 지역의 결정 {sum}개 = 에너지 {sum * 12}"); if (sum * 12 < 1250 || sum * 12 > 1550) Debug.LogWarning("[Use] 지역의 에너지가 정한 몫(1,400 안팎)에서 벗어났다");

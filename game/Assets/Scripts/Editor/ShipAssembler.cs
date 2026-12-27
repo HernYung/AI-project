@@ -171,7 +171,7 @@ namespace RPG.EditorTools
         public static Dictionary<string, Mesh> Meshes()
         {
             var d = new Dictionary<string, Mesh>();
-            foreach (string f in new[] { "ship_hull", "ship_extra", "ship_kit", "vehicles" })
+            foreach (string f in new[] { "ship_hull", "ship_extra", "ship_kit", "ship_open", "ship_open2", "vehicles" }) // ship_open은 여닫는 가구: ship_kit의 같은 이름을 덮는다
             {
                 string path = $"{Dir}/{f}.fbx"; var mi = (ModelImporter)AssetImporter.GetAtPath(path);
                 if (mi.materialImportMode != ModelImporterMaterialImportMode.None || mi.generateMeshLods != (f == "ship_hull"))
@@ -184,7 +184,7 @@ namespace RPG.EditorTools
         /// <summary>프리팹을 새로 만든다. 램프 각과 거주 모듈이 내릴 자리는 놓은 뒤에 정한다(RegionBuilder.PlaceCrash).</summary>
         public static GameObject BuildPrefab()
         {
-            mats.Clear(); props.Clear(); var model = JsonUtility.FromJson<Model>(File.ReadAllText($"{Dir}/Source~/ship.json")); var meshes = Meshes(); var slots = model.meshes.ToDictionary(m => m.name, m => m.mats);
+            mats.Clear(); props.Clear(); var model = JsonUtility.FromJson<Model>(File.ReadAllText($"{Dir}/Source~/ship.json")); var meshes = Meshes(); var slots = model.meshes.ToDictionary(m => m.name, m => m.mats); var open = OpenSetup.Load(); foreach (var m in open.meshes) slots[m.name] = m.mats;
             var made = new Dictionary<string, Transform>(); var root = new GameObject("Ship"); made["Ship"] = root.transform; int asleep = 0;
             foreach (Node n in model.nodes)
             {
@@ -201,6 +201,8 @@ namespace RPG.EditorTools
                 if (kit) r.forceMeshLod = 0; /* 실내 부품은 단순화하면 벽판이 뿔처럼 깨진다(식당 문 옆). 가까이서만 보므로 원래 모양으로 그린다 */ if (n.name.StartsWith("Dmg_") || n.name.StartsWith("Pod") && n.name.EndsWith("_Mount")) r.forceMeshLod = 0; /* 찢긴 얇은 판도 같은 까닭 */ if (kit) r.shadowCastingMode = ShadowCastingMode.Off; // 실내는 외피가 해를 가린다
             }
             foreach (var r in made["BellyDeck"].GetComponentsInChildren<MeshRenderer>().Concat(made["Side"].GetComponentsInChildren<MeshRenderer>())) r.shadowCastingMode = ShadowCastingMode.On;
+
+            int doors = 0; foreach (Node n in model.nodes) if (n.kind == "kit") doors += OpenSetup.Fit(made[n.name], n.mesh, open, meshes, Mat, doors * 31 + 7); Debug.Log($"[Ship] 여닫는 문과 서랍 {doors}개");
 
             // ---------- 움직이는 부품 ----------
             var rig = root.AddComponent<ShipRig>(); int Count(string p) => Enumerable.Range(0, 9).TakeWhile(i => made.ContainsKey(p + i)).Count();
@@ -314,7 +316,7 @@ namespace RPG.EditorTools
         public static GameObject KitProp(string name)
         {
             string path = $"{Dir}/Prop_{name}.prefab"; if (props.TryGetValue(name, out var done) && done != null) return done;
-            var model = JsonUtility.FromJson<Model>(File.ReadAllText($"{Dir}/Source~/ship.json")); var go = new GameObject(name); var mesh = Meshes()[name]; go.AddComponent<MeshFilter>().sharedMesh = mesh; go.AddComponent<MeshRenderer>().sharedMaterials = model.meshes.First(m => m.name == name).mats.Select(Mat).ToArray(); go.AddComponent<BoxCollider>();
+            var model = JsonUtility.FromJson<Model>(File.ReadAllText($"{Dir}/Source~/ship.json")); var go = new GameObject(name); var all = Meshes(); var mesh = all[name]; var open = OpenSetup.Load(); go.AddComponent<MeshFilter>().sharedMesh = mesh; go.AddComponent<MeshRenderer>().sharedMaterials = (open.meshes.FirstOrDefault(m => m.name == name)?.mats ?? model.meshes.First(m => m.name == name).mats).Select(Mat).ToArray(); if (OpenSetup.Fit(go.transform, name, open, all, Mat, 5) == 0) go.AddComponent<BoxCollider>();
             var prefab = PrefabUtility.SaveAsPrefabAsset(go, path); UnityEngine.Object.DestroyImmediate(go); return props[name] = prefab;
         }
 

@@ -59,6 +59,16 @@ def clunk(r, f=170, big=1.0): return unit(mix((strike(N(.5), r, bank(r, f, 16, t
 def door(r, opening):
     n = N(.42); s = np.sin(np.pi * np.clip(T(n) / .42, 0, 1)) ** .6; run = unit(level(bp(noise(n, r), 250, 2200)) * s * (1 + .3 * wander(n, r, 60)) + .7 * level(scrape(n, r, bank(r, 340, 10, t60=.03, damp=1500), s, 2500)))
     return wet(mix((clunk(r, 260, .5), .45), (hiss(r, .3), .4, .005), (run, .55, .02), (clunk(r, 190, .7), .9 if not opening else .65, .42), (hiss(r, .16, 2800), .25, .43)), tail_ir(r, .5, .4, 1500), .22)
+def rattle(r, n, k, f=1900): return pulses(n, r, np.sort(r.uniform(.02, n / SR - .08, k)), lambda i: r.uniform(.3, 1) * clack(r, f * r.uniform(.7, 1.4), .025, body=400))
+def locker(r, opening):
+    """얇은 철문: 걸쇠가 풀리고 경첩이 돈다 / 문틀에 부딪히고 걸쇠가 물린다."""
+    n = N(.5); s = np.sin(np.pi * np.clip(T(n) / .5, 0, 1)); hinge = unit(level(scrape(n, r, bank(r, 520, 9, t60=.05, damp=1800), s, 1600)) + .5 * level(bp(noise(n, r), 300, 1800)) * s)
+    if opening: return wet(mix((clack(r, 1300, .05, body=300), .9), (clunk(r, 330, .4), .45, .03), (hinge, .22, .07), (rattle(r, n, 4), .12, .06)), tail_ir(r, .3, .25, 1800), .16)
+    return wet(mix((hinge, .16), (clunk(r, 210, .8), 1, .40), (rattle(r, n, 6), .22, .42), (clack(r, 1500, .05, body=320), .6, .47)), tail_ir(r, .35, .3, 1600), .18)
+def drawer(r, opening):
+    """서랍: 레일 위를 구르다 끝에서 턱 걸린다."""
+    n = N(.36); s = np.sin(np.pi * np.clip(T(n) / .36, 0, 1)) ** .7; run = unit(level(bp(noise(n, r), 380, 2600)) * s * (1 + .4 * wander(n, r, 45)) + .6 * level(grains(n, r, 240 * s, 700, 4200, .004)))
+    return wet(mix((run, .42), (clunk(r, 260 if opening else 200, .4), .5 if opening else .95, .33), (rattle(r, n, 5, 2300), .2, .08 if opening else .34)), tail_ir(r, .25, .22, 1900), .13)
 def door_mode(r): return wet(mix((clack(r, 900, .05, .0007, 230, .9), .8), (clunk(r, 240, .5), .7, .09)), tail_ir(r, .3, .25, 1800), .15)
 
 def heavy_loop(r, n, hz, teeth, f):
@@ -133,7 +143,7 @@ def build(out):
     def loops(key, sec, fn, v=3):
         for k in range(v): r = rng(f"{key}{k}"); out(key, k, finish_loop(np.tanh(.42 * level(fn(r, N(sec))))), True)
     for name, fn in LOOPS.items(): loops(f"machine/{name}_loop", 5, fn)
-    each("machine/power_on", 3, lambda r: power(r, True)); each("machine/power_off", 3, lambda r: power(r, False)); each("machine/break", 3, broken, .1); each("machine/steam", 3, steam); each("machine/spark", 4, sparks); each("machine/latch", 4, lambda r: clunk(r, 240, .6))
+    each("machine/power_on", 3, lambda r: power(r, True)); each("machine/power_off", 3, lambda r: power(r, False)); each("machine/break", 3, broken, .1); each("machine/steam", 3, steam); each("machine/spark", 4, sparks); [each(f"machine/{nm}_{w}", 3, lambda r, fn=fn, o=o: fn(r, o)) for nm, fn in (("locker", locker), ("drawer", drawer)) for w, o in (("open", True), ("close", False))]; each("machine/latch", 4, lambda r: clunk(r, 240, .6))
     each("ship/door_open", 4, lambda r: door(r, True)); each("ship/door_close", 4, lambda r: door(r, False)); each("ship/door_mode", 3, door_mode); each("ship/clunk", 4, lambda r: wet(clunk(r, 250, 1.1), tail_ir(r, .8, .7, 1100), .25), .1)
     loops("ship/lift_loop", 5, lift_loop); loops("ship/ramp_loop", 5, lambda r, n: heavy_loop(r, n, 13, 9, 120)); loops("ship/winch_loop", 5, winch_loop); loops("ship/thruster_loop", 6, thruster_loop); loops("ship/anchor_loop", 5, anchor_loop); loops("ship/alarm_loop", 3.6, lambda r, n: alarm(r), 1)
     each("ship/thruster_start", 3, thruster_start, .2); each("ship/hab_land", 3, hab_land, .2)
