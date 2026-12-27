@@ -80,7 +80,7 @@ namespace RPG.UI
         private Vector2 At(Vector3 p) => new Vector2((p.x - min.x) / size * Side, (1f - (p.z - min.y) / size) * Side);
         private void Pin(Vector3 p, string name, bool goal, bool icon)
         {
-            Vector2 at = At(p); if (at.x < 0f || at.y < 0f || at.x > Side || at.y > Side) return; Shown++; VisualElement e = Ui.Box(marks, ""); e.style.position = Position.Absolute; e.style.left = at.x; e.style.top = at.y; e.style.alignItems = Align.Center; e.style.translate = new Translate(Length.Percent(-50f), Length.Percent(icon ? 0f : -50f));
+            Vector2 at = At(p); if (at.x < 0f || at.y < 0f || at.x > Side || at.y > Side) return; Shown++; VisualElement e = Ui.Box(marks, ""); e.style.position = Position.Absolute; e.style.left = at.x; e.style.top = at.y; e.style.alignItems = Align.Center; e.style.translate = new Translate(Length.Percent(-50f), icon ? new Length(0f) : new Length(-52f));
             if (icon) { VisualElement dot = Ui.Box(e, goal ? "pin goal" : "pin"); dot.style.position = Position.Relative; dot.style.left = 0f; dot.style.marginLeft = 0f; dot.style.marginTop = goal ? -16f : -11f; dot.style.top = 0f; } Ui.Text(e, name, icon ? "text small" : "text small muted");
         }
 

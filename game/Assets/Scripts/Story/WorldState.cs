@@ -20,6 +20,8 @@ namespace RPG.Story
             public List<SavedStack> items = new List<SavedStack>(), worn = new List<SavedStack>(); public List<Left> rounds = new List<Left>(), bombs = new List<Left>(); public List<string> quick = new List<string>(); public List<int> ammo = new List<int>();
             public string[] codex = Array.Empty<string>(); public List<Pickup.Saved> loose = new List<Pickup.Saved>();
         }
+        private void Awake() { if (!TryGetComponent(out RPG.Destruction.GlassMemory _)) gameObject.AddComponent<RPG.Destruction.GlassMemory>(); } // 깨진 창도 함께 저장한다
+
         private static readonly AmmoType[] ammoTypes = (AmmoType[])Enum.GetValues(typeof(AmmoType));
 
         public string Capture()

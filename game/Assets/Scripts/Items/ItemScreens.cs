@@ -152,7 +152,7 @@ namespace RPG.Items
         {
             VisualElement stage = Ui.Box(middle, "stage"); Ui.Box(stage, "stage-glow"); Ui.Box(stage, "stage-ring"); Ui.Box(stage, "stage-ring thin"); VisualElement icon = Ui.Box(stage, "item-picture"); if (item.icon != null) icon.style.backgroundImage = new StyleBackground(item.icon);
             Ui.Text(middle, KindNames[(int)item.kind], "goal-title"); Ui.Text(middle, item.displayName, "item-title"); Ui.Text(middle, item.description, "text item-text");
-            VisualElement specs = Ui.Box(middle, "specs"); if (item.kind == ItemKind.Weapon) Power(specs, item); Spec(specs, "무게", Kg(item.weight)); Spec(specs, "길이", Long(item.Length));
+            VisualElement specs = Ui.Box(middle, "specs"); if (item.kind == ItemKind.Weapon) Power(specs, item); VisualElement two = Ui.Box(specs, "spec-two"); Spec(two, "무게", Kg(item.weight)); Spec(two, "길이", Long(item.Length));
             if (item.wear != WearSlot.None) Spec(specs, "입는 자리", SlotNames[(int)item.wear]); if (item.carryBonus > 0f) Spec(specs, "더 들 수 있는 무게", $"+{item.carryBonus:F0}kg");
             foreach (ModEffect e in item.effects) Spec(specs, e.axis == ModAxis.Zoom ? "배율" : AxisNames[(int)e.axis], e.axis == ModAxis.Zoom ? $"{e.value:0.#}×" : $"{(e.value - 1f) * 100f:+0;-0}%");
             if (s != null && s.item.mod != ModSlot.None) Ui.Text(middle, "맞는 총: " + Guns(item), "items-note");
