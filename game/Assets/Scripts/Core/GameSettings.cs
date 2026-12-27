@@ -28,6 +28,7 @@ namespace RPG.Core
             public bool invertY;
             public float[] volume = { 1f, 1f, 1f, 0.8f };
             [Tooltip("0 끔, 1 작게, 2 보통, 3 크게")] public int subtitle = 2;
+            [Tooltip("0 한국어, 1 영어, 2 일본어, 3 중국어, -1 컴퓨터의 말")] public int language = -1;
             public ColorAid color = ColorAid.Off;
             [Tooltip("화면 흔들림 0~1")] public float shake = 1f;
             [Tooltip("헬멧 안쪽 테두리를 보인다")] public bool visor = true;
@@ -69,7 +70,7 @@ namespace RPG.Core
         public static void Apply(bool screen = false) { Check(Now); Use(screen); Save(); }
         public static void Save() { try { System.IO.File.WriteAllText(File, JsonUtility.ToJson(Now, true)); } catch (Exception e) { Debug.LogWarning($"[Settings] 설정을 저장하지 못했다: {e.Message}"); } }
         /// <summary>조작 키만 남기고 처음 값으로.</summary>
-        public static void Defaults() { Now = new Data { keys = Now.keys }; Apply(true); }
+        public static void Defaults() { Now = new Data { keys = Now.keys, language = Now.language }; Apply(true); }
 
         /// <summary>그 갈래의 소리 크기 0~1. 전체 크기는 AudioListener에 이미 걸려 있으니 곱하지 않는다.</summary>
         public static float Volume(SoundGroup g) { float v = Now.volume[(int)g]; return v * v; } // 귀에는 제곱이 고르게 들린다
@@ -82,7 +83,7 @@ namespace RPG.Core
 
         private static void Use(bool screen)
         {
-            Remember(); AudioListener.volume = Volume(SoundGroup.Master); QualitySettings.vSyncCount = Now.vsync ? 1 : 0; Quality(Now.quality); Tint(Now.color);
+            Loc.Set(Now.language < 0 ? Loc.Native : (Language)Mathf.Min(Now.language, 3)); Remember(); AudioListener.volume = Volume(SoundGroup.Master); QualitySettings.vSyncCount = Now.vsync ? 1 : 0; Quality(Now.quality); Tint(Now.color);
             if (screen && !Application.isEditor)
             {
                 Resolution native = Screen.currentResolution; int w = Now.width > 0 ? Now.width : native.width, h = Now.height > 0 ? Now.height : native.height;

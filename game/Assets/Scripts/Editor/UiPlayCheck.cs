@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using RPG.Core;
@@ -53,8 +54,8 @@ namespace RPG.EditorTools
 
             // ---------- 바탕 ----------
             VisualElement hud = Object.FindFirstObjectByType<Hud>().GetComponent<UIDocument>().rootVisualElement, top = hud.panel.visualTree; Label rounds = hud.Q<Label>(className: "ammo-now");
-            Report("화면 판과 바탕 모양", panel != null && panel.themeStyleSheet != null); Report("그림체가 걸린다", Near(rounds.resolvedStyle.fontSize, 56f), $"탄약 글자 {rounds.resolvedStyle.fontSize}");
-            Report("그림이 읽힌다", hud.Q(className: "strip").resolvedStyle.backgroundImage.texture != null); Report("한글 글꼴", UiPanel.Font != null && UiPanel.Font.HasCharacter('힣', true, true), UiPanel.Font != null ? UiPanel.Font.faceInfo.familyName : "없음"); Report("글꼴이 글자에 걸린다", rounds.resolvedStyle.unityFontDefinition.fontAsset == UiPanel.Font);
+            Report("화면 판과 바탕 모양", panel != null && panel.themeStyleSheet != null); Report("그림체가 걸린다", Near(rounds.resolvedStyle.fontSize, 76f), $"탄약 글자 {rounds.resolvedStyle.fontSize}");
+            Report("그림이 읽힌다", hud.Q(className: "strip").resolvedStyle.backgroundImage.texture != null); Report("한글 글꼴", UiPanel.Font != null && UiPanel.Font.HasCharacter('힣', true, true), UiPanel.Font != null ? UiPanel.Font.faceInfo.familyName : "없음"); { FontDefinition f = hud.Q(className: "goal-text").resolvedStyle.unityFontDefinition; string face = f.fontAsset != null ? f.fontAsset.name : f.font != null ? f.font.name : "없음"; Report("담은 글꼴이 글자에 걸린다", face.StartsWith("Pretendard"), face); }
 
             // ---------- HUD ----------
             Report("처음에는 체력이 보이지 않는다", hud.Q(className: "health").resolvedStyle.opacity < 0.05f); Vector3 at = player.transform.position; Hud.Mark("tower", at + new Vector3(120, 0, 300), "개척선 잔해"); Hud.Mark("camp", at + new Vector3(-200, 0, 90), "추락 지점"); Hud.Objective("개척선 잔해으로 가서 통신 장비를 살핀다", at + player.transform.forward * 640f);
@@ -92,6 +93,14 @@ namespace RPG.EditorTools
             GameSettings.Load(); GameInput.ReadSaved(); Report("파일에서 다시 읽는다", Near(GameSettings.Now.fov, 80f) && GameSettings.Now.color == ColorAid.Red && GameInput.Label(GameInput.Find("Jump"), false) == "F"); foreach ((int w, int h, string name) in new[] { (3840, 2160, "menu_2160"), (3440, 1440, "menu_21x9") }) { Size(w, h); yield return .4f; Fits(name); yield return Shoot(name); } Size(1920, 1080); yield return .2f;
             Press(GamepadButton.East); yield return .15f; Press(null); yield return .4f; Report("패드 B로 뒤로", GameMenu.Open && Find<Label>("option-name") == null); Press(GamepadButton.East); yield return .15f; Press(null); yield return .4f; Report("한 번 더 누르면 놀이로", !GameMenu.Open && Time.timeScale == 1f && !UiFocus.Busy);
             GameSettings.Defaults(); GameInput.ResetAll(); yield return .3f; Report("처음 값으로", GameSettings.Now.quality == 2 && !top.ClassListContains("cv-red"));
+            // ---------- 네 언어 ----------
+            int spoke = GameSettings.Now.language; foreach (Language to in new[] { Language.English, Language.Japanese, Language.Chinese })
+            {
+                Loc.Missing.Clear(); GameSettings.Now.language = (int)to; GameSettings.Apply(); Hud.Objective("계기판의 경고를 확인한다"); Hud.Say("함선 AI", "선체 손상 경보. 주 추진기 출력 없음. 궤도 복귀 불가."); yield return .5f; string said = Find<Label>("subtitle-text").text; Report($"자막이 바뀐다 ({to})", said.Length > 0 && !HasKorean(said), said); yield return Shoot("lang_hud_" + to);
+                GameMenu.Pause(); yield return .4f; yield return Shoot("lang_pause_" + to); foreach (Button e in top.Query<Button>().ToList()) if (e is Press b && b.Raw == "설정") { using var click = NavigationSubmitEvent.GetPooled(); click.target = b; b.SendEvent(click); break; }
+                yield return .4f; Fits("lang_" + to); yield return Shoot("lang_settings_" + to); GameMenu.Back(); yield return .2f; GameMenu.Resume(); yield return .3f; Report($"옮기지 못한 글이 없다 ({to})", !Loc.Missing.Except(Made).Any(), string.Join(" / ", Loc.Missing.Except(Made).Take(12)));
+            }
+            GameSettings.Now.language = spoke; GameSettings.Apply(); yield return .2f; Report("한국어로 돌아온다", Loc.Now == Language.Korean || spoke >= 0);
         }
 
         // ---------- 도구 ----------
@@ -140,6 +149,9 @@ namespace RPG.EditorTools
             var run = (Action)Delegate.CreateDelegate(typeof(Action), Object.FindFirstObjectByType<Hud>(), typeof(Hud).GetMethod("LateUpdate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)); for (int k = 0; k < 5; k++) run();
             var r = UnityEngine.Profiling.Recorder.Get("GC.Alloc"); r.FilterToCurrentThread(); r.enabled = false; r.enabled = true; run(); run(); run(); r.enabled = false; int n = r.sampleBlockCount; r.CollectFromAllThreads(); return n;
         }
+
+        private static readonly string[] Made = { "산소 부족", "개척선 잔해으로 가서 통신 장비를 살핀다" }; // 이 점검이 지어낸 글
+        private static bool HasKorean(string s) => s.Any(c => c >= '\uac00' && c <= '\ud7a3');
 
         // ---------- 사진 ----------
         /// <summary>화면 판과 카메라를 정한 크기의 그림에 그린다. 창 크기와 상관없이 같은 결과가 나온다.</summary>

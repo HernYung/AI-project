@@ -124,6 +124,7 @@ namespace RPG.UI
             switch (tab)
             {
                 case 0:
+                    Choice(list, "언어", () => Loc.Names[(int)Loc.Now], s => { d.language = ((int)Loc.Now + s + 4) % 4; GameSettings.Apply(); Draw(); });
                     wantW = d.width; wantH = d.height; wantWindow = d.windowed; FindScreens(); Button use = null; void Differs() => Ui.Show(use, wantW != d.width || wantH != d.height || wantWindow != d.windowed);
                     Choice(list, "그래픽 품질", () => Qualities[d.quality], s => { d.quality = Mathf.Clamp(d.quality + s, 0, 3); GameSettings.Apply(); });
                     Choice(list, "해상도", () => wantW == 0 ? "모니터에 맞춤" : $"{wantW} × {wantH}", s => { int at = Mathf.Clamp(screens.IndexOf(new Vector2Int(wantW, wantH)) + s, 0, screens.Count - 1); wantW = screens[at].x; wantH = screens[at].y; Differs(); });

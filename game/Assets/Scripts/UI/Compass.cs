@@ -13,11 +13,12 @@ namespace RPG.UI
         private class Pin { public string id, name; public Transform follow; public Vector3 at; public bool goal; public VisualElement icon; public int meters = -1; }
 
         private readonly VisualElement band, pins;
-        private readonly VisualElement[] ticks = new VisualElement[24];
+        private readonly VisualElement[] ticks = new VisualElement[8];
         private readonly Label caption;
         private readonly List<Pin> list = new List<Pin>();
         private float shownYaw = float.NaN, nextText;
         private Pin named;
+        private readonly VisorScale scale;
 
         public readonly VisualElement root;
         public int Count => list.Count;
@@ -25,8 +26,8 @@ namespace RPG.UI
 
         public Compass(VisualElement parent)
         {
-            root = Ui.Box(parent, "compass"); band = Ui.Box(root, "compass-band"); pins = Ui.Box(root, "compass-pins"); Ui.Box(root, "compass-mid"); caption = Ui.Text(root, "", "compass-caption");
-            for (int i = 0; i < ticks.Length; i++) { ticks[i] = i % 3 == 0 ? Ui.Text(band, Names[i / 3], i % 6 == 0 ? "compass-name main" : "compass-name") : Ui.Box(band, "compass-tick"); }
+            root = Ui.Box(parent, "compass"); band = Ui.Box(root, "compass-band"); scale = new VisorScale(root, Half, PerDegree); pins = Ui.Box(root, "compass-pins"); Ui.Box(root, "compass-mid"); caption = Ui.Text(root, "", "compass-caption");
+            for (int i = 0; i < ticks.Length; i++) ticks[i] = Ui.Text(band, Names[i], i % 2 == 0 ? "compass-name main" : "compass-name");
         }
 
         public void Set(string id, Transform follow, Vector3 at, string name, bool goal)
@@ -43,7 +44,7 @@ namespace RPG.UI
 
         public void Turn(Vector3 eye, float yaw)
         {
-            if (float.IsNaN(shownYaw) || Mathf.Abs(Mathf.DeltaAngle(shownYaw, yaw)) > 0.05f) { shownYaw = yaw; for (int i = 0; i < ticks.Length; i++) Place(ticks[i], Mathf.DeltaAngle(yaw, i * 15f), false); }
+            if (float.IsNaN(shownYaw) || Mathf.Abs(Mathf.DeltaAngle(shownYaw, yaw)) > 0.05f) { shownYaw = yaw; for (int i = 0; i < ticks.Length; i++) Place(ticks[i], Mathf.DeltaAngle(yaw, i * 45f), false); scale.Turn(yaw); }
             Pin best = null; float bestOff = Near;
             for (int i = list.Count - 1; i >= 0; i--)
             {
@@ -60,7 +61,7 @@ namespace RPG.UI
         private static void Place(VisualElement e, float off, bool keep)
         {
             float a = Mathf.Abs(off); if (a > Half && !keep) { e.style.opacity = 0f; return; }
-            e.style.translate = new Translate(Mathf.Clamp(off, -Half, Half) * PerDegree, 0f); e.style.opacity = keep ? a > Half ? 0.6f : 1f : Mathf.Clamp01((Half - a) / 18f);
+            e.style.translate = new Translate(Mathf.Clamp(off, -Half, Half) * PerDegree, VisorScale.Bow(Mathf.Clamp(off, -Half, Half) * PerDegree)); e.style.opacity = keep ? a > Half ? 0.6f : 1f : Mathf.Clamp01((Half - a) / 18f);
         }
     }
 }
