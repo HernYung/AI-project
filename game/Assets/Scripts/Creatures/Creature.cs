@@ -405,11 +405,25 @@ namespace RPG.Creatures
             burst = attacker.Bursts; LayDown(); if (data.commands) LoseCommand(); Died?.Invoke(this); // 터지기는 다음 프레임에: 남의 폭발을 나눠 주는 중(Area의 목록을 도는 중)일 수 있다
         }
 
+        /// <summary>쓰러지는 동안 먼저 누운 몸과 겹치면 옆으로 미끄러져 비켜 눕는다. 벽이나 큰 턱이 있으면 그대로 둔다.</summary>
+        private void Aside(float dt)
+        {
+            Vector3 at = transform.position, push = Vector3.zero;
+            foreach (Creature c in CreatureWorld.Corpses)
+            {
+                if (c == null || c == this || c.firstDied > firstDied || c.data == null) continue; Vector3 d = at - c.transform.position; if (Mathf.Abs(d.y) > 1.5f) continue; d.y = 0f; float gap = d.magnitude, need = (data.length + c.data.length) * 0.36f; if (gap >= need) continue;
+                push += (gap > 0.05f ? d / gap : transform.right) * (need - gap);
+            }
+            if (push.sqrMagnitude < 0.0004f) return; push = Vector3.ClampMagnitude(push, 2.4f * dt); Vector3 to = at + push; if (Physics.Raycast(at + Vector3.up * 0.4f, push.normalized, data.radius + push.magnitude, CreatureWorld.Solid, QueryTriggerInteraction.Ignore)) return;
+            if (!CreatureWorld.Ground(at, 0.6f, 1f, out RaycastHit was) || !CreatureWorld.Ground(to, 0.6f, 1f, out RaycastHit g)) return; to.y = at.y + g.point.y - was.point.y; transform.position = to;
+        }
+
         /// <summary>죽은 뒤: 터질 것은 터지고, 나던 것은 떨어지고, 잠시 뒤 가라앉아 사라진다.</summary>
         private void Rot(float now, float dt)
         {
             if (burst) { burst = false; body.Show(false); attacker.BurstNow(); diedAt = now - CorpseSeconds; }
             if (Mover.Airborne) Mover.Fall(dt, data.Lie);
+            if (!Mover.Airborne && !data.Rooted && now - firstDied < 1f) Aside(dt);
             Spoil(now, dt); if (!pooled && !Mover.Airborne && now - diedAt > 1.2f && now - diedAt < CorpseSeconds) { pooled = true; if (CreatureWorld.Ground(transform.position, 0.5f, 1.5f, out RaycastHit g)) Fx.BloodPool(g.point, Mathf.Clamp(data.radius * 1.3f, 0.2f, 2.5f), ((Color)data.blood).linear); }
             float t = now - diedAt - CorpseSeconds; if (t <= 0f) return; if (body.Visible) SurfaceFx.On(gameObject, body.skins).Rot(t / SinkSeconds, ((Color)data.blood).linear); transform.position += Vector3.down * (data.height * 0.2f / SinkSeconds * dt); if (t > SinkSeconds) Destroy(gameObject); // 삭으며 조금만 내려앉는다
         }

@@ -17,9 +17,9 @@ namespace RPG.World
     /// 바퀴마다 바닥을 재어 용수철로 받치고, 바퀴 자리의 속도를 바라는 속도에 맞추는 마찰력을 준다. 바퀴가 모두 따로 돌아 좁은 격납고에서도 옆으로 빠져나온다.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
-    public class VehicleController : MonoBehaviour, IInteractable, ISaved
+    public partial class VehicleController : MonoBehaviour, IInteractable, ISaved
     {
-        [Serializable] public class Wheel { public Transform hub, spin; public Vector3 rest; [NonSerialized] public float steer, angle, lift; [NonSerialized] public bool grounded; }
+        [Serializable] public class Wheel { public Transform hub, spin; public Vector3 rest; [NonSerialized] public float steer, angle, lift, air = 1f, hole; [NonSerialized] public bool grounded; }
         [Serializable] public class Arm { public Transform shoulder, elbow; }
 
         public string displayName = "차량";
@@ -63,7 +63,7 @@ namespace RPG.World
         public bool Parked => body.isKinematic;
         public int GroundedWheels { get; private set; }
         public float Speed => Vector3.Dot(body.linearVelocity, transform.forward);
-        public string Prompt => $"{displayName}: 타기";
+        public string Prompt => $"{displayName}: 타기" + (Flat > 0 ? $"\n바퀴 {Flat}개가 주저앉았다. 용접기로 때운다" : "");
         public bool CanInteract => !Driven;
 
         private void Awake()
@@ -78,11 +78,11 @@ namespace RPG.World
         private void OnDestroy() { if (body != null) foreach (var k in Keys) k?.Dispose(); }
 
         // ---------- 저장 ----------
-        [Serializable] private struct Saved { public Vector3 at; public Quaternion turn; public bool untied, lamps, arms, parked, driven, air; }
-        public string Capture() => JsonUtility.ToJson(new Saved { at = transform.position, turn = transform.rotation, untied = tie != null && !tie.activeSelf, lamps = lamps.Length > 0 && lamps[0].enabled, arms = armsOut, parked = body.isKinematic, driven = Driven, air = flight != null && !flight.Landed });
+        [Serializable] private struct Saved { public Vector3 at; public Quaternion turn; public bool untied, lamps, arms, parked, driven, air; public float[] tires; }
+        public string Capture() => JsonUtility.ToJson(new Saved { tires = Tires(), at = transform.position, turn = transform.rotation, untied = tie != null && !tie.activeSelf, lamps = lamps.Length > 0 && lamps[0].enabled, arms = armsOut, parked = body.isKinematic, driven = Driven, air = flight != null && !flight.Landed });
         public void Restore(string state)
         {
-            Awake(); var s = JsonUtility.FromJson<Saved>(state); transform.SetPositionAndRotation(s.at, s.turn); body.position = s.at; body.rotation = s.turn;
+            Awake(); var s = JsonUtility.FromJson<Saved>(state); Tires(s.tires); transform.SetPositionAndRotation(s.at, s.turn); body.position = s.at; body.rotation = s.turn;
             if (tie != null) tie.SetActive(!s.untied); SetLamps(s.lamps); armsOut = s.arms; armPhase = s.arms ? 1f : 0f;
             if (s.driven && Camera.main != null) { var who = Camera.main.GetComponentInParent<FirstPersonController>(); if (who != null) Board(who, who.GetComponent<Interactor>()); }
             else if (!s.parked) Wake(); // 움직이던 차는 땅에 다시 자리 잡는다
@@ -152,9 +152,9 @@ namespace RPG.World
 
         private void Update()
         {
-            armPhase = Mathf.MoveTowards(armPhase, armsOut ? 1f : 0f, Time.deltaTime / 1.8f); float a = Mathf.SmoothStep(0f, 1f, armPhase);
+            Leak(Time.deltaTime); armPhase = Mathf.MoveTowards(armPhase, armsOut ? 1f : 0f, Time.deltaTime / 1.8f); float a = Mathf.SmoothStep(0f, 1f, armPhase);
             foreach (var arm in arms) { arm.shoulder.localRotation = Quaternion.Euler(62f * a, 0f, 0f); arm.elbow.localRotation = Quaternion.Euler(-38f * a, 0f, 0f); }
-            foreach (var w in wheels) { w.hub.localPosition = w.rest + Vector3.up * w.lift; w.hub.localRotation = Quaternion.Euler(0f, w.steer, 0f); w.spin.localRotation = Quaternion.Euler(w.angle, 0f, 0f); }
+            foreach (var w in wheels) { w.hub.localPosition = w.rest + Vector3.up * w.lift; Squash(w); w.hub.localRotation = Quaternion.Euler(0f, w.steer, 0f); w.spin.localRotation = Quaternion.Euler(w.angle, 0f, 0f); }
             if (transform.position.y < PlayerState.Abyss) // 세상 밖으로 떨어졌다: 운전자는 깨어난 자리로, 차는 처음 자리로
             {
                 if (Driven) { PlayerState.Fell(transform.position); Leave(true); }
@@ -206,7 +206,7 @@ namespace RPG.World
                 float lift = 0f; if (Driven && PlayerState.CanDrive && flight.kind == CraftFlight.Kind.Lift) lift = Lift ?? (brake.IsPressed() ? 1f : 0f) - (sink.IsPressed() ? 1f : 0f); else if (stop) want = Vector3.zero;
                 flight.Fly(this, want, lift, Driven, dt); bool down2 = !Driven && flight.Landed && flight.Power <= 0f && body.linearVelocity.sqrMagnitude < 0.02f && body.angularVelocity.sqrMagnitude < 0.02f; still = down2 ? still + dt : 0f; if (still > 1f) Park(); return;
             }
-            float go = want.y * (want.y < 0f ? 0.5f : 1f) * topSpeed, rate = acceleration * (stop || Mathf.Abs(go) < Mathf.Abs(speed.y) ? 2.5f : 1f);
+            float go = want.y * (want.y < 0f ? 0.5f : 1f) * topSpeed * (1f - 0.55f * Mathf.Min(1f, Flat * 2f / Mathf.Max(1, wheels.Length))), rate = acceleration * (stop || Mathf.Abs(go) < Mathf.Abs(speed.y) ? 2.5f : 1f);
             speed.y = Mathf.MoveTowards(speed.y, go, rate * dt); speed.x = Mathf.MoveTowards(speed.x, want.z * topSpeed * 0.3f, rate * dt);
             float turn = want.x * Mathf.Min(turnRate, 6f / Mathf.Max(0.1f, Mathf.Abs(speed.y)));
             if (turnRadius > 0f) turn = want.x * Mathf.Min(turnRate, Mathf.Abs(speed.y) / turnRadius); if (speed.y < -0.3f) turn = -turn;
@@ -222,18 +222,18 @@ namespace RPG.World
                     if (hits[i].distance > 0f && hits[i].distance < near && hits[i].rigidbody != body && !(hits[i].collider is CharacterController)) { best = hits[i]; near = hits[i].distance; }
                 w.grounded = near < float.MaxValue;
                 Vector3 flow = new Vector3(speed.x, 0f, speed.y) + Vector3.Cross(Vector3.up * spinRate, new Vector3(w.rest.x, 0f, w.rest.z)); // 이 바퀴가 내야 할 속도(차 기준)
-                float gap = near - above + probe, hang = w.grounded ? Mathf.Clamp(gap - radius, 0f, travel * 2f) : travel * 2f;
+                float round = Round(w), gap = near - above + probe, hang = w.grounded ? Mathf.Clamp(gap - round, 0f, travel * 2f) : travel * 2f;
                 w.lift = Mathf.Lerp(w.lift, travel - hang, 0.5f); Turn(w, flow, dt);
                 if (!w.grounded) continue;
                 down++;
-                Vector3 v = body.GetPointVelocity(best.point); float load = Mathf.Max(0f, k * (travel * 2f - hang) + k * 5f * Mathf.Max(0f, radius - gap) - c * Vector3.Dot(v, up));
+                Vector3 v = body.GetPointVelocity(best.point); float load = Mathf.Max(0f, k * (travel * 2f - hang) + k * 5f * Mathf.Max(0f, round - gap) - c * Vector3.Dot(v, up));
                 body.AddForceAtPosition(up * load, transform.TransformPoint(w.rest));
                 Vector3 slip = Vector3.ProjectOnPlane(transform.TransformDirection(flow) - v, best.normal), pull = slip * (share * 0.45f / dt) - Vector3.ProjectOnPlane(Physics.gravity, best.normal) * share;
-                body.AddForceAtPosition(Vector3.ClampMagnitude(pull, Mathf.Max(load, share * g * 0.5f) * 1.5f), best.point + up * (radius * 0.6f));
+                body.AddForceAtPosition(Vector3.ClampMagnitude(pull, Mathf.Max(load, share * g * 0.5f) * 1.5f * Grip(w)), best.point + up * (radius * 0.6f));
             }
             GroundedWheels = down;
             if (down < 2) body.AddTorque(Vector3.Cross(up, Vector3.up) * (body.mass * 6f)); // 뜬 동안 뒤집히지 않게 세운다
-            bool rest = !Driven && down >= n - 1 && body.linearVelocity.sqrMagnitude < 0.01f && body.angularVelocity.sqrMagnitude < 0.01f && (ship == null || !ship.DoorMoving);
+            bool rest = !Driven && !Leaking && down >= n - 1 && body.linearVelocity.sqrMagnitude < 0.01f && body.angularVelocity.sqrMagnitude < 0.01f && (ship == null || !ship.DoorMoving);
             still = rest ? still + dt : 0f; if (still > 1f) Park();
         }
 

@@ -42,6 +42,18 @@ namespace RPG.EditorTools
             DayCycle.I.speed = 0f; if (Weather.I != null) { Weather.I.data.autoWeather = false; Weather.I.Set(WeatherKind.Clear, true); } yield return 2f;
             Vector3 W(float x, float y, float z) => ship.transform.TransformPoint(ShipAssembler.Local(x, y, z)); Vector3 middle = W(0f, 0f, 9f);
 
+            if (System.Environment.GetEnvironmentVariable("RPG_SITE") == "ores") // 채굴지: 배에서 오는 쪽 22m, 가까이 8m
+            {
+                DayCycle.I.SetHour(10f); yield return 1f;
+                foreach (var g in Object.FindObjectsByType<RPG.Items.OreVein>(FindObjectsSortMode.None).Where(v => v.name.StartsWith("Ore_CrystalTrove")).GroupBy(v => v.name.Split(' ')[1]))
+                {
+                    var big = g.OrderByDescending(v => v.chunks).First(); Vector3 at = big.transform.position, to2 = Vector3.ProjectOnPlane(middle - at, Vector3.up).normalized; Report($"채굴지 {g.Key}", g.Count() >= 5, $"{g.Count()}덩이, 결정 {g.Sum(v => v.chunks)}개, 가장 먼 것 {g.Max(v => Vector3.Distance(v.transform.position, at)):F1}m");
+                    yield return Shot($"ore_{g.Key}_far", On(at + to2 * 22f), at + Vector3.up, 60f); yield return Shot($"ore_{g.Key}_near", On(at + Quaternion.Euler(0f, 35f, 0f) * to2 * 9f), at + Vector3.up * .8f, 60f);
+                }
+                foreach (var w in Object.FindObjectsByType<RPG.Destruction.BreakWall>(FindObjectsSortMode.None).Where(w => w.name.EndsWith("_0"))) { Vector3 at = w.transform.position + Vector3.up, side = -w.transform.forward + w.transform.right * .5f; yield return Shot(w.name, On(w.transform.position + side * 6.5f), at, 60f); CheckKit.Report($"벽 {w.name}", w.Standing > 12, $"조각 {w.Standing}/{w.Total}"); }
+                foreach (var pool in Object.FindObjectsByType<RPG.Items.PsiPool>(FindObjectsSortMode.None)) { string n = pool.name.Substring(8); Vector3 at = pool.transform.position, side = Quaternion.Euler(0f, 40f, 0f) * Vector3.forward; yield return Shot($"pool_{n}_far", On(at + side * 9f), at, 60f); yield return Shot($"pool_{n}_near", On(at - side * 3.6f), at, 60f); if (n == "base") { DayCycle.I.SetHour(23f); yield return 1f; yield return Shot("pool_base_night", On(at + side * 6f), at, 60f); DayCycle.I.SetHour(10f); yield return 1f; } }
+                yield break;
+            }
             string part = System.Environment.GetEnvironmentVariable("RPG_SITE"); if (part != "late") // 한 번에 다 찍으면 편집기 메모리가 한도를 넘는다: early, late로 나눈다
             {
             // 누운 배: 네 방향, 코 앞 흙더미, 산등성이, 고랑

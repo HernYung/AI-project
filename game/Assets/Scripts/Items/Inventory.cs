@@ -72,6 +72,7 @@ namespace RPG.Items
 
         private void Awake()
         {
+            if (GetComponent<PsiTank>() == null) gameObject.AddComponent<PsiTank>();
             I = this; arsenal = GetComponent<WeaponArsenal>(); hands = GetComponent<Interactor>(); body = GetComponent<CharacterController>(); Camera cam = GetComponentInChildren<Camera>(); eye = cam != null ? cam.transform : transform;
             Quick = new ItemData[quickKeys.Length]; keys = new InputAction[quickKeys.Length]; for (int i = 0; i < keys.Length; i++) keys[i] = i < 4 ? RPG.Core.GameInput.Make("Quick" + i) : new InputAction("Quick" + i, InputActionType.Button, "<Keyboard>/" + quickKeys[i]);
             Store.limit = carry; Store.Changed += OnStore; foreach (ItemAmount a in startsWith) if (a.item != null) Store.Add(a.item, a.count);

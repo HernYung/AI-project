@@ -47,7 +47,7 @@ namespace RPG.UI
         private VehicleController car;
         private float nextLook, ammoAt = -99f, tossAt = -99f, healthAt = -99f, goalAt = -99f, driveAt, lineUntil, flash, lastHealth = -1f, diedAt, nextPrompt;
         private float ammoShow, tossShow, healthShow, goalShow, promptShow, driveShow, flashShown = -1f, gapShown = -1f, crossShown = -1f, scopeShown = -1f, hazeShown = -1f, darkShown = -1f;
-        private int ammoKey = -1, tossKey = -1, healthKey = -1, speedKey = -1, nextHit; private WeaponData gunShown; private IInteractable target; private bool dead, usable;
+        private int ammoKey = -1, tossKey = -1, healthKey = -1, speedKey = -1, nextHit; private WeaponData gunShown; private IInteractable target; private bool dead, usable; private Vector3 hurtFrom;
         private string promptWas;
 
         // ---------- 부르는 곳 ----------
@@ -71,7 +71,7 @@ namespace RPG.UI
         public static void EachMark(System.Action<Vector3, string, bool> show) { if (i != null) i.compass.Each(show); }
         public static void Unmark(string id) { if (i != null) i.compass.Remove(id); }
         /// <summary>맞은 쪽을 가리킨다. power 0~1.</summary>
-        public static void Hurt(Vector3 from, float power) { if (I == null) return; ref Hit h = ref i.hits[i.nextHit]; h.from = from; h.at = Time.time; h.power = Mathf.Clamp01(power); i.nextHit = (i.nextHit + 1) % i.hits.Length; }
+        public static void Hurt(Vector3 from, float power) { if (I == null) return; i.hurtFrom = from; ref Hit h = ref i.hits[i.nextHit]; h.from = from; h.at = Time.time; h.power = Mathf.Clamp01(power); i.nextHit = (i.nextHit + 1) % i.hits.Length; }
 
         // ---------- 생기기 ----------
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -140,7 +140,7 @@ namespace RPG.UI
         {
             PlayerHealth p = PlayerHealth.I; if (p == null) { Fade(edge, ref flashShown, 0f); Fade(dark, ref darkShown, 0f); return; }
             if (lastHealth < 0f) lastHealth = p.Health; if (p.Health < lastHealth) { float drop = lastHealth - p.Health; if (drop > 1.5f) flash = Mathf.Max(flash, Mathf.Clamp01(0.3f + drop / p.maxHealth)); healthAt = now; } else if (p.Health < p.maxHealth || p.Wounded) healthAt = now; lastHealth = p.Health; flash = Mathf.MoveTowards(flash, 0f, Time.deltaTime * 1.6f);
-            if (p.Dead != dead) { dead = p.Dead; diedAt = now; if (!dead) { flash = 0f; for (int k = 0; k < hits.Length; k++) hits[k].at = -99f; } }
+            if (p.Dead != dead) { dead = p.Dead; diedAt = now; if (dead) Fell(); if (!dead) { flash = 0f; for (int k = 0; k < hits.Length; k++) hits[k].at = -99f; } }
             float low = 1f - p.Health / p.maxHealth; Fade(edge, ref flashShown, Hidden ? 0f : Mathf.Clamp01(flash * 0.8f + Mathf.InverseLerp(0.7f, 1f, low) * (0.65f + 0.2f * Mathf.Sin(now * 5f)))); Fade(dark, ref darkShown, dead ? Mathf.Clamp01((now - diedAt) / (p.respawnSeconds * 0.7f)) : 0f);
             if (!on) return; int v = Mathf.CeilToInt(p.Health); int key = v * 16 + (p.Bleeding > 0f ? 1 : 0) + (p.LegHurt > 0.3f ? 2 : 0) + (p.ArmHurt > 0.3f ? 4 : 0) + (p.Pressing ? 8 : 0); if (key != healthKey) { healthKey = key; healthText.text = v + (p.Pressing ? "  지혈 중" : p.Bleeding > 0f ? "  출혈" : "") + (p.LegHurt > 0.3f ? "  다리 부상" : "") + (p.ArmHurt > 0.3f ? "  팔 부상" : ""); Ui.Fill(healthFill, 1f - low); health.EnableInClassList("low", low > 0.65f); }
             Ease(health, ref healthShow, !dead && now - healthAt < HealthSeconds, dt); Vector3 ahead = eye.forward; ahead.y = 0f;
@@ -168,7 +168,13 @@ namespace RPG.UI
                 if (key != ammoKey || g.data != gunShown) { if (g.data != gunShown) { gunShown = g.data; gunName.text = g.data.displayName; tossAt = real; } ammoKey = key; ammoAt = real; rounds.text = g.Rounds.ToString(); spare.text = $"/ {left}"; gunName.text = g.data.displayName + (g.Reloading ? "  장전 중" : g.Rounds <= 0 && left > 0 ? "  R 장전" : ""); /* 탄 수 줄에 붙이면 숫자가 밀려 헬멧 등과 겹친다 */ rounds.EnableInClassList("low", few); }
                 if (few || g.Reloading || aiming > 0.5f) ammoAt = real;
             }
-            Ease(ammo, ref ammoShow, g != null && real - ammoAt < AmmoSeconds, dt); if (arsenal == null || arsenal.Grenade == null) return;
+            bool siphon = g == null && RPG.Machines.HeldTool.InHand != null && RPG.Machines.HeldTool.InHand.kind == RPG.Machines.HeldTool.Kind.Extractor && RPG.Items.PsiTank.I != null;
+            if (siphon) // 추출기: 탱크에 든 양. 날것이 새는 동안은 그렇다고 적는다
+            {
+                var tank = RPG.Items.PsiTank.I; int key = -2 - Mathf.CeilToInt(tank.Total) * 4 - (tank.Raw > 0f ? 1 : 0); string say = tank.Say.Length > 0 ? tank.Say : tank.Raw > 0.5f ? "사이오닉 추출기  날것이 새는 중" : "사이오닉 추출기";
+                if (key != ammoKey) { ammoKey = key; gunShown = null; rounds.text = Mathf.CeilToInt(tank.Total).ToString(); spare.text = $"/ {RPG.Items.PsiTank.Capacity:0}"; } if (gunName.text != say) gunName.text = say; ammoAt = real;
+            }
+            Ease(ammo, ref ammoShow, (g != null || siphon) && real - ammoAt < AmmoSeconds, dt); if (arsenal == null || arsenal.Grenade == null) return;
             int t = arsenal.GrenadeIndex * 1000 + arsenal.GrenadeCount; if (t != tossKey) { tossKey = t; tossAt = real; tossText.text = $"{arsenal.Grenade.displayName} ×{arsenal.GrenadeCount}   [{GameInput.Label("Grenade")}] 던지기  [{GameInput.Label("GrenadeKind")}] 종류"; }
             Ease(toss, ref tossShow, car == null && arsenal.GrenadeCount > 0 && real - tossAt < AmmoSeconds, dt);
         }
@@ -204,6 +210,13 @@ namespace RPG.UI
             int want = GameSettings.Now.subtitle; if (want != size) { size = want; for (int k = 1; k <= 3; k++) words.EnableInClassList("size-" + k, k == want); }
             if (lineUntil > 0f && real < lineUntil) return; if (lines.Count == 0) { if (lineUntil >= 0f) { lineUntil = -1f; Ui.Show(subtitle, false); } return; }
             Line l = lines.Dequeue(); lineUntil = real + l.seconds; who.text = l.name ?? ""; Ui.Show(who, !string.IsNullOrEmpty(l.name)); words.text = l.text; Ui.Show(subtitle, want > 0);
+        }
+
+        /// <summary>쓰러진 까닭을 알린다: 마지막으로 때린 자리에 있던 생물의 이름.</summary>
+        private void Fell()
+        {
+            Creature by = null; float near = 8f; foreach (Creature c in CreatureWorld.All) { if (c == null || c.data == null) continue; float d = Vector3.Distance(c.transform.position, hurtFrom); if (d < near) { near = d; by = c; } }
+            AddNote(by != null ? $"쓰러졌다: {by.data.displayName}의 공격" : "쓰러졌다: 상처가 너무 깊었다", true, 8f);
         }
 
         private void AddNote(string text, bool warn, float seconds)

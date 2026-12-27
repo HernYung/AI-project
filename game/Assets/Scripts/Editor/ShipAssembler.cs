@@ -143,6 +143,31 @@ namespace RPG.EditorTools
             var old = AssetDatabase.LoadAssetAtPath<Mesh>(path); if (old == null) { AssetDatabase.CreateAsset(made, path); return made; } EditorUtility.CopySerialized(made, old); UnityEngine.Object.DestroyImmediate(made); EditorUtility.SetDirty(old); return old;
         }
 
+        /// <summary>옆문과 승강판이 오르내리는 길(배 기준: 문 가운데 z -17.1, 판 너비 1.8m에 사람 반지름과 여유). 뱃머리 겉면의 모서리에 발이 걸려 판만 내려갔다. 그 자리는 볼록한 조각(Solid)이 막는다.</summary>
+        private static Bounds SideWay { get { var b = new Bounds(); b.SetMinMax(new Vector3(-13f, -1f, -18.9f), new Vector3(-5f, 12.2f, -15.3f)); return b; } }
+        /// <summary>격납고 지붕 위의 뒤쪽 겉면. 사람이 드나드는 문보다 높다.</summary>
+        private static Bounds SternTop { get { var b = new Bounds(); b.SetMinMax(new Vector3(-7f, 13.5f, 18f), new Vector3(7f, 24f, 34f)); return b; } }
+        /// <summary>겉면에서 상자에 걸치는 면만 남기거나(inside) 뺀 충돌용 메시.</summary>
+        private static Mesh Part(MeshFilter from, Transform ship, Bounds way, bool inside)
+        {
+            Mesh.MeshDataArray all = MeshUtility.AcquireReadOnlyMeshData(from.sharedMesh);
+            using (all)
+            {
+                Mesh.MeshData d = all[0]; using var v = new Unity.Collections.NativeArray<Vector3>(d.vertexCount, Unity.Collections.Allocator.TempJob); d.GetVertices(v); var at = v.ToArray(); var keep = new List<int>(); int cut = 0;
+                for (int s = 0; s < d.subMeshCount; s++)
+                {
+                    using var t = new Unity.Collections.NativeArray<int>((int)d.GetSubMesh(s).indexCount, Unity.Collections.Allocator.TempJob); d.GetIndices(t, s);
+                    for (int i = 0; i < t.Length; i += 3)
+                    {
+                        Vector3 P(int k) => ship.InverseTransformPoint(from.transform.TransformPoint(at[t[i + k]])); var b = new Bounds(P(0), Vector3.zero); b.Encapsulate(P(1)); b.Encapsulate(P(2)); if (b.Intersects(way) != inside) { cut++; continue; }
+                        keep.Add(t[i]); keep.Add(t[i + 1]); keep.Add(t[i + 2]);
+                    }
+                }
+                string path = $"{Dir}/solid_{from.name}.asset"; var made = new Mesh { name = "solid_" + from.name, indexFormat = IndexFormat.UInt32, vertices = at, triangles = keep.ToArray() }; made.RecalculateBounds(); Debug.Log($"[Region] {from.name} 겉면 충돌체: 뺀 면 {cut}, 남은 면 {keep.Count / 3}");
+                var old = AssetDatabase.LoadAssetAtPath<Mesh>(path); if (old == null) { AssetDatabase.CreateAsset(made, path); return made; } EditorUtility.CopySerialized(made, old); UnityEngine.Object.DestroyImmediate(made); EditorUtility.SetDirty(old); return old;
+            }
+        }
+
         public static Dictionary<string, Mesh> Meshes()
         {
             var d = new Dictionary<string, Mesh>();
@@ -237,7 +262,8 @@ namespace RPG.EditorTools
                 Transform t = b.transform; Vector3 s = t.localScale, p = t.localPosition; if (!t.name.StartsWith("Col.") || t.parent != made["Hab"] || s.y < 3f || Mathf.Min(s.x, s.z) < .9f) continue;
                 if (s.x < s.z) { p.x -= Mathf.Sign(p.x) * (s.x - .5f) / 2f; s.x = .5f; } else { p.z -= Mathf.Sign(p.z) * (s.z - .5f) / 2f; s.z = .5f; } t.localScale = s; t.localPosition = p;
             }
-            Solid(made); foreach (MeshFilter f in root.GetComponentsInChildren<MeshFilter>()) if ((f.name.StartsWith("Hull_bow") || f.name.StartsWith("Dmg_Nose")) && f.sharedMesh != null) { f.gameObject.AddComponent<MeshCollider>().sharedMesh = f.sharedMesh; Debug.Log($"[Region] 겉면 그대로의 충돌체 {f.name}: 꼭짓점 {f.sharedMesh.vertexCount}"); } // 뱃머리는 볼록한 조각 사이가 비어 눈이 외판 속으로 들어갔다
+            Solid(made); foreach (MeshFilter f in root.GetComponentsInChildren<MeshFilter>()) if ((f.name.StartsWith("Hull_bow") || f.name.StartsWith("Dmg_Nose")) && f.sharedMesh != null) { f.gameObject.AddComponent<MeshCollider>().sharedMesh = f.name.StartsWith("Hull_bow") ? Part(f, root.transform, SideWay, false) : f.sharedMesh; Debug.Log($"[Region] 겉면 그대로의 충돌체 {f.name}: 꼭짓점 {f.sharedMesh.vertexCount}"); } // 뱃머리는 볼록한 조각 사이가 비어 눈이 외판 속으로 들어갔다
+            foreach (MeshFilter f in root.GetComponentsInChildren<MeshFilter>()) if (f.name.StartsWith("Hull_stern") && f.sharedMesh != null) f.gameObject.AddComponent<MeshCollider>().sharedMesh = Part(f, root.transform, SternTop, true); // 지붕 뒤쪽 볼록한 조각 사이로 총알이 지나갔다
             BenchDressing.Apply(root.transform);
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{Dir}/Ship.prefab"); UnityEngine.Object.DestroyImmediate(root);
             Debug.Log($"[Region] 개척함: 물체 {model.nodes.Length}, 조명 {model.nodes.Count(n => n.kind == "light")}, 문 {model.nodes.Count(n => n.kind == "door")}, 고장 난 추진기 {rig.brokenPod}"); return prefab;

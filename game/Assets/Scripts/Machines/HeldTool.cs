@@ -15,7 +15,7 @@ namespace RPG.Machines
     /// </summary>
     public class HeldTool : MonoBehaviour, IInteractable, RPG.Core.ISaved
     {
-        public enum Kind { Other, Miner, Melee, Medic, Extinguisher, Lamp, Welder, Scanner, Binocular, Hacker }
+        public enum Kind { Other, Miner, Melee, Medic, Extinguisher, Lamp, Welder, Scanner, Binocular, Hacker, Extractor }
 
         public string title = "도구";
         public Kind kind;
@@ -118,7 +118,7 @@ namespace RPG.Machines
             if (!shown) Show(true); if (arsenal == null || !arsenal.Switching) ready = true; else if (ready) { if (!leaving) { leaving = true; working = due = false; playAt = 0f; view.StopAct(); arsenal.StartCoroutine(GiveWay()); } return; } bool live = ready && !Scripted && Cursor.lockState == CursorLockMode.Locked && PlayerState.CanAct;
             bool hold = Scripted ? ScriptUse && ready : live && use.IsPressed(), press = Scripted ? ScriptUse && ready && !working : live && use.WasPressedThisFrame();
             bool steady = motion != null && motion.Has("Work") && kind != Kind.Lamp && kind != Kind.Medic && kind != Kind.Scanner && kind != Kind.Melee;
-            if (steady || kind == Kind.Extinguisher || kind == Kind.Miner || kind == Kind.Welder)
+            if (steady || kind == Kind.Extinguisher || kind == Kind.Miner || kind == Kind.Welder || kind == Kind.Extractor)
             {
                 if (hold != working) { working = hold; if (motion != null) { if (hold) { if (!motion.Play("Work", PartMotion.Action)) motion.Play("Use", PartMotion.Action); } else motion.Stop(PartMotion.Action, 0.4f); } if (view != null) { if (hold) view.Act("Work"); else view.StopAct(); } }
                 if (working && motion != null && !motion.Playing(PartMotion.Action)) motion.Play("Use", PartMotion.Action); if (working && Time.time >= nextWork) { nextWork = Time.time + WorkEvery; Uses++; Act(WorkEvery); }
@@ -149,6 +149,18 @@ namespace RPG.Machines
             if (live && drop.WasPressedThisFrame()) Drop();
         }
 
+        private const float SipReach = 3f;
+        /// <summary>눈앞에 쓰러져 있는 생물. 시선에서 몸 크기 안에 든 것 가운데 가장 가까운 것.</summary>
+        private Creature Fallen(Vector3 dir, float reach, out Vector3 spot)
+        {
+            Creature best = null; spot = default; float near = float.MaxValue; var all = CreatureWorld.Corpses;
+            for (int i = 0; i < all.Count; i++)
+            {
+                Creature c = all[i]; if (c == null || !c.Dead) continue; float wide = Mathf.Max(0.45f, c.data.radius * 1.3f); Vector3 mid = c.body.Chest, off = mid - eye.position; float along = Mathf.Clamp(Vector3.Dot(off, dir), 0f, reach); Vector3 p = eye.position + dir * along; float miss = Vector3.Distance(p, mid) - wide; if (miss > 0f || along >= near) continue; near = along; best = c; spot = Vector3.MoveTowards(mid, p, wide * 0.5f);
+            }
+            return best;
+        }
+
         private const float MineReach = 3.2f; // 광맥은 캘수록 줄어들어 조금 더 멀리까지 닿게 한다
         /// <summary>채광기의 시선: 방금 캐낸 덩이는 가리지 않는다. 덩이가 광맥 앞에 떨어져 채굴이 멈추던 것을 막는다.</summary>
         private bool Seam(out RaycastHit h)
@@ -160,18 +172,24 @@ namespace RPG.Machines
 
         private void Act(float seconds)
         {
-            WeaponFx fx = WeaponFx.I; Vector3 at = tip != null ? tip.position : transform.position, dir = eye.forward; float far = kind == Kind.Extinguisher ? 6f : Range; bool hit = Area.Ray(eye.position, dir, out RaycastHit h, far, body != null ? body.gameObject : null); if (kind == Kind.Miner) hit = Seam(out h);
+            WeaponFx fx = WeaponFx.I; Vector3 at = tip != null ? tip.position : transform.position, dir = eye.forward; float far = kind == Kind.Extinguisher ? 6f : Range; bool hit = Area.Ray(eye.position, dir, out RaycastHit h, far, body != null ? body.gameObject : null); if (kind == Kind.Miner) hit = Seam(out h); if (kind == Kind.Extractor) hit = Area.Ray(eye.position, dir, out h, SipReach, body != null ? body.gameObject : null);
             switch (kind)
             {
                 case Kind.Miner:
                     if (!hit) break; bool ore = Ore(h.collider); Fx.Mine(h.point, h.normal, ore);
                     if (ore) Mined?.Invoke(h.collider, h.point); else Hurt(h, dir, power * seconds, DamageType.Pierce); break;
                 case Kind.Melee: if (hit) Strike(h, dir); break;
+                case Kind.Extractor:
+                {
+                    var tank = RPG.Items.PsiTank.I; if (tank == null) break; Creature corpse = Fallen(dir, hit ? h.distance + 0.4f : SipReach, out Vector3 spot); // 쓰러진 몸은 충돌체가 꺼져 있어 따로 찾는다
+                    if (corpse != null ? tank.Draw(corpse, seconds, spot, at, out Vector3 a, out Vector3 b) : hit & tank.Work(hit ? h.collider : null, h.point, at, seconds, out a, out b)) Fx.Siphon(a, b, seconds); break;
+                }
                 case Kind.Medic: if (PlayerHealth.I != null) { PlayerHealth.I.Heal(HealAmount); PlayerHealth.I.Treat(); } if (fx != null) fx.Puff(at, eye.up * 0.3f, 0.06f, 0.4f, WeaponFx.Screen); WeaponSounds.Play(SoundCue.Hiss, at, 0.05f); break;
                 case Kind.Extinguisher: Douse(at, dir, hit ? h.distance : far); break;
                 case Kind.Lamp: if (lamp != null) lamp.enabled = !lamp.enabled; WeaponSounds.Play(SoundCue.Bolt, at, 0.03f); break;
                 case Kind.Welder:
                     if (!hit) break; Fx.Weld(h.point, h.normal, h.collider.GetComponentInParent<Machine>() == null); // 기계가 아니면 자르는 불똥
+                    if (h.collider.GetComponentInParent<RPG.World.VehicleController>() is RPG.World.VehicleController car && car.Patch(h.point, seconds)) break;
                     Machine m = h.collider.GetComponentInParent<Machine>(); if (m != null) m.Repair(power * 3f * seconds); else Hurt(h, dir, power * seconds, DamageType.Fire); break;
                 case Kind.Binocular: { Camera cam = eye.GetComponent<Camera>(); zoomed = !zoomed; if (zoomed) wide = cam.fieldOfView; cam.fieldOfView = zoomed ? 14f : wide; break; }
                 case Kind.Hacker: // 앞의 기계를 켜고 끄거나 잠긴 문을 연다

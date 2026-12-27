@@ -127,6 +127,18 @@ namespace RPG.Effects
             if (Random.value < dt * 14f) { Vector3 d = Around() * (r * 0.5f); c.Add(new Bit { kind = BitKind.Bolt, at = mid + d * 0.5f, axis = Vector3.Cross(d, Vector3.up) * 0.6f, size = 0.12f, life = 0.07f, color = Coil }); } if (Random.value < dt * 20f) c.Shine(mid, r * 3f + 1.5f, R(1.5f, 2.6f), 0.12f, ColdLight);
         }
 
+        /// <summary>추출기로 빨려 가는(또는 붓는) 빛 알갱이. from에서 to로 굽어 흐른다.</summary>
+        public static void Siphon(Vector3 from, Vector3 to, float dt)
+        {
+            FxCore c = C; if (c == null) return; Vector3 way = to - from; float far = way.magnitude; if (far < 0.01f) return;
+            for (int i = c.Some(70f * dt, from); i > 0; i--)
+            {
+                Vector3 at = from + Around() * R(0f, 0.22f) + Vector3.up * R(-0.05f, 0.12f); float life = R(0.3f, 0.6f);
+                c.Add(new Bit { kind = BitKind.Glow, at = at, vel = (to - at) / life, size = R(0.018f, 0.04f), grow = -0.01f, life = life, color = Coil, heat = 1.5f, cool = 1.4f, fadeOut = 0.12f });
+            }
+            if (Random.value < dt * 9f) c.Add(new Bit { kind = BitKind.Bolt, at = from + way * 0.5f, axis = way * 0.5f, size = 0.07f, life = 0.06f, color = Coil }); if (Random.value < dt * 12f) c.Shine(from, 2.2f, R(0.8f, 1.6f), 0.14f, ColdLight);
+        }
+
         public static void MatterDone(Bounds b)
         {
             FxCore c = C; if (c == null) return; float r = b.extents.magnitude; c.Add(new Bit { kind = BitKind.Ring, at = b.center, size = r * 0.6f, grow = r * 2.6f, life = 0.35f, color = Coil, heat = 0.8f }); Motes(c, b.center, r * 0.6f, 24, Vector3.up * 0.2f, new Color(0.35f, 0.8f, 1.2f), 2f, 1.2f, 0.018f); c.Shine(b.center, r * 4f, 6f, 0.35f, ColdLight);

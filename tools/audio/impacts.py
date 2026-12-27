@@ -52,6 +52,28 @@ def step(r, ground, how):
     run = how == "run"; roll = r.uniform(.045, .06) if run else r.uniform(.085, .115); return drive(mix((press(r, ground, 1.35 if run else 1.0), 1), (press(r, ground, .4), .6 if run else .42, roll), (cloth(r, .2 if run else .26), .13 if run else .08, 0)), 1.5 if run else 1.2)
 
 
+def pane(r, sec, count, f0):
+    """유리 조각들: 저마다 다른 높은 음이 짧게 울린다."""
+    n = N(sec); x = np.zeros(n)
+    for _ in range(count):
+        at = int(n * .75 * r.random() ** 1.8); m = N(r.uniform(.05, .16)); y = modes(m, [(f0 * q * r.uniform(.7, 1.6), r.uniform(.02, .09), r.uniform(.3, 1)) for q in (1, 1.73, 2.62, 3.9)]) * r.uniform(.15, 1) ** 2; m = min(m, n - at); x[at:at + m] += y[:m]
+    return x
+
+def glass(r):  # 접합 유리: 둔한 때림, 짧게 퍼지는 금
+    n = N(.4); return drive(mix((push(r, 260, 140, .03, .7), .55), (unit(tear(r, .09, 9000, 2600, .05, 1.4)), .9), (unit(grains(n, r, 2600 * env(n, [(0, 1), (.04, .7), (.16, .15), (.4, 0)]), 3200, 13000, .003)), .7, .002), (unit(pane(r, .3, 9, 2900)), .28, .004)), 1.5)
+
+def glass_burst(r):  # 강화 유리: 한 번에 터지고 알갱이가 쏟아진다
+    n = N(1.9); pour = grains(n, r, 5200 * env(n, [(0, .4), (.03, 1), (.25, .7), (.7, .35), (1.3, .08), (1.9, 0)]), 3800, 14500, .006)
+    return drive(mix((push(r, 190, 80, .05, .9), .6), (unit(tear(r, .16, 10000, 2200, .1, 1.3)), 1), (unit(pour), .75, .01), (unit(pane(r, 1.6, 90, 3300)), .5, .03)), 1.5)
+
+def tire(r, big):  # 바퀴: 고무가 뚫리고 바람이 뿜는다
+    n = N(1.1 if big else .5); air = unit(bp(r.standard_normal(n), 900, 7500) * env(n, [(0, 0), (.006, 1), (.12, .55), (.5, .14 if big else 0), (n / SR, 0)])); return drive(mix((push(r, 130 if big else 210, 42 if big else 95, .11 if big else .05, 1), 1.2 if big else .8), (air, .8), (unit(tear(r, .1, 3500, 700, .06, 1.5)), .7 if big else .35)), 2 if big else 1.4)
+
+def collapse(r):  # 벽이 무너진다: 갈라짐, 덩이가 부딪침, 자갈과 먼지
+    n = N(3.2); x = unit(grains(n, r, 1900 * env(n, [(0, .1), (.35, .5), (.7, 1), (1.4, .5), (3.2, 0)]), 500, 5200, .008)); parts = [(x, .6), (unit(lp(r.standard_normal(n), 170) * env(n, [(0, 0), (.5, .4), (.8, 1), (3.2, 0)])), .8)]
+    for _ in range(11): t = float(np.clip(r.normal(.85, .32), .05, 2.3)); parts.append((unit(rock(r, False)), r.uniform(.2, .7), t)); parts.append((push(r, r.uniform(70, 130), 38, .1, .9), r.uniform(.4, 1), t))
+    return drive(mix(*parts), 1.9)
+
 def build(out):
     def each(key, v, fn):
         for k in range(v): out(key, k, finish(fn(rng(f"{key}{k}"), k)))
@@ -59,3 +81,5 @@ def build(out):
     each("impact/rock", 6, lambda r, k: rock(r, k in (1, 4)))
     for ground in ("sand", "rock", "grass", "metal"):
         for how, v in (("walk", 6), ("run", 6), ("land", 3)): each(f"step/{ground}_{how}", v, lambda r, k: step(r, ground, how))
+    each("impact/glass", 5, lambda r, k: glass(r)); each("impact/glass_burst", 3, lambda r, k: glass_burst(r)); each("impact/tire", 3, lambda r, k: tire(r, False)); each("impact/tire_burst", 2, lambda r, k: tire(r, True)); each("impact/collapse", 3, lambda r, k: collapse(r))
+    n = N(2.4); q = rng("tire_leak"); out("machine/tire_leak_loop", 0, finish_loop(bp(q.standard_normal(n), 2200, 8800)), True)

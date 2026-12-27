@@ -28,6 +28,10 @@ namespace RPG.Creatures
         public float Hunger { get; private set; }
         /// <summary>시체에 남은 먹을 것(초).</summary>
         public float Meat { get; private set; }
+        /// <summary>시체에 남은 사이오닉(거점 에너지). 쓰러진 뒤 빠르게 흩어진다. 추출기로 빨아들인다.</summary>
+        public float Psi { get; private set; }
+        public float DrawPsi(float want) { float n = Mathf.Min(want, Psi); Psi -= n; if (Psi < 0.05f) Psi = 0f; return n; }
+        private float FullPsi => Mathf.Clamp(data.health * 0.03f, 1.5f, 24f) * (data.faction == Faction.Hive ? 1.5f : data.id == "wild_crystalback" ? 2f : 1f);
         public bool Wounded => Health < data.health * WoundedAt;
         /// <summary>싸우거나 사냥하거나 먹는 중.</summary>
         public bool Busy => Engaged || Rival != null || Now == State.Feed || Now == State.Retreat;
@@ -83,7 +87,7 @@ namespace RPG.Creatures
         private void Smell(Vector3 at)
         {
             var dead = CreatureWorld.Corpses; float best = data.scent * data.scent; meal = null;
-            for (int i = 0; i < dead.Count; i++) { Creature c = dead[i]; if (c.Meat <= 0f || c.data == data) continue; float d = (c.transform.position - at).sqrMagnitude; if (d < best && (c.transform.position - Home).sqrMagnitude < data.leash * data.leash * 2.3f) { best = d; meal = c; } }
+            for (int i = 0; i < dead.Count; i++) { Creature c = dead[i]; if (c == null || c.Meat <= 0f || c.data == data) continue; float d = (c.transform.position - at).sqrMagnitude; if (d < best && (c.transform.position - Home).sqrMagnitude < data.leash * data.leash * 2.3f) { best = d; meal = c; } }
             if (meal != null) Go(State.Feed);
         }
 
@@ -113,11 +117,12 @@ namespace RPG.Creatures
         }
 
         /// <summary>시체로 남는다.</summary>
-        private void LayDown() { Meat = Mathf.Clamp(data.radius * 40f, 5f, 80f); if (!data.Rooted && !burst) CreatureWorld.Corpses.Add(this); }
+        private void LayDown() { Psi = FullPsi; Meat = Mathf.Clamp(data.radius * 40f, 5f, 80f); if (!data.Rooted && !burst) CreatureWorld.Corpses.Add(this); }
 
         /// <summary>먹히는 동안은 더 오래 있고, 다 먹히면 바로 가라앉는다.</summary>
         private void Spoil(float now, float dt)
         {
+            Psi *= Mathf.Exp(-0.0116f * dt); // 1분이면 절반
             if (Meat == float.NegativeInfinity) return; if (now - eatenAt < 2f && Meat > 0f && now - firstDied < CorpseLimit) diedAt += dt; if (Meat <= 0f) diedAt = Mathf.Min(diedAt, now - CorpseSeconds);
             if (now - diedAt >= CorpseSeconds) { Meat = float.NegativeInfinity; CreatureWorld.Corpses.Remove(this); }
         }

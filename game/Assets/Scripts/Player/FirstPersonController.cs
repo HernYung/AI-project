@@ -12,7 +12,7 @@ namespace RPG.Player
     /// 입력은 새 Input System을 코드에서 직접 정의한다. 입력 에셋이 없어도 동작한다.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
-    public class FirstPersonController : MonoBehaviour, ISaved
+    public partial class FirstPersonController : MonoBehaviour, ISaved
     {
         [Header("참조")]
         [Tooltip("상하 회전을 받는 카메라(또는 카메라의 부모). 비워 두면 자식 Camera를 찾는다.")]
@@ -116,7 +116,7 @@ namespace RPG.Player
 
         private void OnDisable()
         {
-            low = false; Sink(0f);
+            EndVault(); low = false; Sink(0f);
             SetActionsEnabled(false);
             SetCursorLocked(false);
         }
@@ -164,7 +164,9 @@ namespace RPG.Player
             {
                 Look();
             }
+            if (Vaulting) { StepVault(); PlayerState.Fell(transform.position); return; }
             Crouch(free);
+            if (free && !PlayerFeel.Locked && jumpAction.WasPressedThisFrame() && moveAction.ReadValue<Vector2>().y > 0.3f && TryVault()) return;
             Move(free);
             PlayerState.Fell(transform.position);
         }

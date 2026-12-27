@@ -118,7 +118,7 @@ namespace RPG.Audio
         {
             HeldTool h = HeldTool.InHand; if (h != tool) { if (Sound.Ready) Sound.Play(h != null ? "tool/take" : "tool/drop", h != null ? h.transform.position : Sound.Ear + Vector3.down); tool = h; uses = h != null ? h.Uses : 0; working = 0f; } if (h == null) return;
             if (h.Uses != uses) { uses = h.Uses; working = Time.time + 0.25f; if (h.kind == HeldTool.Kind.Melee) Sound.Play("tool/swing", h.transform.position); }
-            if (Time.time > working) return; string key = h.kind switch { HeldTool.Kind.Miner => "tool/miner_loop", HeldTool.Kind.Welder => "tool/welder_loop", HeldTool.Kind.Extinguisher => "tool/foam_loop", HeldTool.Kind.Hacker => "machine/electric_loop", _ => null }; if (key != null) Sound.Keep(2, key, h.tip != null ? h.tip : h.transform);
+            if (Time.time > working) return; string key = h.kind switch { HeldTool.Kind.Miner => "tool/miner_loop", HeldTool.Kind.Welder => "tool/welder_loop", HeldTool.Kind.Extinguisher => "tool/foam_loop", HeldTool.Kind.Hacker => "machine/electric_loop", HeldTool.Kind.Extractor => "machine/pump_loop", _ => null }; if (key != null) Sound.Keep(2, key, h.tip != null ? h.tip : h.transform);
         }
     }
 }

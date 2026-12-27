@@ -51,7 +51,7 @@ namespace RPG.FirstPerson
         }
         private void OnEnable() { if (root != null) root.gameObject.SetActive(true); }
         private void OnDisable() { if (root != null) root.gameObject.SetActive(false); }
-        private void OnDestroy() { foreach (Mesh m in opened) Destroy(m); if (glass != null) Destroy(glass); if (dim != null) Destroy(dim); if (soft != null) { Destroy(softRing.GetComponent<MeshFilter>().sharedMesh); Destroy(soft); } if (root != null) Destroy(root.gameObject); }
+        private void OnDestroy() { foreach (Mesh m in opened) Destroy(m); foreach (UnityEngine.Object x in made) Destroy(x); if (glass != null) Destroy(glass); if (dim != null) Destroy(dim); if (soft != null) { Destroy(softRing.GetComponent<MeshFilter>().sharedMesh); Destroy(soft); } if (root != null) Destroy(root.gameObject); }
 
         private void Pick()
         {
@@ -61,7 +61,7 @@ namespace RPG.FirstPerson
 
         private Frame Make(GameObject prefab)
         {
-            if (prefab == null) return null; var f = new Frame { go = Instantiate(prefab, root, false) }; Open(f.go, prefab.name); f.motion = f.go.GetComponent<PartMotion>(); Renderer[] all = f.go.GetComponentsInChildren<Renderer>(true); f.warn = Array.Find(all, r => r.name == "Warn");
+            if (prefab == null) return null; var f = new Frame { go = Instantiate(prefab, root, false) }; Open(f.go, prefab.name); Gasket(f.go, prefab.name); f.motion = f.go.GetComponent<PartMotion>(); Renderer[] all = f.go.GetComponentsInChildren<Renderer>(true); f.warn = Array.Find(all, r => r.name == "Warn");
             f.glass = Array.FindAll(all, r => r.name == "Glass"); f.shell = Array.FindAll(all, r => r.name != "Glass" && r.name != "Warn"); f.pips = Array.FindAll(all, r => r.name.StartsWith("Pip_", StringComparison.Ordinal)); Array.Sort(f.pips, (a, b) => string.CompareOrdinal(a.name, b.name)); f.lit = Array.ConvertAll(f.pips, r => r.sharedMaterial); foreach (Renderer r in f.shell) if (!r.name.StartsWith("Pip_", StringComparison.Ordinal)) r.sharedMaterials = Array.ConvertAll(r.sharedMaterials, Dim); if (f.warn != null) f.warn.enabled = false;
             if (f.glass.Length > 0) { if (glass == null) glass = new Material(f.glass[0].sharedMaterial); foreach (Renderer r in f.glass) r.sharedMaterial = glass; } return f;
         }
@@ -91,6 +91,33 @@ namespace RPG.FirstPerson
                 m.vertices = v; m.RecalculateBounds(); mf.sharedMesh = m;
             }
         }
+
+        /// <summary>창 가를 도는 매끈한 고무 패킹과 그 바깥의 얇은 금속 테. 눌린 모델의 울퉁불퉁한 안쪽 가를 덮는다.</summary>
+        private void Gasket(GameObject go, string name)
+        {
+            TextAsset text = Resources.Load<TextAsset>("View/" + name.Replace("visor_frame_", "visor_open_")); MeshRenderer like = Array.Find(go.GetComponentsInChildren<MeshRenderer>(true), r => r.name.StartsWith("Frame", StringComparison.Ordinal)); if (text == null || like == null) return;
+            Opening o = JsonUtility.FromJson<Opening>(text.text); int n = o.B.Length; const float Wide = 1.24482f, Tall = 0.70021f; var raw = new float[n]; var path = new Vector2[n];
+            for (int i = 0; i < n; i++) { float a = i * Mathf.PI * 2f / n, x = Mathf.Cos(a), y = Mathf.Sin(a), rim = 1f / Mathf.Max(Mathf.Abs(x), Mathf.Abs(y)); raw[i] = o.B[i] < rim ? Mathf.Lerp(o.B[i], rim, 0.5f) : o.B[i]; }
+            for (int i = 0; i < n; i++) { float sum = 0f, all = 0f; for (int k = -9; k <= 9; k++) { float w = Mathf.Exp(-k * k / 24f); sum += raw[(i + k + n) % n] * w; all += w; } float a = i * Mathf.PI * 2f / n, r = Mathf.Min(sum / all, raw[i] + 0.01f); path[i] = new Vector2(Mathf.Cos(a) * r * Wide, Mathf.Sin(a) * r * Tall); }
+            Part("Gasket", new[] { new Vector2(0.030f, 0.0960f), new Vector2(0.006f, 0.0945f), new Vector2(-0.008f, 0.0925f), new Vector2(-0.016f, 0.0895f), new Vector2(-0.014f, 0.0865f), new Vector2(-0.004f, 0.0845f), new Vector2(0.010f, 0.0840f), new Vector2(0.016f, 0.0855f) }, new Color(0.010f, 0.010f, 0.011f), 0f, 0.34f);
+            Part("Bezel", new[] { new Vector2(0.013f, 0.0865f), new Vector2(0.015f, 0.0825f), new Vector2(0.020f, 0.0812f), new Vector2(0.040f, 0.0808f), new Vector2(0.046f, 0.0818f), new Vector2(0.050f, 0.0850f), new Vector2(0.090f, 0.0840f) }, new Color(0.022f, 0.023f, 0.026f), 0.10f, 0.30f);
+
+            void Part(string label, Vector2[] cut, Color color, float metal, float smooth)
+            {
+                int m = cut.Length; var v = new Vector3[(n + 1) * m]; var tri = new int[n * (m - 1) * 6]; int q = 0;
+                for (int i = 0; i <= n; i++)
+                {
+                    Vector2 p = path[i % n], along = path[(i + 1) % n] - path[(i + n - 1) % n], out2 = new Vector2(along.y, -along.x).normalized;
+                    for (int k = 0; k < m; k++) { Vector2 e = p + out2 * cut[k].x; float d = cut[k].y * (1f - 0.16f * (e.x / 1.245f) * (e.x / 1.245f)); v[i * m + k] = new Vector3(e.x * d, e.y * d, d); }
+                    if (i < n) for (int k = 0; k + 1 < m; k++) { int a = i * m + k, b = a + m; tri[q++] = a; tri[q++] = a + 1; tri[q++] = b; tri[q++] = b; tri[q++] = a + 1; tri[q++] = b + 1; }
+                }
+                var mesh = new Mesh { name = label, vertices = v, triangles = tri }; mesh.uv = new Vector2[v.Length]; mesh.RecalculateNormals(); Vector3[] nn = mesh.normals; for (int k = 0; k < m; k++) nn[k] = nn[n * m + k] = (nn[k] + nn[n * m + k]).normalized; mesh.normals = nn; mesh.RecalculateTangents(); mesh.RecalculateBounds(); opened.Add(mesh);
+                var g = new GameObject(label); g.layer = like.gameObject.layer; g.transform.SetParent(go.transform, false); g.AddComponent<MeshFilter>().sharedMesh = mesh; var r = g.AddComponent<MeshRenderer>(); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
+                var mat = new Material(like.sharedMaterial) { name = label }; made.Add(mat); mat.SetColor("_BaseColor", color); mat.SetTexture("_BaseMap", Texture2D.whiteTexture); mat.SetTexture("_BumpMap", Flat(new Color(0.5f, 0.5f, 1f, 1f), true)); mat.SetTexture("_MetallicGlossMap", Flat(new Color(metal, 1f, 0f, 1f), true)); mat.SetFloat("_Smoothness", smooth); mat.SetTexture("_OcclusionMap", Texture2D.whiteTexture); mat.SetFloat("_Cull", 0f); r.sharedMaterial = mat;
+            }
+        }
+        private readonly System.Collections.Generic.List<UnityEngine.Object> made = new System.Collections.Generic.List<UnityEngine.Object>();
+        private Texture2D Flat(Color c, bool linear) { var t = new Texture2D(1, 1, TextureFormat.RGBA32, false, linear); t.SetPixel(0, 0, c); t.Apply(false, true); made.Add(t); return t; }
 
         /// <summary>눈앞 10cm의 테두리는 초점이 맞지 않는다: 화면 가장자리만 덮는 고리가 그 안의 가까운 것을 흐리고 어둡게 한다. 화면 그림과 깊이를 읽지 못하는 품질에서는 쓰지 않는다.</summary>
         private void Soften()

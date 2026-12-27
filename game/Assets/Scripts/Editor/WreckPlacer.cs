@@ -50,10 +50,29 @@ namespace RPG.EditorTools
         public static GameObject NearPiece(Vector3 relay)
         {
             Terrain land = Object.FindFirstObjectByType<Terrain>(); GameObject main = land != null && Directory.Exists($"{WeaponAssembler.Gear}/{Set}") ? Piece(Set, NearMain) : null; if (main == null) { Debug.LogWarning($"[Wreck] {NearMain}: 놓을 조각이 없다"); return null; }
-            var root = new GameObject(NearName); root.transform.position = new Vector3(relay.x, Height(land, relay), relay.z); bool pad = new Vector2(relay.x - Pad.x, relay.z - Pad.z).magnitude < 40f; (Vector3 seat, float face) = pad ? Level(land, main, Pad, PadTurn, 4f, null) : Level(land, main, relay, 205f, 34f, null, Object.FindFirstObjectByType<RPG.World.ShipController>()?.transform.position); Lay(land, main, root.transform, NearMain, seat, face, -1.2f, 6f, 5f); // 살짝 기울어 땅에 박혔다
-            var taken = new List<Bounds> { WeaponAssembler.BoundsOf(root.transform.Find(NearMain), null) }; Vector3 heart = taken[0].center; CrashSite.Column("Smoke Column Relay", new Vector3(heart.x, Height(land, heart), heart.z), .55f, root.transform); // 길잡이: 배에서 떠나는 순간부터 보이는 연기
+            var root = new GameObject(NearName); root.transform.position = new Vector3(relay.x, Height(land, relay), relay.z); bool pad = new Vector2(relay.x - Pad.x, relay.z - Pad.z).magnitude < 40f, fresh = pad && NewBow(land, root.transform); (Vector3 seat, float face) = fresh ? (Pad, PadTurn) : pad ? Level(land, main, Pad, PadTurn, 4f, null) : Level(land, main, relay, 205f, 34f, null, Object.FindFirstObjectByType<RPG.World.ShipController>()?.transform.position); if (!fresh) Lay(land, main, root.transform, NearMain, seat, face, -1.2f, 6f, 5f); // 살짝 기울어 땅에 박혔다
+            var taken = new List<Bounds> { WeaponAssembler.BoundsOf(root.transform.Find(NearMain), null) }; Vector3 heart = taken[0].center; Vector3 vent = fresh ? heart + Quaternion.Euler(0f, PadTurn, 0f) * new Vector3(4f, 0f, 6f) : heart; CrashSite.Column("Smoke Column Relay", new Vector3(vent.x, Height(land, vent), vent.z), .55f, root.transform); // 길잡이: 배에서 떠나는 순간부터 보이는 연기
             int k = 0; foreach (var (piece, turn, far, yaw) in Loose) { relief = 0f; GameObject p = Piece(Set, piece); if (p == null) continue; (Vector3 at, float to) = Level(land, p, heart + Quaternion.Euler(0f, turn, 0f) * Vector3.forward * far, yaw, 16f, taken); if (relief > 2.5f) { Debug.Log($"[Wreck] {piece}: 밑 땅의 높낮이 {relief:F1}m라 놓지 않는다(허공에 뜬다)"); continue; } Lay(land, p, root.transform, $"{piece} {k}", at, to, -0.15f, 0f, 0f); taken.Add(WeaponAssembler.BoundsOf(root.transform.Find($"{piece} {k++}"), null)); }
             Physics.SyncTransforms(); return root.transform.Find(NearMain).gameObject;
+        }
+
+        /// <summary>걸어 들어가는 새 앞머리를 정해진 터에 그대로 앉힌다(눕히거나 묻지 않는다). 모형이 없거나 셰이더가 틀리면 false를 돌려 옛 조각을 쓰게 한다.</summary>
+        private static bool NewBow(Terrain land, Transform root)
+        {
+            if (Environment.GetEnvironmentVariable("RPG_OLDBOW") == "1" || !File.Exists(WreckBowBuilder.Dir + "/wreck_bow.fbx")) return false;
+            foreach (string s in new[] { "RPG/Wreck", "RPG/WreckShaft" }) { Shader made = Shader.Find(s); if (made == null || ShaderUtil.ShaderHasError(made)) { Debug.LogWarning($"[WreckBow] 셰이더 {s}를 쓸 수 없어 옛 앞머리를 놓는다"); return false; } }
+            GameObject prefab = WreckBowBuilder.Build(); if (prefab == null) return false; Vector3 at = Pad; at.y = Height(land, Pad); var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root); go.name = NearMain; go.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, PadTurn, 0f));
+            Transform[] all = go.GetComponentsInChildren<Transform>(true); Transform Of(string n) => all.FirstOrDefault(t => t.name == n); var life = go.AddComponent<RPG.World.WreckBow>(); life.sun = Of("SunSpot")?.GetComponent<Light>(); life.shaft = Of("WreckBow_Shaft")?.GetComponent<Renderer>(); life.lamp = Of("WreckBow_AmpLight")?.GetComponent<Renderer>();
+            TerrainData d = land.terrainData; Vector3 local = Pad - land.transform.position; float[,,] mix = d.GetAlphamaps(Mathf.RoundToInt(local.x / d.size.x * d.alphamapWidth) - 4, Mathf.RoundToInt(local.z / d.size.z * d.alphamapHeight) - 4, 8, 8); int top = 0; float most = -1f; for (int k = 0; k < mix.GetLength(2); k++) { float sum = 0f; for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) sum += mix[y, x, k]; if (sum > most) { most = sum; top = k; } }
+            var dirt = AssetDatabase.LoadAssetAtPath<Material>(WreckBowBuilder.Dir + "/M_Dirt.mat"); TerrainLayer soil = d.terrainLayers[top]; if (dirt != null && soil.diffuseTexture != null) { dirt.SetTexture("_BaseMap", soil.diffuseTexture); if (soil.normalMapTexture != null) dirt.SetTexture("_BumpMap", soil.normalMapTexture); EditorUtility.SetDirty(dirt); }
+            Clear(land, new[] { WeaponAssembler.BoundsOf(go.transform, null) }); Vector3 way = Of("P_WreckBow_Amp").position - Of("P_WreckBow_Entry").position; Debug.Log($"[WreckBow] 놓음 {at:F2}, 입구에서 증폭기 쪽 {Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg:F0}도, 흙 그림 {soil.name}"); return true;
+        }
+
+        /// <summary>새 앞머리에 붙은 증폭기: 바라보고 떼는 상자를 얹고, 떼기 전과 뒤의 묶음을 돌려준다. 옛 앞머리면 null.</summary>
+        public static GameObject Fixture(GameObject bow, out GameObject held, out GameObject bare)
+        {
+            held = bow.transform.Find("AmpOn")?.gameObject; bare = bow.transform.Find("AmpOff")?.gameObject; if (held == null || bare == null) return null; Transform[] all = bow.GetComponentsInChildren<Transform>(true); Transform at = all.First(t => t.name == "P_WreckBow_Amp"), unit = all.First(t => t.name == "WreckBow_Amp");
+            var root = new GameObject(Amplifier.Name); root.transform.SetParent(bow.transform.parent, true); root.transform.SetPositionAndRotation(at.position, bow.transform.rotation); Bounds b = WeaponAssembler.BoundsOf(unit, root.transform); var touch = root.AddComponent<BoxCollider>(); touch.center = b.center; touch.size = b.size + Vector3.one * .06f; Physics.SyncTransforms(); Debug.Log($"[Story] 신호 증폭기(새 앞머리) {at.position:F1}, 상자 {touch.size:F2}"); return root;
         }
 
         // ---------- 놓기 ----------

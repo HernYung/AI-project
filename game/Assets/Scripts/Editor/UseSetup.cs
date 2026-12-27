@@ -156,13 +156,13 @@ namespace RPG.EditorTools
         // 종류, 어느 자리에서, 방향(도), 거리(m). 첫날 광석 다섯 개는 배 가까이의 결정 광맥에서 캔다
         private static readonly (string piece, string site, float turn, float far)[] Veins =
         {
-            ("Ore_CrystalVein", "base", 340f, 74f), ("Ore_CrystalVein", "base", 15f, 88f), ("Ore_IronVein", "base", 45f, 82f), ("Ore_CopperVein", "base", 310f, 96f), ("Ore_CrystalVein", "base", 100f, 120f), ("Ore_IronVein", "base", 250f, 115f),
+            ("Ore_IronVein", "base", 45f, 82f), ("Ore_CopperVein", "base", 310f, 96f), ("Ore_IronVein", "base", 250f, 115f),
             ("Ore_CrystalVein", "mine", 20f, 24f), ("Ore_CrystalVein", "mine", 80f, 38f), ("Ore_CrystalVein", "mine", 150f, 30f), ("Ore_IronVein", "mine", 210f, 34f), ("Ore_CopperVein", "mine", 270f, 40f), ("Ore_IceVein", "mine", 320f, 52f),
         };
 
         // 첫 지역의 몫(2026-12-26 결정): 에너지 1,400 안팎 = 모든 강화의 절반(약 1,000) + 제작 400. 결정 하나가 12. 배 둘레와 광산 길목이 30개(360)이고 나머지는 멀고 위험할수록 크게 모아 둔다. 다시 생기지 않는다
         // 자리, 방향(도), 거리(m), 결정 수, 큰 덩이의 배율
-        private static readonly (string site, float turn, float far, int count, float size)[] Troves = { ("farm", 60f, 44f, 12, 2.0f), ("relay", 320f, 46f, 15, 2.2f), ("mine", 335f, 56f, 18, 2.4f), ("nest", 200f, 44f, 20, 2.6f), ("spire", 240f, 42f, 20, 2.6f) };
+        private static readonly (string site, float turn, float far, int count, float size)[] Troves = { ("base", 340f, 74f, 18, 1.5f), ("farm", 60f, 44f, 12, 2.0f), ("relay", 320f, 46f, 15, 2.2f), ("mine", 335f, 56f, 18, 2.4f), ("nest", 200f, 44f, 20, 2.6f), ("spire", 240f, 42f, 20, 2.6f) };
 
         /// <summary>멀리서 보이는 큰 결정 무리: 큰 것 하나에 절반, 둘레의 작은 둘에 나머지. 큰 것은 스스로 옅게 빛난다.</summary>
         private static void Trove(Transform root, GameObject prefab, RegionBuilder.Site s, float turn, float far, int count, float size)
@@ -174,7 +174,16 @@ namespace RPG.EditorTools
             if (glow == null && plain != null) { glow = new Material(plain) { name = "M_ores_glow" }; AssetDatabase.CreateAsset(glow, "Assets/World/Props/gear/field/ores/M_ores_glow.mat"); }
             if (glow != null) { glow.EnableKeyword("_EMISSION"); glow.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; glow.SetTexture("_EmissionMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/World/Props/gear/field/ores/ores_glow.png")); glow.SetColor("_EmissionColor", new Color(.55f, .78f, 1f) * 1.6f); EditorUtility.SetDirty(glow); }
             var lamp = new GameObject("Glow").AddComponent<Light>(); lamp.transform.SetParent(main.transform, true); lamp.transform.position = new Vector3(b.center.x, b.max.y + .4f, b.center.z); lamp.type = LightType.Point; lamp.color = new Color(.62f, .82f, 1f); lamp.range = 16f; lamp.intensity = 5f; lamp.shadows = LightShadows.None;
-            Terrain land = Object.FindFirstObjectByType<Terrain>(); for (int i = 0; i < 2; i++) { Vector3 side = Quaternion.Euler(0f, turn + 80f + i * 150f, 0f) * Vector3.forward * (Mathf.Max(b.extents.x, b.extents.z) + .9f), p = at + side; p.y = land.SampleHeight(p) + land.transform.position.y; Put(p, up, size * .5f, i == 0 ? (rest + 1) / 2 : rest / 2, turn + 130f * (i + 1)); }
+            // 큰 결정을 품고 활처럼 휜 무더기로 모여 자란다. 가운데로 갈수록 크고, 끝은 잔결정이다
+            Terrain land = Object.FindFirstObjectByType<Terrain>(); int n = Mathf.Clamp(rest, 4, 11); var share = new int[n]; for (int i = 0; i < rest; i++) share[i % n]++; float wide = Mathf.Max(b.extents.x, b.extents.z), bend = 7f + size * 1.6f; int lost = 0; var dice = new System.Random(s.name.Sum(c => c) * 31 + count);
+            for (int i = 0; i < n; i++)
+            {
+                float side = i % 2 == 0 ? 1f : -1f, step = i / 2 + 1, k = size * Mathf.Lerp(.62f, .24f, (step - 1f) / Mathf.Max(1f, n / 2 - 1f)) * (.85f + (float)dice.NextDouble() * .3f), a = side * (wide * .8f + step * (.75f + size * .24f)) / bend, back = (i % 3 - 1) * (1.2f + size * .55f) + (float)(dice.NextDouble() - .5) * 1.8f; // 세 줄로 겹쳐 무더기로 보이게
+                Vector3 mid = at + Quaternion.Euler(0f, turn, 0f) * Vector3.back * bend, p = mid + Quaternion.Euler(0f, turn + a * Mathf.Rad2Deg, 0f) * Vector3.forward * (bend + back); p.y = land.SampleHeight(p) + land.transform.position.y; Vector3 tp = p - land.transform.position; TerrainData td = land.terrainData; Vector3 nn = Vector3.Slerp(Vector3.up, td.GetInterpolatedNormal(tp.x / td.size.x, tp.z / td.size.z), .7f).normalized;
+                if (Vector3.Angle(nn, Vector3.up) > 29f || FloraPlanter.Under(p.x, p.z) || FloraPlanter.Road(p.x, p.z) < 1.2f) { lost += share[i]; continue; }
+                Quaternion lean = Quaternion.AngleAxis((float)dice.NextDouble() * 9f, Quaternion.Euler(0f, dice.Next(360), 0f) * Vector3.forward); if (share[i] > 0) Put(p, (lean * nn).normalized, k, share[i], dice.Next(360) + i * .01f);
+            }
+            main.chunks += lost;
             if (glow != null) foreach (OreVein v in root.GetComponentsInChildren<OreVein>()) if (v.name.StartsWith("Ore_CrystalTrove " + s.name)) foreach (Renderer r in v.GetComponentsInChildren<Renderer>()) r.sharedMaterials = r.sharedMaterials.Select(m => m == plain ? glow : m).ToArray();
             Debug.Log($"[Use] 큰 결정 {s.name}: {at:F0}, {count}개, 키 {b.size.y:F1}m");
         }
@@ -191,6 +200,9 @@ namespace RPG.EditorTools
                 var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root); go.name = $"{piece} {made}"; go.transform.SetPositionAndRotation(at - up * .12f, Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0f, made * 77f, 0f)); var v = Need<OreVein>(go); v.item = ItemBook.Find("ore_" + piece.Substring(4, piece.Length - 8).ToLowerInvariant()); made++;
             }
             GameObject crystal = GearCatalog.Piece("field/ores", "Ore_CrystalVein"); foreach (var t in Troves) if (info.sites.FirstOrDefault(o => o.name == t.site) is RegionBuilder.Site place) Trove(root, crystal, place, t.turn, t.far, t.count, t.size);
+            // 녹은 형태: 추출기로 빠는 샘. 배에서 가까운 하나와 멀리 셋
+            int pools = 0; foreach (var (site, turn, far) in new[] { ("base", 120f, 95f), ("farm", 200f, 60f), ("mine", 120f, 60f), ("nest", 60f, 70f) }) if (info.sites.FirstOrDefault(o => o.name == site) is RegionBuilder.Site s && Spot(s.x, s.z, turn, far, 2.6f, 9f, out Vector3 at, out Vector3 up)) { PsiPoolMaker.Place(root, site, at, up, 40 + pools++); Debug.Log($"[Use] 사이오닉 샘 {site}: {at:F0}"); }
+            BreakSetup.Place(root, info.sites.Select(s => (s.name, s.x, s.z)));
             foreach (OreVein v in Object.FindObjectsByType<OreVein>(FindObjectsSortMode.None)) if (PrefabUtility.IsPartOfPrefabInstance(v)) PrefabUtility.RecordPrefabInstancePropertyModifications(v);
             int sum = Object.FindObjectsByType<OreVein>(FindObjectsSortMode.None).Where(v => v.item != null && v.item.id == "ore_crystal").Sum(v => v.chunks); Debug.Log($"[Use] 광맥 {made}/{Veins.Length}개, 지역의 결정 {sum}개 = 에너지 {sum * 12}"); if (sum * 12 < 1250 || sum * 12 > 1550) Debug.LogWarning("[Use] 지역의 에너지가 정한 몫(1,400 안팎)에서 벗어났다");
         }

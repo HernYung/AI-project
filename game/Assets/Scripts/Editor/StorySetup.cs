@@ -55,7 +55,7 @@ namespace RPG.EditorTools
             // ---------- 함께 떨어진 개척선 조각: 우리 배의 통신을 고친 뒤 신호 증폭기를 떼어 내면 함선 통신에 바로 이어진다(STY-0007). 저장 파일 때문에 안쪽 이름은 relay 그대로 둔다 ----------
             GameObject bow = WreckPlacer.NearPiece(relay) ?? GameObject.Find(WreckPlacer.NearName); // 땅이 없는 검사 장면은 같은 이름의 상자를 쓴다
             if (bow != null && bow.GetComponentInChildren<Renderer>() != null && System.Array.Find(watch.places, p => p.name == "relay.reached") is StoryWatch.Place spot) { Vector3 heart = WeaponAssembler.BoundsOf(bow.transform, null).center; spot.at = new Vector3(heart.x, relay.y, heart.z); } // 조각이 옮겨 앉으면 표시도 따라간다
-            GameObject held = null, bare = null; if (bow != null && bow.name == WreckPlacer.NearMain) { GameObject amp = Amplifier.Mount(bow, ship.transform.position, out held, out bare); if (amp != null) { bow = amp; System.Array.Find(watch.places, p => p.name == "relay.part").at = amp.transform.position; } }
+            GameObject held = null, bare = null; if (bow != null && bow.name == WreckPlacer.NearMain) { GameObject amp = WreckPlacer.Fixture(bow, out held, out bare) ?? Amplifier.Mount(bow, ship.transform.position, out held, out bare); if (amp != null) { bow = amp; System.Array.Find(watch.places, p => p.name == "relay.part").at = amp.transform.position; } }
             if (bow != null) { var link = bow.AddComponent<StoryPoint>(); link.before = held; link.after = bare; link.prompt = "신호 증폭기: 떼어 내기"; link.lockedPrompt = "신호 증폭기: 우주선 통신 어레이부터 고쳐야 한다"; link.donePrompt = "신호 증폭기: 떼어 냈음"; link.needs = new[] { "comms.repaired" }; link.raise = "relay.restored"; link.sound = "machine/power_on"; }
 
             // ---------- 줍는 기록과 첫 무기 ----------

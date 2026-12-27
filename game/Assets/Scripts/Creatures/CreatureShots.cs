@@ -58,6 +58,7 @@ namespace RPG.Creatures
             else
             {
                 IDamageable target = hit.collider.GetComponentInParent<IDamageable>();
+                if (hit.collider.GetComponentInParent<RPG.World.VehicleController>() is RPG.World.VehicleController car) car.Shot(hit.point, dir, a.damage); else RPG.Destruction.Glass.Hit(hit, dir, a.damage);
                 if (target != null) { target.TakeDamage(new DamageInfo { amount = a.damage, type = a.type, point = hit.point, direction = dir, source = s.source }); StatusEffects.Apply((Component)target, a.status, a.statusSeconds, a.statusPerSecond, s.source); }
             }
             if (a.zone != null && AreaZones.I != null) AreaZones.I.Add(a.zone, at, s.source);

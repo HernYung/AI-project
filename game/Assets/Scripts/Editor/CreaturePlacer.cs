@@ -30,7 +30,7 @@ namespace RPG.EditorTools
             ("Waste_East", "base", 420, 130, 100, "wild_stalker 4, wild_burrower 2"),
             ("Mine_Road", "mine", 130, -110, 90, "wild_stalker 4, wild_scuttler 6"),
             ("Mine", "mine", 0, 20, 60, "wild_crystalback 3, wild_burrower 2"),
-            ("Relay", "relay", -40, 50, 90, "wild_skyray 3, wild_stalker 4, wild_crystalback 1"),
+            ("Relay", "relay", -130, 150, 80, "wild_skyray 3, wild_stalker 4, wild_crystalback 1"),
             ("Jungle_Edge", "jungle", 210, 170, 90, "wild_lurker 4, wild_scuttler 6, wild_brachiator 3"),
             ("Jungle", "jungle", 60, 60, 120, "wild_lurker 5, wild_sporebag 5, wild_brachiator 4"),
             ("Jungle_Deep", "jungle", 20, -10, 90, "wild_apex 1, wild_sporebag 4"),
@@ -72,7 +72,7 @@ namespace RPG.EditorTools
             ground = Object.FindFirstObjectByType<Terrain>(); if (ground == null) throw new InvalidOperationException("장면에 지형이 없다. 첫 지역을 먼저 만든다"); info = JsonUtility.FromJson<Region>(File.ReadAllText($"{Source}/region.json")); absent = new List<string>();
             GameObject old = GameObject.Find("Creatures"); if (old != null) Object.DestroyImmediate(old); Transform root = new GameObject("Creatures").transform; List<Vector4[]> roads = Lines("roads.bin"); int wet = Land(root), homes = 0, built = 0;
             foreach (var h in Homes) { Vector3 at = At(h.site); homes += Home(root, h.name, at.x + h.east, at.z + h.north, h.radius, h.who); }
-            Vector4[] main = roads.OrderByDescending(Length).First(); foreach (var r in Roadside) { Vector3 at = Along(main, r.along, out Vector3 dir), side = Vector3.Cross(Vector3.up, dir) * (Aside * (homes % 2 == 0 ? 1f : -1f)); homes += Home(root, $"Road_{r.along:F0}", at.x + side.x, at.z + side.z, 45f, r.who); }
+            Vector4[] main = roads.OrderByDescending(Length).First(); foreach (var r in Roadside) { Vector3 at = Along(main, r.along, out Vector3 dir), side = Vector3.Cross(Vector3.up, dir) * (Aside * (homes % 2 == 0 ? 1f : -1f)); Vector3 goal = At("relay"), gap = at + side - goal; gap.y = 0f; if (gap.magnitude < 150f) { side += gap.normalized * (150f - gap.magnitude); Debug.Log($"[Creature] Road_{r.along:F0}: 개척선 앞머리와 {gap.magnitude:F0}m라 떨어뜨린다"); } homes += Home(root, $"Road_{r.along:F0}", at.x + side.x, at.z + side.z, 45f, r.who); }
             var random = new System.Random(41); foreach (var b in Built) built += Build(root, b.who, At(b.site), b.near + Foot(b.site, b.who), b.far + Foot(b.site, b.who), b.count, random); int dressed = 0; foreach (var b in Dress) dressed += Decorate(root, b.name, b.set, At(b.site), b.near + Foot(b.site, b.name), b.far + Foot(b.site, b.name), b.count, random);
             Debug.Log($"[Creature] 지역 배치: 서식지 {homes}곳, 구조물 {built}개, 장식 {dressed}개, 깊은 물 {wet}칸, 모델이 없어 건너뛴 종 {absent.Count}({string.Join(", ", absent)})");
         }

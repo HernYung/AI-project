@@ -196,6 +196,8 @@ namespace RPG.Weapons
                 case "Primary": return new HandClip("Use", .5f).W(0, 0, 0, 0, stop: true).W(.12f, 1, -.6f, -4, -5, 2, 0).W(.24f, -5, 3, 9, 3, -5, 0).W(.5f, 0, 0, 0, stop: true).B(.22f, "Hit", 0, 0, .1f, 5, 0, 0);
                 case "Press": // 단추 누르기: 왼손 검지
                     return new HandClip("Press", .62f).L(0, "Rest").LE(.18f, -9, -14, 24, -6, -6, 78, "Point").LE(.30f, -4, -8, 41, -4, -4, 84, "Point").LE(.36f, -4, -8.4f, 42.5f, 0, -4, 84, "Point", true).LE(.46f, -8, -12, 30, -8, -6, 80, "Point").L(.62f, "Rest").B(.34f, "Press", 0, 0, -.06f, 4, 0, 0);
+                case "Vault": // 타 넘기: 왼손으로 윗면을 짚고 밀어 낸다. 오른손은 든 것을 몸에 붙인다
+                    return new HandClip("Vault", .72f).W(0, 0, 0, 0, stop: true).W(.18f, 5, -7, -8, 16, -18, 24).W(.46f, 5, -8, -9, 18, -20, 28).W(.72f, 0, 0, 0, stop: true).L(0, "Rest").LE(.13f, -13, -14, 36, -24, 6, 6, "Open").LE(.22f, -11, -23, 41, 4, 16, 2, "Open", true).LE(.38f, -14, -27, 25, 18, 20, 0, "Open").LE(.52f, -18, -34, 12, 30, 16, 6, "Loose").L(.72f, "Rest").B(.21f, "Grab", 0, -.06f, 0, 6, 0, 3);
                 case "Grab": // 왼손으로 집어 온다
                     return new HandClip("Grab", .72f).L(0, "Rest").LE(.18f, -12, -16, 26, -12, -4, 30, "Open").LE(.34f, -5, -11, 46, 2, -6, 40, "Open").LE(.42f, -5, -12, 47, 6, -6, 40, "Grab", true).LE(.58f, -14, -26, 24, 4, 0, 30, "Grab").L(.72f, "Rest").B(.41f, "Grab", 0, -.05f, 0, 5, 0, 0);
             }

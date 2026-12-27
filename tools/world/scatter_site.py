@@ -55,7 +55,7 @@ def busy(p):
     u_, v_ = float(np.dot(np.asarray(p) - B0, CD)), float(np.dot(np.asarray(p) - B0, RT)); return (-12 < u_ < 6.5 and -28 < v_ < -14) or any(np.hypot(u_ - a, v_ - b) < 3.6 for a, b in CRATE)
 extra = [e_ for e_ in extra if e_[2] < .2 or not busy(e_[:2])]; extra = np.array(extra); clear = pick(np.maximum(dug, ways), rocks[:, :2]) < .3; rocks = np.concatenate([rocks[clear], extra]); rocks.astype("<f4").tofile(f"{out}/rocks.bin")
 # 2) 배에서 떨어진 것. 앞(배 쪽)으로 갈수록 크고 많다. 큰 외판은 흙에 비스듬히 박혔다
-for t, v, k, yw, pt, rl, s, y in ((17.5, -36.5, "D", 95, 72, 16, 1.05, -.7), (236, 25, "A", 30, 52, 8, .85, -.7), (205, -27, "B", 200, 38, -12, .8, -.5), (130, 30, "C", 80, 60, 10, .9, -.8), (96, -31, "A", 150, 46, -14, 1.1, -.9), (62, 24.5, "B", 20, 64, 6, 1.15, -1.0), (54, -21.5, "D", -30, 40, 18, 1.0, -.7), (176, 8, "D", 10, 14, 4, .8, -.25), (HIT - 34, -18, "C", 60, 30, 10, .7, -.4), (-30, 27, "D", 110, 34, 12, .95, -.6), (24, -27, "C", 250, 55, -8, 1.0, -.8), (148, -12, "B", 330, 10, 5, .6, -.2)): put("plate", f"Crash_Plate{k}", spot(t, v), YAW + yw, .5, pt, rl, s, y)
+for t, v, k, yw, pt, rl, s, y in ((17.5, -36.5, "A", 95, 72, 16, 1.05, -.7), (236, 25, "A", 30, 52, 8, .85, -.7), (205, -27, "B", 200, 38, -12, .8, -.5), (130, 30, "C", 80, 60, 10, .9, -.8), (96, -31, "A", 150, 46, -14, 1.1, -.9), (62, 24.5, "B", 20, 64, 6, 1.15, -1.0), (54, -21.5, "D", -30, 40, 18, 1.0, -.7), (176, 8, "D", 10, 14, 4, .8, -.25), (HIT - 34, -18, "C", 60, 30, 10, .7, -.4), (-30, 27, "D", 110, 34, 12, .95, -.6), (24, -27, "C", 250, 55, -8, 1.0, -.8), (148, -12, "B", 330, 10, 5, .6, -.2)): put("plate", f"Crash_Plate{k}", spot(t, v), YAW + yw, .5, pt, rl, s, y)
 for _n, _t in enumerate(tracks):                                                     # 줄을 따라 떨어진 외판 부스러기: 배 곁은 크고 멀수록 작다. 넷에서 다섯씩 띄엄띄엄 모인다
     _c = resample(_t, .5); _L = len(_c)
     for g_ in (.12, .38, .66, .93)[:4 if _n % 2 == 0 else 2]:
@@ -189,6 +189,7 @@ fx = [dict(kind="fire", x=None, tag=n, at=[round(float(c), 2) for c in np.r_[spo
 fx = fx + [dict(kind="fire", x=None, tag="Route", at=[round(float(c), 2) for c in np.r_[on(612, 655, 3.5, 2.5), .4]], size=1.0)]; fx = [dict(kind="fire", name=f["tag"], x=f["at"][0], z=f["at"][1], y=f["at"][2], size=f["size"]) for f in fx]
 fx.append(dict(kind="fire", name="Column", x=float(smoke_[0]), z=float(smoke_[1]), y=.3, size=1.4)); fx.append(dict(kind="column", name="First", x=float(smoke_[0]), z=float(smoke_[1]), y=.5, size=.62))
 for n, t, v, s in (("Impact", HIT - 5, 0, 24),): p = spot(t, v); fx.append(dict(kind="dust", name=n, x=float(p[0]), z=float(p[1]), y=.5, size=s))
+items[:] = [i for i in items if not (i["name"] == "Rock_CliffB" and np.hypot(i["x"] - 640, i["z"] - 694) < 3)]      # 길목에 기울어 떠 보이던 바위
 slots = []
 for name, p, r, note in (("Wreck_CargoRow", S["farm"], 30, "farm: 흩어진 화물 모듈"), ("Wreck_MainHull", S["wreck"], 45, "wreck: 두 동강 난 개척함"), ("Wreck_SternFar", (980.0, 372.0), 30, "연기 길잡이용, 동쪽 능선")):
     p = np.array(p, float); slots.append(dict(name=name, x=float(p[0]), z=float(p[1]), radius=r, yaw=round(YAW + U(-25, 25), 1), smoke=1.0 if name == "Wreck_SternFar" else 0.0, note=note))
