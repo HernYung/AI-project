@@ -38,17 +38,20 @@ namespace RPG.World
         public bool CanInteract => Now == State.Asleep && !warning && Powered && Have >= cost;
         public void Interact(Interactor interactor)
         {
-            if (!CanInteract || GrowthStock.Pull(fuel, cost) < cost) return; Now = State.Waking; clock = 0f; opened = false; Sound.Play("machine/power_on", transform.position + Vector3.up, 0.7f); Sound.Play("machine/steam", transform.position + Vector3.up);
+            if (!CanInteract || GrowthStock.Pull(fuel, cost) < cost) return; Thawing();
         }
+        private void Thawing() { Now = State.Waking; clock = 0f; opened = false; Sound.Play("machine/power_on", transform.position + Vector3.up, 0.7f); Sound.Play("machine/steam", transform.position + Vector3.up); }
+        /// <summary>깨어난 사람을 센다. 함께 할 때는 저마다 제 장치를 보고 세므로 한 사람을 두 번 세지 않는다.</summary>
+        private void Tell() { if (crew.Length == 0) StoryEvents.Raise("crew.awake"); else if (!StoryEvents.Has("crew." + crew)) { StoryEvents.Raise("crew.awake"); StoryEvents.Raise("crew." + crew); } }
 
-        private void Start() { Look(); if (Now == State.Awake && crew.Length > 0 && !StoryEvents.Has("crew." + crew)) { StoryEvents.Raise("crew.awake"); StoryEvents.Raise("crew." + crew); } }
+        private void Start() { Look(); if (Now == State.Awake && crew.Length > 0) Tell(); }
         private void Update()
         {
             bool on = warning || Powered; if (on != lit) { lit = on; Look(); }
             if (Now == State.Waking)
             {
                 clock += Time.deltaTime; if (!opened && clock >= Thaw) { opened = true; Sound.Play("body/capsule_open", transform.position + Vector3.up); if (motion != null) motion.Play("Open", PartMotion.Hold, 1f, true); }
-                if (clock >= Thaw + Open) { Now = State.Leaving; Hud.Notice("승무원 한 사람이 깨어났다"); StoryEvents.Raise("crew.awake"); if (crew.Length > 0) StoryEvents.Raise("crew." + crew); }
+                if (clock >= Thaw + Open) { Now = State.Leaving; Hud.Notice("승무원 한 사람이 깨어났다"); Tell(); }
             }
             else if (Now == State.Leaving && Unseen()) { Now = State.Awake; Look(); }
         }
@@ -61,7 +64,7 @@ namespace RPG.World
         private static bool Hidden(Camera c, Vector3 at) { Vector3 to = at - c.transform.position; return to.magnitude > Away * 5f || to.magnitude > Away && Vector3.Angle(c.transform.forward, to) > c.fieldOfView; }
 
         /// <summary>함께 하는 사람이 이 승무원의 몸을 쓴다. 장치는 비고, 서 있는 모습은 나오지 않는다. 그 사람이 나가면 몸은 배에 남는다.</summary>
-        internal void Lend(bool on) { if (lent == on) return; lent = on; if (on && Now != State.Awake) { Now = State.Awake; opened = true; if (motion != null) motion.Snap("Open", PartMotion.Hold, 1f); if (crew.Length > 0 && !StoryEvents.Has("crew." + crew)) { StoryEvents.Raise("crew.awake"); StoryEvents.Raise("crew." + crew); } } Look(); }
+        internal void Lend(bool on) { if (lent == on) return; lent = on; if (on && Now != State.Awake) { Now = State.Awake; opened = true; if (motion != null) motion.Snap("Open", PartMotion.Hold, 1f); if (crew.Length > 0) Tell(); } Look(); }
         private bool lent;
 
         private void Look()
@@ -75,7 +78,8 @@ namespace RPG.World
         public string Capture() => JsonUtility.ToJson(new Saved { awake = Now != State.Asleep });
         public void Restore(string state)
         {
-            if (!JsonUtility.FromJson<Saved>(state).awake) return; Now = State.Awake; opened = true; if (motion != null) motion.Snap("Open", PartMotion.Hold, 1f); Look();
+            if (!JsonUtility.FromJson<Saved>(state).awake || Now != State.Asleep) return; if (Coop.CoopSession.Quiet && !Save.Restoring) { Thawing(); return; } // 함께 하는 사람이 방금 깨웠다. 여기서도 깨어나는 과정이 보인다
+            Now = State.Awake; opened = true; if (motion != null) motion.Snap("Open", PartMotion.Hold, 1f); Look();
         }
     }
 }

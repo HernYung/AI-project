@@ -133,7 +133,7 @@ namespace RPG.Coop
         private readonly Dictionary<string, int> sent = new Dictionary<string, int>();
         private void Raised(string id, int count)
         {
-            sent.TryGetValue(id, out int was); sent[id] = count; if (CoopSession.Quiet || !Adds(id) && count > 1) return; s.All(new Pack(Msg.Event).S(id).I(Adds(id) ? Mathf.Max(1, was > 0 ? count - was : 1) : 1));
+            sent.TryGetValue(id, out int was); sent[id] = count; if (CoopSession.Quiet || id.StartsWith("crew.") || !Adds(id) && count > 1) return; /* 깨어난 승무원은 저마다 동면 장치를 보고 센다 */ s.All(new Pack(Msg.Event).S(id).I(Adds(id) ? Mathf.Max(1, was > 0 ? count - was : 1) : 1));
         }
         internal void HearEvent(Read r, int from)
         {

@@ -43,10 +43,11 @@ namespace RPG.Interaction
         {
             Current = PlayerState.CanAct ? FindTarget() : null; // 쓰러졌거나, 차에 탔거나, 창이 열렸으면 아무것도 누르지 못한다
             if (Current != null && Current.CanInteract && interactAction.WasPressedThisFrame())
-            {
-                Used?.Invoke(Current); Current.Interact(this);
-            }
+                Press(Current);
         }
+
+        /// <summary>누른 것과 같다. 함께 하는 사람에게도 알려진다.</summary>
+        internal void Press(IInteractable what) { Used?.Invoke(what); what.Interact(this); }
 
         private IInteractable FindTarget()
         {
