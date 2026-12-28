@@ -51,7 +51,7 @@ namespace RPG.EditorTools
             var junk = new GameObject("Breakable"); junk.AddComponent<SaveId>(); // 부서지는 물체
             var mast = GameObject.CreatePrimitive(PrimitiveType.Cube); mast.name = WreckPlacer.NearName; mast.transform.position = new Vector3(150f, 1f, 150f);
             Prop("base/shield_generator", "shield_generator", new Vector3(120f, 0f, 120f)); Prop("tools/tool_injector", "tool_injector", new Vector3(110f, 0.1f, 110f));
-            StorySetup.Place(ship, new Vector3(150f, 0f, 150f), new Vector3(0f, 25f, -290f)); SaveSetup.Bake(scene);
+            StorySetup.Place(ship, new Vector3(150f, 0f, 150f), new Vector3(0f, 25f, -290f)); SkySetup.Rooms(ship); /* 점프슈트로 깨어나므로 배 안에 공기가 있어야 한다 */ SaveSetup.Bake(scene);
             EditorSceneManager.SaveScene(scene, ScenePath); SessionState.SetBool(Key, true); EditorApplication.EnterPlaymode();
         }
 
@@ -106,14 +106,14 @@ namespace RPG.EditorTools
             foreach (var _ in Wait(() => opening.Now == Opening.Stage.Done, 10f)) yield return null; Report("몸이 다 돌아온다", PlayerFeel.Move == 1f && PlayerFeel.Look == 1f && (eye.localPosition - home).magnitude < 0.001f && Save.WhyNot == null, $"{opening.Now}, 걸음 {PlayerFeel.Move:F2} 시선 {PlayerFeel.Look:F2}, 눈 {eye.localPosition:F3}, 저장 {Save.WhyNot ?? "된다"}"); Shot("4_bridge"); bool down = true; for (int i = 0; i < 4; i++) { if (arms.View.Arms.gameObject.activeSelf) down &= eye.InverseTransformPoint(arms.View.Arms.left.hand.position).y < -0.3f && eye.InverseTransformPoint(arms.View.Arms.right.hand.position).y < -0.3f; yield return null; } Report("돌아온 손이 눈앞에 뜨지 않는다", down); string pink = Pink(); Report("깨진 재질이 없다", pink.Length == 0, pink); Report("맨손으로 깨어난다", arms.enabled && arms.Index < 0 && arms.View.Arms.gameObject.activeSelf);
             Time.timeScale = 3f; foreach (var _ in Wait(() => StoryEvents.Has("said.opening.wake"), 25f)) yield return null;
             Report("함선 AI가 정사 대사를 그대로 말한다", said.Contains("선체 손상 경보. 주 추진기 출력 없음. 궤도 복귀 불가.") && said.Contains("장거리 통신 어레이 손상. 개척단 신호 미확인.") && said.Contains("생명 유지 장치 정상. 탑승자 의식 회복 확인."));
-            Report("첫 목표는 계기판", At("panels"), Objectives.I.Current?.step.text);
+            Report("첫 목표는 계기판", At("panels"), Objectives.I.Current?.step.text); Report("점프슈트 차림으로 깨어난다", !RPG.FirstPerson.BodySuit.Worn);
 
             player.enabled = false; Move(S(0f, 17.6f, ShipAssembler.BridgeFloor + 0.1f)); // 의자 뒤. 이제 자리와 눈을 검사가 정한다
             foreach (float x in new[] { -0.66f, 0.12f, 0.78f }) { float until = Time.time + 1.4f; while (Time.time < until) { Look(S(x, 20.12f, ShipAssembler.BridgeFloor + 0.92f)); yield return null; } }
             foreach (var _ in Wait(0.5f)) yield return null; Report("세 화면을 바라보면 다음 목표로", At("pistol") && StoryEvents.Has("console.drive") && StoryEvents.Has("console.comms") && StoryEvents.Has("console.life"));
             Move(S(-2.2f, ShipAssembler.CargoY, ShipAssembler.LowerFloor + 0.1f)); foreach (var _ in Wait(12f)) yield return null; int nags = said.Count(t => t.StartsWith("챙기지 않은 장비가")); Move(S(0f, 3.6f, ShipAssembler.LowerFloor + 0.1f)); foreach (var _ in Wait(1f)) yield return null; Move(S(-2.2f, ShipAssembler.CargoY, ShipAssembler.LowerFloor + 0.1f)); foreach (var _ in Wait(4f)) yield return null; Report("빠뜨린 장비를 램프 앞에서 한 번만 짚는다", nags == 1 && said.Count(t => t.StartsWith("챙기지 않은 장비가")) == 1, $"{nags}번");
             Report("동력로를 고치기 전에는 옆 에어록이 열리지 않는다", ship.side.needsPower && (ShipReactor.I == null || !ship.side.CanInteract && ship.side.PadPrompt.Contains("전력이 모자라")), ship.side.PadPrompt);
-            foreach (var (got, next) in new[] { ("got.pistol_gauss", "rifle"), ("got.rifle_gauss", "miner"), ("got.tool_miner", "outside") }) { Fetch(got.Substring(4)); foreach (var _ in Wait(0.3f)) yield return null; Report($"챙기면 다음 안내로: {next}", At(next), Objectives.I.Current?.step.text); }
+            foreach (var (got, next) in new[] { ("got.pistol_gauss", "rifle"), ("got.rifle_gauss", "suit"), ("got.suit", "miner"), ("got.tool_miner", "outside") }) { if (got == "got.suit") RPG.FirstPerson.BodySuit.Set(true); else Fetch(got.Substring(4)); foreach (var _ in Wait(0.3f)) yield return null; Report($"챙기면 다음 안내로: {next}", At(next), Objectives.I.Current?.step.text); }
             Move(S(0f, 45f, 0.1f)); foreach (var _ in Wait(1f)) yield return null; Report("밖으로 나간 것을 안다", At("look"));
             { float until = Time.time + 2.5f; while (Time.time < until) { Look(new Vector3(0f, 25f, -290f)); yield return null; } } Shot("5_outside"); Report("황무지를 보면 점검 목표로", At("inspect"));
             Move(S(0f, 18.9f, ShipAssembler.BridgeFloor + 0.1f)); foreach (var _ in Wait(1f)) yield return null; ship.rig.StartTest();
@@ -163,7 +163,7 @@ namespace RPG.EditorTools
 
             // ---------- 새 게임, 건너뛰기 ----------
             Save.NewGame(ScenePath); yield return null; foreach (var _ in Wait(1f)) yield return null; Find(); Report("새 게임은 오프닝부터", opening.Now == Opening.Stage.Crash && StoryEvents.Count("ore.mined") == 0); opening.Skip(); foreach (var _ in Wait(0.5f)) yield return null;
-            Report("건너뛰면 바로 움직인다", opening.Now == Opening.Stage.Done && PlayerFeel.Move == 1f && At("panels") && Mathf.Approximately(RenderSettings.fogDensity, fog) && player.GetComponent<Interactor>().enabled);
+            Report("건너뛰어도 점프슈트 차림이다", !RPG.FirstPerson.BodySuit.Worn); Report("건너뛰면 바로 움직인다", opening.Now == Opening.Stage.Done && PlayerFeel.Move == 1f && At("panels") && Mathf.Approximately(RenderSettings.fogDensity, fog) && player.GetComponent<Interactor>().enabled);
         }
 
         private static Machine Generator() => Object.FindObjectsByType<Machine>(FindObjectsSortMode.None).First(m => m.name.StartsWith("shield_generator")); // 배 안의 개인 상자도 Machine이다

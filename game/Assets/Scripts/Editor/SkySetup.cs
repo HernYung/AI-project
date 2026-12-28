@@ -73,6 +73,9 @@ namespace RPG.EditorTools
             {
                 if (!p.TryGetComponent(out Indoor room)) room = p.gameObject.AddComponent<Indoor>(); bool under = p.name.EndsWith("Under"); room.center = p.center; room.size = p.size + (under ? Vector3.zero : Vector3.one * 0.5f); room.blocksFog = !under;
             }
+            // 승강기 통로: 위층과 함교 사이가 방 상자들 틈에 비어 있었다. 우주복 없이 타도 숨 쉰다
+            ShipLift lift = ship.GetComponentInChildren<ShipLift>(true); if (lift == null) return; Transform shaft = ship.transform.Find("Lift Air"); if (shaft == null) { shaft = new GameObject("Lift Air").transform; shaft.SetParent(ship.transform, false); }
+            if (!shaft.TryGetComponent(out Indoor air)) air = shaft.gameObject.AddComponent<Indoor>(); Vector3 at = ship.transform.InverseTransformPoint(lift.transform.position); float low = ShipAssembler.UpperFloor, high = ShipAssembler.BridgeFloor + 2f; air.center = new Vector3(at.x, (low + high) * .5f, at.z); air.size = new Vector3(2f, high - low, 2f); air.blocksFog = true;
         }
 
         private static Material Glow(string name, Color color, Vector4 shape)

@@ -34,7 +34,7 @@
 - 성장: 레벨, 경험치, 스킬, 스탯, 능력치, 특성, 성장 루트, 빌드, 클래스, progression, skill
 - 탈것: 마운트, 차량, 비행선, 우주선 조종, 운전, 중장비, 탐사차, 작업차, 정찰차, 로버, rover, mount, vehicle
 - 감압: 에어록, 해치, 가압, 기압, 격벽, 감압실, 기밀문, airlock, hatch, decompression, pressure
-- 탈의: 탈의실, 작업복, 속옷, 운동복, 정비복, 갈아입기, 우주복 걸이, 맨몸, 벗기, locker room, undress
+- 탈의: 탈의실, 작업복, 점프슈트, 속옷, 운동복, 정비복, 갈아입기, 우주복 걸이, 맨몸, 벗기, locker room, undress
 - 그래픽: 렌더링, 모델링, 텍스처, 조명, 화풍, 아트 스타일, 비주얼, 폴리곤, graphics, rendering
 - 아트 방향: 분위기, 감성, 톤, 질감, 묵직, 중후, 깔끔, 낡은 미래, 사용감, 웨더링, 녹, 때, 공업풍, 인더스트리얼, 사이버펑크, 네온, used future, gritty, cyberpunk, neon
 - 스팀펑크: 증기, 증기기관, 황동, 구리, 놋쇠, 리벳, 압력계, 계기판 바늘, 밸브, 빅토리아풍, 태엽, 레트로 기계, 디젤펑크, steampunk, brass, copper

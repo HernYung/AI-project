@@ -88,6 +88,18 @@ namespace RPG.EditorTools
             var box = Object.FindObjectsByType<Storage>(FindObjectsSortMode.None).FirstOrDefault(s => s.name == "Personal Box"); yield return Use(box); Report("개인 상자를 연다", used && (!screens.Usable || screens.Open == ItemScreens.Page.Box), said);
             if (box != null && used) foreach (Stack s in box.Store.stacks.ToArray()) bag.TakeFrom(box.Store, s, s.count); if (screens.Usable) screens.Close(); yield return .3f; Report("소총과 먹을 것을 꺼낸다", Store.Count(Of("rifle_gauss")) == 1 && Store.Count(Of("ration")) > 0, $"짐 {bag.Load:F1}kg");
 
+            // ---------- 우주복 ----------
+            Vector3 In(float x, float y, float z) => ship.transform.TransformPoint(ShipAssembler.Local(x, y, z)); var thin = new List<string>(); int trod = 0; // 우주복 없이 다닐 자리마다 공기가 있는지 본다
+            foreach (float deck in new[] { ShipAssembler.LowerFloor, ShipAssembler.UpperFloor, ShipAssembler.BridgeFloor }) for (float x = -3f; x <= 3f; x += .5f) for (float y = -9.5f; y <= 20.5f; y += .5f)
+            {
+                Vector3 top = In(x, y, deck + 1f); if (!Physics.Raycast(top, Vector3.down, out RaycastHit floor, 1.4f, ~0, QueryTriggerInteraction.Ignore) || Mathf.Abs(floor.distance - 1f) > .15f || !floor.collider.transform.IsChildOf(ship.transform) || floor.collider.GetComponentInParent<HabModule>() != null /* 매달린 거주 모듈의 가구 위 */ || !Physics.Raycast(top, Vector3.up, out RaycastHit roof, 9f, ~0, QueryTriggerInteraction.Ignore) || !roof.collider.transform.IsChildOf(ship.transform)) continue;
+                trod++; if (!Air.Breathable(top + Vector3.up * .65f)) thin.Add($"({x:F1},{y:F1},{deck:F0})");
+            }
+            Transform lifter = ship.GetComponentInChildren<ShipLift>().transform; Vector3 shaft = ship.transform.InverseTransformPoint(lifter.position); for (float z = ShipAssembler.LowerFloor; z <= ShipAssembler.BridgeFloor; z += .5f) if (!Air.Breathable(ship.transform.TransformPoint(new Vector3(shaft.x, z + 1.65f, shaft.z)))) thin.Add($"승강기 {z:F1}");
+            Report("배 안 어디서나 우주복 없이 숨 쉰다", trod > 60 && thin.Count == 0, $"{trod}자리 중 막힌 곳 {thin.Count}: {string.Join(" ", thin.Take(40))}"); Report("깨어난 뒤 다친 데가 없다", PlayerHealth.I.Health >= 99f, $"{PlayerHealth.I.Health:F0}");
+            var bay = Object.FindObjectsByType<SuitBay>(FindObjectsSortMode.None).FirstOrDefault(b => b.Mine); Report("점프슈트 차림이고 우주복은 걸려 있다", !RPG.FirstPerson.BodySuit.Worn && bay != null && bay.suit != null && bay.suit.activeSelf); Report("우주복을 입으라고 안내한다", Objectives.I.Current?.step.id == "suit" || !StoryEvents.Has("opening.panels"), Objectives.I.Current?.step.id);
+            yield return Use(bay); yield return Until(() => RPG.FirstPerson.BodySuit.Worn && !RPG.FirstPerson.BodySuit.Changing, 8f); Report("탈의실에서 우주복을 입는다", RPG.FirstPerson.BodySuit.Worn, said); if (!RPG.FirstPerson.BodySuit.Worn) RPG.FirstPerson.BodySuit.Set(true);
+
             // ---------- 4 채광기와 광맥 ----------
             ItemData miner = Of("tool_miner"), ore = Of("ore_crystal"); yield return Use(Lying("tool_miner")); Report("광석을 캘 도구를 얻는다", Store.Count(miner) == 1, said); if (Store.Count(miner) == 0) yield break;
             OreVein[] veins = Object.FindObjectsByType<OreVein>(FindObjectsSortMode.None).Where(v => v.item == ore).OrderBy(v => (v.transform.position - ship.transform.position).sqrMagnitude).ToArray(); Report("배 가까이에 결정 광맥이 있다", veins.Length > 1 && (veins[1].transform.position - ship.transform.position).magnitude < 160f, veins.Length > 1 ? $"{veins.Length}곳, 가까운 둘 {(veins[0].transform.position - ship.transform.position).magnitude:F0}m, {(veins[1].transform.position - ship.transform.position).magnitude:F0}m" : $"{veins.Length}곳");

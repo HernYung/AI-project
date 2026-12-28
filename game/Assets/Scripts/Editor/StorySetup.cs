@@ -43,7 +43,7 @@ namespace RPG.EditorTools
                 Panel("console.drive", -0.66f), Panel("console.comms", 0.12f), Panel("console.life", 0.78f),
                 new StoryWatch.Place { name = "wasteland.seen", at = jungle, radius = 0f, angle = 28f, seconds = 1.2f, after = "opening.outside" },
                 new StoryWatch.Place { name = "relay.reached", at = relay, radius = 22f }, new StoryWatch.Place { name = "relay.part", at = relay, radius = 0f }, // 앞은 닿는 곳, 뒤는 떼어 낼 물건을 가리키는 표시
-                Spot("place.armory", 0f, 18.6f, ShipAssembler.LowerFloor + 1f, 2f), Spot("place.box", -1.95f, 14.2f, ShipAssembler.UpperFloor + 0.6f, 2f), Spot("place.workshop", -2.8f, 12.4f, ShipAssembler.LowerFloor + 1.1f, 2f), Spot("place.ramp", -2.6f, ShipAssembler.CargoY, ShipAssembler.LowerFloor + 1.4f, 2.6f), Spot("place.test", -5.2f, -0.22f, ShipAssembler.LowerFloor + 1.75f, 2f), // 첫 목표가 가리키는 자리
+                Spot("place.armory", 0f, 18.6f, ShipAssembler.LowerFloor + 1f, 2f), Spot("place.box", -1.95f, 14.2f, ShipAssembler.UpperFloor + 0.6f, 2f), Spot("place.suit", 5.64f, 18.3f, ShipAssembler.UpperFloor + 1.2f, 1.5f), Spot("place.workshop", -2.8f, 12.4f, ShipAssembler.LowerFloor + 1.1f, 2f), Spot("place.ramp", -2.6f, ShipAssembler.CargoY, ShipAssembler.LowerFloor + 1.4f, 2.6f), Spot("place.test", -5.2f, -0.22f, ShipAssembler.LowerFloor + 1.75f, 2f), // 첫 목표가 가리키는 자리
                 Spot("cryo.seen", 0f, 20f, ShipAssembler.UpperFloor + 1.4f, 2.8f), Spot("array", 3.5f, -17.6f, ShipAssembler.SternFloor + 1f, 1.6f),
             };
 

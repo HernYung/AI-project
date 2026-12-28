@@ -31,7 +31,7 @@ namespace RPG.FirstPerson
         private void OnDestroy() { if (i == this) { i = null; Worn = true; Changing = false; Hud.Veil = 0f; } }
 
         /// <summary>바로 바꾼다. 불러오기와 검사에서 쓴다.</summary>
-        public static void Set(bool worn) { bool same = Worn == worn; Worn = worn; if (!worn) SuitHelmet.Set(true); if (i != null) i.Apply(); if (!same) Changed?.Invoke(); }
+        public static void Set(bool worn) { bool same = Worn == worn; Worn = worn; if (!worn) SuitHelmet.Set(true); if (i != null) i.Apply(); if (!same) Changed?.Invoke(); if (worn && !same) RPG.Story.StoryEvents.Raise("suit.worn"); }
 
         /// <summary>맨몸으로 이 총을 들 때의 버거움 0~1. 우주복을 입었으면 0이다.</summary>
         public static float Burden(WeaponData gun) => Worn || gun == null ? 0f : gun.Heft;

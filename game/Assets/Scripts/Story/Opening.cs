@@ -69,7 +69,7 @@ namespace RPG.Story
         {
             Save.Hold(this); cam = player.GetComponentInChildren<Camera>(); eye = cam.transform; eyeHome = eye.localPosition; hands = player.GetComponent<Interactor>(); if (hands != null) hands.enabled = false;
             if (PlayerHealth.I != null) PlayerHealth.I.Invulnerable = true;
-            arms = player.GetComponent<WeaponArsenal>(); if (arms != null) arms.Show(false); // 좌석과 바닥에서는 손이 어색하다. 몸이 다 돌아오면 보인다
+            arms = player.GetComponent<WeaponArsenal>(); if (arms != null) arms.Show(false); RPG.FirstPerson.BodySuit.Set(false); /* 점프슈트 차림으로 깨어난다(IDEA-0073). 우주복은 탈의실에 걸려 있다 */ // 좌석과 바닥에서는 손이 어색하다. 몸이 다 돌아오면 보인다
             PlayerFeel.Move = PlayerFeel.Look = 0f; lampPower = Array.ConvertAll(lamps, l => l.intensity);
             skip = new InputAction("SkipOpening", InputActionType.Button, "<Keyboard>/space"); skip.AddBinding("<Gamepad>/buttonEast"); skip.Enable();
             rumble = Sound("rumble", true); alarm = Sound("alarm", true); once = Sound(null, false); rumble.Play();
