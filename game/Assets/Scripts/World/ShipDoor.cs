@@ -21,15 +21,18 @@ namespace RPG.World
         private float nextLook; private bool near;
         public float Phase { get; private set; }
         public Mode State { get; private set; }
+        /// <summary>감압실이 붙들고 있다. 안팎의 공기가 다른 동안 열리지 않는다.</summary>
+        public bool Held { get => held; set { if (held == value) return; held = value; Set(State); } }
+        private bool held;
 
-        public string Prompt => State switch { Mode.Auto => "문(자동): 열어 두기", Mode.Open => "문(열어 둠): 잠그기", _ => "문(잠김): 자동으로" };
-        public bool CanInteract => true;
+        public string Prompt => Held ? "문: 감압실의 공기가 찰 때까지 잠겨 있다" : State switch { Mode.Auto => "문(자동): 열어 두기", Mode.Open => "문(열어 둠): 잠그기", _ => "문(잠김): 자동으로" };
+        public bool CanInteract => !Held;
         public void Interact(Interactor interactor) => Set((Mode)(((int)State + 1) % 3));
 
         public void Set(Mode mode)
         {
             State = mode;
-            foreach (var r in pads) { var m = r.sharedMaterials; m[lampSlot] = lampMaterials[(int)mode]; r.sharedMaterials = m; }
+            foreach (var r in pads) { var m = r.sharedMaterials; m[lampSlot] = lampMaterials[Held ? 2 : (int)mode]; r.sharedMaterials = m; }
         }
 
         public string Capture() => ((int)State).ToString();
@@ -43,7 +46,7 @@ namespace RPG.World
                 int n = Physics.OverlapSphereNonAlloc(transform.position + Vector3.up, reach, hits, ~0, QueryTriggerInteraction.Ignore);
                 for (int i = 0; i < n && !near; i++) near = hits[i] is CharacterController;
             }
-            float p = Mathf.MoveTowards(Phase, State == Mode.Open || State == Mode.Auto && near ? 1f : 0f, Time.deltaTime / seconds);
+            float p = Mathf.MoveTowards(Phase, !Held && (State == Mode.Open || State == Mode.Auto && near) ? 1f : 0f, Time.deltaTime / seconds);
             if (p != Phase) SetPose(p);
         }
 

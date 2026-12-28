@@ -36,7 +36,7 @@ namespace RPG.EditorTools
         public static void Apply()
         {
             string path = $"{ShipAssembler.Dir}/Ship.prefab"; GameObject ship = PrefabUtility.LoadPrefabContents(path);
-            try { Attach(ship.transform); OpenSetup.Settle(ship); PrefabUtility.SaveAsPrefabAsset(ship, path); }
+            try { Attach(ship.transform); LockSetup.Trim(ship.transform); OpenSetup.Settle(ship); PrefabUtility.SaveAsPrefabAsset(ship, path); }
             finally { PrefabUtility.UnloadPrefabContents(ship); }
         }
 

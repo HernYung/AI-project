@@ -20,7 +20,7 @@ namespace RPG.Coop
     public class CoopSession : MonoBehaviour, ISaved
     {
         /// <summary>주고받는 글의 판. 바뀌면 옛 판과 함께 할 수 없다.</summary>
-        internal const int Edition = 2;
+        internal const int Edition = 3;
         public enum Stage { Joining, Waiting, Loading, Playing }
 
         public static CoopSession I { get; private set; }
@@ -67,6 +67,7 @@ namespace RPG.Coop
 
         private void Begin()
         {
+            SuitBay.MateWears = n => men.TryGetValue(n, out CoopMan m) && m != null ? !m.Now.bare : n == 0 && Party.Guest ? true : (bool?)null; ShipAirlock.BareMate = a => { foreach (CoopMan m in men.Values) if (m != null && m.Now.bare && a.Contains(m.transform.position + Vector3.up)) return true; return false; };
             world = new CoopWorld(this); beasts = new CoopBeasts(this); PlayerHealth.RemoteHurt += Hurt; PlayerHealth.RemotePush += Pushed; Grenade.Burst += Burst; Resize(); gameObject.AddComponent<CoopTags>(); UnityEngine.SceneManagement.SceneManager.sceneLoaded += Moved;
         }
         /// <summary>함께 하는 중에 다른 장면으로 가면 끝난다.</summary>
@@ -77,7 +78,7 @@ namespace RPG.Coop
         {
             if (ended) return; ended = true; UnityEngine.SceneManagement.SceneManager.sceneLoaded -= Moved; if (Party.Guest && Now == Stage.Playing && link != null) SendOwn(); if (Party.Hosting) Save.Unregister("coop"); world?.Dispose(); beasts?.Dispose(); PlayerHealth.RemoteHurt -= Hurt; PlayerHealth.RemotePush -= Pushed; Grenade.Burst -= Burst;
             bool guest = Party.Guest; foreach (CoopMan m in men.Values) if (m != null) Destroy(m.gameObject); men.Clear(); foreach (Guest g in guests) Pod(g.number, false); Link l = link; link = null; if (l != null) Task.Run(async () => { await Task.Delay(300); l.Dispose(); }); // 마지막 말이 나갈 틈
-            Party.Guest = Party.Hosting = false; Party.Size = 1; Save.Release(this); I = null; Destroy(gameObject); if (!string.IsNullOrEmpty(why)) { Hud.Notice(why, true, 6f); Ended?.Invoke(why); }
+            SuitBay.MateWears = null; ShipAirlock.BareMate = null; Party.Guest = Party.Hosting = false; Party.Size = 1; Save.Release(this); I = null; Destroy(gameObject); if (!string.IsNullOrEmpty(why)) { Hud.Notice(why, true, 6f); Ended?.Invoke(why); }
             if (guest && why != "" && Application.CanStreamedLevelBeLoaded(GameMenu.TitleScene)) { Time.timeScale = 1f; UnityEngine.SceneManagement.SceneManager.LoadScene(GameMenu.TitleScene); }
         }
         private void OnDestroy() { if (!ended) { ended = true; UnityEngine.SceneManagement.SceneManager.sceneLoaded -= Moved; Save.Loaded -= Opened; world?.Dispose(); beasts?.Dispose(); PlayerHealth.RemoteHurt -= Hurt; PlayerHealth.RemotePush -= Pushed; Grenade.Burst -= Burst; link?.Dispose(); if (I == this) I = null; } }
@@ -203,7 +204,7 @@ namespace RPG.Coop
         private void SendLook()
         {
             if (Party.Hosting && guests.Count == 0) return; PlayerHealth me = PlayerHealth.I; Transform t = me.transform; WeaponArsenal arms = me.GetComponent<WeaponArsenal>(); var body = me.GetComponent<FirstPersonController>(); Gun gun = arms != null && arms.enabled ? arms.Current : null; Vector3 look = me.Looking;
-            var l = new CoopMan.Look { at = t.position, velocity = PlayerState.Riding != null || body == null ? Vector3.zero : body.Velocity, yaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg, pitch = -Mathf.Asin(Mathf.Clamp(look.y, -1f, 1f)) * Mathf.Rad2Deg, health = me.Health, grounded = body == null || body.IsGrounded, crouch = body != null && body.Crouching, aim = gun != null && arms.View.Aiming > 0.4f, reload = gun != null && gun.Reloading, dead = me.Dead, riding = PlayerState.Riding != null, gun = gun != null ? (byte)arms.Index : CoopMan.NoGun, shots = gun != null ? (byte)gun.ShotsFired : (byte)0 };
+            var l = new CoopMan.Look { at = t.position, velocity = PlayerState.Riding != null || body == null ? Vector3.zero : body.Velocity, yaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg, pitch = -Mathf.Asin(Mathf.Clamp(look.y, -1f, 1f)) * Mathf.Rad2Deg, health = me.Health, grounded = body == null || body.IsGrounded, crouch = body != null && body.Crouching, aim = gun != null && arms.View.Aiming > 0.4f, reload = gun != null && gun.Reloading, dead = me.Dead, riding = PlayerState.Riding != null, bare = !RPG.FirstPerson.BodySuit.Worn, gun = gun != null ? (byte)arms.Index : CoopMan.NoGun, shots = gun != null ? (byte)gun.ShotsFired : (byte)0 };
             var p = new Pack(Msg.Man).I(Number); l.Write(p); All(p, false);
         }
         private void HearMan(int from, Guest g, Read r)

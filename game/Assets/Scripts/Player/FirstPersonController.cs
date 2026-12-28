@@ -54,6 +54,9 @@ namespace RPG.Player
 
         private Vector3 horizontalVelocity;
         private float verticalVelocity;
+        private Vector3 shove;
+        /// <summary>몸을 떠민다(m/s). 0.2초쯤에 걸쳐 잦아든다.</summary>
+        public void Shove(Vector3 push) => shove = Vector3.ClampMagnitude(shove + push, 6f);
         private float pitch;
         private bool grounded;
         private bool low;
@@ -245,11 +248,11 @@ namespace RPG.Player
                 lastJumpPressedTime = float.NegativeInfinity;
                 lastGroundedTime = float.NegativeInfinity;
             }
-            float before = verticalVelocity;
+            float before = verticalVelocity; shove = Vector3.Lerp(shove, Vector3.zero, 1f - Mathf.Exp(-5f * Time.deltaTime));
             verticalVelocity += gravity * Time.deltaTime;
 
             // 한 프레임의 앞뒤 속도를 평균해 움직인다. 그래야 점프 높이가 프레임 속도와 상관없이 같다.
-            CollisionFlags flags = controller.Move((horizontalVelocity + Vector3.up * ((before + verticalVelocity) * 0.5f)) * Time.deltaTime);
+            CollisionFlags flags = controller.Move((horizontalVelocity + shove + Vector3.up * ((before + verticalVelocity) * 0.5f)) * Time.deltaTime);
             grounded = (flags & CollisionFlags.Below) != 0;
             if ((flags & CollisionFlags.Above) != 0 && verticalVelocity > 0f)
             {

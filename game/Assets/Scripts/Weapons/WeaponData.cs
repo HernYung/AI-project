@@ -74,6 +74,8 @@ namespace RPG.Weapons
         [Tooltip("1 = 보통 총. 소리와 총구 섬광 크기")]
         public float loudness = 1f;
 
+        /// <summary>우주복의 힘 없이 들 때 얼마나 버거운가. 0 = 한 손 총, 1 = 두 손으로도 겨우. 반동과 조준에 걸리는 시간으로 셈하고, 중화기(5·6번 칸)는 적어도 0.75다.</summary>
+        public float Heft => ammo == AmmoType.Light ? (mode == FireMode.Auto ? 0.15f : 0f) : Mathf.Clamp(0.35f + (aimTime - 0.18f) * 1.6f + kickBack * 4f, slot >= 5 ? 0.75f : 0.35f, 1f);
         public float Interval => 60f / Mathf.Max(1f, rpm);
     }
 }

@@ -76,7 +76,7 @@ namespace RPG.UI
 
         // ---------- 생기기 ----------
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ClearStatics() { i = null; Hidden = false; Goal = ""; }
+        private static void ClearStatics() { i = null; Hidden = false; Goal = ""; Veil = 0f; }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Begin() { if (i == null) Create(); }
         private static void Create() { var go = new GameObject("Hud"); DontDestroyOnLoad(go); i = go.AddComponent<Hud>(); }
@@ -107,7 +107,7 @@ namespace RPG.UI
             health = Ui.Box(play, "health"); lifeRing = new VisorRing(health, "life-ring", 130f, 330f, 5f); VisualElement figure = Ui.Box(health, "figure"); bodyArm = Ui.Box(figure, "figure-arm"); bodyLeg = Ui.Box(figure, "figure-leg"); VisualElement said = Ui.Box(health, "health-said"); healthText = Ui.Text(said, "", "health-text"); healthState = Ui.Text(said, "", "health-state");
             VisualElement corner = Ui.Box(play, "ammo"); ammo = Ui.Box(corner, "col ammo-box"); ammoRing = new VisorRing(ammo, "ammo-ring", -52f, 46f, 7f, true); gunPicture = Ui.Box(ammo, "ammo-gun"); gunName = Ui.Text(ammo, "", "ammo-name"); VisualElement row = Ui.Box(ammo, "row end ammo-row"); rounds = Ui.Text(row, "", "ammo-now"); spare = Ui.Text(row, "", "ammo-spare"); toss = Ui.Box(corner, "row end"); tossText = Ui.Text(toss, "", "ammo-name");
             drive = Ui.Box(play, "drive"); speed = Ui.Text(drive, "", "drive-speed"); driveKeys = Ui.Text(drive, "", "drive-keys");
-            dark = Full("dark");
+            dark = Full("dark"); veil = Full("dark"); veil.style.opacity = 0f;
             VisualElement side = Ui.Box(Layer("Notes", 40), "notes"); for (int k = 0; k < notes.Length; k++) { var n = new Note { box = Ui.Box(side, "note strip") }; n.label = Ui.Text(n.box, ""); n.box.style.opacity = 0f; Ui.Show(n.box, false); notes[k] = n; } Ignore(side);
             talk = Ui.Box(Layer("Talk", 28), "talk"); subtitle = Ui.Box(talk, "subtitle strip"); who = Ui.Text(subtitle, "", "subtitle-name"); words = Ui.Text(subtitle, "", "subtitle-text"); Ui.Show(subtitle, false); Ignore(talk);
             foreach (VisualElement e in new[] { ammo, toss, health, goal, prompt, drive, edge, scope, haze, dark }) e.style.opacity = 0f; Ignore(root); Ui.Show(play, false);
@@ -122,12 +122,16 @@ namespace RPG.UI
             float now = Time.time, real = Time.unscaledTime, dt = Time.unscaledDeltaTime; if (!GameMenu.Open) { talkClock += dt; Talk(talkClock); } Notes(real, dt);
             if (player == null && real >= nextLook) { nextLook = real + 0.5f; FindPlayer(); }
             bool on = player != null && eye != null && !Hidden && !UiFocus.Busy; if (on != shown) { shown = on; Ui.Show(play, on); }
+            if (veilShown != Veil) { veilShown = Veil; veil.style.opacity = Mathf.Clamp01(Veil); }
             if (player == null || eye == null) { Fade(edge, ref flashShown, 0f); Fade(dark, ref darkShown, 0f); Fade(scope, ref scopeShown, 0f); Fade(haze, ref hazeShown, 0f); return; }
             Body(now, dt, on); if (!on) { Fade(scope, ref scopeShown, 0f); return; }
             VehicleController ride = PlayerState.Riding; if (ride != car) { car = ride; driveAt = now; speedKey = -1; WriteKeys(); }
             compass.Turn(eye.position, eye.eulerAngles.y); Weapon(real, dt); Hands(real, dt); Driving(now, dt); Ease(goal, ref goalShow, Goal.Length > 0, dt); bool calm = real - goalAt >= GoalSeconds; if (calm != goalCalm) { goalCalm = calm; goal.EnableInClassList("quiet", calm); } // 큰 글이 물러나도 작은 한 줄은 남는다
         }
         private bool shown, goalCalm;
+        /// <summary>화면을 덮는 어둠 0~1(우주복 갈아입기).</summary>
+        public static float Veil { get; set; }
+        private VisualElement veil; private float veilShown;
 
         private void FindPlayer()
         {

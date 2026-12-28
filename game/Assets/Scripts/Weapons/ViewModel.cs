@@ -67,6 +67,23 @@ namespace RPG.Weapons
             if (armsPrefab != null) { arms = Instantiate(armsPrefab, Near, false).GetComponent<ArmsRig>(); arms.Prepare(Eye); }
         }
 
+        private Renderer[] sleeves; private GameObject skin;
+        /// <summary>우주복 팔과 맨팔을 바꾼다. 맨팔 모델은 뼈 이름이 같아, 메시를 지금 팔의 뼈에 묶는다. 자료가 없으면 우주복 팔 그대로다.</summary>
+        public void DressArms(GameObject bareArms, bool bare)
+        {
+            if (arms == null || bareArms == null) return; sleeves ??= arms.GetComponentsInChildren<Renderer>(true);
+            if (bare && skin == null)
+            {
+                var bones = new System.Collections.Generic.Dictionary<string, Transform>(); foreach (Transform t in arms.GetComponentsInChildren<Transform>(true)) bones[t.name] = t; skin = new GameObject("BareArms"); skin.transform.SetParent(arms.transform, false);
+                foreach (SkinnedMeshRenderer from in bareArms.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    var r = new GameObject(from.name).AddComponent<SkinnedMeshRenderer>(); r.transform.SetParent(skin.transform, false); r.gameObject.layer = arms.gameObject.layer; r.sharedMesh = from.sharedMesh; r.sharedMaterials = from.sharedMaterials; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.updateWhenOffscreen = true; r.receiveShadows = false; /* 보이지 않는 내 머리의 그림자가 손에 얼룩지지 않게 */
+                    r.bones = System.Array.ConvertAll(from.bones, b => b != null && bones.TryGetValue(b.name, out Transform t) ? t : arms.transform); r.rootBone = bones.TryGetValue("Hand_R", out Transform hand) ? hand : arms.transform;
+                }
+            }
+            if (skin != null) skin.SetActive(bare); foreach (Renderer r in sleeves) if (r != null) r.enabled = !bare;
+        }
+
         // ---------- 총과 팔의 시야각 ----------
         /// <summary>총과 팔만 이 세로 시야각으로 본 것처럼 그린다(세상은 설정의 시야각). 넓은 시야각에서 총이 길게 늘어나고 개머리판이 눈앞에 뜨는 것을 막는다.</summary>
         public static float NearFov = 50f;
@@ -141,7 +158,8 @@ namespace RPG.Weapons
 
         public void Kick(WeaponData d)
         {
-            float k = Mathf.Lerp(1f, 0.65f, Aiming) * RPG.Growth.StatSheet.Player[RPG.Growth.Stat.Recoil]; kickTarget += new Vector2(Random.Range(-d.recoilSide, d.recoilSide), d.recoilUp * Random.Range(0.85f, 1.15f)) * k; kickTarget.y = Mathf.Min(kickTarget.y, 9f);
+            float burden = RPG.FirstPerson.BodySuit.Burden(d); slump = Mathf.Min(1f, slump + burden * d.recoilUp * 0.3f);
+            float k = Mathf.Lerp(1f, 0.65f, Aiming) * RPG.Growth.StatSheet.Player[RPG.Growth.Stat.Recoil] * (1f + 1.4f * burden); kickTarget += new Vector2(Random.Range(-d.recoilSide, d.recoilSide), d.recoilUp * Random.Range(0.85f, 1.15f)) * k; kickTarget.y = Mathf.Min(kickTarget.y, 9f + 5f * burden);
             pushTarget = Mathf.Min(pushTarget + d.kickBack, 0.09f); twist = Random.Range(-1f, 1f) * d.recoilSide;
         }
 
@@ -160,9 +178,11 @@ namespace RPG.Weapons
             push = Mathf.Lerp(push, pushTarget, rise); pushTarget = Mathf.Lerp(pushTarget, 0f, 1f - Mathf.Exp(-14f * dt)); twist = Mathf.Lerp(twist, 0f, fall);
         }
 
+        private float slump;
         public void Aim(bool want, WeaponData d, float dt)
         {
-            aimLinear = Mathf.MoveTowards(aimLinear, want ? 1f : 0f, dt / Mathf.Max(0.05f, d.aimTime)); Aiming = Mathf.SmoothStep(0f, 1f, aimLinear); Scope = d.scope ? Mathf.InverseLerp(0.8f, 1f, Aiming) : 0f;
+            float burden = RPG.FirstPerson.BodySuit.Burden(d); slump = burden > 0f ? Mathf.MoveTowards(slump, 0f, dt * 0.4f) : 0f; // 맨몸으로 쏘면 총이 처져 조준이 풀리고, 쉬면 돌아온다
+            aimLinear = Mathf.MoveTowards(aimLinear, want ? 1f - slump : 0f, dt / Mathf.Max(0.05f, d.aimTime * (1f + 1.2f * burden))); Aiming = Mathf.SmoothStep(0f, 1f, aimLinear); Scope = d.scope ? Mathf.InverseLerp(0.8f, 1f, Aiming) : 0f;
             cam.fieldOfView = Zoomed(baseFov, Mathf.Lerp(1f, d.zoom, Aiming));
         }
 
@@ -207,7 +227,7 @@ namespace RPG.Weapons
             Vector3 look = (Quaternion.Inverse(lastView) * Eye.rotation).eulerAngles; lastView = Eye.rotation; var delta = new Vector2(Mathf.DeltaAngle(0f, look.y), Mathf.DeltaAngle(0f, look.x));
             sway = Vector2.ClampMagnitude(Vector2.Lerp(sway - delta * 0.35f, Vector2.zero, 1f - Mathf.Exp(-10f * dt)), 5f);
             // 숨: 들이쉴 때 천천히 올라가고 내쉴 때 조금 빨리 내려간다. 달린 뒤에는 가쁘다
-            float pace = clock * Mathf.Lerp(1.5f, 2.3f, tired), chest = Mathf.Sin(pace + 0.35f * Mathf.Sin(pace)); Vector3 breath = new Vector3((Mathf.PerlinNoise(clock * 0.6f, 0f) - 0.5f) * 0.004f, chest * 0.0028f * (1f + 1.4f * tired), -chest * 0.0012f) * (calm * RPG.Growth.StatSheet.Player[RPG.Growth.Stat.Sway]);
+            float pace = clock * Mathf.Lerp(1.5f, 2.3f, tired), chest = Mathf.Sin(pace + 0.35f * Mathf.Sin(pace)); Vector3 breath = new Vector3((Mathf.PerlinNoise(clock * 0.6f, 0f) - 0.5f) * 0.004f, chest * 0.0028f * (1f + 1.4f * tired), -chest * 0.0012f) * (calm * RPG.Growth.StatSheet.Player[RPG.Growth.Stat.Sway] * (gun != null ? 1f + 1.8f * RPG.FirstPerson.BodySuit.Burden(gun.data) : 1f));
             bool heavy = hold.z < 0.33f && gun != null;
             hip = hold + bob + breath + new Vector3(sway.x, -sway.y, 0f) * (0.0012f * calm) + Vector3.up * (air * calm) + (Style == "Bare" ? Vector3.zero : gun == null || Style == "Pistol" ? new Vector3(-0.03f, -0.02f, -0.02f) : new Vector3(-0.015f, heavy ? 0f : 0.012f, 0.02f)) * sprint;
             low = Mathf.MoveTowards(low, gun != null && Style == "Pistol" && !gun.Reloading ? 1f : 0f, dt * 3f); float down = Mathf.SmoothStep(0f, 1f, low) * (1f - Aiming); hip += PistolRest * down; if (arms != null) arms.Shift = PistolArm * down;

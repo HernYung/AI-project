@@ -18,7 +18,7 @@ namespace RPG.Coop
     internal sealed class CoopWorld : IDisposable
     {
         private static readonly HashSet<string> own = new HashSet<string> { "PlayerHealth", "FirstPersonController", "WorldState", "Objectives", "Journal", "Comms", "Dialogue", "CoopSession" };
-        private static readonly HashSet<string> running = new HashSet<string> { "Machine", "ShipController", "ShipLift", "ShipReactor", "AirMaker", "HabModule", "MassConverter", "PsiTank", "PsiPool", "ShipSideHatch", "CraftRig", "CryoPod", "HeldTool" };
+        private static readonly HashSet<string> running = new HashSet<string> { "Machine", "ShipController", "ShipLift", "ShipReactor", "AirMaker", "HabModule", "MassConverter", "PsiTank", "PsiPool", "ShipSideHatch", "ShipAirlock", "CraftRig", "CryoPod", "HeldTool" };
         private static readonly Regex tail = new Regex(@"(\d\.\d\d)\d+(E-?\d+)?", RegexOptions.Compiled);
         private const float Mine = 4f, Settle = 2f;
 

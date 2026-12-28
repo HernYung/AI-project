@@ -28,6 +28,7 @@ namespace RPG.Weapons
         public Gun Current => index >= 0 ? guns[index] : null;
         public int Index => index;
         public int WeaponCount => weapons.Length;
+        public WeaponData WeaponAt(int i) => weapons[i];
         public int GrenadeIndex { get; private set; }
         public GrenadeData Grenade => grenades.Length > 0 ? grenades[GrenadeIndex] : null;
         public int GrenadeCount => grenades.Length > 0 ? carried[GrenadeIndex] : 0;
@@ -178,7 +179,13 @@ namespace RPG.Weapons
         public bool Inspect() => !Busy && (Current == null || !Current.Reloading) && View.Act("Inspect");
         private bool Busy => equip < 1f || wanted != index || View.Acting != null && View.Acting != "Inspect";
 
-        public void Kick(WeaponData data) => View.Kick(data);
+        private const float ShovePerKick = 34f;
+        /// <summary>반동. 우주복이 없으면 총이 무거운 만큼 몸도 뒤로 밀린다. 앉으면 덜 밀린다.</summary>
+        public void Kick(WeaponData data)
+        {
+            View.Kick(data); float burden = RPG.FirstPerson.BodySuit.Burden(data); if (burden <= 0f || look == null) return;
+            Vector3 back = Vector3.ProjectOnPlane(-View.Eye.forward, Vector3.up); look.Shove(back.normalized * (data.kickBack * burden * ShovePerKick * (look.Crouching ? 0.45f : 1f)));
+        }
         public void Reload() { if (Current != null && !Throwing) { if (View.ActingKind == "Inspect") View.StopAct(); if (View.Acting == null) Current.StartReload(); } }
 
         private void LateUpdate()

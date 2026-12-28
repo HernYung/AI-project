@@ -266,7 +266,7 @@ namespace RPG.EditorTools
             }
             Solid(made); foreach (MeshFilter f in root.GetComponentsInChildren<MeshFilter>()) if ((f.name.StartsWith("Hull_bow") || f.name.StartsWith("Dmg_Nose")) && f.sharedMesh != null) { f.gameObject.AddComponent<MeshCollider>().sharedMesh = f.name.StartsWith("Hull_bow") ? Part(f, root.transform, SideWay, false) : f.sharedMesh; Debug.Log($"[Region] 겉면 그대로의 충돌체 {f.name}: 꼭짓점 {f.sharedMesh.vertexCount}"); } // 뱃머리는 볼록한 조각 사이가 비어 눈이 외판 속으로 들어갔다
             foreach (MeshFilter f in root.GetComponentsInChildren<MeshFilter>()) if (f.name.StartsWith("Hull_stern") && f.sharedMesh != null) f.gameObject.AddComponent<MeshCollider>().sharedMesh = Part(f, root.transform, SternTop, true); // 지붕 뒤쪽 볼록한 조각 사이로 총알이 지나갔다
-            BenchDressing.Apply(root.transform);
+            LockSetup.Attach(root.transform, ship, side); BenchDressing.Apply(root.transform);
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{Dir}/Ship.prefab"); UnityEngine.Object.DestroyImmediate(root);
             Debug.Log($"[Region] 개척함: 물체 {model.nodes.Length}, 조명 {model.nodes.Count(n => n.kind == "light")}, 문 {model.nodes.Count(n => n.kind == "door")}, 고장 난 추진기 {rig.brokenPod}"); return prefab;
         }
@@ -306,7 +306,7 @@ namespace RPG.EditorTools
         public static bool Stale()
         {
             string path = $"{Dir}/Ship.prefab"; if (!File.Exists(path) || Environment.GetEnvironmentVariable("RPG_SHIP") == "1") return true; DateTime made = File.GetLastWriteTimeUtc(path);
-            return Directory.GetFiles(Dir, "ship*.fbx").Concat(Directory.GetFiles($"{Dir}/Source~", "*.json")).Any(f => File.GetLastWriteTimeUtc(f) > made);
+            return Directory.GetFiles(Dir, "ship*.fbx").Concat(Directory.GetFiles($"{Dir}/Source~", "*.json")).Any(f => File.GetLastWriteTimeUtc(f) > made) || LockSetup.Newer(made);
         }
 
         /// <summary>실내 모듈 메시 하나의 재질 목록.</summary>

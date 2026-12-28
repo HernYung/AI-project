@@ -22,7 +22,7 @@ namespace RPG.World
         public static Kind At(Vector3 p)
         {
             if (Force.HasValue) return Force.Value; Indoor room = Indoor.Room(p);
-            if (room != null) { if (room.GetComponentInParent<HabModule>() != null) return Kind.Module; if (room.GetComponentInParent<ShipController>() != null) return Kind.Ship; } // 모듈은 배에 매달려 있을 때도 모듈이다
+            if (room != null) { if (room.GetComponentInParent<HabModule>() != null) return Kind.Module; if (room.GetComponentInParent<ShipController>() != null) return ShipAirlock.Thin(p) ? Kind.None : Kind.Ship; } // 모듈은 배에 매달려 있을 때도 모듈이다
             return AirMaker.Covers(p) ? Kind.Maker : Kind.None;
         }
         /// <summary>주인공이 여기서 숨 쉴 수 있는가.</summary>

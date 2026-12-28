@@ -24,7 +24,7 @@ namespace RPG.FirstPerson
             Cam = GetComponentInChildren<Camera>(); if (Cam == null) { enabled = false; return; } Eye = Cam.transform; Bank = Resources.Load<ViewBank>(BankPath);
             if (Bank == null) { Debug.LogWarning("[View] Resources/View/ViewBank가 없다. 메뉴 RPG/주인공 몸과 시점 만들기를 돌린다"); enabled = false; return; }
             Cam.nearClipPlane = Near; Arsenal = GetComponent<WeaponArsenal>(); Legs = GetComponent<FirstPersonController>(); Body = GetComponent<CharacterController>();
-            Add<PlayerBody>().Setup(this); Add<SuitHelmet>().Setup(this); Add<Visor>().Setup(this); Add<Cockpit>().Setup(this); Inventory.Consume = UseUp; Pickup.Stood += Shine; foreach (Pickup p in Pickup.Loose) if (p.Standing) Shine(p); // 저장에서 먼저 돌아온 것
+            Add<PlayerBody>().Setup(this); Add<SuitHelmet>().Setup(this); Add<BodySuit>().Setup(this); Add<Visor>().Setup(this); Add<Cockpit>().Setup(this); Inventory.Consume = UseUp; Pickup.Stood += Shine; foreach (Pickup p in Pickup.Loose) if (p.Standing) Shine(p); // 저장에서 먼저 돌아온 것
             if (Arsenal != null && Arsenal.View.Arms != null) { Add<WristTerminal>().Setup(this); if (TryGetComponent(out Inventory bag)) Add<ItemHands>().Setup(this, bag); }
         }
         private T Add<T>() where T : Component => TryGetComponent(out T had) ? had : gameObject.AddComponent<T>();

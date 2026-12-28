@@ -95,7 +95,7 @@ namespace RPG.EditorTools
 
         // ---------- 재질 ----------
         /// <summary>제 빌더가 설정을 정하는 곳. 여기서 덮어쓰면 마스크가 색 그림으로 읽힌다.</summary>
-        private static readonly string[] Others = { "Assets/World/Creatures/", "Assets/World/Fx/", "Assets/World/Items/" };
+        private static readonly string[] Others = { "Assets/World/Creatures/", "Assets/World/Fx/", "Assets/World/Items/", "Assets/World/Characters/Crew/", "Assets/World/Props/airlock/" };
 
         private static void ImportTextures()
         {

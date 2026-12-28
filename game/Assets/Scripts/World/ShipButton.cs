@@ -14,7 +14,7 @@ namespace RPG.World
 
         public string Prompt => kind switch
         {
-            Kind.Door => ship.GearMoving ? "격납고 옆문: 배가 멈춘 뒤에 쓴다" : ship.DoorMoving ? "격납고 옆문: 움직이는 중" : ship.WantOpen ? "격납고 옆문: 닫기" : "격납고 옆문: 열기",
+            Kind.Door => ship.cargo != null ? ship.cargo.Prompt : ship.GearMoving ? "격납고 옆문: 배가 멈춘 뒤에 쓴다" : ship.DoorMoving ? "격납고 옆문: 움직이는 중" : ship.WantOpen ? "격납고 옆문: 닫기" : "격납고 옆문: 열기",
             Kind.Deploy => ship.hab != null && ship.hab.Waiting ? "전개형 거주 모듈: 착륙 자리를 비워야 내려앉는다" : ship.DeployStarted ? "전개형 거주 모듈: 분리됨" : "비상 정착 프로토콜: 개시",
             Kind.Test => ship.rig.Testing ? "외부 장비: 점검 중" : "외부 장비 점검: 시작",
             Kind.Lift => lift.Moving ? "승강기: 움직이는 중" : lift.AtTop ? "승강기: 내려가기" : "승강기: 함교로 올라가기",
@@ -27,7 +27,7 @@ namespace RPG.World
 
         public bool CanInteract => kind switch
         {
-            Kind.Door => !ship.GearMoving && !ship.DoorMoving,
+            Kind.Door => ship.cargo != null ? ship.cargo.CanInteract : !ship.GearMoving && !ship.DoorMoving,
             Kind.Deploy => !ship.DeployStarted,
             Kind.Test => !ship.rig.Testing,
             Kind.Lift => !lift.Moving,

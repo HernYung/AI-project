@@ -24,6 +24,7 @@ namespace RPG.World
         public HabModule hab;
         public ShipRig rig;
         public ShipSideHatch side;
+        [Tooltip("격납고 감압실. 있으면 옆문은 공기를 뺀 뒤에 열린다")] public ShipAirlock cargo;
         [Tooltip("멀리 있으면 그리지 않는 실내")] public GameObject interior;
         [Tooltip("펼친 경사판이 배 바닥보다 숙이는 각(도). 여는 순간 다시 잰다.")] public float rampAngle = 31f;
         [Tooltip("연장판이 나오는 정도(0~1). 여는 순간 다시 잰다.")] public float rampReach = 1f;
@@ -42,8 +43,11 @@ namespace RPG.World
         private readonly List<Transform> riders = new List<Transform>();
         private static readonly Collider[] hits = new Collider[64];
         public float DoorPhase { get; private set; }
-        public bool DoorMoving { get; private set; }
-        public bool WantOpen => wantOpen;
+        public bool DoorMoving => doorMoving || cargo != null && cargo.Busy;
+        private bool doorMoving;
+        public bool WantOpen => wantOpen || cargo != null && cargo.Want;
+        /// <summary>문짝이 받은 명령. 감압실은 이것을 본다.</summary>
+        internal bool DoorWanted => wantOpen;
         public bool DeployStarted => hab == null || hab.State != HabModule.Stage.Docked;
 
         /// <summary>이륙 준비 정도. 0 = 배를 깔고 있음, 1 = 다리로 섬. 추락 자리가 없는 배(시험 장면)는 늘 서 있다.</summary>
@@ -61,14 +65,19 @@ namespace RPG.World
         /// <summary>격납고 옆문을 열거나 닫는다. 배가 오르내리는 동안에는 받지 않는다. 경사판 위에 누가 있으면 닫지 않는다.</summary>
         public void ToggleDoor()
         {
-            if (GearMoving || wantOpen && OnRamp()) return;
-            wantOpen = !wantOpen; if (wantOpen && DoorPhase == 0f) MeasureRamp();
+            if (cargo != null && Application.isPlaying) cargo.Ask(!cargo.Want); else DriveDoor(!wantOpen);
+        }
+        /// <summary>문짝을 바로 움직인다. 감압실이 부른다. 받지 못하면 false.</summary>
+        internal bool DriveDoor(bool open)
+        {
+            if (wantOpen == open) return true; if (GearMoving || !open && OnRamp()) return false;
+            wantOpen = open; if (open && DoorPhase == 0f) MeasureRamp(); return true;
         }
 
         /// <summary>일어서기와 내려앉기를 바꾼다. 램프가 열려 있으면 받지 않는다. 옆문이 열려 있으면 먼저 닫는다.</summary>
         public bool ToggleGear()
         {
-            if (!hasSite || GearMoving || wantOpen || DoorPhase > 0f || !wantStand && !CanRaise) return false;
+            if (!hasSite || GearMoving || WantOpen || cargo != null && cargo.Busy || DoorPhase > 0f || !wantStand && !CanRaise) return false;
             wantStand = !wantStand; if (side != null) side.Close();
             if (wantStand) LeaveDebris();
             return true;
@@ -151,8 +160,8 @@ namespace RPG.World
         public void Tick(float dt, bool driveAll = false)
         {
             float d = Mathf.MoveTowards(DoorPhase, wantOpen ? 1f : 0f, dt / DoorSeconds);
-            DoorMoving = d != DoorPhase;
-            if (DoorMoving && !(d > DoorPhase && UnderRamp())) SetPose(d); // 내려가는 경사판 밑에 누가 있으면 비킬 때까지 멈춘다
+            doorMoving = d != DoorPhase;
+            if (doorMoving && !(d > DoorPhase && UnderRamp())) SetPose(d); // 내려가는 경사판 밑에 누가 있으면 비킬 때까지 멈춘다
             if (!driveAll) return;
             if (hab != null && hab.State != HabModule.Stage.Docked) hab.Tick(dt);
             if (rig != null) rig.Tick(dt);

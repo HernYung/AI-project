@@ -97,7 +97,7 @@ namespace RPG.World
 
         public void Board(FirstPersonController player, Interactor hands)
         {
-            if (Driven || Borrowed || player == null || PlayerState.Riding != null || PlayerState.Down) return;
+            if (Driven || Borrowed || player == null || PlayerState.Riding != null || PlayerState.Down) return; if (!RPG.FirstPerson.BodySuit.Worn) { Say("우주복을 입어야 차를 몬다"); return; }
             if (HeldTool.InHand != null) HeldTool.InHand.Drop();
             Holster(player.GetComponent<WeaponArsenal>()); PlayerState.Riding = this; driver = player; driverHands = hands; cam = player.GetComponentInChildren<Camera>().transform; camParent = cam.parent; camHome = cam.localPosition; camTurn = cam.localRotation;
             player.enabled = false; player.GetComponent<CharacterController>().enabled = false; if (hands != null) hands.enabled = false;
@@ -183,7 +183,7 @@ namespace RPG.World
         public bool RemoteRamp()
         {
             if (ship == null || (ship.transform.position - transform.position).magnitude > RemoteRange) { Say("램프: 우주선이 너무 멀다"); return false; }
-            if (!ship.DoorMoving) ship.ToggleDoor();
+            if (ship.cargo != null ? ship.cargo.CanInteract : !ship.DoorMoving) ship.ToggleDoor();
             return true;
         }
 

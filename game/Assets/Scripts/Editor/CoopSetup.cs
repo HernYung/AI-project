@@ -15,7 +15,9 @@ namespace RPG.EditorTools
     public static class CoopSetup
     {
         private const string BankFile = "Assets/Resources/Coop/CoopBank.asset", People = "Assets/World/Characters", Out = "Assets/World/Coop";
-        private static readonly string[] Ids = { "suit_player", "astro_pilot", "astro_engineer", "astro_medic", "astro_miner" };
+        private static readonly string[] Ids = { "suit_player", "astro_engineer", "astro_medic", "astro_miner", "astro_pilot" }; 
+        /// <summary>번호 = 동면 장치의 글자 차례(a~d)와 같다.</summary>
+        internal static string IdOf(int number) => Ids[number];
         private static readonly string[] Motions = { "Idle", "Walk", "WalkBack", "StrafeL", "StrafeR", "Run", "Sprint", "CrouchIdle", "CrouchWalk", "JumpAir", "RifleIdle", "RifleAim", "RifleWalk", "RifleRun", "RifleReload", "DeathBack", "SitIdle" };
 
         [MenuItem("RPG/함께 하는 사람의 몸 만들기")]
@@ -36,7 +38,7 @@ namespace RPG.EditorTools
                 }
                 finally { Object.DestroyImmediate(root); if (inst != null) Object.DestroyImmediate(inst); }
             }
-            var gun = (Dictionary<string, object>)human["weapon"]; bank.gunAt = V(gun["origin"]); bank.gunAhead = V(gun["forward"]); bank.gunUp = V(gun["up"]); bank.bodies = bodies.ToArray(); bank.hips = tall.Select(t => t / tall[0]).ToArray(); bank.creatures = CreatureAssembler.AllCreatures(); if (bank.creatures.Length > 255) throw new InvalidOperationException("생물이 너무 많다");
+            var gun = (Dictionary<string, object>)human["weapon"]; bank.gunAt = V(gun["origin"]); bank.gunAhead = V(gun["forward"]); bank.gunUp = V(gun["up"]); bank.bodies = bodies.ToArray(); bank.hips = tall.Select(t => t / tall[0]).ToArray(); bank.bare = new GameObject[Ids.Length]; bank.bareHips = new float[Ids.Length]; bank.tied = new GameObject[Ids.Length]; for (int k = 0; k < Ids.Length; k++) { bank.bare[k] = CrewBare.Prefab(CrewBare.Who[k], "Body", false, out float high); bank.bareHips[k] = high / tall[0]; bank.tied[k] = CrewBare.Prefab(CrewBare.Who[k], "Body", false, out _, true); } bank.creatures = CreatureAssembler.AllCreatures(); if (bank.creatures.Length > 255) throw new InvalidOperationException("생물이 너무 많다");
             EditorUtility.SetDirty(bank); AssetDatabase.SaveAssets(); Debug.Log($"[Coop] 끝: 몸 {bank.bodies.Length}, 동작 {bank.motions.Length}/{Motions.Length}, 생물 {bank.creatures.Length}");
         }
         public static void BuildFromCommandLine() { try { Build(); RunMany.Exit(0); } catch (Exception e) { Debug.LogException(e); RunMany.Exit(1); } }

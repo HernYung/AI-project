@@ -17,6 +17,7 @@ namespace RPG.World
         [Tooltip("문 옆 유압대: 통은 선체 귀에, 봉은 판에 매달려 서로를 겨눈다")] public Transform[] strutCyls = new Transform[0], strutRods = new Transform[0];
         public Vector3[] strutTops = new Vector3[0], strutEnds = new Vector3[0];
         public ShipController ship;
+        [Tooltip("이 문이 달린 감압실. 공기가 빠진 뒤에만 펼친다")] public ShipAirlock chamber;
         [Tooltip("경사판일 때 판 속에서 나오는 연장판")] public Transform[] slides = new Transform[0];
         [Tooltip("줄과 두 끝: 선체 쪽(이 물체 기준), 바닥판 쪽(판 기준)")] public Transform[] cables;
         public Vector3[] cableTops, cableEnds;
@@ -40,6 +41,8 @@ namespace RPG.World
         public bool IsRamp => ramp;
         public bool Open => Fold == 1f && (!ramp || Slide == 1f);
         public bool Shut => Fold == 0f && !wantOpen;
+        internal bool Wanted => wantOpen;
+        private bool Pumping => chamber != null && Fold == 0f && chamber.Busy;
         public bool AtTop => Depth == 0f;
 
         public void CaptureHome() { home = plate.localPosition; gateHeight = gate.localPosition.y; slideHome = System.Array.ConvertAll(slides, s => s.localPosition); Apply(); }
@@ -47,12 +50,14 @@ namespace RPG.World
         /// <summary>전력이 모자라 펼치지 못한다. 이미 펼친 문은 접을 수 있다.</summary>
         public bool Weak => needsPower && Fold == 0f && ShipReactor.I != null && !ShipReactor.I.Repaired;
         private const string WeakText = "옆 에어록: 전력이 모자라 지금은 열리지 않는다";
-        public string Prompt => Weak ? WeakText : Moving ? (ramp ? "옆문 경사판: 움직이는 중" : "승강판: 움직이는 중") : !Open ? "옆문: 펼치기" : ramp ? "옆문 경사판: 접어 닫기" : AtTop ? "승강판: 내려가기" : "승강판: 올리기";
-        public string PadPrompt => Weak ? WeakText : Moving ? "옆문: 움직이는 중" : !Open ? "옆문: 펼치기" : ramp || AtTop ? "옆문: 접어 닫기" : "승강판: 부르기";
-        public bool CanInteract => !Weak && !Moving && (ship == null || !ship.GearMoving);
+        public string Prompt => Weak ? WeakText : Pumping ? chamber.Prompt : Moving ? (ramp ? "옆문 경사판: 움직이는 중" : "승강판: 움직이는 중") : !Open ? "옆문: 펼치기" : ramp ? "옆문 경사판: 접어 닫기" : AtTop ? "승강판: 내려가기" : "승강판: 올리기";
+        public string PadPrompt => Weak ? WeakText : Pumping ? chamber.Prompt : Moving ? "옆문: 움직이는 중" : !Open ? "옆문: 펼치기" : ramp || AtTop ? "옆문: 접어 닫기" : "승강판: 부르기";
+        public bool CanInteract => !Weak && !Moving && !Pumping && (ship == null || !ship.GearMoving);
         public void Interact(Interactor interactor) { if (ramp && Open) Pad(); else Ride(); }
 
-        private void Unfold() { if (Fold == 0f) Measure(); wantOpen = true; }
+        private void Unfold() { if (chamber != null && Application.isPlaying && Fold == 0f && !chamber.Vented) { chamber.Ask(true); return; } Release(); }
+        /// <summary>감압실이 공기를 다 뺀 뒤에 부른다.</summary>
+        internal void Release() { if (Fold == 0f) Measure(); wantOpen = true; }
 
         /// <summary>승강판을 내리거나 올린다. 경사판이면 할 일이 없다.</summary>
         public void Ride()

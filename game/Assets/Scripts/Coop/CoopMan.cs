@@ -15,9 +15,9 @@ namespace RPG.Coop
         /// <summary>한 번 보내는 모습.</summary>
         internal struct Look
         {
-            public Vector3 at, velocity; public float yaw, pitch, health; public bool grounded, crouch, aim, reload, dead, riding; public byte gun, shots;
-            public void Write(Pack p) => p.V(at).Small(velocity).H(yaw).H(pitch).H(health).B((byte)((grounded ? 1 : 0) | (crouch ? 2 : 0) | (aim ? 4 : 0) | (reload ? 8 : 0) | (dead ? 16 : 0) | (riding ? 32 : 0))).B(gun).B(shots);
-            public static Look From(Read r) { var l = new Look { at = r.V(), velocity = r.Small(), yaw = r.H(), pitch = r.H(), health = r.H() }; byte f = r.B(); l.grounded = (f & 1) != 0; l.crouch = (f & 2) != 0; l.aim = (f & 4) != 0; l.reload = (f & 8) != 0; l.dead = (f & 16) != 0; l.riding = (f & 32) != 0; l.gun = r.B(); l.shots = r.B(); return l; }
+            public Vector3 at, velocity; public float yaw, pitch, health; public bool grounded, crouch, aim, reload, dead, riding, bare; public byte gun, shots;
+            public void Write(Pack p) => p.V(at).Small(velocity).H(yaw).H(pitch).H(health).B((byte)((grounded ? 1 : 0) | (crouch ? 2 : 0) | (aim ? 4 : 0) | (reload ? 8 : 0) | (dead ? 16 : 0) | (riding ? 32 : 0) | (bare ? 64 : 0))).B(gun).B(shots);
+            public static Look From(Read r) { var l = new Look { at = r.V(), velocity = r.Small(), yaw = r.H(), pitch = r.H(), health = r.H() }; byte f = r.B(); l.grounded = (f & 1) != 0; l.crouch = (f & 2) != 0; l.aim = (f & 4) != 0; l.reload = (f & 8) != 0; l.dead = (f & 16) != 0; l.riding = (f & 32) != 0; l.bare = (f & 64) != 0; l.gun = r.B(); l.shots = r.B(); return l; }
         }
         internal const byte NoGun = 255;
 
@@ -43,18 +43,19 @@ namespace RPG.Coop
 
         private void Dress()
         {
-            eye = new GameObject("Eye").transform; eye.SetParent(transform, false); eye.localPosition = Vector3.up * 1.65f; CoopBank bank = CoopBank.I; if (bank == null || bank.bodies.Length == 0) { Debug.LogError("[Coop] CoopBank가 없다. CoopSetup을 돌린다"); return; }
-            model = Instantiate(bank.bodies[Mathf.Clamp(Number, 0, bank.bodies.Length - 1)], transform, false).transform; model.localPosition = Vector3.zero;
+            if (eye == null) { eye = new GameObject("Eye").transform; eye.SetParent(transform, false); eye.localPosition = Vector3.up * 1.65f; } if (graph.IsValid()) graph.Destroy(); if (model != null) { model.gameObject.SetActive(false); Destroy(model.gameObject); } CoopBank bank = CoopBank.I; if (bank == null || bank.bodies.Length == 0) { Debug.LogError("[Coop] CoopBank가 없다. CoopSetup을 돌린다"); return; }
+            unsuited = now.bare && Number < bank.bare.Length && bank.bare[Number] != null; tall = unsuited ? bank.bareHips[Number] : Number < bank.hips.Length ? bank.hips[Number] : 1f; Array.Clear(weight, 0, weight.Length); Array.Clear(at, 0, at.Length); model = Instantiate(unsuited ? bank.Bare(Number) : bank.bodies[Mathf.Clamp(Number, 0, bank.bodies.Length - 1)], transform, false).transform; model.localPosition = Vector3.zero;
             foreach (Transform t in model.GetComponentsInChildren<Transform>(true)) { if (t.name == "Hips") hips = t; else if (t.name == "Spine") spine = t; else if (t.name == "Hand_R") hand = t; else if (t.name == "Neck") { for (Transform u = t.parent; u != null && u.name != "Spine"; u = u.parent) chest = u; } }
             var animator = model.GetComponentInChildren<Animator>(); graph = PlayableGraph.Create("CoopMan"); graph.SetTimeUpdateMode(DirectorUpdateMode.Manual); mixer = AnimationMixerPlayable.Create(graph, Names.Length);
             for (int i = 0; i < Names.Length; i++) { CoopBank.Motion m = Array.Find(bank.motions, x => x.name == Names[i]); if (m == null || m.clip == null) continue; length[i] = Mathf.Max(0.05f, m.clip.length); speed[i] = m.speed; clips[i] = AnimationClipPlayable.Create(graph, m.clip); clips[i].SetSpeed(0); graph.Connect(clips[i], 0, mixer, i); }
             weight[0] = 1f; mixer.SetInputWeight(0, 1f); AnimationPlayableOutput.Create(graph, "Man", animator).SetSourcePlayable(mixer); graph.Play();
         }
+        private bool unsuited; private float tall = 1f;
         private void OnDestroy() { if (graph.IsValid()) graph.Destroy(); }
 
         internal void Hear(in Look l)
         {
-            if (!heardOnce) { heardOnce = true; shotsSeen = l.shots; } bool far = (l.at - transform.position).sqrMagnitude > 36f; now = l; heardAt = Time.time; if (far) Put(l.at);
+            if (!heardOnce) { heardOnce = true; shotsSeen = l.shots; } bool far = (l.at - transform.position).sqrMagnitude > 36f; bool changed = l.bare != now.bare; now = l; heardAt = Time.time; if (changed) { byte had = heldId; Hold(NoGun); Dress(); Hold(had); } if (far) Put(l.at);
             if (l.gun != heldId) Hold(l.gun); int fired = (byte)(l.shots - shotsSeen); shotsSeen = l.shots; if (fired > 0 && fired < 40) Fire(Mathf.Min(fired, 3)); Body.Mirror(l.health, l.dead, l.velocity, eye); shape.enabled = !l.dead && !l.riding; Lying(l.dead);
         }
         // ---------- 쓰러진 동료 일으키기 ----------
@@ -97,7 +98,7 @@ namespace RPG.Coop
             if (model == null) return; float dt = Mathf.Min(Time.deltaTime, 0.1f), k = 1f - Mathf.Exp(-16f * dt); Vector3 to = now.at + now.velocity * Mathf.Min(Time.time - heardAt, 0.15f); Put(Vector3.Lerp(transform.position, to, k)); transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, now.yaw, 0f), k);
             eye.localPosition = Vector3.up * Mathf.Lerp(eye.localPosition.y, now.dead ? 0.3f : now.crouch ? 1.05f : 1.65f, k); eye.localRotation = Quaternion.Euler(now.pitch, 0f, 0f);
             Vector3 go = transform.InverseTransformDirection(new Vector3(now.velocity.x, 0f, now.velocity.z)); float pace = go.magnitude, dir = pace > 0.4f ? Mathf.Atan2(go.x, go.z) * Mathf.Rad2Deg : 0f; bool back = Mathf.Abs(dir) > 100f; if (back) dir = Mathf.DeltaAngle(180f, dir); turnYaw = Mathf.MoveTowards(turnYaw, now.dead || now.riding ? 0f : Mathf.Clamp(dir, -65f, 65f), 420f * dt);
-            Mix(pace, back, dt); model.localRotation = Quaternion.Euler(0f, turnYaw, 0f); model.localPosition = Vector3.up * -Sole(dt); graph.Evaluate(0f); if (hips != null && Number < CoopBank.I.hips.Length) hips.localPosition *= CoopBank.I.hips[Number]; if (now.dead || now.riding) return;
+            Mix(pace, back, dt); model.localRotation = Quaternion.Euler(0f, turnYaw, 0f); model.localPosition = Vector3.up * -Sole(dt); graph.Evaluate(0f); if (hips != null) hips.localPosition *= tall; if (now.dead || now.riding) return;
             Quaternion half = Quaternion.AngleAxis(-turnYaw * 0.45f, transform.up) , lean = Quaternion.AngleAxis(Mathf.Clamp(now.pitch, -60f, 60f) * 0.45f, transform.right); if (spine != null) spine.rotation = lean * half * spine.rotation; if (chest != null) chest.rotation = lean * half * chest.rotation; // 몸통과 총은 보는 쪽으로
         }
 

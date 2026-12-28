@@ -13,6 +13,7 @@ namespace RPG.FirstPerson
         [Serializable] public class Cabin { [Tooltip("끌 메시 이름. 이것이 있는 차에 붙인다")] public string replaces; public GameObject prefab; public Control[] controls = Array.Empty<Control>(); }
 
         [Header("몸")] public GameObject body;
+        [Tooltip("우주복을 벗은 몸. 없으면 body를 그대로 쓴다")] public GameObject bareBody; [Tooltip("골반 높이의 비율")] public float bareHips = 1f; [Tooltip("우주복을 벗은 1인칭 팔의 겉모습")] public GameObject bareArms;
         public Motion[] motions = Array.Empty<Motion>();
         [Tooltip("눈보다 뒤로(m)")] public float bodyBack = 0.24f;
         [Tooltip("몸통이 앞으로 숙이는 한계(도)")] public float mostLean = 7f;

@@ -65,14 +65,14 @@ namespace RPG.EditorTools
                 if (Time.time - mark < 1.2f) return;
                 var (name, x, y, floor) = Route[route]; bool ok = Walk(x, y) && Mathf.Abs(Here.y - floor) < 0.35f; if (name.Length > 0 || !ok) Report($"걸어가기: {(name.Length > 0 ? name : route.ToString())}", ok, $"자리 {Here}{(ok ? "" : ", 막은 것 " + Blockers() + ", 가까운 문 " + NearDoor())}");
                 mark = Time.time; if (!ok) Put(x, y, floor); // 막혔다고 적고 그 자리로 옮겨 나머지를 계속 본다
-                if (++route == Route.Length) { ship.ToggleDoor(); Next(); }
+                if (++route == Route.Length) { Walk(-0.2f, -1.5f); ship.ToggleDoor(); Next(); } // 격벽 아래를 비우고 감압실에 들어가 연다
             }
             else if (step == 5 && ship.DoorPhase == 1f)
             {
                 Report("하강 램프 내리기", true, $"{Time.time - mark:F1}초, 각 {ship.rampAngle:F1}도");
-                bool went = Walk(0, 3.6f) && Walk(-2f, -3f) && Walk(-5.5f, -3f) && Walk(-20f, -3f); float gap = body.transform.position.y - Terrain.activeTerrain.SampleHeight(body.transform.position);
+                bool went = Walk(0, -1.5f) && Walk(-2f, -3f) && Walk(-5.5f, -3f) && Walk(-20f, -3f); float gap = body.transform.position.y - Terrain.activeTerrain.SampleHeight(body.transform.position);
                 Report("격납고 옆문 경사판으로 밖에 걸어 나가기", went && Mathf.Abs(gap) < 0.4f, $"땅과의 차이 {gap:F2}m, 자리 {Here}");
-                bool back = Walk(-5.5f, -3f) && Walk(-2f, -3f) && Walk(0, 3.6f); Report("경사판으로 다시 올라오기", back && Mathf.Abs(Here.y - ShipAssembler.LowerFloor) < 0.3f, $"자리 {Here}");
+                bool back = Walk(-5.5f, -3f) && Walk(-2f, -3f) && Walk(0, -1.5f); Report("경사판으로 다시 올라오기", back && Mathf.Abs(Here.y - ShipAssembler.LowerFloor) < 0.3f, $"자리 {Here}");
                 Report("외부 장비 점검이 끝나 제자리", !ship.rig.Testing && Quaternion.Angle(ship.rig.turrets[0].localRotation, Quaternion.identity) < 0.5f, "");
                 Walk(-2f, -3f); Walk(-5.5f, -3f); Walk(-20f, -3f); OnGround(module.landPosition); ship.StartDeploy(); Next();
             }
@@ -92,29 +92,38 @@ namespace RPG.EditorTools
                 body.enabled = false; body.transform.position = new Vector3(M(-13f).x, Terrain.activeTerrain.SampleHeight(M(-13f)) + 0.1f, M(-13f).z); body.enabled = true;
                 bool inside = WalkTo(M(-5.3f)); float up = h.InverseTransformPoint(body.transform.position).y; Report("발판으로 거주 모듈에 들어가기", inside && up > 2.2f, $"모듈 기준 {h.InverseTransformPoint(body.transform.position)}"); Next();
             }
-            else if (step == 8 && Time.time - mark > 1.2f) { bool deep = WalkTo(module.transform.TransformPoint(new Vector3(0, 0, -3.1f))); Vector3 at = module.transform.InverseTransformPoint(body.transform.position); Report("에어록 안쪽 문을 지나 숙소로", deep && at.y > 2.2f, $"모듈 기준 {at}"); Put(5.2f, 17.2f, ShipAssembler.UpperFloor); ship.side.Pad(); Next(); }
+            else if (step == 8 && Time.time - mark > 1.2f) { bool deep = WalkTo(module.transform.TransformPoint(new Vector3(0, 0, -3.1f))); Vector3 at = module.transform.InverseTransformPoint(body.transform.position); Report("에어록 안쪽 문을 지나 숙소로", deep && at.y > 2.2f, $"모듈 기준 {at}"); Put(7.2f, 17.1f, ShipAssembler.UpperFloor); ship.side.needsPower = false; /* 동력로는 StoryPlayCheck가 본다 */ ship.side.Pad(); Next(); }
             else if (step == 9 && ship.side.Open && !ship.side.Moving && Time.time - mark > 1.5f)
             {
                 // 배를 깔고 있을 때는 경사판이다. 걸어서 땅까지 내려갔다가 걸어서 돌아온다
                 bool ramp = ship.side.IsRamp, down = Walk(8.8f, 17.1f) && Walk(13f, 17.1f) && Walk(18f, 17.1f); float gap = body.transform.position.y - Terrain.activeTerrain.SampleHeight(body.transform.position); Report("옆문 경사판으로 땅에 걸어 내려가기", ramp && down && Mathf.Abs(gap) < .4f, $"땅과의 차이 {gap:F2}m, 자리 {Here}, 각 {ship.side.slope:F0}도");
-                bool back = Walk(13f, 17.1f) && Walk(8.8f, 17.1f) && Walk(5.2f, 17.2f); Report("경사판을 걸어 올라 에어록에 들어가기", back && Mathf.Abs(Here.y - ShipAssembler.UpperFloor) < .35f, $"자리 {Here}"); Near(3.66f, 17.2f).Set(ShipDoor.Mode.Locked); step = 11; Next();
+                bool back = Walk(13f, 17.1f) && Walk(8.8f, 17.1f) && Walk(7.2f, 17.1f); Report("바깥이 열린 동안 안쪽 문은 잠겨 있다", !Walk(5.2f, 17.2f, 120), $"자리 {Here}"); Walk(7.2f, 17.1f); Report("경사판을 걸어 올라 에어록에 들어가기", back && Mathf.Abs(Here.y - ShipAssembler.UpperFloor) < .35f, $"자리 {Here}"); Near(3.66f, 17.2f).Set(ShipDoor.Mode.Locked); step = 11; Next();
             }
             else if (step == 12 && ship.side.Open && !ship.side.Moving) { if (Time.time - mark > 0.3f) ship.side.Pad(); } // 걸어간 자리가 물리에 반영된 뒤 접는다
-            else if (step == 12 && !ship.side.Moving && ship.side.Fold == 0f && Time.time - mark > 1.5f)
+            else if (step == 12 && !ship.side.Moving && ship.side.Fold == 0f && ship.side.chamber.Ready && System.Array.Exists(ship.side.chamber.inner, d => d.Phase >= 1f) && Time.time - mark > 1.5f)
             {
-                var door = Near(3.66f, 17.2f); Report("잠근 문은 막힌다", !Walk(2.2f, 17.6f, 120), $"자리 {Here}"); door.Set(ShipDoor.Mode.Auto); Next();
+                bool inside = Walk(5.2f, 17.2f); Report("공기가 차면 안쪽 문으로 배에 들어간다", inside, $"자리 {Here}"); if (!inside) Put(5.2f, 17.2f, ShipAssembler.UpperFloor); var door = Near(3.66f, 17.2f); Report("잠근 문은 막힌다", !Walk(2.2f, 17.6f, 120), $"자리 {Here}"); door.Set(ShipDoor.Mode.Auto); Next();
             }
             else if (step == 13 && Time.time - mark > 1.2f)
             {
-                Report("자동으로 돌리면 다시 지난다", Walk(2.2f, 17.6f), $"자리 {Here}"); if (ship.DoorPhase < 1f && !ship.DoorMoving) ship.ToggleDoor(); Put(-2.15f, 5.5f, ShipAssembler.LowerFloor);
-                Aim("rover", new Vector3(0, 5.5f, 7.2f)); Drive("rover", (0, -3), (-7, -3), (-18, -3), (-7, -3), (0, -3), (0, 1), (0, -3), (-7, -3), (-18, -3), (-26, -3));
+                Report("자동으로 돌리면 다시 지난다", Walk(2.2f, 17.6f), $"자리 {Here}"); if (ship.WantOpen) ship.ToggleDoor(); lap = 0; Next();
             }
-            else if (step == 14 && Arrived("탐사차: 램프로 나갔다 올라오고 다시 나가기")) { ship.ToggleDoor(); Next(); }
-            else if (step == 15 && ship.DoorPhase == 0f && !ship.DoorMoving) { Put(-1.2f, -6f, ShipAssembler.LowerFloor); Drive("strider", (0, -7.6f), (0, 5.5f)); }
+            // 차는 격벽이 올라간 동안 뒤쪽 감압실에 들어가고, 그 안에서 연다
+            else if (step == 14 && lap == 0) { if (ship.cargo.Ready) { Put(-2.15f, 5.5f, ShipAssembler.LowerFloor); Aim("rover", new Vector3(0, 5.5f, 7.2f)); Drive("rover", (0, -3)); step = 14; lap = 1; } }
+            else if (step == 14 && lap == 1 && Arrived("탐사차: 감압실로 들어가기", false)) { Report("차에서 감압실을 연다", car.RemoteRamp(), ""); lap = 2; mark = Time.time; }
+            else if (step == 14 && lap == 2 && ship.DoorPhase == 1f && !ship.DoorMoving) { Drive("rover", (-7, -3), (-18, -3), (-7, -3), (0, -3)); step = 14; lap = 3; }
+            else if (step == 14 && lap == 3 && Arrived("탐사차: 램프로 나갔다 올라오기", false)) { lap = 4; mark = Time.time; }
+            else if (step == 14 && lap == 4 && (ship.cargo.Ready || Time.time - mark > 40f)) { Report("들어와 서면 저절로 닫고 공기를 채운다", ship.cargo.Ready, ""); car.RemoteRamp(); lap = 5; mark = Time.time; }
+            else if (step == 14 && lap == 5 && ship.DoorPhase == 1f && !ship.DoorMoving) { Drive("rover", (-7, -3), (-18, -3), (-26, -3)); step = 14; lap = 6; }
+            else if (step == 14 && lap == 6 && Arrived("탐사차: 다시 나가기")) { ship.ToggleDoor(); Next(); }
+            else if (step == 15 && ship.cargo.Ready) { Put(-1.2f, -6f, ShipAssembler.LowerFloor); Drive("strider", (0, -7.6f), (0, 5.5f), (0, -3)); }
             else if (step == 16 && Arrived("작업차: 닫힌 램프 위를 지나 앞으로", false)) { car.ToggleArms(); Report("차에서 램프 원격", car.RemoteRamp(), ""); Next(); }
             else if (step == 17 && ship.DoorPhase == 1f && !ship.DoorMoving) Drive("strider", (0, -3), (-7, -3), (-18, -3), (-24, 4));
-            else if (step == 18 && Arrived("작업차: 램프로 내려가기")) { Put(2.2f, 5.5f, ShipAssembler.LowerFloor); Drive("scout", (0, 5.6f), (0, -3), (-7, -3), (-18, -3), (-24, -10)); }
-            else if (step == 19 && Arrived("정찰차: 옆걸음으로 빠져 램프로 내려가기")) { ship.ToggleDoor(); Next(); }
+            else if (step == 18 && lap == 6 && Arrived("작업차: 램프로 내려가기")) { ship.ToggleDoor(); step = 18; lap = 7; }
+            else if (step == 18 && lap == 7 && ship.cargo.Ready) { Put(2.2f, 5.5f, ShipAssembler.LowerFloor); Drive("scout", (0, 5.6f), (0, -3)); step = 18; lap = 8; }
+            else if (step == 18 && lap == 8 && Arrived("정찰차: 옆걸음으로 빠져 감압실로", false)) { car.RemoteRamp(); lap = 9; mark = Time.time; }
+            else if (step == 18 && lap == 9 && ship.DoorPhase == 1f && !ship.DoorMoving) Drive("scout", (-7, -3), (-18, -3), (-24, -10));
+            else if (step == 19 && Arrived("정찰차: 램프로 내려가기")) { ship.ToggleDoor(); Next(); }
             else if (step >= 20) Bugs();
             else if (step == 7 && module.DoorPhase > 0f && module.RampPhase < 1f) { if (!unsafeOrder) Report("안전 순서", false, "발판보다 문이 먼저 움직임"); unsafeOrder = true; }
         }
@@ -134,7 +143,7 @@ namespace RPG.EditorTools
         private static void Bugs()
         {
             if (step == 20 && ship.DoorPhase == 0f && !ship.DoorMoving) { OnGround(Out(-11f, -3f)); ship.ToggleDoor(); Next(); }
-            else if (step == 21 && Waited > 7f) { Report("내려오는 램프가 밑에 있는 사람 위에서 멈춘다", ship.DoorMoving && ship.DoorPhase > 0.1f && ship.DoorPhase < 0.95f, $"열림 {ship.DoorPhase:F2}"); OnGround(Out(-20f, -15f)); Next(); }
+            else if (step == 21 && Waited > 17f) { Report("내려오는 램프가 밑에 있는 사람 위에서 멈춘다", ship.DoorMoving && ship.DoorPhase > 0.1f && ship.DoorPhase < 0.95f, $"열림 {ship.DoorPhase:F2}"); OnGround(Out(-20f, -15f)); Next(); }
             else if (step == 22 && ship.DoorPhase == 1f) { Report("비키면 램프가 마저 내려간다", true, ""); Put(0, 17f, 9.42f); player.enabled = true; Next(); }
             else if (step == 23 && Waited > 0.5f) { StartWatch(); lift.Call(false); Next(); }
             else if (step == 24)
@@ -208,7 +217,7 @@ namespace RPG.EditorTools
             else if (step == 36 && !ship.DoorMoving && !ship.side.Moving)
             {
                 if (ship.WantOpen) { ship.ToggleDoor(); return; } if (ship.DoorPhase > 0f || !ship.side.Shut) return;
-                Put(5.2f, 17.2f, ShipAssembler.UpperFloor); ship.Repair("Pod"); Report("추진기를 고치면 일어서기를 받는다", ship.ToggleGear(), ""); Next();
+                Put(7.2f, 17.1f, ShipAssembler.UpperFloor); ship.Repair("Pod"); Report("추진기를 고치면 일어서기를 받는다", ship.ToggleGear(), ""); Next();
             }
             else if (step == 37 && ship.Gear >= 1f && !ship.GearMoving) { Report("탄 사람이 배와 함께 올라간다", Mathf.Abs(Here.y - ShipAssembler.UpperFloor) < .35f, $"자리 {Here}"); Footing(); Slope(); Snaps(); ship.side.Pad(); Next(); }
             else if (step == 38 && ship.side.Open && !ship.side.Moving && Waited > 1.5f)
@@ -220,7 +229,7 @@ namespace RPG.EditorTools
                 float rode = Here.y; Physics.SyncTransforms(); Vector3 mid = body.transform.TransformPoint(body.center); float half = Mathf.Max(0f, body.height * .5f - body.radius); string held = $"발 {Here}, 판 {ship.side.State}, 몸 {body.radius:F2}x{body.height:F2} 켜짐 {body.enabled}: " + string.Join(", ", Physics.OverlapCapsule(mid + Vector3.up * half, mid - Vector3.up * half, body.radius + .12f, ~0, QueryTriggerInteraction.Ignore).Where(c => c != body).Select(c => $"{c.transform.root.name}/{c.name} {ship.transform.InverseTransformPoint(c.bounds.center):F1} 크기 {c.bounds.size:F1}")); string under = ""; foreach (RaycastHit h in Physics.RaycastAll(body.transform.position + Vector3.up, Vector3.down, 12f, ~0, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance)) under += $" {h.collider.transform.root.name}/{h.collider.name} {h.distance - 1f:F1}"; bool down = Walk(11.6f, 17.1f); foreach (RaycastHit h in Physics.RaycastAll(body.transform.position + Vector3.up, Vector3.down, 12f, ~0, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance)) under += $" | {h.collider.transform.root.name}/{h.collider.name} {h.distance - 1f:F1}"; if (rode > 2f) Debug.Log("[PlayCheck] 승강판 밑에 있는 것:" + under + " || 멈춘 자리에서 닿은 것: " + held); float gap = body.transform.position.y - Terrain.activeTerrain.SampleHeight(body.transform.position); Report("승강판을 타고 내려가 땅에 내리기", down && Mathf.Abs(gap) < 0.4f, $"{Time.time - mark:F1}초, 판 위 높이 {rode:F2}, 땅과의 차이 {gap:F2}m, 자리 {Here}");
                 Report("땅에서 승강판에 다시 오르기", Walk(8.8f, 17.1f) && Mathf.Abs(Here.y - rode) < 0.3f, $"자리 {Here}"); ship.side.Ride(); Next();
             }
-            else if (step == 40 && ship.side.AtTop && !ship.side.Moving && Waited > 2f) { Report("승강판으로 올라와 에어록에 들어가기", Walk(5.2f, 17.2f), $"자리 {Here}"); Next(); }
+            else if (step == 40 && ship.side.AtTop && !ship.side.Moving && Waited > 2f) { Report("승강판으로 올라와 에어록에 들어가기", Walk(7.2f, 17.1f), $"자리 {Here}"); Next(); }
             else if (step == 41) // 배 밑 눌린 자국의 가장 깊은 쪽에 차를 두고 몰고 나온다
             {
                 car = Car("rover"); Vector3 at = ship.transform.TransformPoint(ShipAssembler.Local(0f, 12f, 0f)); at.y = Terrain.activeTerrain.SampleHeight(at) + .25f; Quaternion turn = Quaternion.LookRotation(Vector3.ProjectOnPlane(ship.transform.forward, Vector3.up)); if (car.TryGetComponent(out Rigidbody rb)) { rb.position = at; rb.rotation = turn; } car.transform.SetPositionAndRotation(at, turn); Physics.SyncTransforms();
@@ -260,7 +269,7 @@ namespace RPG.EditorTools
                 if (!c.transform.IsChildOf(car.transform) && c != body && Physics.ComputePenetration(mine, mine.transform.position + Vector3.up * .06f, mine.transform.rotation, c, c.transform.position, c.transform.rotation, out _, out float deep)) names.Add($"{mine.name}-{(c.transform.parent != null ? c.transform.parent.name + "/" : "")}{c.name}");
             return string.Join(" | ", names);
         }
-        private static int late; private static bool unsafeOrder;
+        private static int late, lap; private static bool unsafeOrder;
         /// <summary>막힌 차를 다음 차의 길에서 비켜난 평평한 자리(배 안에서 몰던 차는 목표 자리)로 옮기고, 나머지 점검을 계속한다.</summary>
         private static bool Aside(bool leave)
         {

@@ -108,7 +108,7 @@ namespace RPG.EditorTools
         private static readonly (string crew, string model, float x, float y, float floor, float dx, float dy)[] Stations =
         {
             ("Crew_A", "astro_engineer", -1.6f, 13.9f, ShipAssembler.LowerFloor, -1f, 0f), ("Crew_B", "astro_medic", -2.6f, 17.3f, ShipAssembler.UpperFloor, -1f, 0f),
-            ("Crew_C", "astro_miner", -3.9f, -.9f, ShipAssembler.LowerFloor, -1f, 0f), ("Crew_D", "astro_pilot", 1.9f, 18f, ShipAssembler.BridgeFloor, 0f, 1f),
+            ("Crew_C", "astro_miner", 2.3f, 9.3f, ShipAssembler.LowerFloor, 0f, -1f), ("Crew_D", "astro_pilot", 1.9f, 18f, ShipAssembler.BridgeFloor, 0f, 1f),
         };
 
         private static void Cryo(ShipController ship, ShipReactor reactor)
@@ -119,8 +119,7 @@ namespace RPG.EditorTools
                 Transform at = states.parent; var by = new Dictionary<string, Transform>(); foreach (Transform t in states.GetComponentsInChildren<Transform>(true)) by[t.name] = t; Transform who = at.Cast<Transform>().FirstOrDefault(t => t.name.StartsWith("Crew_")); GameObject Of(string n) => by.TryGetValue(n, out Transform t) ? t.gameObject : null;
                 var pod = Need<CryoPod>(at.gameObject); pod.warning = who == null; pod.crew = who != null ? who.name.ToLowerInvariant().Replace("crew_", "") : ""; pod.sleeper = who != null ? who.gameObject : null; pod.bed = Of("Bed_Empty"); pod.glass = Of("Glass_Light"); pod.signOn = Of("Sign_OK"); pod.signOff = Of("Sign_Off"); made++;
                 if (source != null && source.data != null) { var m = Need<PartMotion>(states.gameObject); m.data = source.data; m.parts = source.parts.Select(p => by.TryGetValue(p.name, out Transform t) ? t : states).ToArray(); m.points = source.points.Select(p => by.TryGetValue(p.name, out Transform t) ? t : states).ToArray(); m.range = source.range; m.reach = source.reach; pod.motion = m; }
-                if (who == null) continue; int k = System.Array.FindIndex(Stations, s => s.crew == who.name); if (k < 0) continue; var (_, model, x, y, floor, dx, dy) = Stations[k]; GameObject man = Standing(model); if (man == null) continue;
-                var go = (GameObject)PrefabUtility.InstantiatePrefab(man, inside); go.name = "Awake " + who.name; go.transform.localRotation = Quaternion.LookRotation(Way(dx, dy)); go.transform.localPosition = Free(inside, x, y, floor, go.name); go.SetActive(false); pod.awake = go;
+                if (who == null) continue; int k = System.Array.FindIndex(Stations, s => s.crew == who.name); if (k < 0) continue; var (_, model, x, y, floor, dx, dy) = Stations[k]; var go = new GameObject("Awake " + who.name); go.transform.SetParent(inside, false); go.AddComponent<CrewIdle>().number = 1 + (who.name[who.name.Length - 1] - 'A'); var c2 = go.AddComponent<CapsuleCollider>(); c2.center = Vector3.up * .9f; c2.height = 1.8f; c2.radius = .3f; go.transform.localRotation = Quaternion.LookRotation(Way(dx, dy)); go.transform.localPosition = Free(inside, x, y, floor, go.name); go.SetActive(false); pod.awake = go;
             }
             if (made == 0) Debug.LogWarning("[Use] 동면 장치(cryo_pod_states)가 없다. MachineCatalog 뒤에 배를 다시 만든다"); else Debug.Log($"[Use] 동면 장치 {made}개, 동력로 {(reactor != null ? "있음" : "없음")}");
         }
@@ -137,7 +136,7 @@ namespace RPG.EditorTools
         }
 
         /// <summary>우주복 입은 사람을 서 있는 자세로 굳힌 프리팹. 움직이지 않는다.</summary>
-        private static GameObject Standing(string id)
+        internal static GameObject Standing(string id)
         {
             string path = $"{CrewDir}/Awake_{id}.prefab", dir = $"{People}/{id}"; var had = AssetDatabase.LoadAssetAtPath<GameObject>(path); if (had != null) return had; var fbx = AssetDatabase.LoadAssetAtPath<GameObject>($"{dir}/{id}.fbx"); if (fbx == null || !File.Exists($"{dir}/{id}_mask.png")) { Debug.LogWarning($"[Use] {id}: 서 있는 모형이 없다"); return null; }
             Directory.CreateDirectory(CrewDir); var root = new GameObject("Awake_" + id);
