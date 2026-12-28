@@ -30,7 +30,7 @@ namespace RPG.Audio
 
         private void Step(string[] set, float gain)
         {
-            if (Physics.Raycast(body.transform.position + Vector3.up * 0.5f, Vector3.down, out RaycastHit hit, 1.2f, CreatureWorld.Solid, QueryTriggerInteraction.Ignore)) Sound.Play(set[Ground(hit)], hit.point, gain);
+            if (Physics.Raycast(body.transform.position + Vector3.up * 0.5f, Vector3.down, out RaycastHit hit, 1.2f, CreatureWorld.Solid, QueryTriggerInteraction.Ignore)) { bool heavy = RPG.FirstPerson.PowerSuit.Worn; Sound.Play(set[Ground(hit)], hit.point, heavy ? gain * 1.3f : gain, heavy ? 0.72f : 1f); if (heavy) Sound.Play(land[3], hit.point, gain * 0.35f, 0.6f); }
         }
 
         /// <summary>0 모래·흙, 1 바위, 2 풀, 3 쇠.</summary>

@@ -1,0 +1,661 @@
+{
+ "name": "Suit",
+ "fps": 30,
+ "rig": "Suit",
+ "forward": "+Z",
+ "up": "+Y",
+ "axes": "Unity 좌표(오른쪽 X, 위 Y, 앞 Z), m. 모든 뼈의 기본 회전은 0이라 localRotation이 곧 기본 자세에서 돈 만큼이고, 축은 사람의 오른쪽·위·앞이다",
+ "inPlace": true,
+ "height": 1.925,
+ "clips": {
+  "Idle": {
+   "length": 5.7667,
+   "loop": true,
+   "about": "무게를 옮기며 서 있음",
+   "speed": 0.0
+  },
+  "Walk": {
+   "length": 1.48,
+   "loop": true,
+   "about": "무거운 걸음",
+   "speed": 1.02,
+   "dir": [
+    1,
+    0
+   ],
+   "steps": [
+    [
+     0.0,
+     "L"
+    ],
+    [
+     0.74,
+     "R"
+    ]
+   ]
+  },
+  "WalkBack": {
+   "length": 1.4667,
+   "loop": true,
+   "about": "뒤로 걷기",
+   "speed": -0.95,
+   "dir": [
+    -1,
+    0
+   ],
+   "steps": [
+    [
+     0.2,
+     "L"
+    ],
+    [
+     0.933,
+     "R"
+    ]
+   ]
+  },
+  "StrafeL": {
+   "length": 0.8667,
+   "loop": true,
+   "about": "왼쪽 옆걸음",
+   "speed": 0.758,
+   "dir": [
+    0,
+    1
+   ],
+   "steps": [
+    [
+     0.0,
+     "L"
+    ],
+    [
+     0.433,
+     "R"
+    ]
+   ]
+  },
+  "StrafeR": {
+   "length": 0.8667,
+   "loop": true,
+   "about": "오른쪽 옆걸음",
+   "speed": 0.758,
+   "dir": [
+    0,
+    -1
+   ],
+   "steps": [
+    [
+     0.0,
+     "R"
+    ],
+    [
+     0.433,
+     "L"
+    ]
+   ]
+  },
+  "Run": {
+   "length": 0.8,
+   "loop": true,
+   "about": "달리기",
+   "speed": 2.15,
+   "dir": [
+    1,
+    0
+   ],
+   "steps": [
+    [
+     0.0,
+     "L"
+    ],
+    [
+     0.4,
+     "R"
+    ]
+   ]
+  },
+  "Sprint": {
+   "length": 0.6667,
+   "loop": true,
+   "about": "전력 질주",
+   "speed": 4.686,
+   "dir": [
+    1,
+    0
+   ],
+   "steps": [
+    [
+     0.233,
+     "R"
+    ],
+    [
+     0.567,
+     "L"
+    ]
+   ]
+  },
+  "TurnL": {
+   "length": 1.0,
+   "loop": true,
+   "about": "제자리에서 왼쪽으로 돌기(몸을 초당 90도 돌릴 때 발이 맞는다)",
+   "speed": 0.0,
+   "turn": 90.0,
+   "steps": [
+    [
+     0.0,
+     "L"
+    ],
+    [
+     0.5,
+     "R"
+    ]
+   ]
+  },
+  "TurnR": {
+   "length": 1.0,
+   "loop": true,
+   "about": "제자리에서 오른쪽으로 돌기(초당 90도)",
+   "speed": 0.0,
+   "turn": -90.0,
+   "steps": [
+    [
+     0.0,
+     "R"
+    ],
+    [
+     0.5,
+     "L"
+    ]
+   ]
+  },
+  "CrouchIdle": {
+   "length": 4.0,
+   "loop": true,
+   "about": "웅크려 살핌",
+   "speed": 0.0
+  },
+  "CrouchWalk": {
+   "length": 1.1,
+   "loop": true,
+   "about": "웅크려 걷기",
+   "speed": 1.039,
+   "dir": [
+    1,
+    0
+   ],
+   "steps": [
+    [
+     0.0,
+     "L"
+    ],
+    [
+     0.533,
+     "R"
+    ]
+   ]
+  },
+  "JumpStart": {
+   "length": 0.4333,
+   "loop": false,
+   "about": "뛰어오르기. leave에서 발이 땅을 떠난다",
+   "speed": 0.0,
+   "leave": 0.27
+  },
+  "JumpAir": {
+   "length": 1.0,
+   "loop": true,
+   "about": "공중에 떠 있음",
+   "speed": 0.0
+  },
+  "JumpLand": {
+   "length": 0.9,
+   "loop": false,
+   "about": "내려앉기. 0초에 발이 닿는다",
+   "speed": 0.0,
+   "events": [
+    [
+     0.0,
+     "thud"
+    ]
+   ]
+  },
+  "RifleIdle": {
+   "length": 4.0,
+   "loop": true,
+   "about": "총을 낮춰 들고 경계",
+   "speed": 0.0
+  },
+  "RifleAim": {
+   "length": 3.0,
+   "loop": true,
+   "about": "조준",
+   "speed": 0.0
+  },
+  "RifleFire": {
+   "length": 0.3333,
+   "loop": false,
+   "about": "한 발 쏘기(조준 자세에서 시작하고 끝난다)",
+   "speed": 0.0,
+   "events": [
+    [
+     0.0,
+     "flash"
+    ]
+   ]
+  },
+  "RifleReload": {
+   "length": 2.7,
+   "loop": false,
+   "about": "탄창 갈기. mag_out, mag_in, bolt 순서",
+   "speed": 0.0,
+   "events": [
+    [
+     0.62,
+     "mag_out"
+    ],
+    [
+     1.62,
+     "mag_in"
+    ],
+    [
+     2.12,
+     "bolt"
+    ]
+   ]
+  },
+  "RifleWalk": {
+   "length": 1.2333,
+   "loop": true,
+   "about": "무거운 걸음",
+   "speed": 1.381,
+   "dir": [
+    1,
+    0
+   ],
+   "steps": [
+    [
+     0.3,
+     "L"
+    ],
+    [
+     0.833,
+     "R"
+    ]
+   ]
+  },
+  "RifleRun": {
+   "length": 0.7667,
+   "loop": true,
+   "about": "달리기",
+   "speed": 3.885,
+   "dir": [
+    1,
+    0
+   ],
+   "steps": [
+    [
+     0.167,
+     "L"
+    ],
+    [
+     0.567,
+     "R"
+    ]
+   ]
+  }
+ },
+ "notes": "동작에 모든 뼈의 키가 박혀 있어 제약 없이 재생해도 실린더와 판이 맞는다. 손·발을 게임에서 따로 옮긴 뒤에만 constraints를 순서대로(add, 그다음 rams) 다시 셈한다",
+ "constraints": {
+  "add": {
+   "Pauldron_L": {
+    "parent": "Shoulder_L",
+    "rule": "가슴(UpperChest) 틀에서 쉬는 위팔 방향을 지금 위팔 방향으로 옮기는 회전의 amount만큼만 돈다",
+    "amount": 0.62,
+    "amountRun": 0.85,
+    "restArm": [
+     -0.1532,
+     -0.9863,
+     -0.0613
+    ],
+    "slide": [
+     {
+      "axis": [
+       -0.07,
+       0.016,
+       0.0
+      ],
+      "by": "위팔을 옆으로 든 각",
+      "deg": [
+       14,
+       58
+      ]
+     },
+     {
+      "axis": [
+       0.012,
+       0.055,
+       0.0
+      ],
+      "by": "위팔을 든 각",
+      "deg": [
+       35,
+       110
+      ]
+     }
+    ]
+   },
+   "Knee_L": {
+    "parent": "UpperLeg_L",
+    "rule": "UpperLeg와 LowerLeg 회전을 amount로 섞고, 무릎을 15~80도 굽히는 동안 slide만큼 판 틀에서 밀린다",
+    "amount": 0.8,
+    "slide": [
+     0.0,
+     0.0,
+     -0.04
+    ]
+   },
+   "HipPlate_L": {
+    "parent": "Hips",
+    "rule": "Hips와 UpperLeg 회전을 amount로 섞는다. 경첩은 이 뼈의 머리",
+    "amount": 0.42,
+    "follow": "UpperLeg_L"
+   },
+   "AnkleGuard_L": {
+    "parent": "LowerLeg_L",
+    "rule": "LowerLeg와 Foot 회전을 amount로 섞는다. 머리는 LowerLeg에 붙는다",
+    "amount": 0.5,
+    "follow": "Foot_L"
+   },
+   "LowerArm_L": {
+    "parent": "UpperArm_L",
+    "rule": "팔꿈치를 12도 넘게 굽히면 UpperArm과 LowerArm을 제 길이 축으로 돌려 팔꿈치 원판의 축을 굽힘 축에 맞춘다. 남는 비틀림은 Hand(손목 링)가 받는다",
+    "deg": [
+     12,
+     30
+    ]
+   },
+   "Pauldron_R": {
+    "parent": "Shoulder_R",
+    "rule": "가슴(UpperChest) 틀에서 쉬는 위팔 방향을 지금 위팔 방향으로 옮기는 회전의 amount만큼만 돈다",
+    "amount": 0.62,
+    "amountRun": 0.85,
+    "restArm": [
+     0.1532,
+     -0.9863,
+     -0.0613
+    ],
+    "slide": [
+     {
+      "axis": [
+       0.07,
+       0.016,
+       0.0
+      ],
+      "by": "위팔을 옆으로 든 각",
+      "deg": [
+       14,
+       58
+      ]
+     },
+     {
+      "axis": [
+       -0.012,
+       0.055,
+       0.0
+      ],
+      "by": "위팔을 든 각",
+      "deg": [
+       35,
+       110
+      ]
+     }
+    ]
+   },
+   "Knee_R": {
+    "parent": "UpperLeg_R",
+    "rule": "UpperLeg와 LowerLeg 회전을 amount로 섞고, 무릎을 15~80도 굽히는 동안 slide만큼 판 틀에서 밀린다",
+    "amount": 0.8,
+    "slide": [
+     0.0,
+     0.0,
+     -0.04
+    ]
+   },
+   "HipPlate_R": {
+    "parent": "Hips",
+    "rule": "Hips와 UpperLeg 회전을 amount로 섞는다. 경첩은 이 뼈의 머리",
+    "amount": 0.42,
+    "follow": "UpperLeg_R"
+   },
+   "AnkleGuard_R": {
+    "parent": "LowerLeg_R",
+    "rule": "LowerLeg와 Foot 회전을 amount로 섞는다. 머리는 LowerLeg에 붙는다",
+    "amount": 0.5,
+    "follow": "Foot_R"
+   },
+   "LowerArm_R": {
+    "parent": "UpperArm_R",
+    "rule": "팔꿈치를 12도 넘게 굽히면 UpperArm과 LowerArm을 제 길이 축으로 돌려 팔꿈치 원판의 축을 굽힘 축에 맞춘다. 남는 비틀림은 Hand(손목 링)가 받는다",
+    "deg": [
+     12,
+     30
+    ]
+   },
+   "Visor": {
+    "parent": "Head",
+    "rule": "X축으로 돌려 연다(평소 0, 닫힘)"
+   },
+   "Antenna": {
+    "parent": "UpperChest",
+    "rule": "X축으로 눕힌다(평소 0)"
+   },
+   "Weapon": {
+    "parent": "Root",
+    "rule": "총을 든 동작에서 총 원점(손잡이 윗면), +Z 총구, +Y 위. 재장전에서는 왼손이 총을 떠난다"
+   }
+  },
+  "rams": {
+   "Ram_UpperChest_Pauldron_L_0": {
+    "barrel": "Ram_UpperChest_Pauldron_L_0_a",
+    "rod": "Ram_UpperChest_Pauldron_L_0_b",
+    "mid": "Ram_UpperChest_Pauldron_L_0_m",
+    "barrelParent": "UpperChest",
+    "rodParent": "Pauldron_L",
+    "barrelLength": 0.2087,
+    "rodLength": 0.1444,
+    "restLength": 0.2224,
+    "axis": [
+     -0.83433,
+     0.51787,
+     -0.18897
+    ],
+    "range": [
+     0.1669,
+     0.3306
+    ],
+    "slack": 9.0
+   },
+   "Ram_UpperChest_Pauldron_L_1": {
+    "barrel": "Ram_UpperChest_Pauldron_L_1_a",
+    "rod": "Ram_UpperChest_Pauldron_L_1_b",
+    "mid": null,
+    "barrelParent": "UpperChest",
+    "rodParent": "Pauldron_L",
+    "barrelLength": 0.1129,
+    "rodLength": 0.1445,
+    "restLength": 0.2205,
+    "axis": [
+     -0.84942,
+     0.52491,
+     0.05443
+    ],
+    "range": [
+     0.159,
+     0.232
+    ],
+    "slack": 9.0
+   },
+   "Ram_UpperChest_Pauldron_R_2": {
+    "barrel": "Ram_UpperChest_Pauldron_R_2_a",
+    "rod": "Ram_UpperChest_Pauldron_R_2_b",
+    "mid": "Ram_UpperChest_Pauldron_R_2_m",
+    "barrelParent": "UpperChest",
+    "rodParent": "Pauldron_R",
+    "barrelLength": 0.2087,
+    "rodLength": 0.1444,
+    "restLength": 0.2224,
+    "axis": [
+     0.83433,
+     0.51787,
+     -0.18897
+    ],
+    "range": [
+     0.1669,
+     0.3039
+    ],
+    "slack": 9.0
+   },
+   "Ram_UpperChest_Pauldron_R_3": {
+    "barrel": "Ram_UpperChest_Pauldron_R_3_a",
+    "rod": "Ram_UpperChest_Pauldron_R_3_b",
+    "mid": null,
+    "barrelParent": "UpperChest",
+    "rodParent": "Pauldron_R",
+    "barrelLength": 0.1129,
+    "rodLength": 0.1445,
+    "restLength": 0.2205,
+    "axis": [
+     0.84942,
+     0.52491,
+     0.05443
+    ],
+    "range": [
+     0.1542,
+     0.2262
+    ],
+    "slack": 9.0
+   },
+   "Ram_Hips_UpperChest_4": {
+    "barrel": "Ram_Hips_UpperChest_4_a",
+    "rod": "Ram_Hips_UpperChest_4_b",
+    "mid": null,
+    "barrelParent": "Hips",
+    "rodParent": "UpperChest",
+    "barrelLength": 0.1254,
+    "rodLength": 0.1848,
+    "restLength": 0.2281,
+    "axis": [
+     0.0,
+     0.89,
+     -0.45596
+    ],
+    "range": [
+     0.2248,
+     0.3053
+    ],
+    "slack": 9.0
+   },
+   "Ram_Hips_UpperChest_5": {
+    "barrel": "Ram_Hips_UpperChest_5_a",
+    "rod": "Ram_Hips_UpperChest_5_b",
+    "mid": null,
+    "barrelParent": "Hips",
+    "rodParent": "UpperChest",
+    "barrelLength": 0.1254,
+    "rodLength": 0.1848,
+    "restLength": 0.2281,
+    "axis": [
+     0.0,
+     0.89,
+     -0.45596
+    ],
+    "range": [
+     0.2049,
+     0.3053
+    ],
+    "slack": 9.0
+   },
+   "Ram_UpperLeg_L_LowerLeg_L_0": {
+    "barrel": "Ram_UpperLeg_L_LowerLeg_L_0_a",
+    "rod": "Ram_UpperLeg_L_LowerLeg_L_0_b",
+    "mid": "Ram_UpperLeg_L_LowerLeg_L_0_m",
+    "barrelParent": "UpperLeg_L",
+    "rodParent": "LowerLeg_L",
+    "barrelLength": 0.3476,
+    "rodLength": 0.1639,
+    "restLength": 0.4802,
+    "axis": [
+     -0.01694,
+     -0.99823,
+     0.05693
+    ],
+    "range": [
+     0.2209,
+     0.4791
+    ],
+    "slack": 9.0
+   },
+   "Ram_LowerLeg_L_Foot_L_1": {
+    "barrel": "Ram_LowerLeg_L_Foot_L_1_a",
+    "rod": "Ram_LowerLeg_L_Foot_L_1_b",
+    "mid": null,
+    "barrelParent": "LowerLeg_L",
+    "rodParent": "Foot_L",
+    "barrelLength": 0.1348,
+    "rodLength": 0.1657,
+    "restLength": 0.2207,
+    "axis": [
+     -0.03202,
+     -0.9899,
+     -0.1381
+    ],
+    "range": [
+     0.178,
+     0.2956
+    ],
+    "slack": 9.0
+   },
+   "Ram_UpperLeg_R_LowerLeg_R_0": {
+    "barrel": "Ram_UpperLeg_R_LowerLeg_R_0_a",
+    "rod": "Ram_UpperLeg_R_LowerLeg_R_0_b",
+    "mid": "Ram_UpperLeg_R_LowerLeg_R_0_m",
+    "barrelParent": "UpperLeg_R",
+    "rodParent": "LowerLeg_R",
+    "barrelLength": 0.3476,
+    "rodLength": 0.1639,
+    "restLength": 0.4871,
+    "axis": [
+     0.00912,
+     -0.99814,
+     0.06029
+    ],
+    "range": [
+     0.2222,
+     0.4749
+    ],
+    "slack": 9.0
+   },
+   "Ram_LowerLeg_R_Foot_R_1": {
+    "barrel": "Ram_LowerLeg_R_Foot_R_1_a",
+    "rod": "Ram_LowerLeg_R_Foot_R_1_b",
+    "mid": null,
+    "barrelParent": "LowerLeg_R",
+    "rodParent": "Foot_R",
+    "barrelLength": 0.1348,
+    "rodLength": 0.1657,
+    "restLength": 0.2088,
+    "axis": [
+     0.03809,
+     -0.98796,
+     -0.14998
+    ],
+    "range": [
+     0.1667,
+     0.2855
+    ],
+    "slack": 9.0
+   }
+  },
+  "ramRule": "barrel 뼈는 barrelParent에, rod 뼈는 rodParent에 머리(핀)가 붙고 기본 자세의 axis(통 쪽 핀에서 봉 쪽 핀으로)가 지금 두 핀을 잇는 방향을 보게 두 뼈를 함께 돌린다. mid 뼈는 두 핀의 가운데, 방향은 barrel과 같다. 핀 사이는 range(동작에서 잰 값, m) 안에서만 움직인다"
+ }
+}

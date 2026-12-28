@@ -19,6 +19,8 @@ namespace RPG.FirstPerson
     public class BodySuit : MonoBehaviour
     {
         public static bool Worn { get; private set; } = true;
+        /// <summary>우주복이든 강화복이든 입어서 밖에서도 숨 쉴 수 있는가.</summary>
+        public static bool Sealed => Worn || PowerSuit.Worn;
         public static bool Changing { get; private set; }
         public static event Action Changed;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void ClearStatics() { Worn = true; Changing = false; Changed = null; }
@@ -31,15 +33,17 @@ namespace RPG.FirstPerson
         private void OnDestroy() { if (i == this) { i = null; Worn = true; Changing = false; Hud.Veil = 0f; } }
 
         /// <summary>바로 바꾼다. 불러오기와 검사에서 쓴다.</summary>
-        public static void Set(bool worn) { bool same = Worn == worn; Worn = worn; if (!worn) SuitHelmet.Set(true); if (i != null) i.Apply(); if (!same) Changed?.Invoke(); if (worn && !same) RPG.Story.StoryEvents.Raise("suit.worn"); }
+        public static void Set(bool worn) { bool same = Worn == worn; Worn = worn; if (!worn && !PowerSuit.Worn) SuitHelmet.Set(true); if (i != null) i.Apply(); if (!same) Changed?.Invoke(); if (worn && !same) RPG.Story.StoryEvents.Raise("suit.worn"); }
 
         /// <summary>맨몸으로 이 총을 들 때의 버거움 0~1. 우주복을 입었으면 0이다.</summary>
-        public static float Burden(WeaponData gun) => Worn || gun == null ? 0f : gun.Heft;
+        public static float Burden(WeaponData gun) => Sealed || gun == null ? 0f : gun.Heft;
 
+        /// <summary>팔의 겉모습을 다시 맞춘다. 강화복을 입거나 벗은 뒤 부른다.</summary>
+        internal static void Refresh() { if (i != null) i.Apply(); }
         private void Apply()
         {
             WeaponArsenal a = view != null ? view.Arsenal : null; if (a == null) return;
-            if (view.Bank != null && a.View != null) a.View.DressArms(view.Bank.bareArms, !Worn); if (PlayerState.Riding == null && a.enabled) a.Show(true); // 연출이 감춘 손은 그대로 둔다
+            if (view.Bank != null && a.View != null) a.View.DressArms(PowerSuit.Worn ? view.Bank.armorArms : Worn ? null : view.Bank.bareArms, PowerSuit.Worn); if (PlayerState.Riding == null && a.enabled) a.Show(true); // 연출이 감춘 손은 그대로 둔다
         }
 
         /// <summary>걸이 앞에서 입거나 벗는다. 화면이 잠깐 어두워진다.</summary>
@@ -59,7 +63,7 @@ namespace RPG.FirstPerson
 
         private void Update()
         {
-            if (Worn || view == null || PlayerHealth.I == null) { choke = 0f; wasDown = PlayerState.Down; return; }
+            if (Sealed || view == null || PlayerHealth.I == null) { choke = 0f; wasDown = PlayerState.Down; return; }
             if (PlayerState.Down) { wasDown = true; choke = 0f; return; } bool here = Air.Breathable(view.Eye.position);
             if (wasDown) { wasDown = false; if (!here) { Set(true); return; } } // 밖에서 다시 깨어나면 입고 있다
             if (here) { choke = 0f; return; } choke += Time.deltaTime; if (choke < 0.5f || Time.time < next) return; next = Time.time + 1f; if (choke < 1.6f) Hud.Notice("숨을 쉴 수 없다. 우주복이 없다", true);

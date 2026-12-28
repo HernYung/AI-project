@@ -208,6 +208,13 @@ namespace RPG.Player
             float to = low ? 1f : 0f; if (sunk != to) Sink(Mathf.MoveTowards(sunk, to, Time.deltaTime / 0.22f)); // 다 앉거나 선 뒤에는 카메라를 건드리지 않는다(연출이 쓴다)
         }
 
+        private float grown, girth;
+        /// <summary>몸의 키와 반폭이 평소보다 얼마나 큰가(m). 강화복이 부른다. 앉은 정도는 그대로다.</summary>
+        public void Fit(float tall, float wide)
+        {
+            if (controller == null) return; float add = tall - grown; grown = tall; standHeight += add; standCenter += add * 0.5f; standEye += add; crouchHeight += add; controller.radius += wide - girth; girth = wide; float k = sunk; sunk = -1f; Sink(k);
+        }
+
         private void Sink(float k)
         {
             if (sunk == k) return; sunk = k; float h = Mathf.Lerp(standHeight, crouchHeight, k); controller.height = h; Vector3 c = controller.center; c.y = standCenter - (standHeight - h) * 0.5f; controller.center = c; // 발은 제자리

@@ -15,7 +15,9 @@ namespace RPG.FirstPerson
         [Header("몸")] public GameObject body;
         [Tooltip("우주복을 벗은 몸. 없으면 body를 그대로 쓴다")] public GameObject bareBody; [Tooltip("골반 높이의 비율")] public float bareHips = 1f; [Tooltip("우주복을 벗은 1인칭 팔의 겉모습")] public GameObject bareArms;
         public Motion[] motions = Array.Empty<Motion>();
-        [Tooltip("눈보다 뒤로(m)")] public float bodyBack = 0.24f;
+        [Header("강화복")] [Tooltip("1인칭 몸. 머리와 팔은 그림자만 진다")] public GameObject armorBody; public GameObject armorArms; public Motion[] armorMotions = Array.Empty<Motion>(); public float armorBack = 0.24f;
+        [Tooltip("투구 틀로 쓸 헬멧")] public string armorHelmet = "helmet_heavy"; public Vector3 armorTerminalAt; public float armorTerminalSize = 1.3f;
+        [Header("몸의 자리")] [Tooltip("눈보다 뒤로(m)")] public float bodyBack = 0.24f;
         [Tooltip("몸통이 앞으로 숙이는 한계(도)")] public float mostLean = 7f;
         [Tooltip("목이 눈보다 적어도 이만큼 뒤, 아래에 있다(m)")] public float neckBack = 0.17f, neckBelow = 0.16f;
 

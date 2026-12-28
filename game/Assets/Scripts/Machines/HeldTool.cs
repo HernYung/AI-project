@@ -48,7 +48,7 @@ namespace RPG.Machines
         public bool Lit => lamp != null && lamp.enabled;
 
         /// <summary>파쇄기와 굴착기는 무거워서 맨몸으로는 일이 더디다. 가벼운 도구는 그대로다.</summary>
-        private float Slow => !RPG.FirstPerson.BodySuit.Worn && (name.Contains("breaker") || name.Contains("drill")) ? 1.7f : 1f;
+        private float Slow => !RPG.FirstPerson.BodySuit.Sealed && (name.Contains("breaker") || name.Contains("drill")) ? 1.7f : 1f;
         private const float WorkEvery = 0.15f, HealAmount = 45f, TouchAfter = 0.2f, CutEvery = 0.84f; // 도는 도구(절단기, 파쇄기): 누른 뒤 날이 닿기까지, 누르고 있을 때 다음 피해까지(손도끼 한 번과 같다. Use 동작이 있으면 그 길이)
         private Transform eye, home;
         private WeaponArsenal arsenal;

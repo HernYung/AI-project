@@ -52,7 +52,7 @@ namespace RPG.EditorTools
                 bank.body = PrefabUtility.SaveAsPrefabAsset(root, $"{BodyDir}/view/PlayerBody.prefab"); { Transform top = bones["Hips"]; while (top.parent != inst.transform) top = top.parent; bank.bareBody = CrewBare.Prefab(CrewBare.Who[0], top.name, true, out float tall); bank.bareHips = tall / bones["Hips"].localPosition.magnitude; bank.bareArms = CrewBare.Arms(CrewBare.Who[0]); } var list = new List<ViewBank.Motion> { Motion(inst, bones, $"{BodyDir}/suit_player_fp.fbx", "Stand", 0f) };
                 string human = $"{People}/Human/Human.fbx", info = $"{People}/Human/Human.json"; if (File.Exists(human)) { Rig(human); var told = File.Exists(info) ? (Dictionary<string, object>)Read(info)["clips"] : new Dictionary<string, object>(); foreach (string n in Motions) { float speed = told.TryGetValue(n, out object c) ? Number((Dictionary<string, object>)c, n.StartsWith("Turn") ? "turn" : "speed") : 0f; ViewBank.Motion m = Motion(inst, bones, human, n, Mathf.Abs(speed)); if (m != null) list.Add(m); } }
                 else Debug.LogWarning("[View] 사람 동작(Characters/Human/Human.fbx)이 없어 몸은 서 있기만 한다");
-                bank.motions = list.Where(m => m != null).ToArray(); Debug.Log($"[View] 몸: 목 높이 {neck:F2}m, 동작 {string.Join("·", bank.motions.Select(m => m.name))}");
+                ArmorSetup.Fill(bank); bank.motions = list.Where(m => m != null).ToArray(); Debug.Log($"[View] 몸: 목 높이 {neck:F2}m, 동작 {string.Join("·", bank.motions.Select(m => m.name))}");
             }
             finally { Object.DestroyImmediate(root); if (inst != null) Object.DestroyImmediate(inst); }
         }

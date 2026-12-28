@@ -60,7 +60,7 @@ namespace RPG.EditorTools
         {
             Load(); Transform inside = root.Find("Interior"), locks = Node("Locks", root, Vector3.zero, Quaternion.identity), kit = Node("Airlocks", inside, Vector3.zero, Quaternion.identity);
             foreach (Transform t in inside.Cast<Transform>().Where(t => t.name.StartsWith("suit.") || t.name.StartsWith("cylinders.")).ToArray()) if (Near(t, 5f, 17.2f, 2.2f, FU)) Object.DestroyImmediate(t.gameObject);
-            Person(locks, kit, inside, ship, side); Cargo(locks, kit, inside, ship); Debug.Log($"[Lock] 감압실 둘, 우주복 걸이 {kit.GetComponentsInChildren<SuitBay>(true).Length}칸");
+            Person(locks, kit, inside, ship, side); ArmorSetup.Attach(kit, inside); Cargo(locks, kit, inside, ship); Debug.Log($"[Lock] 감압실 둘, 우주복 걸이 {kit.GetComponentsInChildren<SuitBay>(true).Length}칸");
         }
         private static bool Near(Transform t, float x, float y, float far, float floor) { Vector3 d = t.localPosition - ShipAssembler.Local(x, y, floor); return new Vector2(d.x, d.z).magnitude < far && d.y > -.5f && d.y < 3.4f; }
         private static ShipDoor Door(Transform inside, string name) => inside.Find(name).GetComponent<ShipDoor>();

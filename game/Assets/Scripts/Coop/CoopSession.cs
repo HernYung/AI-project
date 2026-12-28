@@ -67,7 +67,7 @@ namespace RPG.Coop
 
         private void Begin()
         {
-            SuitBay.MateWears = n => men.TryGetValue(n, out CoopMan m) && m != null ? !m.Now.bare : n == 0 && Party.Guest ? true : (bool?)null; ShipAirlock.BareMate = a => { foreach (CoopMan m in men.Values) if (m != null && m.Now.bare && a.Contains(m.transform.position + Vector3.up)) return true; return false; };
+            SuitBay.MateWears = n => men.TryGetValue(n, out CoopMan m) && m != null ? !m.Now.bare : n == 0 && Party.Guest ? true : (bool?)null; ShipAirlock.BareMate = a => { foreach (CoopMan m in men.Values) if (m != null && m.Now.bare && !m.Now.armor && a.Contains(m.transform.position + Vector3.up)) return true; return false; };
             world = new CoopWorld(this); beasts = new CoopBeasts(this); PlayerHealth.RemoteHurt += Hurt; PlayerHealth.RemotePush += Pushed; Grenade.Burst += Burst; Resize(); gameObject.AddComponent<CoopTags>(); UnityEngine.SceneManagement.SceneManager.sceneLoaded += Moved;
         }
         /// <summary>함께 하는 중에 다른 장면으로 가면 끝난다.</summary>
@@ -204,7 +204,7 @@ namespace RPG.Coop
         private void SendLook()
         {
             if (Party.Hosting && guests.Count == 0) return; PlayerHealth me = PlayerHealth.I; Transform t = me.transform; WeaponArsenal arms = me.GetComponent<WeaponArsenal>(); var body = me.GetComponent<FirstPersonController>(); Gun gun = arms != null && arms.enabled ? arms.Current : null; Vector3 look = me.Looking;
-            var l = new CoopMan.Look { at = t.position, velocity = PlayerState.Riding != null || body == null ? Vector3.zero : body.Velocity, yaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg, pitch = -Mathf.Asin(Mathf.Clamp(look.y, -1f, 1f)) * Mathf.Rad2Deg, health = me.Health, grounded = body == null || body.IsGrounded, crouch = body != null && body.Crouching, aim = gun != null && arms.View.Aiming > 0.4f, reload = gun != null && gun.Reloading, dead = me.Dead, riding = PlayerState.Riding != null, bare = !RPG.FirstPerson.BodySuit.Worn, gun = gun != null ? (byte)arms.Index : CoopMan.NoGun, shots = gun != null ? (byte)gun.ShotsFired : (byte)0 };
+            var l = new CoopMan.Look { at = t.position, velocity = PlayerState.Riding != null || body == null ? Vector3.zero : body.Velocity, yaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg, pitch = -Mathf.Asin(Mathf.Clamp(look.y, -1f, 1f)) * Mathf.Rad2Deg, health = me.Health, grounded = body == null || body.IsGrounded, crouch = body != null && body.Crouching, aim = gun != null && arms.View.Aiming > 0.4f, reload = gun != null && gun.Reloading, dead = me.Dead, riding = PlayerState.Riding != null, bare = !RPG.FirstPerson.BodySuit.Worn, armor = RPG.FirstPerson.PowerSuit.Worn, gun = gun != null ? (byte)arms.Index : CoopMan.NoGun, shots = gun != null ? (byte)gun.ShotsFired : (byte)0 };
             var p = new Pack(Msg.Man).I(Number); l.Write(p); All(p, false);
         }
         private void HearMan(int from, Guest g, Read r)

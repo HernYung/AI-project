@@ -50,7 +50,7 @@ namespace RPG.FirstPerson
         /// <summary>쓰거나 벗는다. 못 벗는 곳이면 까닭을 띄우고 false.</summary>
         public bool Toggle()
         {
-            if (!BodySuit.Worn) { Hud.Notice("우주복을 벗어 헬멧이 없다. 탈의실에서 우주복을 입는다", true); RPG.Audio.Sound.Flat("ui/deny"); return false; }
+            if (!BodySuit.Sealed) { Hud.Notice("우주복을 벗어 헬멧이 없다. 탈의실에서 우주복을 입는다", true); RPG.Audio.Sound.Flat("ui/deny"); return false; }
             if (!Bare && !Here) { Hud.Notice("여기 공기로는 숨 쉴 수 없다. 헬멧을 벗지 않는다", true); RPG.Audio.Sound.Flat("ui/deny"); return false; }
             Swap(!Bare); return true;
         }
@@ -64,7 +64,7 @@ namespace RPG.FirstPerson
         {
             if (view == null || view.Eye == null) return; float dt = Time.deltaTime; if (wait > 0f) wait -= dt; else Seal = Mathf.MoveTowards(Seal, Bare ? 0f : 1f, dt / MoveSeconds);
             if (PlayerState.Down || PlayerFeel.Locked) return; bool here = Here;
-            if (!BodySuit.Worn) outside = 0f; else if (Bare) { outside = here ? 0f : outside + dt; if (outside > Grace) { outside = 0f; Swap(false); Hud.Notice("숨 쉴 수 없는 곳이다. 헬멧을 다시 썼다", true); } }
+            if (!BodySuit.Sealed) outside = 0f; else if (Bare) { outside = here ? 0f : outside + dt; if (outside > Grace) { outside = 0f; Swap(false); Hud.Notice("숨 쉴 수 없는 곳이다. 헬멧을 다시 썼다", true); } }
             else if (here && !told && view.OnFoot) { told = true; Hud.Notice($"여기서는 숨 쉴 수 있다. {GameInput.Label("Helmet")} 키로 헬멧을 벗고 쓴다"); }
             if (key.WasPressedThisFrame() && PlayerState.CanAct && view.OnFoot && Cursor.lockState == CursorLockMode.Locked) Toggle();
         }

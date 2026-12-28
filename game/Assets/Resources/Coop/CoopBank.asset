@@ -94,6 +94,59 @@ MonoBehaviour:
   - name: SitIdle
     clip: {fileID: 7400000, guid: 1444f4ca29d320a4c8257a8d4197ddb0, type: 2}
     speed: 0
+  armor: {fileID: 6966812134359740631, guid: 2aba527ad4e72a141b3cc0e98560cd32, type: 3}
+  armorMotions:
+  - name: Idle
+    clip: {fileID: 7400000, guid: 7c8ebb4c726dd5f43942f3eadd4938ac, type: 2}
+    speed: 0
+  - name: Walk
+    clip: {fileID: 7400000, guid: 5b0831b6136cfb34d8ff69f06938332c, type: 2}
+    speed: 1.02
+  - name: WalkBack
+    clip: {fileID: 7400000, guid: 12406235ec771a542bed1db7e967b884, type: 2}
+    speed: 0.95
+  - name: StrafeL
+    clip: {fileID: 7400000, guid: 864db541ce4114b4590b9c4d9ade24fa, type: 2}
+    speed: 0.758
+  - name: StrafeR
+    clip: {fileID: 7400000, guid: 0971edf0e9e944d4f8333882064a8b22, type: 2}
+    speed: 0.758
+  - name: Run
+    clip: {fileID: 7400000, guid: 0d0db69158302194eb43e5008a8cd0b9, type: 2}
+    speed: 2.15
+  - name: Sprint
+    clip: {fileID: 7400000, guid: d8631672c133742409314f7a1e6a757d, type: 2}
+    speed: 4.686
+  - name: CrouchIdle
+    clip: {fileID: 7400000, guid: b59d44eeca10a2c43bd673cfa47bf7be, type: 2}
+    speed: 0
+  - name: CrouchWalk
+    clip: {fileID: 7400000, guid: b99fff6d14eb14745bf299ad4f0fe6c8, type: 2}
+    speed: 1.039
+  - name: JumpAir
+    clip: {fileID: 7400000, guid: f7a1b29ef5a2f444e8b64a41359281c0, type: 2}
+    speed: 0
+  - name: RifleIdle
+    clip: {fileID: 7400000, guid: b30352abc0561b54a8d2374de18e667a, type: 2}
+    speed: 0
+  - name: RifleAim
+    clip: {fileID: 7400000, guid: b9f83c84829f8ac4eb94b4b1a1ff451e, type: 2}
+    speed: 0
+  - name: RifleWalk
+    clip: {fileID: 7400000, guid: d1c140e6cb539c94186603f45d9a990e, type: 2}
+    speed: 1.381
+  - name: RifleRun
+    clip: {fileID: 7400000, guid: a4741a54563ab3e48ba965d860462731, type: 2}
+    speed: 3.885
+  - name: RifleReload
+    clip: {fileID: 7400000, guid: b818d30c4d59f4449b814c737031bae0, type: 2}
+    speed: 0
+  - name: DeathBack
+    clip: {fileID: 7400000, guid: b59d44eeca10a2c43bd673cfa47bf7be, type: 2}
+    speed: 0
+  armorGunAt: {x: 0.06892324, y: -0.166268, z: 0.092429966}
+  armorGunAhead: {x: 0.8804595, y: -0.39799553, z: 0.2576645}
+  armorGunUp: {x: -0.24773729, y: 0.077177525, z: 0.9657483}
   creatures:
   - {fileID: 11400000, guid: c8ba24d66f6c21842854c94adb19b347, type: 2}
   - {fileID: 11400000, guid: 4a771704d0647164bbf248b4f70db1d6, type: 2}

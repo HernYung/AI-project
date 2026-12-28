@@ -84,7 +84,7 @@ namespace RPG.World
             want = open; stuck = 0f; told = false; Sound.Play("ui/confirm", transform.TransformPoint(center), 0.6f); return true;
         }
         private static void Deny(string why) { Hud.Notice(why, true); Sound.Flat("ui/deny"); }
-        private bool Bare() => !BodySuit.Worn && PlayerHealth.I != null && Contains(PlayerHealth.I.transform.position + Vector3.up) || BareMate != null && BareMate(this);
+        private bool Bare() => !BodySuit.Sealed && PlayerHealth.I != null && Contains(PlayerHealth.I.transform.position + Vector3.up) || BareMate != null && BareMate(this);
         /// <summary>격벽 앞쪽 격납고 안인가. 여기서 격벽을 내리면 차가 갇힌다.</summary>
         private bool InFront(Vector3 p) { Vector3 q = transform.InverseTransformPoint(p); return Mathf.Abs(q.x) < 5.6f && q.z < gateCenter.z + 1.6f && q.z > -10.6f && !ship.GearMoving; }
 

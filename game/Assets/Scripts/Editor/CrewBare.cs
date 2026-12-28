@@ -47,7 +47,7 @@ namespace RPG.EditorTools
         }
 
         /// <summary>두 팔 모델의 쉬는 자세가 같은지 본다. 다르면 맨팔이 뼈에 엉뚱하게 붙는다.</summary>
-        private static void Same(GameObject mine, GameObject suit)
+        internal static void Same(GameObject mine, GameObject suit)
         {
             var at = new Dictionary<string, Matrix4x4>(); foreach (var r in suit.GetComponentsInChildren<SkinnedMeshRenderer>(true)) for (int i = 0; i < r.bones.Length; i++) at[r.bones[i].name] = r.sharedMesh.bindposes[i];
             var skin = mine.GetComponentInChildren<SkinnedMeshRenderer>(true); Matrix4x4? first = null; float worst = 0f; int lost = 0;

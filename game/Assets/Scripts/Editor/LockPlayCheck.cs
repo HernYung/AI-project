@@ -32,7 +32,7 @@ namespace RPG.EditorTools
         /// <summary>기다리는 동안 안쪽과 바깥쪽이 함께 열린 순간이 있는지 본다.</summary>
         private static IEnumerator Watch(ShipAirlock a, Func<bool> done, float seconds) { float end = Time.time + seconds; while (!done() && Time.time < end) { if (Outer(a) && (!a.Sealed || a.Level > .01f)) both = true; yield return null; } }
 
-        private static IEnumerator Shot(string name, Vector3? from = null, Vector3? look = null, float fov = 62f)
+        internal static IEnumerator Shot(string name, Vector3? from = null, Vector3? look = null, float fov = 62f)
         {
             string dir = Environment.GetEnvironmentVariable("RPG_SHOTS"); if (Environment.GetEnvironmentVariable("RPG_PHOTOS") != "1" || string.IsNullOrEmpty(dir)) yield break; Directory.CreateDirectory(dir); Camera eye = Camera.main, cam = eye;
             if (from.HasValue) { if (film == null) { film = Object.Instantiate(eye.gameObject).GetComponent<Camera>(); foreach (Transform t in film.transform.Cast<Transform>().ToArray()) Object.Destroy(t.gameObject); foreach (MonoBehaviour b in film.GetComponents<MonoBehaviour>()) if (b.GetType().Namespace != null && b.GetType().Namespace.StartsWith("RPG")) Object.Destroy(b); if (film.TryGetComponent(out AudioListener l)) Object.Destroy(l); film.tag = "Untagged"; film.enabled = false; film.nearClipPlane = .05f; } cam = film; cam.transform.SetPositionAndRotation(from.Value, Quaternion.LookRotation(look.Value - from.Value)); cam.fieldOfView = fov; }
@@ -55,10 +55,10 @@ namespace RPG.EditorTools
 
         internal static IEnumerator Script()
         {
-            var film0 = Object.FindFirstObjectByType<Opening>(); if (film0 != null) { film0.Skip(); yield return .6f; }
+            var film0 = Object.FindFirstObjectByType<Opening>(); if (film0 != null) { film0.Skip(); yield return .6f; } BodySuit.Set(true); /* 이야기는 점프슈트로 시작한다. 여기서는 입은 데서부터 본다 */
             ship = Object.FindFirstObjectByType<ShipController>(); both = false; ship.side.needsPower = false; WeaponArsenal arms = Man.GetComponent<WeaponArsenal>(); SuitBay[] bays = Object.FindObjectsByType<SuitBay>(FindObjectsSortMode.None).OrderBy(b => b.owner).ToArray(); ShipAirlock side = ship.side.chamber, cargo = ship.cargo;
             Report("감압실 둘과 걸이 다섯 칸", side != null && cargo != null && bays.Length == 5, $"걸이 {bays.Length}"); if (side == null || cargo == null || bays.Length != 5) yield break; yield return .6f;
-            Report("입고 시작한다: 내 걸이는 비어 있고 승무원 옷은 걸려 있다", BodySuit.Worn && !bays[0].suit.activeSelf && bays.Skip(1).All(b => b.suit.activeSelf)); Report("남의 우주복은 못 입는다", bays.Skip(1).All(b => !b.CanInteract) && bays[0].CanInteract, bays[1].Prompt);
+            Report("입고 있으면 내 걸이는 비어 있고 승무원 옷은 걸려 있다", BodySuit.Worn && !bays[0].suit.activeSelf && bays.Skip(1).All(b => b.suit.activeSelf)); Report("남의 우주복은 못 입는다", bays.Skip(1).All(b => !b.CanInteract) && bays[0].CanInteract, bays[1].Prompt);
             yield return Shot("room_worn", At(6.25f, 16.2f, FU + 1.75f), At(4.2f, 18.3f, FU + 1.05f), 74f); yield return Shot("room_back", At(5.9f, 17.75f, FU + 1.75f), At(4.4f, 15.9f, FU + 1.05f), 74f);
 
             // ---------- 벗기 ----------

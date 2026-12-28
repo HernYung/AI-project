@@ -14,6 +14,7 @@ namespace RPG.Coop
         public GameObject Bare(int i, bool loose = true) => loose && i < tied.Length && tied[i] != null ? tied[i] : i < bare.Length ? bare[i] : null;
         public float[] bareHips = Array.Empty<float>();
         public Motion[] motions = Array.Empty<Motion>();
+        [Tooltip("강화복을 입은 모습과 그 동작, 총 자리")] public GameObject armor; public Motion[] armorMotions = Array.Empty<Motion>(); public Vector3 armorGunAt, armorGunAhead = Vector3.forward, armorGunUp = Vector3.up;
         [Tooltip("모든 생물. 차례가 곧 번호다")] public RPG.Creatures.CreatureData[] creatures = Array.Empty<RPG.Creatures.CreatureData>();
         [Tooltip("Hand_R에서 본 총의 원점, 앞, 위")] public Vector3 gunAt, gunAhead = Vector3.forward, gunUp = Vector3.up;
         private static CoopBank i;

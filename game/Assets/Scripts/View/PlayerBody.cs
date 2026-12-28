@@ -42,8 +42,8 @@ namespace RPG.FirstPerson
 
         public void Setup(PlayerView v)
         {
-            view = v; bank = v.Bank; if (bank.body == null) { enabled = false; return; } BodySuit.Changed -= Swap; BodySuit.Changed += Swap; bare = !BodySuit.Worn && bank.bareBody != null;
-            root = Instantiate(bare ? bank.bareBody : bank.body, transform, false).transform; root.name = "Body"; skins = root.GetComponentsInChildren<Renderer>(true);
+            view = v; bank = v.Bank; if (bank.body == null) { enabled = false; return; } BodySuit.Changed -= Swap; BodySuit.Changed += Swap; PowerSuit.Changed -= Swap; PowerSuit.Changed += Swap; plated = Plated; bare = Bared;
+            root = Instantiate(plated ? bank.armorBody : bare ? bank.bareBody : bank.body, transform, false).transform; root.name = "Body"; skins = root.GetComponentsInChildren<Renderer>(true);
             foreach (Transform t in root.GetComponentsInChildren<Transform>(true)) { if (t.name == "Hips") hips = t; else if (t.name == "Spine") spine = t; else if (t.name == "Neck") neck = t; else if (t.name == "UpperLeg_L") thighs[0] = t; else if (t.name == "UpperLeg_R") thighs[1] = t; else if (t.name == "Foot_L") feet[0] = t; else if (t.name == "Foot_R") feet[1] = t; } if (neck != null) for (Transform t = neck.parent; t != null && t != spine; t = t.parent) chest = t; // Chest라는 메시도 있어 이름 대신 목에서 거슬러 찾는다
             var animator = root.GetComponentInChildren<Animator>(); if (hips == null || spine == null || chest == null || neck == null || animator == null) { Debug.LogError("[View] 몸 프리팹에 뼈나 Animator가 없다. ViewSetup을 다시 돌린다"); Destroy(root.gameObject); root = null; enabled = false; return; }
             graph = PlayableGraph.Create("PlayerBody"); graph.SetTimeUpdateMode(DirectorUpdateMode.Manual); mixer = AnimationMixerPlayable.Create(graph, Names.Length);
@@ -54,14 +54,16 @@ namespace RPG.FirstPerson
             }
             if (has[0]) { weight[0] = 1f; mixer.SetInputWeight(0, 1f); } AnimationPlayableOutput.Create(graph, "Body", animator).SetSourcePlayable(mixer); graph.Play(); lastYaw = transform.eulerAngles.y;
         }
-        private ViewBank.Motion Find(string n) { foreach (ViewBank.Motion m in bank.motions) if (m.name == n && m.clip != null) return m; return null; }
-        private void OnDestroy() { BodySuit.Changed -= Swap; if (graph.IsValid()) graph.Destroy(); }
-        private bool bare;
+        private ViewBank.Motion Find(string n) { foreach (ViewBank.Motion m in plated ? bank.armorMotions : bank.motions) if (m.name == n && m.clip != null) return m; return null; }
+        private void OnDestroy() { BodySuit.Changed -= Swap; PowerSuit.Changed -= Swap; if (graph.IsValid()) graph.Destroy(); }
+        private bool bare, plated;
+        private bool Plated => PowerSuit.Worn && bank.armorBody != null;
+        private bool Bared => !Plated && !BodySuit.Worn && bank.bareBody != null;
         /// <summary>우주복을 입거나 벗었다: 몸을 바꿔 세운다.</summary>
         private void Swap()
         {
-            if (view == null || bank == null || (!BodySuit.Worn && bank.bareBody != null) == bare) return; if (graph.IsValid()) graph.Destroy(); if (root != null) { root.gameObject.SetActive(false); Destroy(root.gameObject); }
-            root = hips = spine = chest = neck = null; Array.Clear(weight, 0, weight.Length); Array.Clear(at, 0, at.Length); Shown = true; Setup(view);
+            if (view == null || bank == null || Bared == bare && Plated == plated) return; if (graph.IsValid()) graph.Destroy(); if (root != null) { root.gameObject.SetActive(false); Destroy(root.gameObject); }
+            root = hips = spine = chest = neck = null; Array.Clear(weight, 0, weight.Length); Array.Clear(at, 0, at.Length); Array.Clear(has, 0, has.Length); Shown = true; Setup(view);
         }
         private void OnDisable() { if (root != null) Show(false); }
 
@@ -70,9 +72,9 @@ namespace RPG.FirstPerson
         private void LateUpdate()
         {
             bool on = view.OnFoot; if (on != Shown) { Show(on); lastYaw = transform.eulerAngles.y; yaw = 0f; turning = false; } if (!on) return;
-            float dt = Mathf.Min(Time.deltaTime, 0.1f); Vector3 v = view.Velocity, go = transform.InverseTransformDirection(new Vector3(v.x, 0f, v.z)), eye = view.Eye.localPosition; float pace = new Vector2(go.x, go.z).magnitude, low = Mathf.InverseLerp(1.6f, 1.1f, eye.y); // 눈이 내려온 만큼 앉는다
+            float dt = Mathf.Min(Time.deltaTime, 0.1f); Vector3 v = view.Velocity, go = transform.InverseTransformDirection(new Vector3(v.x, 0f, v.z)), eye = view.Eye.localPosition; float pace = new Vector2(go.x, go.z).magnitude, low = Mathf.InverseLerp(1.6f, 1.1f, eye.y - (plated ? PowerSuit.Rise : 0f)); // 눈이 내려온 만큼 앉는다
             Ground(v.y, dt); Face(go, pace, dt); Mix(go, pace, low, dt);
-            root.localRotation = Quaternion.Euler(0f, yaw, 0f); Settle(dt); root.localPosition = new Vector3(0f, -Drop, eye.z - bank.bodyBack); graph.Evaluate(0f); if (bare) hips.localPosition *= bank.bareHips; Stretch(); Straighten(eye, dt);
+            root.localRotation = Quaternion.Euler(0f, yaw, 0f); Settle(dt); root.localPosition = new Vector3(0f, -Drop, eye.z - (plated ? bank.armorBack : bank.bodyBack)); graph.Evaluate(0f); if (bare) hips.localPosition *= bank.bareHips; Stretch(); Straighten(eye, dt);
         }
 
         /// <summary>눈과 충돌은 그대로 두고 보이는 몸만 바닥에 내려놓는다.</summary>

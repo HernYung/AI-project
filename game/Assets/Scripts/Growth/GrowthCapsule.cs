@@ -80,7 +80,7 @@ namespace RPG.Growth
         private void OnDestroy() { leave.Dispose(); skip.Dispose(); if (profile != null) Destroy(profile); }
 
         // ---------- 들어가고 나오기 ----------
-        public string Prompt => Suited ? "시술 캡슐: 강화복을 벗어야 한다. 벗고 들어가기" : "시술 캡슐: 들어가기";
+        public string Prompt => Suited ? "시술 캡슐: 강화복을 벗어야 한다" : "시술 캡슐: 들어가기";
         public bool CanInteract => Now == Stage.Empty;
         public void Interact(Interactor interactor) { if (CanInteract && interactor.TryGetComponent(out PlayerGrowth g)) Enter(g); }
 

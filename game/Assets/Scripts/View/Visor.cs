@@ -55,7 +55,7 @@ namespace RPG.FirstPerson
 
         private void Pick()
         {
-            string item = Inventory.I != null ? Inventory.I.Worn(WearSlot.Head)?.item.id : null; int k = 0; for (int i = 0; i < frames.Length; i++) if (view.Bank.helmets[i].item == item) k = i; if (k == picked) return;
+            string item = Inventory.I != null ? Inventory.I.Worn(WearSlot.Head)?.item.id : null; if (PowerSuit.Worn) item = view.Bank.armorHelmet; int k = 0; for (int i = 0; i < frames.Length; i++) if (view.Bank.helmets[i].item == item) k = i; if (k == picked) return;
             if (picked >= 0) drop = 0f; picked = k; Worn = view.Bank.helmets[k].item; if (frame != null) frame.go.SetActive(false); frame = frames[k] ?? (frames[k] = Make(view.Bank.helmets[k].frame)); if (frame == null) return; frame.go.SetActive(true); pips = -1; Shell();
         }
 

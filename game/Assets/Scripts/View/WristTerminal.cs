@@ -46,14 +46,14 @@ namespace RPG.FirstPerson
         public void Setup(PlayerView v)
         {
             view = v; ViewBank b = v.Bank; if (b.terminal == null) { enabled = false; return; }
-            Transform t = Instantiate(b.terminal, v.Arsenal.View.Arms.left.lower, false).transform; t.name = "WristTerminal"; t.localPosition = b.terminalAt; t.localRotation = b.terminalTurn; motion = t.GetComponent<PartMotion>(); Fit(); BodySuit.Changed += Fit; motion.Snap("Deploy", PartMotion.Hold, 0f); Paper(t); ItemScreens.Raise = LiftBag;
+            Transform t = Instantiate(b.terminal, v.Arsenal.View.Arms.left.lower, false).transform; t.name = "WristTerminal"; t.localPosition = b.terminalAt; t.localRotation = b.terminalTurn; motion = t.GetComponent<PartMotion>(); Fit(); BodySuit.Changed += Fit; PowerSuit.Changed += Fit; motion.Snap("Deploy", PartMotion.Hold, 0f); Paper(t); ItemScreens.Raise = LiftBag;
         }
         /// <summary>맨팔에는 띠를 팔 굵기만큼 조인다.</summary>
-        private void Fit() { if (motion != null) motion.transform.localScale = view.Bank.terminalScale * (BodySuit.Worn || view.Bank.bareArms == null ? 1f : BareFit); }
+        private void Fit() { if (motion == null) return; bool plated = PowerSuit.Worn && view.Bank.armorArms != null; motion.transform.localPosition = plated ? view.Bank.armorTerminalAt : view.Bank.terminalAt; motion.transform.localScale = view.Bank.terminalScale * (plated ? view.Bank.armorTerminalSize : BodySuit.Worn || view.Bank.bareArms == null ? 1f : BareFit); }
         private const float BareFit = 0.6f;
         private void OnDestroy()
         {
-            BodySuit.Changed -= Fit; if (ItemScreens.Raise == LiftBag) ItemScreens.Raise = null; if (host != null) Destroy(host); if (panel != null) Destroy(panel); if (glass != null) Destroy(glass); if (page != null) { page.Release(); Destroy(page); } if (shown != null) { shown.Release(); Destroy(shown); }
+            BodySuit.Changed -= Fit; PowerSuit.Changed -= Fit; if (ItemScreens.Raise == LiftBag) ItemScreens.Raise = null; if (host != null) Destroy(host); if (panel != null) Destroy(panel); if (glass != null) Destroy(glass); if (page != null) { page.Release(); Destroy(page); } if (shown != null) { shown.Release(); Destroy(shown); }
         }
 
         // ---------- 들기 ----------

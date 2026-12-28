@@ -97,7 +97,7 @@ namespace RPG.World
 
         public void Board(FirstPersonController player, Interactor hands)
         {
-            if (Driven || Borrowed || player == null || PlayerState.Riding != null || PlayerState.Down) return; if (!RPG.FirstPerson.BodySuit.Worn) { Say("우주복을 입어야 차를 몬다"); return; }
+            if (Driven || Borrowed || player == null || PlayerState.Riding != null || PlayerState.Down) return; if (RPG.FirstPerson.PowerSuit.Worn) { Say("강화복으로는 좌석에 들어가지 않는다"); return; } if (!RPG.FirstPerson.BodySuit.Worn) { Say("우주복을 입어야 차를 몬다"); return; }
             if (HeldTool.InHand != null) HeldTool.InHand.Drop();
             Holster(player.GetComponent<WeaponArsenal>()); PlayerState.Riding = this; driver = player; driverHands = hands; cam = player.GetComponentInChildren<Camera>().transform; camParent = cam.parent; camHome = cam.localPosition; camTurn = cam.localRotation;
             player.enabled = false; player.GetComponent<CharacterController>().enabled = false; if (hands != null) hands.enabled = false;

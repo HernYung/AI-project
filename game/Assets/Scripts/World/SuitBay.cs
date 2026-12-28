@@ -19,8 +19,8 @@ namespace RPG.World
 
         private static int Me => CoopSession.I != null ? CoopSession.I.Number : 0;
         public bool Mine => owner == Me;
-        public string Prompt => !Mine ? label : BodySuit.Worn ? "우주복: 벗어 걸기" : "우주복: 입기";
-        public bool CanInteract => Mine && !BodySuit.Changing;
+        public string Prompt => !Mine ? label : PowerSuit.Worn ? "우주복: 강화복을 벗어야 한다" : BodySuit.Worn ? "우주복: 벗어 걸기" : "우주복: 입기";
+        public bool CanInteract => Mine && !BodySuit.Changing && !PowerSuit.Worn;
         public void Interact(Interactor who) => BodySuit.Change(!BodySuit.Worn, transform);
 
         private void OnEnable() => Look();

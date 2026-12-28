@@ -39,7 +39,7 @@ namespace RPG.EditorTools
                 finally { Object.DestroyImmediate(root); if (inst != null) Object.DestroyImmediate(inst); }
             }
             var gun = (Dictionary<string, object>)human["weapon"]; bank.gunAt = V(gun["origin"]); bank.gunAhead = V(gun["forward"]); bank.gunUp = V(gun["up"]); bank.bodies = bodies.ToArray(); bank.hips = tall.Select(t => t / tall[0]).ToArray(); bank.bare = new GameObject[Ids.Length]; bank.bareHips = new float[Ids.Length]; bank.tied = new GameObject[Ids.Length]; for (int k = 0; k < Ids.Length; k++) { bank.bare[k] = CrewBare.Prefab(CrewBare.Who[k], "Body", false, out float high); bank.bareHips[k] = high / tall[0]; bank.tied[k] = CrewBare.Prefab(CrewBare.Who[k], "Body", false, out _, true); } bank.creatures = CreatureAssembler.AllCreatures(); if (bank.creatures.Length > 255) throw new InvalidOperationException("생물이 너무 많다");
-            EditorUtility.SetDirty(bank); AssetDatabase.SaveAssets(); Debug.Log($"[Coop] 끝: 몸 {bank.bodies.Length}, 동작 {bank.motions.Length}/{Motions.Length}, 생물 {bank.creatures.Length}");
+            ArmorSetup.Fill(bank); EditorUtility.SetDirty(bank); AssetDatabase.SaveAssets(); Debug.Log($"[Coop] 끝: 몸 {bank.bodies.Length}, 동작 {bank.motions.Length}/{Motions.Length}, 생물 {bank.creatures.Length}");
         }
         public static void BuildFromCommandLine() { try { Build(); RunMany.Exit(0); } catch (Exception e) { Debug.LogException(e); RunMany.Exit(1); } }
 

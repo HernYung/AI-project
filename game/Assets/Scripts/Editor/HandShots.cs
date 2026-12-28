@@ -32,7 +32,7 @@ namespace RPG.EditorTools
                 string bake = Environment.GetEnvironmentVariable("HAND_BAKE"); if (bake == "2") WeaponAssembler.Build(); else if (bake == "1") HandGripBaker.Bake(); EditorSceneManager.OpenScene(WeaponRangeBuilder.ScenePath); DynamicGI.UpdateEnvironment();
                 hdr = new RenderTexture(W, H, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear); ldr = new RenderTexture(W, H, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
                 var stand = new GameObject("Stand").transform; stand.position = new Vector3(0, 0, -60); WeaponRangeBuilder.Target("ShotTarget", stand.position + Vector3.forward * 14f, 0f, true); var cam = Object.FindFirstObjectByType<ViewModel>().GetComponentInChildren<Camera>().gameObject; // 플레이어의 카메라 설정을 그대로 베낀다
-                eye = Object.Instantiate(cam, stand).GetComponent<Camera>(); eye.transform.localPosition = new Vector3(0, 1.65f, 0); eye.transform.localRotation = Quaternion.identity; side = Object.Instantiate(cam, stand).GetComponent<Camera>(); view = stand.gameObject.AddComponent<ViewModel>(); view.Configure(eye, AssetDatabase.LoadAssetAtPath<GameObject>(WeaponAssembler.ArmsPrefab)); view.Prepare();
+                eye = Object.Instantiate(cam, stand).GetComponent<Camera>(); eye.transform.localPosition = new Vector3(0, 1.65f, 0); eye.transform.localRotation = Quaternion.identity; side = Object.Instantiate(cam, stand).GetComponent<Camera>(); view = stand.gameObject.AddComponent<ViewModel>(); view.Configure(eye, AssetDatabase.LoadAssetAtPath<GameObject>(WeaponAssembler.ArmsPrefab)); view.Prepare(); if (Environment.GetEnvironmentVariable("HAND_ARMOR") == "1") view.DressArms(Resources.Load<RPG.FirstPerson.ViewBank>("View/ViewBank").armorArms, true);
                 string tries = Environment.GetEnvironmentVariable("VIEW_TRY"); // "시야각,x,y,z;…": 자리를 바꿔 가며 쉬는 자세만 찍는다
                 if (!string.IsNullOrEmpty(tries))
                 {
@@ -77,7 +77,7 @@ namespace RPG.EditorTools
             var hide = view.GetComponentsInChildren<SkinnedMeshRenderer>(true).ToDictionary(s => s, s => s.bones.Select(b => b != null && b.name.EndsWith("_L")).ToArray()); if (Environment.GetEnvironmentVariable("HAND_BOTH") != "1") foreach (var s in hide.Keys) CutLeft(s, hide[s]);
             Transform m = view.Mount; Vector3 c = m.position + m.rotation * new Vector3(0, -.03f, .02f); Vector3[] from = { new Vector3(.5f, .02f, .06f), new Vector3(-.5f, .02f, .06f), new Vector3(-.12f, .22f, -.42f) };
             for (int i = 0; i < 3; i++) { side.transform.position = c + m.rotation * from[i]; side.transform.LookAt(c); Snap(side, sheet, i * W, 0); }
-            side.nearClipPlane = near; File.WriteAllBytes($"{dir}/{id}.grip.jpg", sheet.EncodeToJPG(88)); Object.DestroyImmediate(sheet); made++;
+            side.nearClipPlane = near; File.WriteAllBytes($"{dir}/{id}.grip.jpg", sheet.EncodeToJPG(88)); if (view.Style != "Pistol") { side.nearClipPlane = .01f; Vector3 f = view.Arms.left.hand.position + m.rotation * new Vector3(0f, 0f, .06f); Vector3[] see = { new Vector3(-.5f, .06f, .22f), new Vector3(.45f, -.06f, .2f), new Vector3(-.08f, -.5f, .12f) }; for (int i = 0; i < 3; i++) { side.transform.position = f + m.rotation * see[i]; side.transform.LookAt(f); Snap(side, sheet, i * W, 0); } side.nearClipPlane = near; File.WriteAllBytes($"{dir}/{id}.fore.jpg", sheet.EncodeToJPG(88)); } Object.DestroyImmediate(sheet); made++;
         }
         private static void CutLeft(SkinnedMeshRenderer s, bool[] left)
         {
