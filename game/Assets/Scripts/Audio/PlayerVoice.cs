@@ -9,7 +9,7 @@ namespace RPG.Audio
     /// <summary>주인공의 목소리: 맞으면 신음하고 가끔 욕한다. 오래 달리면 헐떡이고 멈추면 숨을 고른다. 혼잣말은 아주 가끔, 함선이 말하는 동안에는 하지 않는다.</summary>
     public class PlayerVoice : MonoBehaviour
     {
-        private const float RunSpeed = 6f, HeavyFall = 8f;
+        private const float HeavyFall = 8f;
 
         private FirstPersonController body;
         private PlayerHealth life;
@@ -63,7 +63,7 @@ namespace RPG.Audio
         {
             if (!body.isActiveAndEnabled) { tired = Mathf.MoveTowards(tired, 0f, dt * 0.1f); fall = 0f; grounded = true; return; }
             Vector3 v = body.Velocity; if (!body.IsGrounded) { fall = Mathf.Max(fall, -v.y); grounded = false; } else if (!grounded) { grounded = true; if (fall > HeavyFall && now - hurtAt > 0.3f) Say("land", 0.7f); fall = 0f; }
-            v.y = 0f; bool run = v.sqrMagnitude > RunSpeed * RunSpeed; tired = Mathf.Clamp01(tired + dt * (run ? 0.11f : -0.12f)); if (run) brokeAt = now;
+            v.y = 0f; bool run = v.magnitude > RPG.FirstPerson.PowerSuit.RunAt; tired = Mathf.Clamp01(tired + dt * (run ? 0.11f : -0.12f)); if (run) brokeAt = now;
             if (run && tired > 0.75f && now > nextBreath && now > busy) { if (Say("pant", 0f, false, Mathf.Lerp(0.55f, 1f, (tired - 0.75f) * 4f))) { nextBreath = now + 3.7f; panting = true; } }
             else if (!run && panting && now - brokeAt > 0.4f && now > nextBreath)
             {

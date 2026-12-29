@@ -10,17 +10,17 @@ namespace RPG.World
         [Range(0f, 24f)] public float hour;
         public Vector3 sun; public float sunPower, moonPower;
         public Vector3 sky, equator, ground, fog;
-        public Vector3 horizon, zenith; [Tooltip("해가 있는 쪽 지평선에 더하는 빛")] public Vector3 side; [Tooltip("해무리")] public Vector3 glow;
+        public Vector3 horizon, zenith; [Tooltip("해가 있는 쪽 지평선에 더하는 빛")] public Vector3 side; [Tooltip("해무리")] public Vector3 glow; [Tooltip("해 반대쪽 하늘에 도는 빛: 해가 낮을 때 지평선 위의 붉은 띠와 구름 앞면")] public Vector3 anti;
         public float stars, moon;
 
-        public SkyKey(float hour, Vector3 sun, float sunPower, float moonPower, Vector3 sky, Vector3 equator, Vector3 ground, Vector3 fog, Vector3 horizon, Vector3 zenith, Vector3 side, Vector3 glow, float stars, float moon)
+        public SkyKey(float hour, Vector3 sun, float sunPower, float moonPower, Vector3 sky, Vector3 equator, Vector3 ground, Vector3 fog, Vector3 horizon, Vector3 zenith, Vector3 side, Vector3 glow, float stars, float moon, Vector3 anti = default)
         {
             this.hour = hour; this.sun = sun; this.sunPower = sunPower; this.moonPower = moonPower; this.sky = sky; this.equator = equator; this.ground = ground; this.fog = fog;
-            this.horizon = horizon; this.zenith = zenith; this.side = side; this.glow = glow; this.stars = stars; this.moon = moon;
+            this.horizon = horizon; this.zenith = zenith; this.side = side; this.glow = glow; this.stars = stars; this.moon = moon; this.anti = anti;
         }
 
         public static SkyKey Lerp(in SkyKey a, in SkyKey b, float t) => new SkyKey(0f, Vector3.Lerp(a.sun, b.sun, t), Mathf.Lerp(a.sunPower, b.sunPower, t), Mathf.Lerp(a.moonPower, b.moonPower, t), Vector3.Lerp(a.sky, b.sky, t), Vector3.Lerp(a.equator, b.equator, t), Vector3.Lerp(a.ground, b.ground, t),
-            Vector3.Lerp(a.fog, b.fog, t), Vector3.Lerp(a.horizon, b.horizon, t), Vector3.Lerp(a.zenith, b.zenith, t), Vector3.Lerp(a.side, b.side, t), Vector3.Lerp(a.glow, b.glow, t), Mathf.Lerp(a.stars, b.stars, t), Mathf.Lerp(a.moon, b.moon, t));
+            Vector3.Lerp(a.fog, b.fog, t), Vector3.Lerp(a.horizon, b.horizon, t), Vector3.Lerp(a.zenith, b.zenith, t), Vector3.Lerp(a.side, b.side, t), Vector3.Lerp(a.glow, b.glow, t), Mathf.Lerp(a.stars, b.stars, t), Mathf.Lerp(a.moon, b.moon, t), Vector3.Lerp(a.anti, b.anti, t));
     }
 
     public enum WeatherKind { Clear, Wind, Sandstorm, JungleRain, ElectricStorm }
@@ -95,14 +95,14 @@ namespace RPG.World
         public SkyKey[] keys =
         {
             new SkyKey(4.3f, new Vector3(1, .5f, .25f), 0, .2f, new Vector3(.034f, .051f, .092f), new Vector3(.026f, .039f, .068f), new Vector3(.014f, .019f, .031f), new Vector3(.03f, .04f, .062f), new Vector3(.06f, .085f, .145f), new Vector3(.03f, .048f, .1f), new Vector3(0, 0, 0), new Vector3(0, 0, 0), 1, 1.6f), // 깊은 밤 끝
-            new SkyKey(5.4f, new Vector3(1, .45f, .2f), 0, 0, new Vector3(.085f, .092f, .125f), new Vector3(.08f, .075f, .086f), new Vector3(.036f, .036f, .044f), new Vector3(.085f, .08f, .095f), new Vector3(.2f, .19f, .24f), new Vector3(.075f, .095f, .17f), new Vector3(.55f, .26f, .13f), new Vector3(.1f, .05f, .02f), .35f, 1.5f), // 먼동
-            new SkyKey(6.1f, new Vector3(1, .5f, .24f), .12f, 0, new Vector3(.17f, .165f, .19f), new Vector3(.19f, .155f, .145f), new Vector3(.075f, .066f, .066f), new Vector3(.22f, .165f, .135f), new Vector3(.42f, .33f, .31f), new Vector3(.22f, .24f, .34f), new Vector3(.95f, .42f, .16f), new Vector3(.45f, .24f, .1f), .04f, 1.4f), // 해돋이
-            new SkyKey(7.4f, new Vector3(1, .72f, .48f), .95f, 0, new Vector3(.33f, .315f, .32f), new Vector3(.34f, .295f, .26f), new Vector3(.19f, .16f, .14f), new Vector3(.4f, .31f, .23f), new Vector3(.86f, .77f, .7f), new Vector3(.66f, .67f, .75f), new Vector3(.45f, .24f, .08f), new Vector3(.85f, .66f, .45f), 0, 1.3f), // 아침
+            new SkyKey(5.4f, new Vector3(1, .45f, .2f), 0, 0, new Vector3(.085f, .092f, .125f), new Vector3(.08f, .075f, .086f), new Vector3(.036f, .036f, .044f), new Vector3(.085f, .08f, .095f), new Vector3(.2f, .19f, .24f), new Vector3(.075f, .095f, .17f), new Vector3(.55f, .26f, .13f), new Vector3(.1f, .05f, .02f), .35f, 1.5f, new Vector3(0.05f, 0.032f, 0.06f)), // 먼동
+            new SkyKey(6.1f, new Vector3(1, .5f, .24f), .12f, 0, new Vector3(.17f, .165f, .19f), new Vector3(.19f, .155f, .145f), new Vector3(.075f, .066f, .066f), new Vector3(.22f, .165f, .135f), new Vector3(.42f, .33f, .31f), new Vector3(.22f, .24f, .34f), new Vector3(.95f, .42f, .16f), new Vector3(.45f, .24f, .1f), .04f, 1.4f, new Vector3(0.11f, 0.065f, 0.085f)), // 해돋이
+            new SkyKey(7.4f, new Vector3(1, .72f, .48f), .95f, 0, new Vector3(.33f, .315f, .32f), new Vector3(.34f, .295f, .26f), new Vector3(.19f, .16f, .14f), new Vector3(.4f, .31f, .23f), new Vector3(.86f, .77f, .7f), new Vector3(.66f, .67f, .75f), new Vector3(.45f, .24f, .08f), new Vector3(.85f, .66f, .45f), 0, 1.3f, new Vector3(0.05f, 0.03f, 0.03f)), // 아침
             new SkyKey(9.5f, new Vector3(1, 0.86f, 0.66f), 2.5f, 0, new Vector3(.25f, .30f, .38f), new Vector3(.22f, .24f, .27f), new Vector3(.17f, .145f, .12f), new Vector3(0.46f, 0.40f, 0.325f), new Vector3(1.12f, 1.0f, .86f), new Vector3(.62f, .74f, .84f), new Vector3(0, 0, 0), new Vector3(1, 1, 1), 0, 1.24f), // 한낮 시작(처음 고른 화면 값)
             new SkyKey(14.5f, new Vector3(1, 0.86f, 0.66f), 2.5f, 0, new Vector3(.25f, .30f, .38f), new Vector3(.22f, .24f, .27f), new Vector3(.17f, .145f, .12f), new Vector3(0.46f, 0.40f, 0.325f), new Vector3(1.12f, 1.0f, .86f), new Vector3(.62f, .74f, .84f), new Vector3(0, 0, 0), new Vector3(1, 1, 1), 0, 1.24f), // 한낮 끝
-            new SkyKey(16.9f, new Vector3(1f, 0.6f, 0.29f), 4.4f, 0, new Vector3(0.14f, 0.235f, 0.42f), new Vector3(0.095f, 0.155f, 0.275f), new Vector3(0.045f, 0.056f, 0.074f), new Vector3(0.09f, 0.118f, 0.138f), new Vector3(0.205f, 0.225f, 0.225f), new Vector3(0.072f, 0.09f, 0.098f), new Vector3(1.3f, 0.52f, 0.13f), new Vector3(0.2f, 0.1f, 0.04f), 0, 1.3f), // 늦은 오후: 첫 풍경. 해는 금색, 그늘은 푸른 회색
-            new SkyKey(17.8f, new Vector3(1, .42f, .16f), .7f, 0, new Vector3(.095f, .10f, .13f), new Vector3(.11f, .09f, .09f), new Vector3(.042f, .035f, .034f), new Vector3(.085f, .085f, .105f), new Vector3(.26f, .19f, .17f), new Vector3(.06f, .08f, .11f), new Vector3(1.05f, .34f, .08f), new Vector3(.4f, .17f, .05f), .03f, 1.4f), // 노을
-            new SkyKey(18.6f, new Vector3(1, .38f, .14f), 0, 0, new Vector3(.092f, .09f, .122f), new Vector3(.092f, .076f, .082f), new Vector3(.04f, .037f, .042f), new Vector3(.1f, .078f, .082f), new Vector3(.22f, .18f, .21f), new Vector3(.085f, .095f, .17f), new Vector3(.65f, .22f, .07f), new Vector3(.12f, .04f, .01f), .35f, 1.5f), // 땅거미
+            new SkyKey(16.9f, new Vector3(1f, 0.6f, 0.29f), 4.4f, 0, new Vector3(0.14f, 0.235f, 0.42f), new Vector3(0.095f, 0.155f, 0.275f), new Vector3(0.045f, 0.056f, 0.074f), new Vector3(0.09f, 0.118f, 0.138f), new Vector3(0.205f, 0.225f, 0.225f), new Vector3(0.072f, 0.09f, 0.098f), new Vector3(1.3f, 0.52f, 0.13f), new Vector3(0.2f, 0.1f, 0.04f), 0, 1.3f, new Vector3(0.44f, 0.27f, 0.27f)), // 늦은 오후: 첫 풍경. 해는 금색, 그늘은 푸른 회색
+            new SkyKey(17.8f, new Vector3(1, .42f, .16f), .7f, 0, new Vector3(.095f, .10f, .13f), new Vector3(.11f, .09f, .09f), new Vector3(.042f, .035f, .034f), new Vector3(.085f, .085f, .105f), new Vector3(.26f, .19f, .17f), new Vector3(.06f, .08f, .11f), new Vector3(1.05f, .34f, .08f), new Vector3(.4f, .17f, .05f), .03f, 1.4f, new Vector3(0.56f, 0.29f, 0.36f)), // 노을
+            new SkyKey(18.6f, new Vector3(1, .38f, .14f), 0, 0, new Vector3(.092f, .09f, .122f), new Vector3(.092f, .076f, .082f), new Vector3(.04f, .037f, .042f), new Vector3(.1f, .078f, .082f), new Vector3(.22f, .18f, .21f), new Vector3(.085f, .095f, .17f), new Vector3(.65f, .22f, .07f), new Vector3(.12f, .04f, .01f), .35f, 1.5f, new Vector3(0.21f, 0.115f, 0.22f)), // 땅거미
             new SkyKey(20, new Vector3(1, .5f, .25f), 0, .2f, new Vector3(.034f, .051f, .092f), new Vector3(.026f, .039f, .068f), new Vector3(.014f, .019f, .031f), new Vector3(.03f, .04f, .062f), new Vector3(.06f, .085f, .145f), new Vector3(.03f, .048f, .1f), new Vector3(0, 0, 0), new Vector3(0, 0, 0), 1, 1.6f), // 밤
         };
 

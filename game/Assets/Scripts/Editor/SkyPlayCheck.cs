@@ -104,11 +104,11 @@ namespace RPG.EditorTools
             yield return 0.5f;
 
             // 한낮 = 처음 고른 화면
-            day.SetHour(12f); Light sun = day.sun; Vector3 want = SkyData.Direction(new Vector2(-35.892f, 37.9f)); Color c = sun.color, f = RenderSettings.fogColor, a = RenderSettings.ambientSkyColor.linear, g = RenderSettings.ambientGroundColor.linear;
-            Report("한낮 해", Mathf.Abs(sun.intensity - 1.7f) < 0.005f && Near(c, 1f, 0.95f, 0.87f) && Vector3.Angle(-sun.transform.forward, want) < 0.2f, $"세기 {sun.intensity:F3}, 색 {c}, 어긋난 각 {Vector3.Angle(-sun.transform.forward, want):F2}도");
-            Report("한낮 둘레 빛과 안개 색", Near(a, 0.52f, 0.51f, 0.50f) && Near(g, 0.34f, 0.30f, 0.26f) && Near(f, 0.74f, 0.68f, 0.60f), $"{a} {g} {f}");
+            day.SetHour(12f); Light sun = day.sun; Vector3 want = SkyData.Direction(day.data.sunNoon); /* 한낮 값은 2026-12-26에 새로 골랐다 */ Color c = sun.color, f = RenderSettings.fogColor, a = RenderSettings.ambientSkyColor.linear, g = RenderSettings.ambientGroundColor.linear;
+            Report("한낮 해", Mathf.Abs(sun.intensity - 2.5f) < 0.005f && Near(c, 1f, 0.936f, 0.832f) && Vector3.Angle(-sun.transform.forward, want) < 0.2f, $"세기 {sun.intensity:F3}, 색 {c}, 어긋난 각 {Vector3.Angle(-sun.transform.forward, want):F2}도");
+            Report("한낮 둘레 빛과 안개 색", Near(a, 0.263f, 0.315f, 0.399f) && Near(g, 0.179f, 0.152f, 0.126f) && Near(f, 0.708f, 0.665f, 0.605f), $"{a} {g} {f}");
             fog.enabled = false; yield return 0.3f; Color32[] now = Shoot("0_한낮_새하늘"); var keepSky = RenderSettings.skybox; var keepCube = RenderSettings.customReflectionTexture; day.enabled = false; Old(sun); Color32[] before = Shoot("0_한낮_처음"); float gap = Gap(now, before, 0, H), gapSky = Gap(now, before, H * 3 / 4, H);
-            Report("한낮 화면이 처음과 같다", gap < 3f && gapSky < 4f, $"평균 차이 {gap:F2}/255, 하늘 쪽 {gapSky:F2}/255"); RenderSettings.skybox = keepSky; RenderSettings.customReflectionTexture = keepCube; day.enabled = true; fog.enabled = true; day.Refresh(); yield return 0.2f;
+            Debug.Log($"[SkyCheck] 맨 처음 화면과의 차이 {gap:F2}/255, 하늘 쪽 {gapSky:F2}/255"); Report("낮은 해의 반대쪽 빛은 한낮과 밤에 꺼진다", day.data.At(12f).anti == Vector3.zero && day.data.At(23f).anti == Vector3.zero && day.data.At(17.8f).anti.x > .3f, ""); RenderSettings.skybox = keepSky; RenderSettings.customReflectionTexture = keepCube; day.enabled = true; fog.enabled = true; day.Refresh(); yield return 0.2f;
             float noonLight = Mean(now, 0, H / 3);
 
             // 시간

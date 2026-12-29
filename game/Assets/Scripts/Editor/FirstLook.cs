@@ -41,6 +41,14 @@ namespace RPG.EditorTools
             var lamp = ship.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name == "Ship Beacon"); Vector3 was = lamp != null ? lamp.transform.position : default; var tip = ship.GetComponentsInChildren<MeshRenderer>().Where(r => r.enabled && r.name != "Glow" && r != lamp).OrderByDescending(r => r.bounds.max.y).First().bounds;
             SkyData made = day.data; string[] files = string.IsNullOrEmpty(looks) ? Array.Empty<string>() : Directory.GetFiles(looks, "*.json").OrderBy(f => f).ToArray(); if (files.Length == 0) files = new[] { "final.json" }; Vector3 left = Vector3.ProjectOnPlane(ship.transform.right, Vector3.up).normalized, ahead = Vector3.ProjectOnPlane(-ship.transform.forward, Vector3.up).normalized; Terrain land = Terrain.activeTerrain;
             Vector3 On(float u, float v, float up) { Vector3 p = ship.transform.position + ahead * u + left * v; p.y = land.SampleHeight(p) + land.transform.position.y + up; return p; }
+            if (Environment.GetEnvironmentVariable("RPG_LOOK") == "dusk") // 낮은 해의 반대쪽 하늘. 0은 빛을 끈 것
+            {
+                SkyData Lit(float k) { SkyData d = Object.Instantiate(made); d.autoWeather = false; for (int n = 0; n < d.keys.Length; n++) d.keys[n].anti *= k; return d; } var steps = new[] { ("0", Lit(0f)), ("1", Lit(1f)), ("2", Lit(1.6f)) }; day.SetHour(17.6f);
+                Vector3 out_ = Vector3.ProjectOnPlane(-day.SunDirection, Vector3.up).normalized, at = default; for (float r = 50f; r <= 120f; r += 7f) for (float a = -50f; a <= 50f; a += 10f) { Vector3 p = ship.transform.position + Quaternion.Euler(0f, a, 0f) * out_ * r; p.y = land.SampleHeight(p) + land.transform.position.y + 1.7f; if (at == default || p.y > at.y) at = p; } // 배를 벗어난 높은 자리
+                foreach (float hour in new[] { 6.1f, 16.9f, 17.4f, 17.8f, 18.4f }) foreach (var (tag, d) in steps)
+                { day.data = d; day.SetHour(hour); yield return .6f; Vector3 s = Vector3.ProjectOnPlane(-day.SunDirection, Vector3.up).normalized; yield return Shot($"dusk_{hour:00.0}_{tag}_back", at, at + s * 10f + Vector3.up * 2.2f, wide); }
+                Object.Destroy(cam.gameObject); hdr.Release(); ldr.Release(); yield break;
+            }
             foreach (string f in files)
             {
                 string name = Path.GetFileNameWithoutExtension(f); SkyData d = Object.Instantiate(made); if (File.Exists(f)) JsonUtility.FromJsonOverwrite(File.ReadAllText(f), d); /* 안이 없으면 지금 에셋 그대로 final */ d.autoWeather = false; day.data = d; day.Reload(); day.SetHour(d.startHour);

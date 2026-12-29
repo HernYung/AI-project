@@ -15,7 +15,7 @@ namespace RPG.FirstPerson
         private enum Do { Idle, Walk, WalkBack, StrafeL, StrafeR, Run, Sprint, TurnL, TurnR, CrouchIdle, CrouchWalk, JumpStart, JumpAir, JumpLand }
         private static readonly string[] Names = Enum.GetNames(typeof(Do));
         private static readonly float[] Speeds = { 0f, 1.4f, 1.1f, 0.62f, 0.62f, 3.6f, 6.5f, 90f, 90f, 0f, 0.8f, 0f, 0f, 0f }; // 자료에 빠르기가 없을 때
-        private const float LeapAt = 0.27f, TurnFrom = 35f, MostTwist = 65f, MostRate = 1.35f, MostStride = 1.3f; // LeapAt = JumpStart에서 발이 땅을 떠나는 때
+        private const float LeapAt = 0.27f, TurnFrom = 35f, MostTwist = 65f, MostRate = 1.35f, MostStride = 1.3f, HeavyBeat = 0.8f; /* HeavyBeat = 강화복이 달릴 때 박자를 늦추는 몫. 그만큼 보폭이 길어진다 */ // LeapAt = JumpStart에서 발이 땅을 떠나는 때
 
         public bool Shown { get; private set; } = true;
         public Transform Root => root;
@@ -33,7 +33,7 @@ namespace RPG.FirstPerson
         private ViewBank bank;
         private Transform root, hips, spine, chest, neck;
         private readonly Transform[] thighs = new Transform[2], feet = new Transform[2];
-        private float stride = 1f;
+        private float stride = 1f, beatNow;
         private Renderer[] skins;
         private PlayableGraph graph;
         private AnimationMixerPlayable mixer;
@@ -111,14 +111,15 @@ namespace RPG.FirstPerson
                 float move = Mathf.InverseLerp(0.15f, 0.9f, pace), slow = Mathf.InverseLerp(2.2f, 1f, pace), side = pace > 0.1f ? Mathf.Abs(go.x) / pace * slow : 0f, stand = 1f - move, land = has[(int)Do.JumpLand] ? (1f - move * 0.8f) * Mathf.Clamp01((length[(int)Do.JumpLand] - landed) / 0.25f) : 0f, rest = 1f - land;
                 Want(Do.JumpLand, land); Want(turning ? yaw > 0f ? Do.TurnL : Do.TurnR : Do.Idle, stand * rest * (1f - low)); Want(Do.CrouchIdle, stand * rest * low); Want(Do.CrouchWalk, move * rest * low); move *= rest * (1f - low);
                 Want(go.x < 0f ? Do.StrafeL : Do.StrafeR, move * side); move *= 1f - side; if (back) { Want(Do.WalkBack, move * slow); move *= 1f - slow; }
-                const float most = MostRate * MostStride; float w = Of(Do.Walk), r = Of(Do.Run), q = Of(Do.Sprint), run = Mathf.InverseLerp(w, r, pace), dash = Mathf.InverseLerp(r * most, q * most, pace); /* 재생과 보폭으로 따라갈 수 있는 데까지는 달리기로 */ Want(Do.Walk, move * (1f - run)); Want(Do.Run, move * run * (1f - dash)); Want(Do.Sprint, move * dash);
+                const float most = MostRate * MostStride; float w = Of(Do.Walk), r = Of(Do.Run), q = Of(Do.Sprint), run = Mathf.InverseLerp(w, r, pace), dash = plated ? Mathf.InverseLerp(r, q, pace) : Mathf.InverseLerp(r * most, q * most, pace), beat = plated ? Mathf.Lerp(1f, HeavyBeat, run) : 1f, heavy = pace / Mathf.Max(0.1f, run < 1f ? Mathf.Lerp(w, r, run) : Mathf.Lerp(r, q, dash)) * beat; /* 재생과 보폭으로 따라갈 수 있는 데까지는 달리기로 */ Want(Do.Walk, move * (1f - run)); Want(Do.Run, move * run * (1f - dash)); Want(Do.Sprint, move * dash);
                 for (int i = 1; i <= (int)Do.CrouchWalk; i++)
                 {
                     if (want[i] <= 0f || length[i] <= 0f) continue; bool turn = i == (int)Do.TurnL || i == (int)Do.TurnR; float fast = turn ? 1.2f : speed[i] > 0f ? pace / speed[i] : 0f; // 동작보다 빨리 가면 다리를 더 재게 놀리다가, 넘치는 만큼은 보폭으로 메운다
+                    if (plated && (i == (int)Do.Walk || i == (int)Do.Run || i == (int)Do.Sprint)) { reach += want[i] * (1f / beat - 1f); rate += want[i] * Mathf.Clamp(heavy, 0.5f, MostRate) / length[i]; continue; }
                     if (!turn && fast > MostRate) reach += want[i] * (Mathf.Min(fast / MostRate, MostStride) - 1f); rate += want[i] * (fast > 0f ? Mathf.Clamp(fast, 0.5f, MostRate) : 0f) / length[i];
                 }
             }
-            step = Mathf.Repeat(step + (back && pace > 1.6f ? -rate : rate) * dt, 1f); float soft = 1f - Mathf.Exp(-(flying || landed < 0.1f ? 22f : 11f) * dt), sum = 0f; stride = Mathf.Lerp(stride, reach, soft); // 뒤로 빨리 갈 때는 달리기를 거꾸로 튼다
+            beatNow = rate * 2f; step = Mathf.Repeat(step + (back && pace > 1.6f ? -rate : rate) * dt, 1f); float soft = 1f - Mathf.Exp(-(flying || landed < 0.1f ? 22f : 11f) * dt), sum = 0f; stride = Mathf.Lerp(stride, reach, soft); // 뒤로 빨리 갈 때는 달리기를 거꾸로 튼다
             for (int i = 0; i < want.Length; i++) { if (!has[i]) continue; weight[i] = Mathf.Lerp(weight[i], want[i], soft); if (weight[i] < 0.001f) weight[i] = 0f; sum += weight[i]; }
             for (int i = 0; i < want.Length; i++)
             {
@@ -143,6 +144,8 @@ namespace RPG.FirstPerson
                 thighs[i].rotation = Quaternion.AngleAxis((Mathf.Atan2(out_, down) - Mathf.Atan2(out_ * stride, down)) * Mathf.Rad2Deg, right) * thighs[i].rotation;
             }
         }
+        /// <summary>그 속도로 앞으로 갈 때 1초에 몇 걸음 딛는가(점검용).</summary>
+        public float Beat(float pace) { Mix(Vector3.forward * pace, pace, 0f, 0f); return beatNow; }
         private float Of(Do d) => speed[(int)d] > 0f ? speed[(int)d] : Speeds[(int)d];
         /// <summary>없는 동작의 몫은 비슷한 동작이나 서 있기로 간다.</summary>
         private void Want(Do d, float w) { int i = (int)d; if (!has[i]) i = d == Do.Sprint && has[(int)Do.Run] ? (int)Do.Run : d == Do.Run && has[(int)Do.Walk] ? (int)Do.Walk : 0; want[i] += w; }

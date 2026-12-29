@@ -113,7 +113,7 @@ namespace RPG.Coop
         private void Want(Do d, float w) { int i = (int)d; if (length[i] <= 0f) i = 0; want[i] += w; }
         private void Mix(float pace, bool back, float dt)
         {
-            Array.Clear(want, 0, want.Length); bool armed = held != null; float move = Mathf.InverseLerp(0.2f, 0.9f, pace), run = Mathf.InverseLerp(1.6f, 3.4f, pace), dash = Mathf.InverseLerp(5f, 6.8f, pace);
+            Array.Clear(want, 0, want.Length); bool armed = held != null; float move = Mathf.InverseLerp(0.2f, 0.9f, pace), run = Mathf.InverseLerp(1.6f, 3.4f, pace), dash = plated ? Mathf.InverseLerp(2.15f, 4.69f, pace) : Mathf.InverseLerp(5f, 6.8f, pace);
             if (now.dead) Want(Do.DeathBack, 1f); else if (now.riding) Want(Do.SitIdle, 1f); else if (!now.grounded) Want(Do.JumpAir, 1f); else if (now.reload && armed && pace < 1.5f) Want(Do.RifleReload, 1f);
             else if (now.crouch) { Want(Do.CrouchIdle, 1f - move); Want(Do.CrouchWalk, move); }
             else { Want(!armed ? Do.Idle : now.aim ? Do.RifleAim : Do.RifleIdle, 1f - move); Want(armed ? Do.RifleWalk : back ? Do.WalkBack : Do.Walk, move * (1f - run)); Want(armed ? Do.RifleRun : Do.Run, move * run * (1f - (armed ? 0f : dash))); if (!armed) Want(Do.Sprint, move * run * dash); }

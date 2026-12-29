@@ -8,7 +8,7 @@ namespace RPG.Audio
     /// <summary>플레이어 발소리. 걸은 거리로 박자를 세고, 발밑의 재질로 소리를 고른다. 빠르게 떨어졌으면 착지 소리.</summary>
     public class Footsteps : MonoBehaviour
     {
-        private const float WalkStride = 1.55f, RunStride = 2.35f, WalkSpeed = 4.5f, RunSpeed = 6f, LandSpeed = 3f;
+        private const float WalkStride = 1.55f, RunStride = 2.35f, WalkSpeed = 4.5f, LandSpeed = 3f;
         // 지형 레이어 차례(RegionBuilder.Layers): 흙, 모래, 바위, 눈, 자갈, 오염된 땅, 그을음, 풀
         private static readonly int[] layerKind = { 0, 0, 1, 0, 1, 0, 0, 2 };
         private static readonly string[] walk = { "step/sand_walk", "step/rock_walk", "step/grass_walk", "step/metal_walk" }, run = { "step/sand_run", "step/rock_run", "step/grass_run", "step/metal_run" }, land = { "step/sand_land", "step/rock_land", "step/grass_land", "step/metal_land" };
@@ -24,7 +24,7 @@ namespace RPG.Audio
             Vector3 v = body.Velocity; if (!body.IsGrounded) { fall = Mathf.Max(fall, -v.y); wasGrounded = false; return; }
             if (!wasGrounded) { wasGrounded = true; if (fall > LandSpeed) { Step(land, Mathf.Clamp(fall / 7f, 0.6f, 1.3f)); walked = 0f; } fall = 0f; }
             v.y = 0f; float speed = v.magnitude; if (speed < 0.4f) { walked = WalkStride * 0.6f; return; } // 멈췄다 걸으면 첫 발이 빨리 난다
-            bool fast = speed > RunSpeed; float pace = Mathf.Clamp01(speed / WalkSpeed); walked += speed * Time.deltaTime; if (walked < (fast ? RunStride : WalkStride * Mathf.Lerp(0.6f, 1f, pace))) return;
+            bool plated = RPG.FirstPerson.PowerSuit.Worn, fast = speed > RPG.FirstPerson.PowerSuit.RunAt; float runs = plated ? 1.95f : RunStride, walks = plated ? 1.62f : WalkStride; /* 강화복은 다리가 길어 발이 드물게 닿는다. PlayerBody의 박자와 맞춘 값 */ float pace = Mathf.Clamp01(speed / WalkSpeed); walked += speed * Time.deltaTime; if (walked < (fast ? runs : walks * Mathf.Lerp(0.6f, 1f, pace))) return;
             walked = 0f; Step(fast ? run : walk, fast ? 1f : Mathf.Lerp(0.55f, 1f, pace));
         }
 

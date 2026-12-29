@@ -15,6 +15,7 @@ float4 _SkyHorizon;    // 지평선 물들이기, w = 사진이 돈 정도(0~1)
 float4 _SkyZenith;     // 꼭대기 물들이기, w = 별
 float4 _SkySide;       // 해가 있는 쪽 지평선에 더하는 빛, w = 달 밝기
 float4 _SkyGlow;       // 해무리, w = 고리
+float4 _SkyAnti;       // 해 반대쪽 하늘에 도는 빛. 한낮과 밤에는 0
 float4 _SkyCover;      // 날씨 구름: 덮는 정도, 짙기, 흐른 거리 xy
 float4 _SkyCoverColor; // 구름 색, w = 번갯불
 float4 _SkyRing;       // 고리 면의 법선
@@ -54,13 +55,14 @@ float3 SkyColor(float3 d, bool full)
     float up = max(d.y, 0), u = .5 - atan2(d.z, d.x) * INV_TWO_PI + _SkyHorizon.w, v = .5 + asin(clamp(d.y, -1, 1)) * INV_PI;
     float3 c = SAMPLE_TEXTURE2D_LOD(_SkyBaseTex, sampler_LinearRepeat, float2(u, clamp(v, .002, .998)), 0).rgb; float lum = dot(c, 1. / 3);
     float side = saturate(dot(d.xz, _SkySun.xz) * .5 + .5); float3 tint = lerp(_SkyHorizon.rgb, _SkyZenith.rgb, smoothstep(0, .6, d.y)) + _SkySide.rgb * (pow(side, 9) * exp(-up * 5)); // 금색은 해 둘레에만: 넓게 번지면 하늘 전체가 갈색이 된다
+    float away = saturate(.5 - .5 * dot(d.xz, _SkySun.xz) / max(1e-3, length(d.xz) * length(_SkySun.xz))); away *= away; float belt = (up - .17) / .13; tint += away * (_SkyAnti.rgb * (exp(-belt * belt) + .30 * exp(-up * 1.6)) + dot(_SkyAnti.rgb, .333) * smoothstep(.10, .55, up) * float3(.24, .40, .74)); // 높은 곳은 푸르게. 땅그림자 위에 뜨는 붉은 띠. 그 아래는 푸르게 남는다
     float cosine = dot(d, _SkySun.xyz), a = FastACos(clamp(cosine, -1, 1)) * (180 * INV_PI); // 해와 이루는 각(도)
     c *= tint * (1 + _SkyGlow.rgb * (3 * exp(-a / 27) + 4.2 * exp(-a / 4.5) + 32 * exp(-a / 1.2)));
     float torn = 0;
     UNITY_BRANCH if (_SkyTorn.x > .002) // 높은 하늘을 가로지르는 찢긴 구름. 해 쪽은 속이 타고, 반대쪽은 푸른 회색이다
     {
         float2 p = d.xz / (up + .16), q = float2(p.x * .906 + p.y * .423, p.y * .906 - p.x * .423) + _SkyCover.zw * 4; float n = SAMPLE_TEXTURE2D_LOD(_RpgNoise, sampler_LinearRepeat, q * float2(.05, .13), 0).r * .55 + SAMPLE_TEXTURE2D_LOD(_RpgNoise, sampler_LinearRepeat, q * float2(.16, .46) + float2(.3, .1), 0).g * .30 + SAMPLE_TEXTURE2D_LOD(_RpgNoise, sampler_LinearRepeat, q * float2(.6, 1.5), 0).a * .15;
-        torn = smoothstep(1 - _SkyTorn.x, 1.22 - _SkyTorn.x, n) * saturate((up - .03) * 9) * .85; float s6 = pow(side, 18); c = lerp(c, _SkyZenith.rgb * (.95 - .45 * side) + _SkyHorizon.rgb * .14 + _SkySide.rgb * (s6 * .55), torn);
+        torn = smoothstep(1 - _SkyTorn.x, 1.22 - _SkyTorn.x, n) * saturate((up - .03) * 9) * .85; float s6 = pow(side, 18); c = lerp(c, _SkyZenith.rgb * (.95 - .45 * side) + _SkyHorizon.rgb * .14 + _SkySide.rgb * (s6 * .55) + _SkyAnti.rgb * (away * exp(-up * 1.3) * (.35 + 1.1 * smoothstep(.45, .85, n))), torn);
     }
     c = lerp(c, _SkyHorizon.rgb * float3(.62, .50, .38), saturate(_SkySide.r) * .6 * exp(-up * 13)); // 해가 낮을 때 산 가까운 하늘은 먼지색으로 녹는다. 한낮과 밤에는 0
     if (full)

@@ -725,13 +725,14 @@ def solve(pose):
             n = ikb[b]; l = LEGS[n]; c = l["c"][l["ik"]:]
             if b != c[0]: continue
             pa = BONES[b][0]; Gp, h = G[pa], H[pa] + G[pa] @ (BONES[b][1] - BONES[pa][1]); t = (tuple(pose.get(n, ())) + (0,) * 6)[:6]; r = [BONES[x][1] for x in c] + [BONES[c[-1]][2]]; foot = len(c) > 2; ball = r[3] if len(c) > 3 else r[2]; tgt = ball + V(t[:3]); heel, toe, lo = t[3:]; B0 = BONES[l["c"][0]][0]; Lq = Quaternion().slerp(G[B0].to_quaternion(), lo).to_matrix(); tgt = tgt.lerp(H[B0] + G[B0] @ (tgt - BONES[B0][1]), lo); l1, l2 = (r[1] - r[0]).length, (r[2] - r[1]).length
+            lay, roll = (tuple(pose.get(n + "!", ())) + (0, 0))[:2]; od = tgt - h; od.z = 0; Ly = Matrix.Rotation(math.radians(lay), 3, od.normalized().cross(V((0, 0, 1)))) if lay else Matrix.Identity(3)   # 쓰러진 다리: "다리!" = (발등을 바깥으로 눕히는 각, 무릎을 옆으로 넘기는 각)
             for _ in range(30):
-                Gm = Lq @ Rq((-heel, 0, 0)); ank = tgt - Gm @ (ball - r[2]) if len(c) > 3 else tgt; d = ank - h
+                Gm = Ly @ Lq @ Rq((-heel, 0, 0)); ank = tgt - Gm @ (ball - r[2]) if len(c) > 3 else tgt; d = ank - h
                 if d.length < (l1 + l2) * .995 or len(c) < 4 or l["free"] or lo > .3: break
                 heel += 2.
             D = d.length; mx = (l1 + l2) * .998
             if D > mx: miss[n] = D - mx; d = d * (mx / D); D = mx
-            d, D = _reach(n, d, l1, l2, Gp @ (r[2] - r[0])); pole = Gp @ (r[1] - (r[0] + (r[2] - r[0]) * ((r[1] - r[0]).dot(r[2] - r[0]) / (r[2] - r[0]).length_squared))); pr = r[1] - (r[0] + (r[2] - r[0]) * ((r[1] - r[0]).dot(r[2] - r[0]) / (r[2] - r[0]).length_squared)); u = d.normalized(); pole = (pole - u * pole.dot(u)).normalized(); ca = max(-1, min(1, (l1 * l1 + D * D - l2 * l2) / (2 * l1 * D))); k = h + u * (l1 * ca) + pole * (l1 * math.sqrt(1 - ca * ca)); e = h + d
+            d, D = _reach(n, d, l1, l2, Gp @ (r[2] - r[0])); pole = Gp @ (r[1] - (r[0] + (r[2] - r[0]) * ((r[1] - r[0]).dot(r[2] - r[0]) / (r[2] - r[0]).length_squared))); pr = r[1] - (r[0] + (r[2] - r[0]) * ((r[1] - r[0]).dot(r[2] - r[0]) / (r[2] - r[0]).length_squared)); u = d.normalized(); pole = (pole - u * pole.dot(u)).normalized(); pole = Matrix.Rotation(math.radians(roll), 3, u) @ pole if roll else pole; ca = max(-1, min(1, (l1 * l1 + D * D - l2 * l2) / (2 * l1 * D))); k = h + u * (l1 * ca) + pole * (l1 * math.sqrt(1 - ca * ca)); e = h + d
             nr = (r[2] - r[0]).cross(pr); nn = u.cross(pole); G[c[0]] = basis_(k - h, nn) @ basis_(r[1] - r[0], nr).transposed(); H[c[0]] = h; G[c[1]] = basis_(e - k, nn) @ basis_(r[2] - r[1], nr).transposed(); H[c[1]] = k
             if len(c) > 3: G[c[2]] = Gm; H[c[2]] = e; G[c[3]] = Lq @ Rq((toe, 0, 0)); H[c[3]] = e + Gm @ (ball - r[2])
             elif foot: G[c[2]] = Lq @ Rq((toe - heel, 0, 0)); H[c[2]] = e
@@ -777,9 +778,9 @@ def bake_clip(name, length, fn, loop, ground=None, speed=0., hit=None, info=None
             def at(u): u = u % length if loop else min(max(u, 0), length); q = fn(u); a = np.array(q.get(src, (0, 0, 0)), float); m = np.array(q.get("Hips@", (0, 0, 0)), float); return a + np.array((m[2], -m[1], 0)) * 90
             for i, b in enumerate([b for b in ORDER if b.startswith(pre)]): d = (at(t - lag * (i + 1)) - at(t - lag * i)) * gain; d[2] = 0 if settle else d[2]; p[b] = tuple(np.array(p.get(b, (0, 0, 0)), float) + d)
         h = p.get("Hips@", (0, 0, 0)); p["Hips@"] = (h[0], h[1], h[2] + up[f]); return p
-    if settle:                                                                           # 그물이 바닥을 뚫는 만큼 몸을 들어 올린다
+    if settle:                                                                           # 그물이 바닥을 뚫는 만큼 몸을 들어 올린다. 숫자를 주면 그만큼(m)은 눌려 묻혀도 둔다
         for _ in range(3):
-            for f in range(n + 1): setpose(*solve(full(f))[:2]); bpy.context.view_layer.update(); up[f] += max(0, -lowest())
+            for f in range(n + 1): setpose(*solve(full(f))[:2]); bpy.context.view_layer.update(); up[f] += max(0, -lowest() - (0 if settle is True else settle))
     NEAR.clear()
     for f in range(n + 1):
         t = f / FPS; p = full(f); MOVED.update(k[:-1] for k in p if k.endswith("@"))
@@ -814,14 +815,19 @@ def gaps(G, H):
     P, W_, nm = _SK["P"], _SK["W"], _SK["n"]; z = np.zeros(len(P), F32)
     for j, b in enumerate(nm): i = np.nonzero(W_[:, j])[0]; z[i] += W_[i, j] * ((P[i] - arr(BONES[b][1])) @ arr(G[b][2]) + H[b].z)
     d = W_.argmax(1); return {b: float(z[d == j].min()) for j, b in enumerate(nm) if (d == j).any()}
-def lie(pose, free, core, n=2500, seed=3):
-    """쓰러진 자세를 바닥에 붙인다. free = {관절: (각도마다 움직여도 되는 폭)}, core = 땅에 닿아야 하는 뼈들. 살짝씩 바꿔 가며 core의 틈과 땅을 뚫는 깊이를 줄인다. 찾은 값을 기록에 찍고 돌려준다. 그 값을 Death에 적는다."""
+def sprawl(n, hips, ext=.8, roll=50., yaw=0., low=.30):
+    """힘이 풀려 옆으로 뻗은 다리. hips = 쓰러진 엉덩이가 움직인 거리, ext = 허벅지와 정강이를 편 정도, roll = 무릎이 옆으로 넘어간 각, yaw = 발이 놓이는 방향을 돌리는 각, low = 발목 높이(발등 길이의 배). 자세에 넣을 두 열쇠를 돌려준다.
+    발등이 긴 생물은 이것 없이 몸만 내리면 발등이 선 채로 남아 다리가 몸을 받친 것처럼 보인다."""
+    r = [BONES[x][1] for x in LEGS[n]["c"]]; h = r[0] + V(hips); ball = r[3]; d = ball - r[0]; d.z = 0; d = Matrix.Rotation(math.radians(yaw), 3, "Z") @ d.normalized(); v = ball - r[2]; m = v.length; up0 = math.degrees(math.atan2(-v.z, V((v.x, v.y, 0)).length)); lay = up0 - math.degrees(math.asin(low))
+    az = ball.z + m * low; D = ((r[1] - r[0]).length + (r[2] - r[1]).length) * ext; out = math.sqrt(max(.01, D * D - (h.z - az) ** 2)) + m * math.sqrt(1 - low * low); p = V((h.x, h.y, 0)) + d * out - V((ball.x, ball.y, 0)); return {n: (p.x, p.y, 0, 0, 0, 0), n + "!": (lay, roll)}
+def lie(pose, free, core, n=2500, seed=3, press={}):
+    """press = {뼈: 무게에 눌려 묻히는 깊이(m)}: 둥근 배가 한 점만 닿으면 떠 보인다. 쓰러진 자세를 바닥에 붙인다. free = {관절: (각도마다 움직여도 되는 폭)}, core = 땅에 닿아야 하는 뼈들. 살짝씩 바꿔 가며 core의 틈과 땅을 뚫는 깊이를 줄인다. 찾은 값을 기록에 찍고 돌려준다. 그 값을 Death에 적는다."""
     r = np.random.default_rng(seed); K = [(k, i, w) for k, v in free.items() for i, w in enumerate(v) if w]; s = np.array([w for *_, w in K], float); base = {**BASE, **pose}
     def mk(x):
         q = {k: list(v) for k, v in base.items()}
         for (k, i, _), d in zip(K, x * s): q.setdefault(k, [0, 0, 0]); q[k][i] += d
         return {k: tuple(v) for k, v in q.items()}
-    def cost(x): G, H, m = solve(mk(x)); z = gaps(G, H); lo = min(z.values()); return sum(max(0, z[b]) for b in core) + 8 * max(0, -lo - .004) + sum(max(0, -v - .004) for v in z.values()) + .5 * sum(m.values()) + .015 * float((x * x).mean()) + 3 * float(np.maximum(np.abs(x) - 1, 0).sum())
+    def cost(x): G, H, m = solve(mk(x)); z = {b: v + press.get(b, 0) for b, v in gaps(G, H).items()}; lo = min(z.values()); return sum(max(0, z[b]) for b in core) + 8 * max(0, -lo - .004) + sum(max(0, -v - .004) for v in z.values()) + .5 * sum(m.values()) + .015 * float((x * x).mean()) + 3 * float(np.maximum(np.abs(x) - 1, 0).sum())
     x = np.zeros(len(K)); c = cost(x); c0 = c; sg = .4
     for i in range(n):
         y = x + r.normal(size=len(K)) * sg * (r.random(len(K)) < .35); d = cost(y)

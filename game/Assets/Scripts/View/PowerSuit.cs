@@ -23,10 +23,13 @@ namespace RPG.FirstPerson
         private static PowerSuit i;
         private PlayerView view;
 
-        // 임시 값. 받는 피해와 반동은 줄고 걸음은 무겁다
+        /// <summary>이보다 빠르면 달리는 것으로 본다(m/s). 강화복은 달려도 5.3이라 맨몸의 6에 닿지 않는다.</summary>
+        public static float RunAt => Worn ? 4.5f : 6f;
+
+        // 받는 피해와 반동은 줄고 걸음은 무겁다
         private static readonly StatMod[] Mods =
         {
-            new StatMod { key = Stat.MoveSpeed, mul = 0.8f }, new StatMod { key = Stat.SprintSpeed, mul = 0.88f }, new StatMod { key = Stat.JumpHeight, mul = 0.7f }, new StatMod { key = Stat.DamageTaken, mul = 0.7f },
+            new StatMod { key = Stat.MoveSpeed, mul = 0.8f }, new StatMod { key = Stat.SprintSpeed, mul = 0.88f }, new StatMod { key = Stat.JumpHeight, mul = 0.7f }, new StatMod { key = Stat.DamageTaken, mul = 0.55f },
             new StatMod { key = Stat.PushTaken, mul = 0.3f }, new StatMod { key = Stat.Recoil, mul = 0.65f }, new StatMod { key = Stat.Sway, mul = 0.75f }, new StatMod { key = Stat.MeleeDamage, mul = 1.6f },
         };
 

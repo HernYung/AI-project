@@ -222,7 +222,7 @@ namespace RPG.Weapons
             for (float left = Mathf.Min(dt, 0.1f); left > 0f; left -= 0.01f) { float h = Mathf.Min(left, 0.01f); bumpSpeed += (-170f * bump - 17f * bumpSpeed) * h; bump += bumpSpeed * h; tiltSpeed += (-150f * tilt - 15f * tiltSpeed) * h; tilt += tiltSpeed * h; }
 
             float before = phase; stride = Mathf.Lerp(stride, grounded ? Mathf.Clamp01(speed / 4.5f) : 0f, 1f - Mathf.Exp(-8f * dt)); phase = Mathf.Repeat(phase + dt * Mathf.Lerp(6f, 11f, Mathf.InverseLerp(2f, 7.5f, speed)), Mathf.PI * 2f);
-            sprint = Mathf.MoveTowards(sprint, speed > 6f && grounded && Aiming < 0.1f && !busy && (gun == null || gun.Charge <= 0f) ? 1f : 0f, dt * 5f); tired = Mathf.MoveTowards(tired, speed > 6f ? 1f : 0f, dt * (speed > 6f ? 0.15f * RPG.Growth.StatSheet.Player[RPG.Growth.Stat.Tiring] : 0.10f));
+            sprint = Mathf.MoveTowards(sprint, speed > RPG.FirstPerson.PowerSuit.RunAt && grounded && Aiming < 0.1f && !busy && (gun == null || gun.Charge <= 0f) ? 1f : 0f, dt * 5f); tired = Mathf.MoveTowards(tired, speed > RPG.FirstPerson.PowerSuit.RunAt ? 1f : 0f, dt * (speed > RPG.FirstPerson.PowerSuit.RunAt ? 0.15f * RPG.Growth.StatSheet.Player[RPG.Growth.Stat.Tiring] : 0.10f));
             if (stride > 0.3f && (before < Mathf.PI * 0.5f && phase >= Mathf.PI * 0.5f || before < Mathf.PI * 1.5f && phase >= Mathf.PI * 1.5f)) Jolt(new Vector3(0, -0.05f, 0) * (stride * (1f + sprint) * calm), new Vector3(5f, 0, 0) * (stride * (1f + sprint) * calm)); // 발이 닿을 때마다 살짝 눌린다
             // 걷기: 한 걸음에 좌우 한 번, 위아래 두 번(누운 8자)
             float s = Mathf.Sin(phase), c = Mathf.Abs(Mathf.Cos(phase)), big = stride * calm * (1f + 1.6f * sprint); Vector3 bob = new Vector3(s * 0.009f, -c * 0.010f, 0.004f * s * sprint) * big;

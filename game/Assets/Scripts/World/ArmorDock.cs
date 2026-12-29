@@ -22,7 +22,7 @@ namespace RPG.World
     {
         public enum State { Cold, Waking, Ready }
 
-        [Tooltip("드는 사이오닉 광석. 임시 값")] public int cost = 3;
+        [Tooltip("드는 사이오닉 광석. 크루 한 사람(5)보다 많고, 한 번에 지고 올 수 있는 만큼")] public int cost = 8;
         public string fuel = "ore_crystal";
         [Tooltip("세워 둔 강화복")] public GameObject suit;
         public Collider suitSolid;
