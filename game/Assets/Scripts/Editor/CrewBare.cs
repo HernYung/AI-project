@@ -21,15 +21,30 @@ namespace RPG.EditorTools
 
         private static Material Mat(string id, string slot)
         {
-            string n = slot.Split('.')[0]; if (n.StartsWith("Tied")) return Made(id, n); if (n.StartsWith(id + "_")) n = n.Substring(id.Length + 1) switch { "body" => "WearBody", "panel" => "WearPanel", "skin" => "WearSkin", string o => o };
-            var m = AssetDatabase.LoadAssetAtPath<Material>($"{Dir}/{id}/M_{id}_{n}.mat"); if (m == null) throw new FileNotFoundException($"크루 재질이 없다: {id} {slot}"); return m;
+            string n = slot.Split('.')[0]; if (n == "HairM") return Sculpted(id); if (n.StartsWith("Tied")) return Made(id, n); if (n.StartsWith(id + "_")) n = n.Substring(id.Length + 1) switch { "body" => "WearBody", "panel" => "WearPanel", "skin" => "WearSkin", string o => o };
+            var m = AssetDatabase.LoadAssetAtPath<Material>($"{Dir}/{id}/M_{id}_{n}.mat"); if (m == null) throw new FileNotFoundException($"크루 재질이 없다: {id} {slot}"); if (n == "Head" && whole) Plain(m); return m;
+        }
+
+        private static bool whole; // 원본 두상을 통째로 심은 사람(tools/world/crew_head.py). 눈과 머리카락까지 얼굴 그림 한 장에 있다
+        /// <summary>원본 그림을 그대로 보인다. 화장, 주름, 감은 눈처럼 옛 얼굴의 그림 자리에 맞춘 것은 모두 끈다.</summary>
+        private static void Plain(Material m)
+        {
+            foreach (string t in new[] { "_LidMap", "_LidNorm", "_LidMask", "_MakeupMap", "_Wr1", "_Wr2", "_Wr3", "_HairMap" }) if (m.HasProperty(t)) m.SetTexture(t, null);
+            foreach (string f in new[] { "_Blink", "_BlinkL", "_BlinkR", "_LidTwo", "_Makeup", "_LashLine", "_Wrinkle", "_Dent", "_Flush", "_HairOn", "_PoreScale", "_VertCol", "_DarkScat", "_Cull" }) if (m.HasProperty(f)) m.SetFloat(f, 0f);
+            m.SetFloat("_Sheen", 1f); m.SetFloat("_Occ", 1f); m.SetFloat("_HairLift", 1f); m.SetFloat("_RoughScale", 1f); m.SetFloat("_RoughAdd", 0f); m.SetFloat("_SkinAO", .3f); m.SetFloat("_SpecScale", .8f); m.SetFloat("_SunHold", .6f); m.SetFloat("_ShadowLift", .012f); m.SetColor("_BaseColor", Color.white); m.SetColor("_ScatterColor", new Color(1f, .72f, .62f)); m.SetFloat("_Scatter", .5f); m.SetVector("_ToneR", new Vector4(1, 0, 0, 0)); m.SetVector("_ToneG", new Vector4(0, 1, 0, 0)); m.SetVector("_ToneB", new Vector4(0, 0, 1, 0)); EditorUtility.SetDirty(m);
+        }
+        /// <summary>조각된 머리카락(tools/world/crew_wig.py). 결은 노멀에 있고 색은 원본 그대로다.</summary>
+        private static Material Sculpted(string id)
+        {
+            string path = $"{Dir}/{id}/M_{id}_HairM.mat"; var m = AssetDatabase.LoadAssetAtPath<Material>(path); if (m == null) { m = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(m, path); }
+            m.SetTexture("_BaseMap", Tex($"{Dir}/{id}/{id}_hairm_c.png", false)); m.SetColor("_BaseColor", Color.white); m.SetTexture("_BumpMap", Tex($"{Dir}/{id}/{id}_hairm_n.png", true)); m.SetFloat("_BumpScale", 1f); m.EnableKeyword("_NORMALMAP"); m.SetFloat("_Metallic", 0f); m.SetFloat("_Smoothness", .12f); m.SetFloat("_EnvironmentReflections", 0f); m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF"); m.SetFloat("_SpecularHighlights", 0f); m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF"); /* 가는 올 끝이 하얗게 튀지 않게 한다. 윤기는 색 그림에 있다 */ m.SetFloat("_Cull", 0f); m.doubleSidedGI = true; EditorUtility.SetDirty(m); return m;
         }
 
         /// <summary>허리에 묶은 차림의 살·윗옷·천. 살은 그 사람 얼굴과 같은 셰이더와 산란을 쓰고 색만 몸 그림으로 바꾼다.</summary>
         private static Material Made(string id, string n)
         {
             string path = $"{Dir}/{id}/M_{id}_{n}.mat"; bool skin = n == "TiedSkin"; var from = AssetDatabase.LoadAssetAtPath<Material>($"{Dir}/{id}/M_{id}_Head.mat"); var m = AssetDatabase.LoadAssetAtPath<Material>(path); if (m == null) { m = skin ? new Material(from) : new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(m, path); }
-            if (skin) { m.CopyPropertiesFromMaterial(from); foreach (string t in m.GetTexturePropertyNames()) if (t is "_RoughMap" or "_LidMap" or "_LidNorm" or "_LidMask") m.SetTexture(t, null); m.SetTexture("_BaseMap", Tex($"{Dir}/{id}/{id}_skin2_c.png", false)); m.SetTexture("_BumpMap", Tex($"{Dir}/Shared/body_n.png", true)); m.SetFloat("_RoughScale", 1f); m.SetFloat("_RoughAdd", .06f); foreach (string f in new[] { "_VertCol", "_Occ", "_Sheen", "_LashLine", "_HairOn", "_Wrinkle", "_Makeup", "_LidTwo", "_Blink" }) if (m.HasProperty(f)) m.SetFloat(f, 0f); /* 얼굴 그림에만 있는 것(그늘, 화장, 머리카락, 주름)을 끈다 */ if (m.HasProperty("_HairLift")) m.SetFloat("_HairLift", 1f); }
+            if (skin) { if (whole) Plain(from); m.CopyPropertiesFromMaterial(from); foreach (string t in m.GetTexturePropertyNames()) if (t is "_RoughMap" or "_LidMap" or "_LidNorm" or "_LidMask") m.SetTexture(t, null); m.SetTexture("_BaseMap", Tex($"{Dir}/{id}/{id}_skin2_c.png", false)); m.SetTexture("_BumpMap", Tex($"{Dir}/Shared/body_n.png", true)); m.SetFloat("_RoughScale", 1f); m.SetFloat("_RoughAdd", .20f); m.SetFloat("_SpecScale", .45f); foreach (string f in new[] { "_VertCol", "_Occ", "_Sheen", "_LashLine", "_HairOn", "_Wrinkle", "_Makeup", "_LidTwo", "_Blink" }) if (m.HasProperty(f)) m.SetFloat(f, 0f); /* 얼굴 그림에만 있는 것(그늘, 화장, 머리카락, 주름)을 끈다 */ if (m.HasProperty("_HairLift")) m.SetFloat("_HairLift", 1f); }
             else
             {
                 bool top = n == "TiedTop"; Texture2D weave = Tex($"{Dir}/Shared/{(top ? "knit" : "canvas")}_n.png", true); m.SetFloat("_Smoothness", top ? .24f : .16f); m.SetFloat("_Metallic", 0f);
@@ -60,7 +75,7 @@ namespace RPG.EditorTools
         {
             hips = 1f; string kind = own ? "Own" : tied ? "Tied" : "Bare", fbx = $"{Dir}/{id}/{id}_{(tied || own ? "tied" : "bare")}.fbx", path = $"{Dir}/{id}/{kind}_{id}.prefab"; if (!File.Exists(fbx)) { Debug.LogWarning($"[Bare] {id}: 사람 자료가 없어 우주복 몸을 쓴다"); return null; }
             foreach (string t in Directory.GetFiles($"{Dir}/{id}", "*.png")) if (AssetImporter.GetAtPath(t.Replace('\\', '/')) is TextureImporter ti && ti.maxTextureSize > 2048) { ti.maxTextureSize = 2048; ti.SaveAndReimport(); }
-            GameObject inst = Object.Instantiate(ViewSetup.Rig(fbx)); inst.name = "Model"; var root = new GameObject((own ? "Own_" : "Bare_") + id);
+            GameObject inst = Object.Instantiate(ViewSetup.Rig(fbx)); inst.name = "Model"; whole = inst.GetComponentsInChildren<SkinnedMeshRenderer>(true).All(r => !r.name.Contains("Eyes")); var root = new GameObject((own ? "Own_" : "Bare_") + id);
             try
             {
                 inst.transform.SetPositionAndRotation(Vector3.zero, inst.transform.rotation); Dictionary<string, Transform> bones = ViewSetup.Bones(inst); Transform up = bones["Hips"]; while (up.parent != inst.transform) up = up.parent; if (!string.IsNullOrEmpty(top)) up.name = top; hips = bones["Hips"].localPosition.magnitude;
