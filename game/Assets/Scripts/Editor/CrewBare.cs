@@ -21,7 +21,7 @@ namespace RPG.EditorTools
 
         private static Material Mat(string id, string slot)
         {
-            string n = slot.Split('.')[0]; if (n == "HairM") return Sculpted(id); if (n.StartsWith("Tied")) return Made(id, n); if (n.StartsWith(id + "_")) n = n.Substring(id.Length + 1) switch { "body" => "WearBody", "panel" => "WearPanel", "skin" => "WearSkin", string o => o };
+            string n = slot.Split('.')[0]; if (n == "HairM") return Sculpted(id); if (n == "HairCard") return Cards(id); if (n == "HeadScalp") return Scalp(id); if (n.StartsWith("Tied")) return Made(id, n); if (n.StartsWith(id + "_")) n = n.Substring(id.Length + 1) switch { "body" => "WearBody", "panel" => "WearPanel", "skin" => "WearSkin", string o => o };
             var m = AssetDatabase.LoadAssetAtPath<Material>($"{Dir}/{id}/M_{id}_{n}.mat"); if (m == null) throw new FileNotFoundException($"크루 재질이 없다: {id} {slot}"); if (n == "Head" && whole) Plain(m); return m;
         }
 
@@ -38,6 +38,46 @@ namespace RPG.EditorTools
         {
             string path = $"{Dir}/{id}/M_{id}_HairM.mat"; var m = AssetDatabase.LoadAssetAtPath<Material>(path); if (m == null) { m = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(m, path); }
             m.SetTexture("_BaseMap", Tex($"{Dir}/{id}/{id}_hairm_c.png", false)); m.SetColor("_BaseColor", Color.white); m.SetTexture("_BumpMap", Tex($"{Dir}/{id}/{id}_hairm_n.png", true)); m.SetFloat("_BumpScale", 1f); m.EnableKeyword("_NORMALMAP"); m.SetFloat("_Metallic", 0f); m.SetFloat("_Smoothness", .12f); m.SetFloat("_EnvironmentReflections", 0f); m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF"); m.SetFloat("_SpecularHighlights", 0f); m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF"); /* 가는 올 끝이 하얗게 튀지 않게 한다. 윤기는 색 그림에 있다 */ m.SetFloat("_Cull", 0f); m.doubleSidedGI = true; EditorUtility.SetDirty(m); return m;
+        }
+
+        /// <summary>얇은 가닥 판 머리카락(tools/world/crew_cards.py)의 색: 뿌리, 끝, 윤기(선형).</summary>
+        private static readonly Dictionary<string, Color[]> Tone = new()
+        {
+            ["a1"] = new[] { new Color(.0080f, .0076f, .0080f), new Color(.0150f, .0140f, .0145f), new Color(.85f, .92f, 1f) },
+            ["w1"] = new[] { new Color(.0165f, .0098f, .0066f), new Color(.043f, .0235f, .0145f), new Color(1f, .82f, .66f) },
+            ["w2"] = new[] { new Color(.33f, .25f, .165f), new Color(.72f, .615f, .475f), new Color(1f, .95f, .88f) },
+        };
+        private static Material Cards(string id)
+        {
+            string path = $"{Dir}/{id}/M_{id}_HairCard.mat", atlas = $"{Dir}/Shared/hair_atlas.png"; var ti = (TextureImporter)AssetImporter.GetAtPath(atlas);
+            if (ti.sRGBTexture || !ti.mipMapsPreserveCoverage) { ti.sRGBTexture = false; ti.alphaIsTransparency = false; ti.mipMapsPreserveCoverage = true; ti.alphaTestReferenceValue = .33f; ti.anisoLevel = 8; ti.wrapMode = TextureWrapMode.Clamp; ti.textureCompression = TextureImporterCompression.CompressedHQ; ti.SaveAndReimport(); }
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path); if (m == null) { m = new Material(Shader.Find("RPG/Crew/HairCard")); AssetDatabase.CreateAsset(m, path); }
+            Color[] k = Tone[id]; bool fair = id == "w2"; m.SetTexture("_Atlas", AssetDatabase.LoadAssetAtPath<Texture2D>(atlas)); m.SetColor("_RootColor", k[0].gamma); m.SetColor("_TipColor", k[1].gamma); m.SetColor("_SpecColor", k[2].gamma);
+            foreach ((string n, float v) in new[] { ("_SpecA", fair ? .06f : .045f), ("_SpecB", fair ? .55f : 1.3f), ("_Gloss", 110f), ("_Shift", .05f), ("_Jitter", .32f), ("_Vary", .42f), ("_Through", .4f), ("_DepthDark", .5f), ("_RootDark", .25f), ("_Occ", .6f), ("_Tone", .16f), ("_Cutoff", .33f), ("_Boost", 1.2f), ("_MipGain", .12f), ("_Soft", 1.3f) }) m.SetFloat(n, v);
+            EditorUtility.SetDirty(m); return m;
+        }
+        /// <summary>새로 깐 두피. 얼굴과 같은 살이고 색만 두피 그림이다.</summary>
+        private static Material Scalp(string id)
+        {
+            string path = $"{Dir}/{id}/M_{id}_HeadScalp.mat"; var from = AssetDatabase.LoadAssetAtPath<Material>($"{Dir}/{id}/M_{id}_Head.mat"); Plain(from); var m = AssetDatabase.LoadAssetAtPath<Material>(path); if (m == null) { m = new Material(from); AssetDatabase.CreateAsset(m, path); }
+            m.CopyPropertiesFromMaterial(from); var ti = (TextureImporter)AssetImporter.GetAtPath($"{Dir}/{id}/{id}_scalp_c.png"); if (ti.wrapModeV != TextureWrapMode.Clamp) { ti.wrapModeU = TextureWrapMode.Repeat; ti.wrapModeV = TextureWrapMode.Clamp; ti.SaveAndReimport(); } /* 정수리에 목 색이 비치지 않게 */ m.SetTexture("_BaseMap", Tex($"{Dir}/{id}/{id}_scalp_c.png", false)); m.SetTexture("_BumpMap", null); m.SetTexture("_RoughMap", null); m.SetFloat("_Occ", 0f); m.SetFloat("_RoughAdd", .1f); m.SetFloat("_SpecScale", .45f); EditorUtility.SetDirty(m); return m;
+        }
+
+        /// <summary>인물 근접 사진: 게임 재질과 빛으로 얼굴 둘레를 찍는다. 환경 변수 CREW_SHOT = 사람들(쉼표), CREW_OUT = 폴더.</summary>
+        public static void Shoot()
+        {
+            string dir = Environment.GetEnvironmentVariable("CREW_OUT") ?? "Temp"; UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene); RenderSettings.ambientMode = AmbientMode.Trilight; RenderSettings.ambientSkyColor = new Color(.55f, .58f, .62f); RenderSettings.ambientEquatorColor = new Color(.42f, .42f, .43f); RenderSettings.ambientGroundColor = new Color(.24f, .22f, .20f);
+            var sun = new GameObject("해").AddComponent<Light>(); sun.type = LightType.Directional; sun.intensity = 1.6f; sun.shadows = LightShadows.Soft; sun.color = new Color(1f, .96f, .9f); var cam = new GameObject("눈").AddComponent<Camera>(); cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(.42f, .42f, .42f); cam.nearClipPlane = .05f; cam.fieldOfView = 22f; cam.allowMSAA = true; cam.gameObject.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>().antialiasing = UnityEngine.Rendering.Universal.AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            foreach (string id in (Environment.GetEnvironmentVariable("CREW_SHOT") ?? "a1,w1,w2").Split(','))
+            {
+                AssetDatabase.ImportAsset($"{Dir}/{id}/{id}_tied.fbx"); GameObject g = (GameObject)PrefabUtility.InstantiatePrefab(Prefab(id, null, false, out _, true)); Transform eye = g.GetComponentsInChildren<Transform>().First(t => t.name == "Head"); Vector3 at = new(0f, eye.position.y + .05f, 0f); at.x = eye.position.x; at.z = eye.position.z;
+                foreach ((string n, float yaw, float dist, float up, float y) in new[] { ("0", 0f, 1.25f, 0f, 0f), ("1", 45f, 1.25f, 0f, 0f), ("2", 90f, 1.25f, 0f, 0f), ("3", 180f, 1.25f, 0f, 0f), ("4", -60f, .75f, 0f, 0f), ("5", 15f, 3.2f, 0f, -.3f) })
+                {
+                    Vector3 way = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward; Vector3 aim = at + Vector3.up * y; cam.transform.position = aim + way * dist + Vector3.up * up; cam.transform.LookAt(aim); sun.transform.rotation = Quaternion.LookRotation(-(Quaternion.Euler(0f, yaw + 35f, 0f) * new Vector3(0f, .8f, 1f)));
+                    var rt = new RenderTexture(1000, 1100, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 }; cam.targetTexture = rt; cam.Render(); cam.Render(); RenderTexture.active = rt; var t = new Texture2D(1000, 1100, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, 1000, 1100), 0, 0); t.Apply(); File.WriteAllBytes($"{dir}/{id}_u{n}.jpg", t.EncodeToJPG(92)); RenderTexture.active = null; cam.targetTexture = null; Object.DestroyImmediate(rt); Object.DestroyImmediate(t);
+                }
+                Object.DestroyImmediate(g); Debug.Log($"[Bare] 사진 {id}");
+            }
         }
 
         /// <summary>허리에 묶은 차림의 살·윗옷·천. 살은 그 사람 얼굴과 같은 셰이더와 산란을 쓰고 색만 몸 그림으로 바꾼다.</summary>
