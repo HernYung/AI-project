@@ -129,7 +129,7 @@ namespace RPG.Coop
         }
 
         // ---------- 이야기 ----------
-        private static bool Adds(string id) => id == "ore.mined" || id.StartsWith("got.") || id.StartsWith("craft.");
+        private static bool Adds(string id) => id == "ore.mined" || id.StartsWith("got.") || id.StartsWith("craft.") || id.StartsWith("resonance.") || id.StartsWith("war.") || id == "column.broken" || id == "boss.killed" || id == "herd.ended" || id == "wreck.seen" || id == "perch.tuned"; // 공명은 몇 번이고 다시 터진다
         private readonly Dictionary<string, int> sent = new Dictionary<string, int>();
         private void Raised(string id, int count)
         {

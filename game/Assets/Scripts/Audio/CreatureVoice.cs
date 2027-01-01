@@ -48,7 +48,7 @@ namespace RPG.Audio
         /// <summary>제 소리가 없는 종은 조용하다. 산포체만 뱉는 종의 소리를 빌린다.</summary>
         private static string[] Keys(CreatureData d)
         {
-            string id = "creature/" + (d.id == "hive_turret" ? "hive_spitter" : d.id); return Sound.Bank.Find(id + "_idle") == null ? Array.Empty<string>() : Array.ConvertAll(states, s => id + s);
+            string id = "creature/" + (!string.IsNullOrEmpty(d.voice) ? d.voice : d.id == "hive_turret" ? "hive_spitter" : d.id); return Sound.Bank.Find(id + "_idle") == null ? Array.Empty<string>() : Array.ConvertAll(states, s => id + s);
         }
 
         private void Died(Creature c) { c.Died -= died; if (tracks.TryGetValue(c, out Track t) && t.keys.Length > 0) Say(c, t, Death, 1f); }

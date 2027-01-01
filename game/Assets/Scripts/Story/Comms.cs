@@ -38,7 +38,8 @@ namespace RPG.Story
             get
             {
                 CommsRules c = StoryData.Comms; if (eye == null && Camera.main != null) eye = Camera.main.transform; float up = eye != null ? eye.position.y - groundHeight : 0f;
-                return Mathf.Clamp01((StoryEvents.Has("comms.repaired") ? c.repaired : c.broken) + (StoryEvents.Has("relay.restored") ? c.relay : 0f) + c.height * Mathf.InverseLerp(c.heightFrom, c.heightTo, up) - c.storm * Mathf.Clamp01(Storm));
+                if (eye != null && RPG.Creatures.HiveStructure.Jams(eye.position)) return 0f; // 첨탑 둘레에서는 아무것도 들리지 않는다
+                return Mathf.Clamp01((StoryEvents.Has("comms.repaired") ? c.repaired : c.broken) + (StoryEvents.Has("relay.restored") ? c.relay : 0f) + (RPG.World.Frontier.Ebbing ? c.sky : 0f) + c.height * Mathf.InverseLerp(c.heightFrom, c.heightTo, up) - c.storm * Mathf.Clamp01(Storm));
             }
         }
 
@@ -53,7 +54,7 @@ namespace RPG.Story
         }
 
         /// <summary>아직 다 알아듣지 못한 첫 교신.</summary>
-        public static Message Next() { foreach (Message m in StoryData.Messages) if (!StoryEvents.Has("comms." + m.id) && Condition.All(m.whenMet)) return m; return null; }
+        public static Message Next() { for (int k = 0; k < 2; k++) foreach (Message m in StoryData.Messages) if (m.urgent == (k == 0) && !StoryEvents.Has("comms." + m.id) && Condition.All(m.whenMet)) return m; return null; }
 
         /// <summary>교신 한 통을 받는다. 품질이 모자라면 잡음만 들린다.</summary>
         public void Receive(Message m, float quality)

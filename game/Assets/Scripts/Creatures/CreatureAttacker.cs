@@ -55,9 +55,10 @@ namespace RPG.Creatures
         /// <summary>그 동작에 묶인 공격을 시작한다(튀어나오며 덮치기).</summary>
         public bool StartClip(CreatureClip clip) { for (int i = 0; i < ready.Length; i++) if (d.attacks[i].clip == clip) { Begin(i); return true; } return false; }
 
+        internal CreatureAttack Last { get; private set; }
         private void Begin(int i)
         {
-            index = i; wall = null; fired = 0; clock = closeAt = 0f; struck = loosed = false; CreatureAttack a = d.attacks[i]; float hit = d.HitTime(a); length = Mathf.Max(self.body.Play(a.clip), hit + 0.25f);
+            index = i; Last = d.attacks[i]; wall = null; fired = 0; clock = closeAt = 0f; struck = loosed = false; CreatureAttack a = d.attacks[i]; float hit = d.HitTime(a); length = Mathf.Max(self.body.Play(a.clip), hit + 0.25f);
             if (a.kind == AttackKind.Shoot || a.kind == AttackKind.Spit) length = Mathf.Max(length, hit + (a.shots - 1) * a.interval + 0.3f); self.AttackBegun();
             if (a.kind == AttackKind.Shoot && d.covers && WeaponFx.I != null) { WeaponFx.I.Flash(self.body.Muzzle, 0.35f, hit, CreatureShots.Tint(a.type)); WeaponFx.I.Glow(self.body.Muzzle, 4f, 2f, hit, CreatureShots.Tint(a.type)); } // 쏘기 전에 총구가 밝아진다
         }

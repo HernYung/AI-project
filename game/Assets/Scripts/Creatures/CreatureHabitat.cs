@@ -24,6 +24,9 @@ namespace RPG.Creatures
         private readonly List<Creature> mine = new List<Creature>(32);
         private float nextLook;
 
+        /// <summary>채울 수. 첨탑이 무너진 땅의 군체는 절반만 돌아온다.</summary>
+        private static int Want(Entry e) { int n = RPG.Coop.Party.Many(e.count); return e.data.faction == Faction.Hive && RPG.World.Frontier.Ebbing ? n / 2 : n; }
+
         private void Update()
         {
             if (Time.time < nextLook) return; nextLook = Time.time + 0.5f; if (RPG.Coop.Party.Guest) return; PlayerHealth p = PlayerHealth.Nearest(transform.position); if (p == null) return; Vector3 player = p.transform.position;
@@ -31,8 +34,8 @@ namespace RPG.Creatures
             Retire(player);
             foreach (Entry e in entries) // 한 번에 한 무리만
             {
-                if (e.data == null || Time.time < e.nextAt || e.alive >= RPG.Coop.Party.Many(e.count) || !Now(Of(e))) continue;
-                if (!Spot(player, out Vector3 at)) continue; int n = Mathf.Min(RPG.Coop.Party.Many(e.count) - e.alive, Random.Range(e.data.pack.x, e.data.pack.y + 1)), pack = n > 1 ? CreatureWorld.NewPack() : 0;
+                if (e.data == null || Time.time < e.nextAt || e.alive >= Want(e) || !Now(Of(e))) continue;
+                if (!Spot(player, out Vector3 at)) continue; int n = Mathf.Min(Want(e) - e.alive, Random.Range(e.data.pack.x, e.data.pack.y + 1)), pack = n > 1 ? CreatureWorld.NewPack() : 0;
                 for (int i = 0; i < n; i++)
                 {
                     Vector2 r = i == 0 ? Vector2.zero : Random.insideUnitCircle * (2f + e.data.radius * 2f * n); Creature c = CreatureWorld.Spawn(e.data, at + new Vector3(r.x, 0f, r.y), Random.Range(0f, 360f), pack); if (c == null) break;
@@ -47,7 +50,8 @@ namespace RPG.Creatures
         {
             for (int i = mine.Count - 1; i >= 0; i--)
             {
-                Creature c = mine[i]; if (c.Busy || Close(c.transform.position)) continue;
+                Creature c = mine[i]; if (c == null) { mine.RemoveAt(i); foreach (Entry e in entries) if (e.data == c.data) { e.alive--; break; } continue; } // 밖에서 치운 것
+                if (c.Busy || Close(c.transform.position)) continue;
                 foreach (Entry e in entries) if (e.data == c.data && !Now(Of(e))) { c.Died -= Lost; mine.RemoveAt(i); e.alive--; Destroy(c.gameObject); return; }
             }
         }

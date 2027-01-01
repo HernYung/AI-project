@@ -16,7 +16,8 @@ namespace RPG.Growth
         private static readonly string[] TabNames = { "시작", "신체 강화", "사이버웨어", "기술 학습" };
 
         private readonly GrowthCapsule capsule;
-        private readonly VisualElement root, tabs, detail;
+        private readonly VisualElement root, tabs, detail, mid, figure, tree;
+        private string route;
         private readonly Label note; private readonly VisualElement stock;
         private readonly ScrollView list;
         private Tab tab;
@@ -29,7 +30,7 @@ namespace RPG.Growth
         {
             this.capsule = capsule; var host = new GameObject("GrowthWindow"); host.transform.SetParent(capsule.transform, false); root = Ui.Root(host, 10); VisualElement body = Ui.Panel(Ui.Box(root, "screen"), "시술 캡슐", "growth");
             VisualElement top = Row(body, "between gap"); tabs = Row(top, ""); stock = Ui.Box(top, "row");
-            VisualElement main = Row(body, "grow gap"); main.style.alignItems = Align.Stretch; list = Ui.List(main, "gap-x"); list.style.flexGrow = 0f; list.style.width = Length.Percent(32f); VisualElement mid = Ui.Box(main, "growth-mid"); Ui.Box(mid, "stage-glow"); Ui.Box(mid, "growth-body"); detail = Ui.Box(main, "growth-detail");
+            VisualElement main = Row(body, "grow gap"); main.style.alignItems = Align.Stretch; list = Ui.List(main, "gap-x"); list.style.flexGrow = 0f; list.style.width = Length.Percent(32f); mid = Ui.Box(main, "growth-mid"); Ui.Box(mid, "stage-glow"); figure = Ui.Box(mid, "growth-body"); tree = Ui.Box(mid, "tree"); detail = Ui.Box(main, "growth-detail");
             VisualElement foot = Row(body, "between"); note = Ui.Text(foot, "", "text warn-text"); Ui.Button(foot, "나가기", capsule.Leave); Ui.Show(root, false);
         }
 
@@ -48,7 +49,7 @@ namespace RPG.Growth
         {
             GrowthData d = GrowthData.I; stock.Clear(); foreach (MaterialDef m in d.materials) { VisualElement chip = Ui.Box(stock, "chip"); Ui.Text(chip, m.name, "muted small"); Ui.Text(chip, Guest.Stock(m.id).ToString(), "chip-num"); }
             tabs.Clear(); for (int i = 0; i < TabNames.Length; i++) { var t = (Tab)i; Ui.Button(tabs, TabNames[i], () => Open(t), t == tab ? "tab on" : "tab"); }
-            list.Clear(); detail.Clear();
+            list.Clear(); detail.Clear(); tree.Clear(); bool routes = tab == Tab.Skill; Ui.Show(figure, !routes); Ui.Show(tree, routes); mid.EnableInClassList("wide-mid", routes); list.style.width = Length.Percent(routes ? 18f : 32f);
             switch (tab)
             {
                 case Tab.Start: foreach (StartDef s in d.starts) Item(s.id, s.name, Guest.State.start == s.id ? "고름" : "", () => Detail(s)); break;
@@ -61,9 +62,32 @@ namespace RPG.Growth
                     }
                     break;
                 case Tab.Skill:
-                    foreach (RootDef r in d.roots) { Ui.Text(list, r.name, "text small muted"); foreach (SkillDef s in d.skills) if (s.root == r.id) Item(s.id, s.name, Guest.Learned(s) ? "배움" : "", () => Detail(s), s.needs != null && s.needs.Length > 0 ? "wide child" : "wide"); }
-                    break;
+                    SkillDef at = d.Skill(picked); if (at != null) route = at.root; if (string.IsNullOrEmpty(route)) route = d.roots[0].id;
+                    foreach (RootDef r in d.roots) { int deep = Guest.Depth(r); string id = r.id; Ui.Button(list, deep > 0 ? $"{r.name}   {deep}" : r.name, () => { route = id; picked = null; note.text = ""; Draw(); }, route == id ? "wide on" : "wide"); }
+                    Tree(d, Array.Find(d.roots, r => r.id == route)); break;
             }
+        }
+
+        // ---------- 갈래의 나무 ----------
+        /// <summary>처음 배우는 것이 맨 위. 먼저 필요한 것보다 한 줄 아래에 선다.</summary>
+        private static int Row(GrowthData d, SkillDef s, int guard = 0)
+        {
+            int n = 0; if (s.needs != null && guard < 8) foreach (string id in s.needs) { SkillDef up = d.Skill(id); if (up != null && up.root == s.root) n = Mathf.Max(n, Row(d, up, guard + 1) + 1); } return n;
+        }
+
+        private void Tree(GrowthData d, RootDef r)
+        {
+            Ui.Text(tree, r.desc, "text gap muted"); SkillDef show = null; int last = 0; foreach (SkillDef s in d.skills) if (s.root == r.id) { if (show == null || s.id == picked) show = s; last = Mathf.Max(last, Row(d, s)); } if (show == null) return; picked = show.id;
+            for (int row = 0; row <= last; row++)
+            {
+                if (row > 0) { bool lit = false; foreach (SkillDef s in d.skills) lit |= s.root == r.id && Row(d, s) == row && Guest.Learned(s); Ui.Box(tree, lit ? "tree-link lit" : "tree-link"); } VisualElement line = Ui.Box(tree, "tree-row");
+                foreach (SkillDef s in d.skills)
+                {
+                    if (s.root != r.id || Row(d, s) != row) continue; string id = s.id; bool has = Guest.Learned(s), open = true; if (s.needs != null) foreach (string need in s.needs) open &= Guest.Has(need);
+                    Ui.Button(line, s.name, () => { picked = id; note.text = ""; Draw(); }, "node" + (has ? " learned" : Guest.BlockLearn(s) == null ? " ready" : open ? "" : " far") + (id == picked ? " on" : ""));
+                }
+            }
+            Detail(show);
         }
 
         /// <summary>목록 한 줄. 고른 것이 없으면 첫 줄을 고른다.</summary>
@@ -113,7 +137,8 @@ namespace RPG.Growth
             string name = m.key switch
             {
                 Stat.MaxHealth => "최대 체력", Stat.DamageTaken => "받는 피해", Stat.PoisonTaken => "독 피해", Stat.PushTaken => "맞을 때 밀리는 힘", Stat.RegenRate => "낫는 속도", Stat.RegenDelay => "낫기 시작할 때까지", Stat.MoveSpeed => "이동 속도", Stat.SprintSpeed => "달리기 속도",
-                Stat.JumpHeight => "점프 높이", Stat.MeleeDamage => "근접 피해", Stat.Recoil => "총 반동", Stat.Sway => "조준 흔들림", Stat.Tiring => "숨이 차는 속도", Stat.DarkSight => "어두운 곳 밝기", Stat.BreatheAny => "밖의 공기로 숨 쉴 수 있다", _ => "기척이 들리는 거리"
+                Stat.JumpHeight => "점프 높이", Stat.MeleeDamage => "근접 피해", Stat.Recoil => "총 반동", Stat.Sway => "조준 흔들림", Stat.Tiring => "숨이 차는 속도", Stat.DarkSight => "어두운 곳 밝기", Stat.BreatheAny => "밖의 공기로 숨 쉴 수 있다",
+                Stat.MineSpeed => "캐는 빠르기", Stat.MineHeat => "채광기가 달아오르는 빠르기", Stat.MineNoise => "캐는 소리", Stat.SeamSize => "결을 맞히는 폭", Stat.Resonance => "공명이 쌓이는 빠르기", Stat.ReloadTime => "장전 시간", Stat.Carry => "들 수 있는 무게", Stat.Siphon => "추출 빠르기", Stat.Cooldown => "능력을 다시 쓰기까지", _ => "기척이 들리는 거리"
             };
             if (m.key == Stat.BreatheAny) return name; if (m.key == Stat.HearRange) return $"{name} +{m.add:0}m"; if (m.add != 0f) return $"{name} {m.add * 100f:+0;-0}%"; return $"{name} {(m.Factor - 1f) * 100f:+0;-0}%";
         }

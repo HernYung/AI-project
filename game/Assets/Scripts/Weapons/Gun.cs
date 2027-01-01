@@ -52,7 +52,7 @@ namespace RPG.Weapons
 
         private void Begin(Stage s)
         {
-            stage = s; reloadAt = 0f; ReloadClip = s switch { Stage.Open => HandClips.LoadOpen(Style), Stage.Load => HandClips.LoadOne(Style), Stage.Close => HandClips.LoadClose(Style, fromEmpty), _ => HandClips.Reload(Style, fromEmpty) }; StepTime = s == Stage.Whole ? data.reloadTime * ReloadClip.length / HandClips.Reload(Style, false).length : s == Stage.Load ? data.reloadTime / data.magazine : ReloadClip.length;
+            stage = s; reloadAt = 0f; ReloadClip = s switch { Stage.Open => HandClips.LoadOpen(Style), Stage.Load => HandClips.LoadOne(Style), Stage.Close => HandClips.LoadClose(Style, fromEmpty), _ => HandClips.Reload(Style, fromEmpty) }; float pace = RPG.Growth.StatSheet.Player[RPG.Growth.Stat.ReloadTime]; StepTime = (s == Stage.Whole ? data.reloadTime * ReloadClip.length / HandClips.Reload(Style, false).length : s == Stage.Load ? data.reloadTime / data.magazine : ReloadClip.length) * pace;
         }
 
         private bool seated, racked; // 이번 장전에서 끼우는 소리와 노리쇠 소리를 이미 틀었다
@@ -112,7 +112,7 @@ namespace RPG.Weapons
         // ---------- 발사 ----------
         private void Fire(Transform eye, float aim)
         {
-            Rounds--; ShotsFired++; model.SetAmmo(Rounds, data.magazine); model.Shot(data.Interval); Vector3 muzzle = model.muzzle.position; float spread = Spread(aim);
+            Rounds--; ShotsFired++; if (data.magazine >= 6 && Rounds < data.magazine / 5 + 1 && data.mode != FireMode.Spray) RPG.Audio.Sound.Play("feel/low", model.transform.position, 1f, Mathf.Lerp(1.45f, 1f, Rounds / (data.magazine / 5f + 1f))); /* 탄이 바닥나 갈수록 빈 탄창이 높게 울린다 */ model.SetAmmo(Rounds, data.magazine); model.Shot(data.Interval); Vector3 muzzle = model.muzzle.position; float spread = Spread(aim);
             switch (data.shot)
             {
                 case ShotKind.Bullet: for (int i = 0; i < data.pellets; i++) Ballistics.I.Fire(data, eye.position, Cone(eye, spread + data.pelletSpread), muzzle, owner.gameObject); break;

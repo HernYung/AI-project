@@ -47,7 +47,7 @@ namespace RPG.Creatures
         private void Forward(in DamageInfo hit)
         {
             if (PlayerHealth.I == null || hit.source != PlayerHealth.I.gameObject) return; bool direct = new Vector2(hit.direction.x, hit.direction.z).sqrMagnitude > 0.1f;
-            if (direct) { body.Flinch(hit.direction, 0.4f); if (hit.type == DamageType.Pierce || hit.type == DamageType.Blast) Fx.Wound(hit.point, -hit.direction.normalized, data.faction == Faction.Hive, 1f, ((Color)data.blood).linear); } PuppetHit?.Invoke(this, hit);
+            if (direct) { HitFeedback.Tell(HitKind.Flesh); body.Flinch(hit.direction, 0.4f); if (hit.type == DamageType.Pierce || hit.type == DamageType.Blast) Fx.Wound(hit.point, -hit.direction.normalized, data.faction == Faction.Hive, 1f, ((Color)data.blood).linear); } PuppetHit?.Invoke(this, hit);
         }
     }
 }

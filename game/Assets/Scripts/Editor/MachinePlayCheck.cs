@@ -356,7 +356,7 @@ namespace RPG.EditorTools
             }
             Report($"{t.name}: 쓰기({t.kind})", ok, note); HeldTool.Mined -= heard; if (target != null) Object.Destroy(target.gameObject); if (ore != null) Object.Destroy(ore); yield return .1f; eye.localRotation = Quaternion.identity; t.Drop(); yield return 1.5f;
             for (int k = 0; k < 2; k++) { t.Interact(player.GetComponent<Interactor>()); yield return 1.5f; arsenal.Equip(k); yield return 1.5f; Report($"{t.name}: 들고 무기 {k + 1} 고르기", !t.Held && t.gameObject.activeInHierarchy && !t.transform.IsChildOf(eye) && arsenal.Index == k); }
-            Bounds b = WeaponAssembler.BoundsOf(t.transform, null); Report($"{t.name}: 내려놓기", !t.Held && arsenal.Current != null && b.min.y > -.02f && b.min.y < .1f, $"바닥에서 {b.min.y * 100f:F1}cm");
+            Bounds b = WeaponAssembler.BoundsOf(t.transform, null); Report($"{t.name}: 내려놓기", !t.Held && arsenal.Current != null && b.min.y > -.02f && b.min.y < .1f, $"바닥에서 {b.min.y * 100f:F1}cm" + (b.min.y < .1f ? "" : $", 자리 {t.transform.position}, 방향 {t.transform.eulerAngles}, 몸 {body.transform.position}, 아래 {string.Join("·", Physics.RaycastAll(t.transform.position + Vector3.up * 3f, Vector3.down, 6f).Select(h => $"{h.collider.name} {h.point.y:F2}"))}"));
         }
 
         private static void Finish()

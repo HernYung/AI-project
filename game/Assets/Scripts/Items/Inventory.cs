@@ -60,6 +60,8 @@ namespace RPG.Items
         private Gun fitted;
         private bool refit;
         private ItemData draw;
+        private float carried = 1f;
+        private void Stronger() { if (carried != RPG.Growth.StatSheet.Player[RPG.Growth.Stat.Carry]) Weigh(); }
         /// <summary>손이 비었으면 방금 얻은 총이나 채광 도구를 든다. 창을 닫은 뒤에 든다.</summary>
         private void Draw(ItemData item)
         {
@@ -78,8 +80,8 @@ namespace RPG.Items
             Store.limit = carry; Store.Changed += OnStore; foreach (ItemAmount a in startsWith) if (a.item != null) Store.Add(a.item, a.count);
         }
         private void Start() { if (!ownedOnly) return; OwnedOnly(); if (arsenal != null) foreach (AmmoType t in Enum.GetValues(typeof(AmmoType))) arsenal.SetAmmo(t, 0); } // 예비 탄도 주워서 모은다
-        private void OnEnable() { foreach (InputAction k in keys) k.Enable(); }
-        private void OnDisable() { foreach (InputAction k in keys) k.Disable(); }
+        private void OnEnable() { RPG.Growth.StatSheet.Player.Changed += Stronger; foreach (InputAction k in keys) k.Enable(); }
+        private void OnDisable() { RPG.Growth.StatSheet.Player.Changed -= Stronger; foreach (InputAction k in keys) k.Disable(); }
         private void OnDestroy() { foreach (InputAction k in keys) k.Dispose(); if (I == this) I = null; }
 
         private ItemData[] bombs = Array.Empty<ItemData>(); // 수류탄 종류 번호 → 물건
@@ -193,7 +195,7 @@ namespace RPG.Items
             WearSlot slot = s.item.wear; if (slot == WearSlot.None) return false; Stack on = Store.Split(s, 1); if (on == null) return false; Stack old = worn[(int)slot]; worn[(int)slot] = on; if (old != null) Store.Put(old, true); Weigh(); return true;
         }
         public bool TakeOff(WearSlot slot) { Stack old = worn[(int)slot]; if (old == null) return false; worn[(int)slot] = null; Store.Put(old, true); Weigh(); return true; }
-        private void Weigh() { Store.extra = 0f; Store.limit = carry; foreach (Stack w in worn) if (w != null) { Store.extra += w.Weight; Store.limit += w.item.carryBonus; } Store.Touch(); GearChanged?.Invoke(); }
+        private void Weigh() { Store.extra = 0f; Store.limit = carry * RPG.Growth.StatSheet.Player[RPG.Growth.Stat.Carry]; carried = RPG.Growth.StatSheet.Player[RPG.Growth.Stat.Carry]; foreach (Stack w in worn) if (w != null) { Store.extra += w.Weight; Store.limit += w.item.carryBonus; } Store.Touch(); GearChanged?.Invoke(); }
 
         // ---------- 부착물 ----------
         /// <summary>총 한 칸에 부착물을 끼운다. 같은 자리에 있던 것은 소지품으로 돌아온다.</summary>

@@ -34,6 +34,8 @@ namespace RPG.Story
         private void OnDisable() => StoryEvents.Raised -= Mark;
         private void OnDestroy() { if (I == this) I = null; }
         private void Mark(string id, int n) => dirty = true;
+        /// <summary>이 목표를 따라간다: 화면과 나침반이 가리킨다.</summary>
+        public void Track(Active a) { if (!active.Remove(a)) return; active.Add(a); shown = null; Show(); }
 
         private void Update() { if (!dirty || Save.Restoring) return; for (int i = 0; i < 32 && dirty; i++) { dirty = false; Check(); } Show(); }
 

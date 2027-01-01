@@ -18,6 +18,8 @@ namespace RPG.Story
         private static void ClearStatics() { counts.Clear(); Raised = null; }
 
         public static int Count(string id) => counts.TryGetValue(id, out int n) ? n : 0;
+        /// <summary>이 앞글자로 시작하는 일이 몇 가지 일어났는가.</summary>
+        public static int CountOf(string start) { int n = 0; foreach (string id in counts.Keys) if (id.StartsWith(start, StringComparison.Ordinal)) n++; return n; }
         public static bool Has(string id) => Count(id) > 0;
         public static void Raise(string id, int amount = 1) { if (string.IsNullOrEmpty(id) || amount <= 0) return; int n = counts[id] = Count(id) + amount; Raised?.Invoke(id, n); }
 

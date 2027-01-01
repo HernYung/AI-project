@@ -13,6 +13,8 @@ namespace RPG.Items
     /// </summary>
     public class PsiTank : MonoBehaviour, ISaved
     {
+        /// <summary>끝까지 뽑은 몸에서 얻는 성장 재료. 유전자 개조에 쓴다.</summary>
+        public const string Specimen = "specimen";
         public const float Capacity = 60f, FluidYield = 0.6f;
         private const float Leak = 0.004f, BodyRate = 7f, PoolRate = 2.5f, PourRate = 40f; // Leak: 초마다 0.4%, 3분이면 절반
 
@@ -51,7 +53,8 @@ namespace RPG.Items
         public bool Draw(Creature body, float seconds, Vector3 at, Vector3 tip, out Vector3 from, out Vector3 to)
         {
             from = at; to = tip; float room = Capacity - Total; if (body.Psi < 0.05f) { Tell("남은 에너지가 없다"); return false; } if (room <= 0.01f) { Tell("탱크가 가득 찼다"); return false; }
-            float n = body.DrawPsi(Mathf.Min(BodyRate * seconds, room)); Raw += n; Tell($"날것 추출: {Mathf.CeilToInt(body.Psi)} 남음"); Moved?.Invoke(n); return true;
+            float n = body.DrawPsi(Mathf.Min(BodyRate * seconds, room)); Raw += n; Tell($"날것 추출: {Mathf.CeilToInt(body.Psi)} 남음"); Moved?.Invoke(n); RPG.Growth.PlayerGrowth g = RPG.Growth.PlayerGrowth.I;
+            if (body.Psi <= 0f) { int take = body.data.health >= 900f ? 4 : body.data.health >= 250f ? 2 : 1; if (g != null) g.AddStock(Specimen, take); RPG.Audio.Sound.Play("feel/chip", at, 0.6f, 0.75f); RPG.UI.Hud.Notice($"생체 표본 {take}개를 얻었다", false, 3f); RPG.Story.StoryEvents.Raise("psi.drained"); } return true;
         }
 
         /// <summary>추출기가 seconds만큼 일했다. 한 일이 있으면 true, 빛이 흐를 두 끝을 돌려준다.</summary>

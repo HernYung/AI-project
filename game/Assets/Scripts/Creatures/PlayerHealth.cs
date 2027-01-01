@@ -131,6 +131,7 @@ namespace RPG.Creatures
 
         private void Respawn()
         {
+            RPG.Items.LostLoad.Leave(this);
             controller.enabled = false; transform.SetPositionAndRotation(start, startTurn); controller.enabled = true; if (TryGetComponent(out StatusEffects s)) s.Clear();
             Dead = false; Health = maxHealth; ClearWounds(); if (lookWasOn) look.enabled = true;
         }

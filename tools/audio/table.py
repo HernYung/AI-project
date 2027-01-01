@@ -7,6 +7,7 @@ from build import ROOT
 
 # 무늬: (목표 LUFS, 가까운 거리 m, 들리는 끝 m, 동시 수, 음높이 흔들림). 위에서부터 처음 맞는 것
 RULES = [
+    (r"feel/hit", (-31, 1, 0, 3, .03)), (r"feel/kill", (-25, 1, 0, 2, .02)), (r"feel/low", (-37, 1.5, 20, 2, 0)), (r"feel/chip", (-25, 2.5, 60, 3, 0)), (r"feel/break", (-20, 4, 110, 2, .02)), (r"feel/overheat", (-24, 2.5, 50, 1, .02)), (r"feel/resonance", (-21, 12, 260, 2, 0)),
     (r"weapon/silent_shot", (-24, 2, 90, 4, .04)), (r"weapon/(rail|marksman|rocket)_shot", (-12, 9, 1300, 3, .03)), (r"weapon/.*_shot", (-14, 7, 900, 6, .035)), (r"weapon/.*charge", (-24, 2, 60, 2, .02)), (r"weapon/flame_loop", (-19, 5, 160, 4, 0)), (r"weapon/", (-20, 5, 160, 4, .03)),
     (r"reload/", (-28, 1.2, 25, 4, .04)), (r"grenade/armed", (-32, 1.5, 30, 3, .01)), (r"grenade/", (-29, 1.5, 35, 4, .08)), (r"explosion/.*_loop", (-24, 4, 90, 3, 0)), (r"explosion/(gas|smoke)", (-22, 4, 120, 3, .04)), (r"explosion/", (-11, 14, 1600, 4, .05)),
     (r"impact/(collapse|tire_burst)", (-17, 7, 420, 3, .06)), (r"impact/glass_burst", (-21, 4, 200, 3, .05)), (r"impact/", (-26, 2.5, 110, 8, .08)), (r"step/.*_land", (-29, 1.5, 40, 2, .05)), (r"step/.*_run", (-33, 1.5, 35, 4, .06)), (r"step/", (-38, 1.2, 25, 4, .06)),

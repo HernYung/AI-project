@@ -132,6 +132,11 @@
 .aim-line { position: absolute; background-color: rgb(217, 242, 255); }
 .aim-line.flat { left: 0; top: -1px; width: 9px; height: 2px; }
 .aim-line.tall { left: -1px; top: 0; width: 2px; height: 9px; }
+.hit-arm { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+.hit-tick { position: absolute; left: 6px; top: -1px; width: 9px; height: 2px; background-color: rgb(238, 246, 251); }
+.hit-tick.vital { width: 12px; }
+.hit-tick.kill { width: 15px; height: 3px; top: -1.5px; background-color: rgb(255, 255, 255); }
+.hit-tick.bounce { width: 5px; background-color: var(--warn); }
 .hurt { position: absolute; left: 50%; top: 50%; width: 560px; height: 560px; margin: -280px 0 0 -280px; background-image: resource("UI/hurt"); background-size: 100% 100%; -unity-background-image-tint-color: var(--warn); }
 
 .compass { position: absolute; top: 58px; left: 50%; width: 860px; height: 110px; margin-left: -430px; }
@@ -174,6 +179,7 @@
 .ammo-gun { position: absolute; right: 44px; top: 72px; width: 112px; height: 48px; background-size: contain; background-repeat: no-repeat; background-position: center; -unity-background-image-tint-color: rgba(238, 246, 251, 0.92); }
 .ammo-row { position: absolute; right: 178px; top: 32px; flex-direction: column; align-items: flex-end; }
 .ammo-name { position: absolute; right: 178px; top: 146px; font-size: 18px; color: var(--ink-dim); white-space: nowrap; padding: 0; margin: 0; -unity-text-align: middle-right; text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.9); }
+.ammo-name.warn { color: var(--warn); }
 .ammo-now { font-size: 76px; -unity-font: var(--face-num); -unity-font-definition: var(--face-num); padding: 0; margin: 0; -unity-text-align: lower-right; text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.9); }
 .ammo-now.low { color: var(--warn); }
 .ammo-spare { font-size: 26px; -unity-font: var(--face-num); -unity-font-definition: var(--face-num); color: var(--ink-dim); padding: 0; margin: -8px 0 0 0; text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.9); }
@@ -284,6 +290,22 @@
 .map-sheet { border-width: 1px; border-color: rgba(169, 220, 255, 0.28); }
 .map-line { position: absolute; background-color: rgba(169, 220, 255, 0.07); }
 .map-head { position: absolute; left: 96px; top: 84px; width: 380px; }
+/* 지도 왼쪽: 전황과 할 일. 따라가는 것은 밝게 */
+.map-jobs { margin-top: 18px; max-height: 620px; overflow: hidden; }
+.job { white-space: normal; -unity-text-align: middle-left; margin-bottom: 6px; opacity: 0.62; font-size: 17px; padding-top: 8px; padding-bottom: 8px; }
+.job.on { opacity: 1; }
+/* 결말의 글 */
+.ending { background-color: rgb(3, 5, 7); align-items: center; justify-content: center; }
+.ending-line { font-size: 34px; max-width: 1100px; white-space: normal; -unity-text-align: middle-center; letter-spacing: 1px; }
+.ending-line.title { font-size: 62px; letter-spacing: 10px; }
+
+/* 우두머리: 위쪽 가운데. 몸이 열리면 주황 */
+.chief { position: absolute; top: 118px; left: 50%; width: 620px; translate: -50% 0; }
+.chief-head { justify-content: space-between; margin-bottom: 7px; }
+.chief-name { font-size: 22px; letter-spacing: 3px; }
+.chief-state { font-size: 18px; color: rgb(255, 158, 92); }
+.chief-bar { height: 7px; }
+.chief.open .bar-fill { background-color: rgb(255, 158, 92); }
 .map-keys { position: absolute; left: 96px; bottom: 90px; }
 .map-key { flex-direction: row; align-items: center; min-height: 40px; }
 .growth { width: 1560px; height: 900px; }
@@ -315,3 +337,14 @@
 .field { margin: 2px 0 16px 0; font-size: 22px; }
 .field > .unity-text-field__input { min-height: 46px; padding: 6px 14px; color: rgb(225, 240, 250); background-color: rgba(8, 14, 18, 0.7); border-width: 1px; border-color: rgba(169, 220, 255, 0.35); border-radius: 0; }
 .field:focus > .unity-text-field__input { border-color: rgb(169, 220, 255); }
+
+.tree { flex-grow: 1; align-self: stretch; padding: 6px 10px; }
+.tree-row { flex-direction: row; justify-content: center; align-items: flex-start; }
+.tree-link { width: 2px; height: 26px; align-self: center; background-color: rgba(169, 220, 255, 0.3); }
+.tree-link.lit { background-color: var(--line); width: 3px; }
+.button.node { min-width: 176px; margin: 0 8px; padding: 12px 10px; -unity-text-align: middle-center; white-space: normal; border-width: 1px; border-color: rgba(169, 220, 255, 0.28); background-color: rgba(10, 18, 24, 0.55); }
+.button.node.learned { border-color: var(--line); background-color: rgba(169, 220, 255, 0.2); }
+.button.node.ready { border-color: rgba(238, 246, 251, 0.85); }
+.button.node.far { opacity: 0.55; }
+.button.node.on { border-width: 2px; border-color: rgb(255, 255, 255); }
+.growth-mid.wide-mid { width: 40%; }

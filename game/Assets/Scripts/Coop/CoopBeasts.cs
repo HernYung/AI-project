@@ -33,7 +33,7 @@ namespace RPG.Coop
             if (now < nextSend) return; nextSend = now + Every; near.Clear(); foreach (Creature c in CreatureWorld.All) if (c != null && !c.Dead && Seen(c)) { near.Add(c); Follow(c); }
             for (int i = 0; i < near.Count; i += PerPacket)
             {
-                int n = Mathf.Min(PerPacket, near.Count - i); var p = new Pack(Msg.Beasts).B((byte)n); for (int k = i; k < i + n; k++) { Creature c = near[k]; CreatureBody b = c.body; p.I(c.Tag).B(Kind(c.data)).V(c.transform.position).Q(c.transform.rotation).H(b.Pace).B((byte)((b.Diving ? 1 : 0) | (b.Visible ? 2 : 0) | (b.Veiled ? 4 : 0) | (c.Buried ? 8 : 0))); } s.All(p, false);
+                int n = Mathf.Min(PerPacket, near.Count - i); var p = new Pack(Msg.Beasts).B((byte)n); for (int k = i; k < i + n; k++) { Creature c = near[k]; CreatureBody b = c.body; p.I(c.Tag).B(Kind(c.data)).V(c.transform.position).Q(c.transform.rotation).H(b.Pace).B((byte)((b.Diving ? 1 : 0) | (b.Visible ? 2 : 0) | (b.Veiled ? 4 : 0) | (c.Buried ? 8 : 0))); if (c.Boss != null) p.B((byte)Mathf.CeilToInt(c.Boss.Left * 255f)).B(c.Boss.Open); } s.All(p, false);
             }
             old.Clear(); foreach (var w in watched) if (w.Value.c == null) old.Add(w.Key); foreach (int k in old) watched.Remove(k);
         }
@@ -57,8 +57,8 @@ namespace RPG.Coop
         }
         private void One(Read r)
         {
-            int tag = r.I(), kind = r.B(); Vector3 at = r.V(); Quaternion turn = r.Q(); float pace = r.H(); byte f = r.B(); CreatureData[] all = CoopBank.I.creatures; if (kind >= all.Length || all[kind] == null || all[kind].prefab == null) return;
-            if (!puppets.TryGetValue(tag, out Creature c) || c == null) puppets[tag] = c = Creature.MakePuppet(all[kind], tag, at, turn); if (!c.Dead) c.Hear(at, turn, pace, (f & 1) != 0, (f & 2) != 0, (f & 4) != 0, (f & 8) != 0);
+            int tag = r.I(), kind = r.B(); Vector3 at = r.V(); Quaternion turn = r.Q(); float pace = r.H(); byte f = r.B(); CreatureData[] all = CoopBank.I.creatures; bool chief = kind < all.Length && all[kind] != null && all[kind].id.StartsWith("boss_"); float left = 1f; bool open = false; if (chief) { left = r.B() / 255f; open = r.Yes(); } if (kind >= all.Length || all[kind] == null || all[kind].prefab == null) return;
+            if (!puppets.TryGetValue(tag, out Creature c) || c == null) puppets[tag] = c = Creature.MakePuppet(all[kind], tag, at, turn); if (!c.Dead) c.Hear(at, turn, pace, (f & 1) != 0, (f & 2) != 0, (f & 4) != 0, (f & 8) != 0); if (chief && c.Boss != null) c.Boss.Mirror(left, open);
         }
     }
 }

@@ -31,6 +31,7 @@ namespace RPG.Core
             [Tooltip("0 한국어, 1 영어, 2 일본어, 3 중국어, -1 컴퓨터의 말")] public int language = -1;
             public ColorAid color = ColorAid.Off;
             [Tooltip("화면 흔들림 0~1")] public float shake = 1f;
+            [Tooltip("맞혔는지 바이저에 짧게 보인다")] public bool hitMark = true;
             [Tooltip("헬멧 안쪽 테두리를 보인다")] public bool visor = true;
             [Tooltip("헬멧 유리의 김·물방울·먼지·금 0~1")] public float glass = 1f;
             [Tooltip("바꾼 조작 키")] public List<Key> keys = new List<Key>();

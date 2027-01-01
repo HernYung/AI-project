@@ -43,7 +43,7 @@ namespace RPG.Creatures
 
         private void MapWounds()
         {
-            Built = GetComponent<HiveStructure>() != null; hide = 10f * Mathf.Pow(data.radius, 1.5f) / Mathf.Max(0.2f, data.pierce) * Plate(data.id); bulk = 60f * Mathf.Pow(data.radius / 0.45f, 1.5f);
+            Built = GetComponent<HiveStructure>() != null; hide = 10f * Mathf.Pow(data.radius, 1.5f) / Mathf.Max(0.2f, data.pierce) * Plate(data.id); bulk = 60f * Mathf.Pow(data.radius / 0.45f, 1.5f); if (TryGetComponent(out Boss _)) { hide = 24f; bulk = data.health * 0.5f; } // 우두머리는 몸집이 아니라 체력으로 잰다
             var names = new List<string>(); var kinds = new List<Zone>(); bool plain = true; foreach (Collider c in body.parts) if (c != null && c.name.StartsWith("Spine", StringComparison.Ordinal)) plain = false;
             foreach (Collider c in body.parts)
             {
@@ -82,7 +82,7 @@ namespace RPG.Creatures
             if (through < 0.5f) // 튕겼다. 아프지는 않지만 어디서 쏘는지는 안다
             {
                 LastWound = "튕김"; if (WeaponFx.I != null) WeaponFx.I.Sparks(hit.point, Vector3.Reflect(way, from.sqrMagnitude > 0.01f ? from.normalized : Vector3.up) * 2f, 9, 7f, WeaponFx.Hot);
-                Fx.Wound(hit.point, -way, true, 0.5f, blood); body.Flinch(way, 0.06f); Provoke(mine, Time.time); return 0f;
+                Fx.Wound(hit.point, -way, true, 0.5f, blood); body.Flinch(way, 0.06f); if (Own(hit)) HitFeedback.Tell(HitKind.Bounce); Provoke(mine, Time.time); return 0f;
             }
             float deep = Mathf.SmoothStep(0.15f, 1f, Mathf.InverseLerp(0.5f, 1f, through)), w = Mathf.Sqrt(hit.amount * power) / bulk * deep, loss, flow; bool kill = false; if (mine) bledByPlayer = true;
             switch (zone)
@@ -98,10 +98,11 @@ namespace RPG.Creatures
                 case Zone.Shell: loss = w * 0.2f; flow = 0f; LastWound = "등딱지"; break;
                 default: loss = w * 0.06f; flow = w * 0.02f; LastWound = "꼬리·장식"; break;
             }
-            bleed = Mathf.Min(bleed + flow, 0.6f); if (kill) loss = 10f; hurtAtTime = Time.time; float n = Mathf.Min(loss * (kill ? 1f : Bare), 1f) * data.health;
+            if (Boss != null) { kill = false; flow = 0f; } bleed = Mathf.Min(bleed + flow, 0.6f); if (kill) loss = 10f; hurtAtTime = Time.time; float n = Mathf.Min(loss * (kill ? 1f : Bare), 1f) * data.health;
             if (ShowNumbers) { if (hurt > 0f && hurtType != hit.type) ShowHurt(); hurt += n; hurtType = hit.type; hurtAt = hit.point; }
             Fx.Wound(hit.point, -way, through < 1f || data.faction == Faction.Hive, Mathf.Clamp(0.6f + w, 0.6f, 1.8f), blood); if (left > 0.3f) Fx.Wound(hit.point + way * Mathf.Min(data.radius, 0.8f), way, false, Mathf.Clamp(0.5f + w, 0.5f, 1.6f), blood); // 뚫고 나간 쪽
-            Health -= n; if (Health <= 0f) { if (mine) CreatureCodex.Add(data, CreatureCodex.Note.Killed); Die(way); return left; }
+            Health -= n; if (Health <= 0f) { if (mine) CreatureCodex.Add(data, CreatureCodex.Note.Killed); if (Own(hit)) HitFeedback.Tell(HitKind.Kill, data.radius); Die(way); return left; }
+            if (Own(hit)) HitFeedback.Tell(zone == Zone.Head || zone == Zone.Neck || zone == Zone.Chest && through >= 1f ? HitKind.Vital : HitKind.Flesh);
             Molt(Time.time);
 
             float now = Time.time; body.Flinch(way, Mathf.Clamp(w * 1.5f, 0.1f, 1f));
@@ -124,7 +125,7 @@ namespace RPG.Creatures
             if (bleed <= 0f || Dead) { bledAt = now; return; } float dt = Mathf.Min(now - bledAt, 1.5f); bledAt = now; if (dt <= 0f) return;
             Health -= bleed * data.health * dt; hurtAtTime = now; bleed *= Mathf.Exp(-0.05f * (1f + data.radius * data.radius) * dt); if (bleed < 0.002f) bleed = 0f;
             if (now >= dripAt && bleed > 0.01f) { dripAt = now + Mathf.Lerp(1.4f, 0.35f, bleed * 5f); if (CreatureWorld.Ground(transform.position, 0.5f, 6f, out RaycastHit g)) Fx.BloodPool(g.point, Mathf.Clamp(0.08f + bleed * 0.6f, 0.08f, 0.35f) * Mathf.Clamp(data.radius * 2f, 0.6f, 2f), ((Color)data.blood).linear); } // 핏자국을 따라갈 수 있다
-            if (Health <= 0f) { LastWound = "출혈"; if (bledByPlayer) CreatureCodex.Add(data, CreatureCodex.Note.Killed); Die(Mover.Heading); }
+            if (Health <= 0f) { LastWound = "출혈"; if (bledByPlayer) { CreatureCodex.Add(data, CreatureCodex.Note.Killed); if (PlayerHealth.Nearest(transform.position) == PlayerHealth.I) HitFeedback.Tell(HitKind.Kill, data.radius); } Die(Mover.Heading); }
         }
     }
 }

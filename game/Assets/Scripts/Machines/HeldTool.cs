@@ -93,6 +93,19 @@ namespace RPG.Machines
             if (Physics.Raycast(from, ahead, out RaycastHit wall, 1f, CreatureWorld.Solid, QueryTriggerInteraction.Ignore)) at = from + ahead * Mathf.Max(0f, wall.distance - 0.3f);
             if (CreatureWorld.Ground(at, 0f, 6f, out RaycastHit g)) at = g.point + Vector3.up * rest; transform.SetParent(home, true); transform.SetPositionAndRotation(at, Quaternion.LookRotation(Vector3.Cross(Vector3.up, ahead)));
             if (!shown) Show(true); foreach (Collider c in solids) c.enabled = true; if (rearm && arsenal != null) { arsenal.EquipBare(); arsenal.Equip(back); } gameObject.SetActive(true);
+            Vector3 size = Shape().size; if (size.y > 0.5f && size.y > 1.3f * Mathf.Max(size.x, size.z)) transform.rotation = Quaternion.AngleAxis(90f, ahead) * transform.rotation; // 긴 도구는 세워 두지 않고 눕힌다
+            StartCoroutine(Settle(g.collider != null ? g.point.y : at.y - rest));
+        }
+
+        /// <summary>접이 창처럼 내려놓는 동안 모양이 바뀌는 도구가 있어, 잠깐 실제 모양으로 바닥에 맞춘다.</summary>
+        private System.Collections.IEnumerator Settle(float floor)
+        {
+            for (float end = Time.time + 1f; Time.time < end && !Held; ) { float low = Shape().min.y; if (Mathf.Abs(low - floor - 0.01f) > 0.002f && Mathf.Abs(low - floor) < 2f) transform.position += Vector3.up * (floor + 0.01f - low); yield return null; }
+        }
+
+        private Bounds Shape()
+        {
+            Bounds all = new Bounds(transform.position, Vector3.zero); bool any = false; foreach (Renderer r in GetComponentsInChildren<Renderer>()) { if (!(r is MeshRenderer || r is SkinnedMeshRenderer) || !r.enabled) continue; if (any) all.Encapsulate(r.bounds); else { all = r.bounds; any = true; } } return all;
         }
 
         /// <summary>다른 무기를 골랐다: WeaponArsenal이 도구를 내리고 고른 무기를 들 때(이 물체를 끈다)까지 기다렸다가 발 앞에 놓는다. 꺼져도 돌게 WeaponArsenal에 얹는다.</summary>
@@ -107,7 +120,7 @@ namespace RPG.Machines
         /// <summary>손에 붙기 전에 무기를 다시 골랐다: 줍지 않은 것으로 하고 놓인 자리에 그대로 둔다.</summary>
         private void Cancel() { Release(); Show(true); foreach (Collider c in solids) c.enabled = true; if (motion != null) { motion.Stop(PartMotion.Base); motion.Stop(PartMotion.Hold); } }
 
-        private void Release() { if (view != null) view.Stop = 0f; InHand = null; use.Dispose(); drop.Dispose(); if (view != null) view.Beat -= OnBeat; }
+        private void Release() { if (beam != null) beam.Stop(); if (view != null) { view.Stop = 0f; view.Bear = 0f; } InHand = null; use.Dispose(); drop.Dispose(); if (view != null) view.Beat -= OnBeat; }
         private void OnDestroy() { if (!Held) return; Release(); if (arsenal != null) { arsenal.EquipBare(); arsenal.Equip(back); } }
 
         /// <summary>휘두르는 도구는 손동작이 닿는 순간에 때린다.</summary>
@@ -119,11 +132,12 @@ namespace RPG.Machines
             if (!Held) return; if (arsenal != null && !Mounted) { if (!arsenal.Switching || arsenal.Index >= 0 && arsenal.Index != back) Cancel(); return; }
             if (!shown) Show(true); if (arsenal == null || !arsenal.Switching) ready = true; else if (ready) { if (!leaving) { leaving = true; working = due = false; playAt = 0f; view.StopAct(); arsenal.StartCoroutine(GiveWay()); } return; } bool live = ready && !Scripted && Cursor.lockState == CursorLockMode.Locked && PlayerState.CanAct;
             bool hold = Scripted ? ScriptUse && ready : live && use.IsPressed(), press = Scripted ? ScriptUse && ready && !working : live && use.WasPressedThisFrame();
+            if (kind == Kind.Miner) { if (beam != null && !(working && Biting)) beam.Stop(); view.Bear = working && Biting && !DrillHeat.Jammed ? 1f : 0f; DrillHeat.Step(); if (DrillHeat.Jammed) { hold = false; if (WeaponFx.I != null && Time.time >= nextSteam) { nextSteam = Time.time + 0.12f; Vector3 vent = transform.position + transform.up * 0.12f; Fx.Steam(vent, (transform.up + eye.right * 0.5f).normalized, 0.35f); } } }
             bool steady = motion != null && motion.Has("Work") && kind != Kind.Lamp && kind != Kind.Medic && kind != Kind.Scanner && kind != Kind.Melee;
             if (steady || kind == Kind.Extinguisher || kind == Kind.Miner || kind == Kind.Welder || kind == Kind.Extractor)
             {
                 if (hold != working) { working = hold; if (motion != null) { if (hold) { if (!motion.Play("Work", PartMotion.Action)) motion.Play("Use", PartMotion.Action); } else motion.Stop(PartMotion.Action, 0.4f); } if (view != null) { if (hold) view.Act("Work"); else view.StopAct(); } }
-                if (working && motion != null && !motion.Playing(PartMotion.Action)) motion.Play("Use", PartMotion.Action); if (working && Time.time >= nextWork) { nextWork = Time.time + WorkEvery * Slow; Uses++; Act(WorkEvery); }
+                if (working && motion != null && !motion.Playing(PartMotion.Action)) motion.Play("Use", PartMotion.Action); if (working && Time.time >= nextWork) { nextWork = Time.time + WorkEvery * Slow; Uses++; Act(WorkEvery); if (kind == Kind.Miner && Biting && DrillHeat.Work(WorkEvery * Slow, RPG.Items.OreVein.Working != null && RPG.Items.OreVein.Working.OnSeam)) Seize(); }
             }
             else
             {
@@ -178,18 +192,18 @@ namespace RPG.Machines
             switch (kind)
             {
                 case Kind.Miner:
-                    if (!hit) break; bool ore = Ore(h.collider); Fx.Mine(h.point, h.normal, ore);
+                    Biting = hit; if (!hit) break; if (beam == null) beam = DrillBeam.Make(transform); beam.Touch(tip != null ? tip : transform, h.point, DrillHeat.Level); bool ore = Ore(h.collider); if (!ore) RPG.Core.Feel.Hum(0.5f); Fx.Mine(h.point, h.normal, ore);
                     if (ore) Mined?.Invoke(h.collider, h.point); else Hurt(h, dir, power * seconds, DamageType.Pierce); break;
                 case Kind.Melee: if (hit) Strike(h, dir); break;
                 case Kind.Extractor:
                 {
                     var tank = RPG.Items.PsiTank.I; if (tank == null) break; Creature corpse = Fallen(dir, hit ? h.distance + 0.4f : SipReach, out Vector3 spot); // 쓰러진 몸은 충돌체가 꺼져 있어 따로 찾는다
-                    if (corpse != null ? tank.Draw(corpse, seconds, spot, at, out Vector3 a, out Vector3 b) : hit & tank.Work(hit ? h.collider : null, h.point, at, seconds, out a, out b)) Fx.Siphon(a, b, seconds); break;
+                    if (corpse != null ? tank.Draw(corpse, seconds * RPG.Growth.StatSheet.Player[RPG.Growth.Stat.Siphon], spot, at, out Vector3 a, out Vector3 b) : hit & tank.Work(hit ? h.collider : null, h.point, at, seconds * RPG.Growth.StatSheet.Player[RPG.Growth.Stat.Siphon], out a, out b)) { Fx.Siphon(a, b, seconds); RPG.Core.Feel.Hum(0.4f); RPG.Core.Feel.Rumble(0.08f, 0.22f, 0.2f); } break;
                 }
-                case Kind.Medic: if (PlayerHealth.I != null) { PlayerHealth.I.Heal(HealAmount); PlayerHealth.I.Treat(); } if (fx != null) fx.Puff(at, eye.up * 0.3f, 0.06f, 0.4f, WeaponFx.Screen); WeaponSounds.Play(SoundCue.Hiss, at, 0.05f); break;
-                case Kind.Extinguisher: Douse(at, dir, hit ? h.distance : far); break;
+                case Kind.Medic: RPG.Core.Feel.Thump(new Vector3(-9f, 0f, 4f)); RPG.Core.Feel.Rumble(0.5f, 0.1f, 0.1f); if (PlayerHealth.I != null) { PlayerHealth.I.Heal(HealAmount); PlayerHealth.I.Treat(); } if (fx != null) fx.Puff(at, eye.up * 0.3f, 0.06f, 0.4f, WeaponFx.Screen); WeaponSounds.Play(SoundCue.Hiss, at, 0.05f); break;
+                case Kind.Extinguisher: RPG.Core.Feel.Hum(0.8f); RPG.Core.Feel.Rumble(0.35f, 0.25f, 0.2f); Douse(at, dir, hit ? h.distance : far); break;
                 case Kind.Lamp: if (lamp != null) lamp.enabled = !lamp.enabled; WeaponSounds.Play(SoundCue.Bolt, at, 0.03f); break;
-                case Kind.Welder:
+                case Kind.Welder: RPG.Core.Feel.Hum(hit ? 0.45f : 0.15f); RPG.Core.Feel.Rumble(0.05f, hit ? 0.3f : 0.1f, 0.2f);
                     if (!hit) break; Fx.Weld(h.point, h.normal, h.collider.GetComponentInParent<Machine>() == null); // 기계가 아니면 자르는 불똥
                     if (h.collider.GetComponentInParent<RPG.World.VehicleController>() is RPG.World.VehicleController car && car.Patch(h.point, seconds)) break;
                     Machine m = h.collider.GetComponentInParent<Machine>(); if (m != null) m.Repair(power * 3f * seconds); else Hurt(h, dir, power * seconds, DamageType.Fire); break;
@@ -197,10 +211,19 @@ namespace RPG.Machines
                 case Kind.Hacker: // 앞의 기계를 켜고 끄거나 잠긴 문을 연다
                     if (!hit) break; if (fx != null) fx.Flash(h.point, 0.15f, 0.1f, WeaponFx.Coil); Machine box = h.collider.GetComponentInParent<Machine>(); if (box != null) box.Use(); break;
                 case Kind.Scanner:
-                    if (fx != null) { fx.Flash(at, 0.12f, 0.12f, WeaponFx.Coil); var all = CreatureWorld.All; for (int i = 0; i < all.Count; i++) if (!all[i].Dead && (all[i].transform.position - eye.position).sqrMagnitude < 1600f) { fx.Flash(all[i].body.Chest, 0.8f, 1.2f, WeaponFx.Red); } }
+                    if (fx != null) { fx.Flash(at, 0.12f, 0.12f, WeaponFx.Coil); var all = CreatureWorld.All; for (int i = 0; i < all.Count; i++) if (!all[i].Dead && (all[i].transform.position - eye.position).sqrMagnitude < 1600f) { fx.Flash(all[i].body.Chest, 0.8f, 1.2f, WeaponFx.Red); } foreach (RPG.Items.OreVein v in FindObjectsByType<RPG.Items.OreVein>(FindObjectsSortMode.None)) if ((v.transform.position - eye.position).sqrMagnitude < 4900f) fx.Flash(v.transform.position + Vector3.up * 0.8f, 1.1f, 1.4f, WeaponFx.Coil); } // 광맥은 푸르게, 더 멀리까지
                     WeaponSounds.Play(SoundCue.MineArmed, at, 0.02f); break;
             }
         }
+
+        /// <summary>채광기가 무엇에 닿아 있다.</summary>
+        public bool Biting { get; private set; }
+        private DrillBeam beam;
+        private float nextSteam;
+        /// <summary>과열로 멈춘다: 덜컥하고 김을 뿜는다.</summary>
+        private void Seize() { RPG.Audio.Sound.Play("feel/overheat", transform.position); RPG.Core.Feel.Shake(0.35f, 0.5f); Jolt(new Vector3(0f, -0.5f, -0.5f), new Vector3(40f, 0f, 25f)); RPG.Core.Feel.Rumble(0.8f, 0.2f, 0.25f); }
+        /// <summary>손에 든 도구를 툭 친다.</summary>
+        public void Jolt(Vector3 push, Vector3 turn) { if (view != null) view.Jolt(push, turn); }
 
         private bool Near() => Area.Ray(eye.position, eye.forward, out _, Range, body != null ? body.gameObject : null);
 
@@ -216,7 +239,7 @@ namespace RPG.Machines
             }
             SurfaceKind skin = Surfaces.Of(h.collider); RPG.Audio.Impacts.Hit(h, power); WeaponSounds.Play(SoundCue.Strike, h.point, 0.15f); Vector3 along = eye.TransformDirection(new Vector3(-0.8f, -0.6f, 0f));
             if (h.collider.GetComponentInParent<Creature>() == null) { if (Blow.burst <= 0f) Fx.Scratch(h.point, h.normal, along, skin, h.collider); else Fx.Blow(h.point, h.normal, along, skin, Blow.burst, h.collider, Blow.light, Blow.cold); } // 생물의 피와 껍질 조각은 Creature.TakeDamage가 낸다
-            Hurt(h, dir, power, DamageType.Pierce);
+            Hurt(h, dir, power, DamageType.Pierce); float weight = Mathf.Clamp(power / 60f, 0.35f, 1f); RPG.Core.Feel.Thump(new Vector3(10f, -14f, 8f) * weight); RPG.Core.Feel.Shake(0.3f * weight, 0.55f); RPG.Core.Feel.Rumble(0.7f * weight, 0.3f, 0.1f); // 휘두른 쪽으로 눈이 딸려 간다
         }
 
         private void Hurt(in RaycastHit h, Vector3 dir, float amount, DamageType type) => h.collider.GetComponentInParent<IDamageable>()?.TakeDamage(new DamageInfo { amount = amount, type = type, point = h.point, direction = dir, source = body != null ? body.gameObject : gameObject });

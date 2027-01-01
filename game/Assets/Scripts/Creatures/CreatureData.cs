@@ -62,6 +62,7 @@ namespace RPG.Creatures
         [Header("이름")]
         public string id;
         public string displayName;
+        [Tooltip("소리를 빌리는 종. 비우면 제 이름")] public string voice;
         public Faction faction;
         public GameObject prefab;
 

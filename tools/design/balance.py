@@ -18,10 +18,8 @@ TRY_WEAPONS = {
     "lmg_support": {"damage": 22},
     "sniper_silent": {"damage": 60},
     "sniper_rail": {"ammoPerShot": 2},      # 새 항목이라 코드가 필요하다
-    "flamethrower": {"statusSeconds": 1.5},
-    "cannon_arc": {"statusSeconds": 1.0},
 }
-TRY_CREATURES = {"wild_apex": {"health": 5000}}
+TRY_CREATURES = {}  # 화염·전기·정글폭군 제안은 2027-01-01 게임에 넣었다(docs/proposals/09_손맛과_강화.md)
 
 
 def read(path):
@@ -234,7 +232,7 @@ def cell(k):
 
 def report(distance):
     ws, reserve = weapons(); cs = creatures(); gs = grenades(); out = []
-    if len(ws) != 13 or len(cs) != 23 or len(gs) != 8: sys.exit(f"표를 다 읽지 못했다: 무기 {len(ws)}/13, 생물 {len(cs)}/23, 수류탄 {len(gs)}/8. C# 표의 꼴이 바뀌었는지 본다")
+    if len(ws) != 13 or len(cs) != 29 or len(gs) != 8: sys.exit(f"표를 다 읽지 못했다: 무기 {len(ws)}/13, 생물 {len(cs)}/29, 수류탄 {len(gs)}/8. C# 표의 꼴이 바뀌었는지 본다")
     changed = drift(ws, cs)
     out.append("표와 실제 에셋: " + ("같다." if not changed else "다른 값이 있다. 게임은 에셋을 쓴다.\n" + "\n".join("- " + x for x in changed)))
 
@@ -295,7 +293,7 @@ def check():
     """손으로 셈한 값과 맞는지."""
     ws, reserve = weapons(); cs = creatures()
     assert kill(ws["pistol_gauss"], cs["wild_stalker"], reserve)[0] == 4          # 110 / 28
-    assert kill(ws["rifle_gauss"], cs["wild_apex"], reserve)[::2] == (334, False) # 6500 / (26×.75), 가진 탄 332
+    assert kill(ws["rifle_gauss"], cs["wild_apex"], reserve)[::2] == (257, True)  # 5000 / (26×.75), 가진 탄 332
     assert abs(shot(ws["rifle_gauss"], cs["hive_siege"], 15, front=True) - 26 * .6 * .15) < 1e-6
     assert abs(shot(ws["rifle_gauss"], cs["wild_apex"], 260) - 26 * .75 * .5) < 1e-6      # 사거리 끝은 절반
     assert abs(shot(ws["shotgun_breach"], cs["wild_apex"], 0) - 130 * .75) < 1e-6         # 코앞은 다 맞는다

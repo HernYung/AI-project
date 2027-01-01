@@ -112,7 +112,7 @@ namespace RPG.EditorTools
             growth = PlayerGrowth.I; health = growth.GetComponent<PlayerHealth>(); body = growth.GetComponent<CharacterController>(); look = growth.GetComponent<FirstPersonController>(); arsenal = growth.GetComponent<WeaponArsenal>(); user = growth.GetComponent<AbilityUser>(); eye = growth.GetComponentInChildren<Camera>().transform; arsenal.Scripted = true;
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView; keys = InputSystem.AddDevice<Keyboard>("CheckKeys");
             List<string> bad = Data.Problems(); Report("데이터의 앞뒤가 맞다", bad.Count == 0 && Data.roots.Length == 6, bad.Count == 0 ? $"루트 {Data.roots.Length}, 신체 {Data.body.Length}, 사이버웨어 {Data.wares.Length}, 기술 {Data.skills.Length}" : string.Join(" / ", bad));
-            Report("루트마다 움직이는 능력이 있다", Data.abilities.Length == 6 && Data.starts.Length == 6, ""); Sheet(); growth.AddStock("ore_energy", 5000); yield return Bodies(); yield return Abilities(); yield return Capsule(); Save();
+            Report("루트마다 움직이는 능력이 있다", Data.abilities.Length == 7 && Data.starts.Length == 6, ""); Sheet(); growth.AddStock("ore_energy", 5000); yield return Bodies(); yield return Abilities(); yield return Capsule(); Save();
         }
 
         // ---------- 능력치 표 ----------

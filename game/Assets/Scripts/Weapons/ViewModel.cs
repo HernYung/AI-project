@@ -148,6 +148,9 @@ namespace RPG.Weapons
         /// <summary>지금 동작의 진행 0~1.</summary>
         public float ActPhase => act != null ? Mathf.Clamp01(actAt / act.length) : 1f;
 
+        /// <summary>채광기를 바위에 밀어 대는 정도 0~1(바라는 값). 손과 도구가 함께 앞으로 나간다.</summary>
+        public float Bear { get; set; }
+        private float bear; private Vector3 rattle;
         /// <summary>손과 든 물건을 툭 친다. push = m/s, turn = 도/s(눈 축).</summary>
         public void Jolt(Vector3 push, Vector3 turnSpeed) { bumpSpeed += push; tiltSpeed += turnSpeed; }
 
@@ -162,12 +165,18 @@ namespace RPG.Weapons
         public void Kick(WeaponData d)
         {
             float burden = RPG.FirstPerson.BodySuit.Burden(d); slump = Mathf.Min(1f, slump + burden * d.recoilUp * 0.3f);
-            float k = Mathf.Lerp(1f, 0.65f, Aiming) * RPG.Growth.StatSheet.Player[RPG.Growth.Stat.Recoil] * (1f + 1.4f * burden); kickTarget += new Vector2(Random.Range(-d.recoilSide, d.recoilSide), d.recoilUp * Random.Range(0.85f, 1.15f)) * k; kickTarget.y = Mathf.Min(kickTarget.y, 9f + 5f * burden);
-            pushTarget = Mathf.Min(pushTarget + d.kickBack, 0.09f); twist = Random.Range(-1f, 1f) * d.recoilSide;
+            // 이어 쏘면 총마다 정해진 길로 튄다(익히면 누를 수 있다). 첫 발이 가장 세게 튀고, 이어질수록 팔이 받아 내 조금 준다
+            string id = d.id ?? ""; streak = Time.time - kickedAt < Mathf.Max(0.26f, d.Interval * 1.7f) ? streak + 1 : 0; kickedAt = Time.time; float path = id.Length * 1.7f + (id.Length > 0 ? id[0] : 0), first = d.mode == FireMode.Spray ? 1f : streak == 0 ? 1.25f : Mathf.Lerp(1.05f, 0.82f, streak / 9f), side = d.recoilSide * (0.75f * Mathf.Sin(path + streak * 0.55f) + Random.Range(-0.35f, 0.35f));
+            float k = Mathf.Lerp(1f, 0.65f, Aiming) * RPG.Growth.StatSheet.Player[RPG.Growth.Stat.Recoil] * (1f + 1.4f * burden); kickTarget += new Vector2(side, d.recoilUp * first * Random.Range(0.92f, 1.08f)) * k; kickTarget.y = Mathf.Min(kickTarget.y, 9f + 5f * burden);
+            pushTarget = Mathf.Min(pushTarget + d.kickBack, 0.09f); twist = side + Random.Range(-0.3f, 0.3f) * d.recoilSide;
+            if (d.mode == FireMode.Spray) { RPG.Core.Feel.Hum(0.35f); return; } float big = Mathf.Clamp01(d.recoilUp / 5f) * (0.5f + 0.5f * Mathf.Clamp01(d.loudness)); RPG.Core.Feel.Shake((0.16f + 0.4f * big) * first * k, 0.42f + 0.4f * big); RPG.Core.Feel.Punch((0.35f + 1.9f * big) * first); RPG.Core.Feel.Rumble(0.25f + 0.6f * big, 0.45f + 0.3f * big, 0.05f + 0.1f * big);
         }
 
         /// <summary>반동을 카메라에 얹는다. 시점 조작이 이번 프레임에 회전을 새로 썼으면 그것을, 아니면 지난번 깨끗한 값을 기준으로 한다.</summary>
         private Vector3 lean;
+        private int streak; private float kickedAt = float.NegativeInfinity;
+        /// <summary>이어 쏜 수(검사용).</summary>
+        public int Streak => streak;
         private bool under; // 왼손이 총 아래의 세로 손잡이를 쥔다. 총을 조금 더 뉘어야 그 손이 보인다
         /// <summary>권총을 쉬며 들 때 더 내리고 밀어 두는 만큼(m). 두 팔뚝이 화면 아래를 가리지 않게. PistolArm = 그때 어깨를 옮기는 만큼(팔꿈치가 내려가 팔뚝이 화면 밖으로 빠진다). 조준과 장전 때는 0으로 돌아간다.</summary>
         public static Vector3 PistolRest = new Vector3(0.012f, -0.022f, 0.05f), PistolArm = new Vector3(0f, -0.12f, 0.06f);
@@ -175,9 +184,9 @@ namespace RPG.Weapons
         public void Look(float dt)
         {
             Quaternion now = Eye.localRotation; if (now.x != written.x || now.y != written.y || now.z != written.z || now.w != written.w) clean = now;
-            float rise = 1f - Mathf.Exp(-28f * dt), fall = 1f - Mathf.Exp(-7f * dt); kick = Vector2.Lerp(kick, kickTarget, rise); kickTarget = Vector2.Lerp(kickTarget, Vector2.zero, fall);
+            float rise = 1f - Mathf.Exp(-28f * dt), fall = 1f - Mathf.Exp(-7f * dt); kick = Vector2.Lerp(kick, kickTarget, rise); kickTarget = new Vector2(Mathf.Lerp(kickTarget.x, 0f, 1f - Mathf.Exp(-10f * dt)), Mathf.Lerp(kickTarget.y, 0f, fall)); // 옆으로 튄 것은 위로 튄 것보다 먼저 돌아온다
             lean = Vector3.Lerp(lean, act != null ? act.Head(actAt) * RPG.Core.PlayerFeel.Shake : Vector3.zero, rise); // 크게 휘두를 때 몸통이 따라 돈다
-            Eye.localRotation = clean * Quaternion.Euler(lean.x - kick.y, lean.y + kick.x, lean.z); written = Eye.localRotation;
+            Eye.localRotation = clean * Quaternion.Euler(lean.x - kick.y, lean.y + kick.x, lean.z) * RPG.Core.Feel.Step(dt); written = Eye.localRotation;
             push = Mathf.Lerp(push, pushTarget, rise); pushTarget = Mathf.Lerp(pushTarget, 0f, 1f - Mathf.Exp(-14f * dt)); twist = Mathf.Lerp(twist, 0f, fall);
         }
 
@@ -186,7 +195,7 @@ namespace RPG.Weapons
         {
             float burden = RPG.FirstPerson.BodySuit.Burden(d); slump = burden > 0f ? Mathf.MoveTowards(slump, 0f, dt * 0.4f) : 0f; // 맨몸으로 쏘면 총이 처져 조준이 풀리고, 쉬면 돌아온다
             aimLinear = Mathf.MoveTowards(aimLinear, want ? 1f - slump : 0f, dt / Mathf.Max(0.05f, d.aimTime * (1f + 1.2f * burden))); Aiming = Mathf.SmoothStep(0f, 1f, aimLinear); Scope = d.scope ? Mathf.InverseLerp(0.8f, 1f, Aiming) : 0f;
-            cam.fieldOfView = Zoomed(baseFov, Mathf.Lerp(1f, d.zoom, Aiming));
+            cam.fieldOfView = Zoomed(baseFov, Mathf.Lerp(1f, d.zoom, Aiming)) + RPG.Core.Feel.Fov / Mathf.Lerp(1f, d.zoom, Aiming);
         }
 
         private static float Zoomed(float fov, float zoom) => 2f * Mathf.Atan(Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad) / zoom) * Mathf.Rad2Deg;
@@ -203,8 +212,8 @@ namespace RPG.Weapons
 
             Vector3 move = Vector3.zero, spin = Vector3.zero; clip?.Body(t, out move, out spin); if (gun != null && clip != null && clip.name.Contains("Reload")) move += new Vector3(-0.012f, Style == "Pistol" ? 0.055f : 0.02f, 0.03f) * Mathf.SmoothStep(0f, 1f, Mathf.Min(t, clip.length - t) / 0.3f); // 탄창을 갈아 끼우는 손이 화면 안에 들어오게 if (clip != null && clip.shake > 0f) Shake(clip.shake, ref move, ref spin); clipPos = Vector3.Lerp(move, oldPos, keep); clipTurn = Quaternion.Slerp(Quaternion.Euler(spin), oldTurn, keep);
             float calm = Mathf.Lerp(1f, 0.12f, Aiming); Vector3 eye = -sight + (hip - hold) * 0.05f + Vector3.forward * (gun != null && !gun.data.scope ? Style == "Smg" || Style == "Shotgun" || Style == "Rifle" ? 0.03f : 0.055f : 0f);
-            at = Vector3.Lerp(hip, eye, Aiming) + clipPos + bump * calm + Vector3.back * (push * Mathf.Lerp(1f, 0.6f, Aiming));
-            turn = Quaternion.Slerp(Quaternion.Euler(hipTurn), Quaternion.Euler(sway.y * 0.1f, sway.x * 0.1f, 0f), Aiming) * Quaternion.Euler(tilt * calm) * clipTurn * Quaternion.Euler(holdTurn) * Quaternion.Euler(-push * 40f * Mathf.Lerp(1f, 0.15f, Aiming), 0f, 0f);
+            at = Vector3.Lerp(hip, eye, Aiming) + clipPos + bump * calm + Vector3.back * (push * Mathf.Lerp(1f, 0.6f, Aiming)); bear = Mathf.Lerp(bear, gun == null ? Bear : 0f, 1f - Mathf.Exp(-(Bear > bear ? 14f : 7f) * dt)); at += new Vector3(-0.035f, 0.035f, 0.13f) * bear; rattle = Vector3.zero; if (bear > 0.05f) Shake(bear * 0.7f, ref at, ref rattle);
+            turn = Quaternion.Slerp(Quaternion.Euler(hipTurn), Quaternion.Euler(sway.y * 0.1f, sway.x * 0.1f, 0f), Aiming) * Quaternion.Euler(tilt * calm + rattle + new Vector3(-3f, -5f, 0f) * bear) * clipTurn * Quaternion.Euler(holdTurn) * Quaternion.Euler(-push * 40f * Mathf.Lerp(1f, 0.15f, Aiming), 0f, 0f);
             Mount.localPosition = at; Mount.localRotation = turn; ShowAll(Scope < 0.5f); if (model != null) model.LookThrough(Aiming > 0.7f); GlowNow(); if (Scope >= 0.5f) return;
             if (clip != null) MoveParts(clip, t); if (arms == null) return;
             Solve(clip, clip?.right, t, false, right, oldRight, keep); Solve(clip, clip?.left, t, true, left, oldLeft, keep); PullTrigger();

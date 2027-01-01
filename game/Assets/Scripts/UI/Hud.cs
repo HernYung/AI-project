@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using RPG.Core;
 using RPG.Creatures;
 using RPG.Interaction;
+using RPG.Items;
+using RPG.Machines;
 using RPG.Player;
 using RPG.Weapons;
 using RPG.World;
@@ -37,6 +39,7 @@ namespace RPG.UI
         private readonly Hit[] hits = new Hit[6];
         private readonly VisualElement[] cross = new VisualElement[4];
         private VisualElement play, ammo, toss, health, goal, prompt, subtitle, drive, bodyArm, bodyLeg, gunPicture, dot, scope, edge, haze, dark, talk;
+        private readonly VisualElement[] ticks = new VisualElement[4]; private bool ticking; private HitKind tickWas;
         private Label rounds, spare, gunName, tossText, healthText, healthState, goalText, promptKey, promptText, who, words, speed, driveKeys;
         private VisorRing lifeRing, ammoRing;
         private Compass compass;
@@ -100,10 +103,11 @@ namespace RPG.UI
             haze = Full("haze"); scope = Full("scope"); Ui.Box(scope, "scope-side"); VisualElement mid = Ui.Box(scope, "scope-mid"); Ui.Box(mid, "scope-side"); Ui.Box(mid, "scope-glass"); Ui.Box(mid, "scope-side"); Ui.Box(scope, "scope-side"); edge = Full("edge");
             play = Full("");
             for (int k = 0; k < hits.Length; k++) { hits[k].at = -99f; hits[k].mark = Ui.Box(play, "hurt"); hits[k].mark.style.opacity = 0f; }
-            VisualElement aim = Ui.Box(play, "aim"); dot = Ui.Box(aim, "aim-dot"); for (int k = 0; k < 4; k++) cross[k] = Ui.Box(aim, k < 2 ? "aim-line flat" : "aim-line tall");
+            VisualElement aim = Ui.Box(play, "aim"); dot = Ui.Box(aim, "aim-dot"); for (int k = 0; k < 4; k++) cross[k] = Ui.Box(aim, k < 2 ? "aim-line flat" : "aim-line tall"); for (int k = 0; k < 4; k++) { VisualElement arm = Ui.Box(aim, "hit-arm"); arm.style.rotate = new Rotate(45f + 90f * k); ticks[k] = Ui.Box(arm, "hit-tick"); arm.style.opacity = 0f; }
             compass = new Compass(play);
             goal = Ui.Box(play, "goal-line"); Ui.Text(goal, "목표", "goal-title"); goalText = Ui.Text(goal, "", "goal-text");
             prompt = Ui.Box(play, "prompt"); Ui.Box(prompt, "prompt-lead"); VisualElement tip = Ui.Box(prompt, "prompt-body strip"); promptKey = Ui.Text(tip, "", "key"); promptText = Ui.Text(tip, "", "prompt-text");
+            chief = Ui.Box(play, "chief"); VisualElement top = Ui.Box(chief, "row chief-head"); chiefName = Ui.Text(top, "", "chief-name"); chiefState = Ui.Text(top, "", "chief-state"); chiefFill = Ui.Box(Ui.Box(chief, "bar chief-bar"), "bar-fill"); chief.style.opacity = 0f;
             health = Ui.Box(play, "health"); lifeRing = new VisorRing(health, "life-ring", 130f, 330f, 5f); VisualElement figure = Ui.Box(health, "figure"); bodyArm = Ui.Box(figure, "figure-arm"); bodyLeg = Ui.Box(figure, "figure-leg"); VisualElement said = Ui.Box(health, "health-said"); healthText = Ui.Text(said, "", "health-text"); healthState = Ui.Text(said, "", "health-state");
             VisualElement corner = Ui.Box(play, "ammo"); ammo = Ui.Box(corner, "col ammo-box"); ammoRing = new VisorRing(ammo, "ammo-ring", -52f, 46f, 7f, true); gunPicture = Ui.Box(ammo, "ammo-gun"); gunName = Ui.Text(ammo, "", "ammo-name"); VisualElement row = Ui.Box(ammo, "row end ammo-row"); rounds = Ui.Text(row, "", "ammo-now"); spare = Ui.Text(row, "", "ammo-spare"); toss = Ui.Box(corner, "row end"); tossText = Ui.Text(toss, "", "ammo-name");
             drive = Ui.Box(play, "drive"); speed = Ui.Text(drive, "", "drive-speed"); driveKeys = Ui.Text(drive, "", "drive-keys");
@@ -126,8 +130,11 @@ namespace RPG.UI
             if (player == null || eye == null) { Fade(edge, ref flashShown, 0f); Fade(dark, ref darkShown, 0f); Fade(scope, ref scopeShown, 0f); Fade(haze, ref hazeShown, 0f); return; }
             Body(now, dt, on); if (!on) { Fade(scope, ref scopeShown, 0f); return; }
             VehicleController ride = PlayerState.Riding; if (ride != car) { car = ride; driveAt = now; speedKey = -1; WriteKeys(); }
-            compass.Turn(eye.position, eye.eulerAngles.y); Weapon(real, dt); Hands(real, dt); Driving(now, dt); Ease(goal, ref goalShow, Goal.Length > 0, dt); bool calm = real - goalAt >= GoalSeconds; if (calm != goalCalm) { goalCalm = calm; goal.EnableInClassList("quiet", calm); } // 큰 글이 물러나도 작은 한 줄은 남는다
+            compass.Turn(eye.position, eye.eulerAngles.y); Ease(chief, ref chiefShow, real - chiefAt < 2.5f, dt); Weapon(real, dt); Hands(real, dt); Driving(now, dt); Ease(goal, ref goalShow, Goal.Length > 0, dt); bool calm = real - goalAt >= GoalSeconds; if (calm != goalCalm) { goalCalm = calm; goal.EnableInClassList("quiet", calm); } // 큰 글이 물러나도 작은 한 줄은 남는다
         }
+        /// <summary>우두머리의 이름, 남은 체력(0~1), 몸이 열렸는가. 싸우는 동안 프레임마다 부른다.</summary>
+        public static void Boss(string name, float left, bool open) { if (i == null) return; i.chiefAt = Time.unscaledTime; if (i.chiefSaid != name) { i.chiefSaid = name; i.chiefName.text = RPG.Core.Loc.T(name); } if (i.chiefLeft != left) { i.chiefLeft = left; i.chiefFill.style.width = Length.Percent(left * 100f); } if (i.chiefOpen != open) { i.chiefOpen = open; i.chief.EnableInClassList("open", open); i.chiefState.text = open ? RPG.Core.Loc.T("몸이 열렸다") : ""; } }
+        private VisualElement chief, chiefFill; private Label chiefName, chiefState; private string chiefSaid; private float chiefAt = -99f, chiefLeft = -1f, chiefShow; private bool chiefOpen;
         private bool shown, goalCalm;
         /// <summary>화면을 덮는 어둠 0~1(우주복 갈아입기).</summary>
         public static float Veil { get; set; }
@@ -173,15 +180,34 @@ namespace RPG.UI
                 if (key != ammoKey || g.data != gunShown) { if (g.data != gunShown) { gunShown = g.data; gunName.text = g.data.displayName; tossAt = real; } ammoKey = key; ammoAt = real; rounds.text = g.Rounds.ToString(); spare.text = left.ToString(); ammoRing.Marks(g.Rounds, Mathf.Max(1, g.data.magazine), few); gunPicture.style.backgroundImage = Resources.Load<Texture2D>("UI/Guns/" + g.data.id); gunName.text = g.data.displayName + (g.Reloading ? "  장전 중" : g.Rounds <= 0 && left > 0 ? "  R 장전" : ""); /* 탄 수 줄에 붙이면 숫자가 밀려 헬멧 등과 겹친다 */ rounds.EnableInClassList("low", few); }
                 if (few || g.Reloading || aiming > 0.5f) ammoAt = real;
             }
+            Marks();
+            HeldTool drill = g == null && HeldTool.InHand != null && HeldTool.InHand.kind == HeldTool.Kind.Miner ? HeldTool.InHand : null;
+            if (drill != null) Drill(real); else gunName.RemoveFromClassList("warn");
             bool siphon = g == null && RPG.Machines.HeldTool.InHand != null && RPG.Machines.HeldTool.InHand.kind == RPG.Machines.HeldTool.Kind.Extractor && RPG.Items.PsiTank.I != null;
             if (siphon) // 추출기: 탱크에 든 양. 날것이 새는 동안은 그렇다고 적는다
             {
                 var tank = RPG.Items.PsiTank.I; int key = -2 - Mathf.CeilToInt(tank.Total) * 4 - (tank.Raw > 0f ? 1 : 0); string say = tank.Say.Length > 0 ? tank.Say : tank.Raw > 0.5f ? "사이오닉 추출기  날것이 새는 중" : "사이오닉 추출기";
                 if (key != ammoKey) { ammoKey = key; gunShown = null; rounds.text = Mathf.CeilToInt(tank.Total).ToString(); spare.text = $"{RPG.Items.PsiTank.Capacity:0}"; ammoRing.Marks(Mathf.CeilToInt(tank.Total / RPG.Items.PsiTank.Capacity * 40f), 40, false); gunPicture.style.backgroundImage = null; } if (gunName.text != say) gunName.text = say; ammoAt = real;
             }
-            Ease(ammo, ref ammoShow, (g != null || siphon) && real - ammoAt < AmmoSeconds, dt); if (arsenal == null || arsenal.Grenade == null) return;
+            Ease(ammo, ref ammoShow, (g != null || siphon || drill != null) && real - ammoAt < AmmoSeconds, dt); if (arsenal == null || arsenal.Grenade == null) return;
             int t = arsenal.GrenadeIndex * 1000 + arsenal.GrenadeCount; if (t != tossKey) { tossKey = t; tossAt = real; tossText.text = $"{arsenal.Grenade.displayName} ×{arsenal.GrenadeCount}   [{GameInput.Label("Grenade")}] 던지기  [{GameInput.Label("GrenadeKind")}] 종류"; }
             Ease(toss, ref tossShow, car == null && arsenal.GrenadeCount > 0 && real - tossAt < AmmoSeconds, dt);
+        }
+
+        /// <summary>명중 표시: 네 금이 벌어졌다 사라진다. 튕기면 주황으로 짧게 안쪽에, 쓰러뜨리면 크게.</summary>
+        private void Marks()
+        {
+            HitKind kind = HitFeedback.Last; float life = kind == HitKind.Kill ? 0.42f : kind == HitKind.Vital ? 0.26f : 0.17f, t = (Time.time - HitFeedback.At) / life; bool on = t < 1f && GameSettings.Now.hitMark; if (!on && !ticking) return; ticking = on;
+            float gap = kind == HitKind.Bounce ? 4f : Mathf.Lerp(kind == HitKind.Kill ? 9f : 6f, kind == HitKind.Kill ? 20f : 10f, 1f - (1f - t) * (1f - t)), show = on ? (1f - t * t) * (kind == HitKind.Flesh ? 0.75f : 1f) : 0f;
+            for (int k = 0; k < 4; k++) { VisualElement arm = ticks[k].parent; arm.style.opacity = show; ticks[k].style.left = gap; if (kind != tickWas) { ticks[k].EnableInClassList("bounce", kind == HitKind.Bounce); ticks[k].EnableInClassList("kill", kind == HitKind.Kill); ticks[k].EnableInClassList("vital", kind == HitKind.Vital); } } tickWas = kind;
+        }
+
+        /// <summary>채광기: 달아오른 정도(눈금), 이어 맞힌 결, 쌓인 공명.</summary>
+        private void Drill(float real)
+        {
+            DrillHeat.Step(); OreVein v = OreVein.Working; int heat = Mathf.CeilToInt(DrillHeat.Level * 100f), run = v != null ? v.Streak : 0, hum = Mathf.RoundToInt(Resonance.Level * 20f) * 5, key = -100000 - heat - run * 200 - hum * 20000 - (DrillHeat.Jammed ? 100 : 0); if (v != null || heat > 0 || hum > 0) ammoAt = real;
+            if (key == ammoKey) return; ammoKey = key; gunShown = null; gunPicture.style.backgroundImage = null; bool hot = heat >= 75 || DrillHeat.Jammed; rounds.text = heat.ToString(); spare.text = "열"; rounds.EnableInClassList("low", hot); ammoRing.Marks(Mathf.CeilToInt(DrillHeat.Level * 40f), 40, hot);
+            gunName.text = DrillHeat.Jammed ? "과열: 식히는 중" : run > 1 ? $"결을 이어 맞힘 {run}" : hum > 0 ? $"공명 {hum}%" : "채광기"; if (run > 1 && hum > 0 && !DrillHeat.Jammed) gunName.text = $"결을 이어 맞힘 {run}   공명 {hum}%"; gunName.EnableInClassList("warn", hum >= 45 || DrillHeat.Jammed);
         }
 
         private void Hands(float real, float dt)

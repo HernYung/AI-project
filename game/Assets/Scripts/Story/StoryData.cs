@@ -47,7 +47,7 @@ namespace RPG.Story
     }
 
     /// <summary>개척단 교신 한 통. 알아들을 때까지 다시 온다. 충분히 들리면 "comms.이름"이 일어난다.</summary>
-    [Serializable] public class Message { public string id, source, who, title; public string[] when, lines; public float min; [NonSerialized] public Condition[] whenMet; }
+    [Serializable] public class Message { [Tooltip("기다리는 다른 교신보다 먼저")] public bool urgent; public string id, source, who, title; public string[] when, lines; public float min; [NonSerialized] public Condition[] whenMet; }
 
     /// <summary>줍는 기록. talk가 있으면 음성 기록이라 주울 때 재생된다.</summary>
     [Serializable] public class LogEntry { public string id, source, title, who, text, talk; }
@@ -57,7 +57,7 @@ namespace RPG.Story
     public class CommsRules
     {
         public bool set; public string[] start; [NonSerialized] public Condition[] startMet;
-        [Tooltip("품질: 고장, 수리 뒤, 개척선 조각의 신호 증폭기를 떼면(relay) 더함, 높은 곳에서 더함, 폭풍이 뺌, 받을 때마다 흔들림")] public float broken, repaired, relay, height, storm, wobble;
+        [Tooltip("품질: 고장, 수리 뒤, 개척선 조각의 신호 증폭기를 떼면(relay) 더함, 첨탑이 무너지면(sky) 더함, 높은 곳에서 더함, 폭풍이 뺌, 받을 때마다 흔들림")] public float broken, repaired, relay, sky, height, storm, wobble;
         [Tooltip("높이 덕을 보기 시작하는 높이와 다 보는 높이(기지에서 m)")] public float heightFrom, heightTo;
         [Tooltip("교신 사이(초), 처음, 부른 뒤 기다림")] public float gapMin, gapMax, firstGap, callWait;
         [Tooltip("이만큼 들으면 알아들은 것으로 친다")] public float understood;

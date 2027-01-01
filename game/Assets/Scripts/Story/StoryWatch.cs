@@ -43,8 +43,16 @@ namespace RPG.Story
         public bool Find(string name, out Vector3 at) 
         {
             foreach (Place p in places) if (p.name == name) { at = p.Point; return true; } at = default;
+            if (RPG.World.Road.Find(name, out at)) return true;
+            if (name.StartsWith("lair.")) return RPG.World.Bosses.Find(name.Substring(5), out at);
             if (name == "hab" && ship != null && ship.hab != null) { at = ship.hab.transform.position + Vector3.up * 2f; return true; }
+            if (name == "capsule") { var c = FindFirstObjectByType<RPG.Growth.GrowthCapsule>(); if (c == null) return false; at = c.transform.position + Vector3.up; return true; }
             if (name == "maker") { var m = FindFirstObjectByType<MassConverter>(); if (m == null) return false; at = m.transform.position + Vector3.up; return true; }
+            if (name == "nest" || name == "spire")
+            {
+                bool found = false; at = default; float least = float.MaxValue; Vector3 me = player != null ? player.position : transform.position; foreach (HiveStructure s in HiveStructure.Standing) { float d = (s.transform.position - me).sqrMagnitude; if (s.work != (name == "nest" ? HiveStructure.Work.Nest : HiveStructure.Work.Spire) || d >= least) continue; least = d; at = s.transform.position + Vector3.up * 2f; found = true; }
+                return found;
+            }
             if (name != "ore") return false; float best = float.MaxValue; Vector3 from = player != null ? player.position : transform.position; // 사람에게 가장 가까운, 아직 남은 결정 광맥
             foreach (OreVein v in FindObjectsByType<OreVein>(FindObjectsSortMode.None)) { if (v.item == null || v.item.id != "ore_crystal" || v.Left <= 0) continue; float d = (v.transform.position - from).sqrMagnitude; if (d < best) { best = d; at = v.transform.position + Vector3.up; } }
             return best < float.MaxValue;

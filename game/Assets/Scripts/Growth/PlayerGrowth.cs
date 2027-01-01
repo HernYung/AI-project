@@ -98,7 +98,7 @@ namespace RPG.Growth
         public bool Raise(BodyDef b)
         {
             if (BlockRaise(b) != null) return false; int n = LevelOf(b); Pay(b.levels[n].cost); GrowthState.Level l = State.body.Find(x => x.id == b.id); if (l == null) State.body.Add(l = new GrowthState.Level { id = b.id });
-            l.level = n + 1; StatSheet.Player.Set(b.source, b.levels[n].mods); Tell(); return true;
+            l.level = n + 1; StatSheet.Player.Set(b.source, b.levels[n].mods); Tell(); Gained(); return true;
         }
 
         // ---------- 사이버웨어 ----------
@@ -109,7 +109,7 @@ namespace RPG.Growth
         public void AddWare(string id) { if (data.Ware(id) == null || State.wares.Contains(id)) return; State.wares.Add(id); Tell(); }
         public string BlockEquip(WareDef w) => !Owned(w) ? "우주선에서 먼저 만들어야 한다" : Worn(w) ? "이미 달았다" : Lacks(null, w.cost);
         /// <summary>단다. 그 칸에 있던 것은 떼어 보관한다.</summary>
-        public bool Equip(WareDef w) { if (BlockEquip(w) != null) return false; Pay(w.cost); Wear(w); return true; }
+        public bool Equip(WareDef w) { if (BlockEquip(w) != null) return false; Pay(w.cost); Wear(w); Gained(); return true; }
         private void Wear(WareDef w) { WareDef old = InSlot(w.slot); if (old != null) { State.worn.Remove(old.id); StatSheet.Player.Remove(old.source); } State.worn.Add(w.id); StatSheet.Player.Set(w.source, w.mods); Tell(); }
         public bool Unequip(WareDef w) { if (!State.worn.Remove(w.id)) return false; StatSheet.Player.Remove(w.source); Tell(); return true; }
 
@@ -118,7 +118,10 @@ namespace RPG.Growth
         /// <summary>plus까지 배웠을 때 손댄 루트의 수.</summary>
         private int RootsWith(string plus) { int n = 0; foreach (RootDef r in data.roots) if (r.id == plus || State.skills.Exists(id => data.Skill(id)?.root == r.id)) n++; return n; }
         public string BlockLearn(SkillDef s) => Learned(s) ? "이미 배웠다" : data.maxRoots > 0 && RootsWith(s.root) > data.maxRoots ? "더 많은 갈래는 배울 수 없다" : Lacks(s.needs, s.cost);
-        public bool Learn(SkillDef s) { if (BlockLearn(s) != null) return false; Pay(s.cost); Know(s); return true; }
+        public bool Learn(SkillDef s) { if (BlockLearn(s) != null) return false; Pay(s.cost); Know(s); Gained(); return true; }
+        private static void Gained() => RPG.Story.StoryEvents.Raise("growth.gained");
+        /// <summary>그 갈래에서 배운 기술의 수.</summary>
+        public int Depth(RootDef r) { int n = 0; foreach (SkillDef s in data.skills) if (s.root == r.id && Learned(s)) n++; return n; }
         private void Know(SkillDef s) { State.skills.Add(s.id); StatSheet.Player.Set(s.source, s.mods); Tell(); }
 
         // ---------- 시작 선택 ----------

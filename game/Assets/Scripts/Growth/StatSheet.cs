@@ -8,7 +8,9 @@ namespace RPG.Growth
     /// 성장이 바꾸는 능력치. 원래 수치(걷는 속도, 총의 반동)는 각 부품이 그대로 갖고, 여기는 거기에 곱하는 배율이다(기본 1).
     /// DarkSight(어두운 곳 밝기 0~1)와 HearRange(기척이 들리는 거리 m), BreatheAny(0보다 크면 밖의 공기로 숨 쉰다)만 기본 0인 양이다.
     /// </summary>
-    public enum Stat { MaxHealth, DamageTaken, PoisonTaken, PushTaken, RegenRate, RegenDelay, MoveSpeed, SprintSpeed, JumpHeight, MeleeDamage, Recoil, Sway, Tiring, DarkSight, HearRange, BreatheAny }
+    public enum Stat { MaxHealth, DamageTaken, PoisonTaken, PushTaken, RegenRate, RegenDelay, MoveSpeed, SprintSpeed, JumpHeight, MeleeDamage, Recoil, Sway, Tiring, DarkSight, HearRange, BreatheAny,
+        /// <summary>캐는 빠르기, 채광기가 달아오르는 빠르기, 캐는 소리, 결을 맞히는 폭, 공명이 쌓이는 빠르기, 장전 시간, 들 수 있는 무게, 추출 빠르기, 능력을 다시 쓰기까지.</summary>
+        MineSpeed, MineHeat, MineNoise, SeamSize, Resonance, ReloadTime, Carry, Siphon, Cooldown }
 
     /// <summary>능력치 하나를 바꾸는 줄. 값 = (기본값 + add의 합) × mul의 곱.</summary>
     [Serializable]

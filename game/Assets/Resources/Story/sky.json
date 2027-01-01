@@ -1,0 +1,21 @@
+{
+  "talks": [
+    { "id": "sky.plan", "source": "LVL-0005, CHR-0002. 문장은 Claude 제안", "when": ["firstday.done", "holdout.done"], "lines": [
+      { "who": "ship", "text": "수신 잡음의 근원을 찾았습니다. 북동쪽의 생체 구조물이 전파를 막고 있습니다." },
+      { "who": "ship", "text": "둘레의 둥지가 그것을 지킵니다. 둥지부터 줄이기를 권합니다." } ] },
+    { "id": "sky.nest", "source": "Claude 제안", "when": ["hive.nest.fallen"], "lines": [
+      { "who": "ship", "text": "생체 신호 하나가 사라졌습니다. 둘레의 군체가 이쪽으로 움직입니다." } ] },
+    { "id": "sky.spire", "source": "Claude 제안", "when": ["hive.spire.fallen"], "lines": [
+      { "who": "ship", "text": "방해 전파가 끊겼습니다. 장거리 수신 감도가 올라갑니다." } ] }
+  ],
+  "quests": [
+    { "id": "sky", "title": "막힌 하늘", "source": "Claude 제안", "start": ["firstday.done", "holdout.done"], "first": ["nest"], "steps": [
+      { "id": "nest", "text": "군체의 산란 둥지를 부순다", "hint": "둥지에는 불과 폭발이 잘 듣는다. 무너지면 둘레의 군체가 몰려온다.", "mark": "nest",
+        "done": ["hive.nest.fallen>=2"], "next": ["spire"] },
+      { "id": "spire", "text": "교신을 막는 첨탑을 무너뜨린다", "hint": "첨탑에는 폭발이 잘 듣는다. 가까이서는 무전이 끊긴다.", "mark": "spire",
+        "done": ["hive.spire.fallen"], "next": ["call"] },
+      { "id": "call", "text": "열린 하늘로 개척단을 부른다", "hint": "우주선 뒤쪽 정비반에서 부른다.", "mark": "array",
+        "done": ["comms.sky"] }
+    ] }
+  ]
+}

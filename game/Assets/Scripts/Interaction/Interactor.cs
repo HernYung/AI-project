@@ -54,7 +54,7 @@ namespace RPG.Interaction
             if (viewOrigin == null) return null;
             // 눈이 캡슐 위에 있어 내려다보면 제 몸이 먼저 맞는다. 제 몸은 건너뛴다.
             bool struck = RPG.Weapons.Area.Ray(viewOrigin.position, viewOrigin.forward, out RaycastHit hit, range, gameObject);
-            IInteractable straight = struck ? hit.collider.GetComponentInParent<IInteractable>() : null; return straight != null && straight.CanInteract ? straight : Beside(struck ? hit.distance : range) ?? straight; // 쓸 수 없는 것보다 곁의 집을 물건이 먼저다
+            IInteractable straight = struck ? hit.collider.GetComponentInParent<IInteractable>() : null; if (RPG.Items.Suction.Flying(straight as Component) || straight is RPG.Items.OreVein && (RPG.Creatures.Resonance.Swarming || ReferenceEquals(straight, RPG.Items.OreVein.Working))) straight = null; return straight != null && straight.CanInteract ? straight : Beside(struck ? hit.distance : range) ?? straight; // 쓸 수 없는 것보다 곁의 집을 물건이 먼저다
         }
 
         private const float Slack = 0.16f; // 시선에서 이만큼 빗나가도 집힌다(m)
@@ -66,7 +66,7 @@ namespace RPG.Interaction
             Vector3 eye = viewOrigin.position, ahead = viewOrigin.forward; int n = Physics.OverlapCapsuleNonAlloc(eye + ahead * 0.3f, eye + ahead * Mathf.Max(0.3f, far), Slack, around, ~0, QueryTriggerInteraction.Ignore); RPG.Items.Pickup best = null; float least = float.MaxValue;
             for (int i = 0; i < n; i++)
             {
-                var p = around[i].GetComponentInParent<RPG.Items.Pickup>(); if (p == null) continue; Vector3 to = around[i].bounds.center - eye; float off = Vector3.Cross(ahead, to).magnitude; if (off >= least || to.magnitude > range + 0.2f) continue;
+                var p = around[i].GetComponentInParent<RPG.Items.Pickup>(); if (p == null || RPG.Items.Suction.Flying(p)) continue; Vector3 to = around[i].bounds.center - eye; float off = Vector3.Cross(ahead, to).magnitude; if (off >= least || to.magnitude > range + 0.2f) continue;
                 if (RPG.Weapons.Area.Ray(eye, to, out RaycastHit seen, to.magnitude + 0.05f, gameObject) && seen.collider.GetComponentInParent<RPG.Items.Pickup>() != p) continue; best = p; least = off;
             }
             return best;

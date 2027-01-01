@@ -110,7 +110,7 @@ namespace RPG.Growth
 
         private void Spent(AbilityDef a, Vector3 where)
         {
-            wait[a.index] = a.cooldown * coolFactor[a.index]; readyAt[a.index] = Time.time + wait[a.index]; Used?.Invoke(a, where); if (a.noise <= 0f) return;
+            wait[a.index] = a.cooldown * coolFactor[a.index] * StatSheet.Player[Stat.Cooldown]; RPG.Core.Feel.Shake(a.Kind == AbilityKind.Slam ? 0.8f : a.Kind == AbilityKind.Push ? 0.45f : 0.15f, 0.85f); RPG.Core.Feel.Punch(a.Kind == AbilityKind.Dash ? 4f : a.Kind == AbilityKind.Push ? 2.5f * Mathf.Sign(a.push) : 0f); RPG.Core.Feel.Rumble(0.6f, 0.4f, 0.16f); readyAt[a.index] = Time.time + wait[a.index]; Used?.Invoke(a, where); if (a.noise <= 0f) return;
             var all = CreatureWorld.All; for (int i = all.Count - 1; i >= 0; i--) all[i].Hear(where, a.noise);
         }
 
@@ -154,6 +154,7 @@ namespace RPG.Growth
         /// <summary>생물을 way 쪽으로 metres만큼 날린다. 몸이 크면 덜 날아가고, 붙박이와 땅속의 것은 그대로다.</summary>
         private static void Throw(Component on, Vector3 way, float metres, float speed)
         {
+            if (metres < 0f) { way.y = 0f; metres = -Mathf.Min(-metres, way.magnitude - 1.8f); if (metres >= 0f) return; way = -way; metres = -metres; } // 끌어오기: 코앞에서 멈춘다
             if (!(on is Creature c) || c.Dead || c.Buried || c.data.Rooted) return; metres *= Mathf.Clamp(0.6f / Mathf.Max(0.1f, c.data.radius), 0.15f, 1f); c.Stagger(0.9f); if (metres < 0.4f) return;
             way.y = 0f; if (way.sqrMagnitude < 0.01f) way = -c.Mover.Heading; c.Mover.Leap(c.transform.position + way.normalized * metres, speed);
         }

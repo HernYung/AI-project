@@ -69,6 +69,12 @@ namespace RPG.UI
         /// <summary>한 번 더 묻는다.</summary>
         public static void Confirm(string question, string yes, Action click) => i?.Show(() => { VisualElement body = Ui.Panel(i.Shade(), "확인", "warn w-m"); Ui.Text(body, question, "text gap"); Button no = Ui.Button(body, "취소", Back, "wide"); Ui.Button(body, yes, click, "wide danger"); i.First(no); });
 
+        /// <summary>놀이 도중에 묻는다. 대답할 때까지 멈춘다.</summary>
+        public static void Ask(string question, string yes, Action click)
+        {
+            if (i == null || Open) return; i.title = false; i.Stop(true); i.Show(() => { VisualElement body = Ui.Panel(i.Shade(), "확인", "warn w-m"); Ui.Text(body, question, "text gap"); Button no = Ui.Button(body, "아직", i.Close, "wide"); Ui.Button(body, yes, () => { i.Close(); click(); }, "wide"); i.First(no); });
+        }
+
         private void Show(Action page) { if (pages.Count == 0) UiFocus.Push(); pages.Add(page); Draw(); }
         private void Draw() { root.Clear(); box = asking = null; keepText = null; last = null; inSettings = false; pages[^1](); if (last == null) { var b = root.Q<Button>(); if (b != null) First(b); } }
         private void GoBack()
@@ -143,6 +149,7 @@ namespace RPG.UI
                     Label sample = null; void Size() { for (int k = 1; k <= 3; k++) sample.EnableInClassList("size-" + k, k == d.subtitle); Ui.Show(sample, d.subtitle > 0); }
                     Choice(list, "자막 크기", () => Sizes[d.subtitle], s => { d.subtitle = Mathf.Clamp(d.subtitle + s, 0, 3); GameSettings.Apply(); Size(); }); sample = Ui.Text(list, "자막은 이 크기로 나옵니다.", "subtitle-text sample"); Size();
                     Choice(list, "색각 보정", () => Aids[(int)d.color], s => { d.color = (ColorAid)Mathf.Clamp((int)d.color + s, 0, 3); GameSettings.Apply(); }); Slide(list, "화면 흔들림", 0f, 1f, 0.1f, () => d.shake, v => d.shake = v, Percent);
+                    Choice(list, "명중 표시", () => d.hitMark ? "보임" : "숨김", s => { d.hitMark = !d.hitMark; GameSettings.Apply(); });
                     Choice(list, "헬멧 테두리", () => d.visor ? "보임" : "숨김", s => { d.visor = !d.visor; GameSettings.Apply(); }); Slide(list, "헬멧 유리의 김과 얼룩", 0f, 1f, 0.1f, () => d.glass, v => d.glass = v, Percent); break;
             }
             VisualElement foot = Ui.Box(body, "row between foot"); Ui.Button(foot, "뒤로", GoBack);

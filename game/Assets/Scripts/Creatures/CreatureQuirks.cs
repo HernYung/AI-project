@@ -12,11 +12,17 @@ namespace RPG.Creatures
         /// <summary>몸을 열어 급소가 드러나 있다(겁주거나 덤비는 동안).</summary>
         public bool Open => data.opens && !Dead && (Now == State.Attack || Now == State.Warn);
         /// <summary>드러난 살이 받는 피해 배율.</summary>
-        private float Bare => Shed || Open ? data.bare : 1f;
-        private float Haste => Shed ? data.shedPace : 1f;
+        private float Bare => (Shed || Open ? data.bare : 1f) * (Boss != null ? Boss.Bare : 1f);
+        /// <summary>우두머리면 그 규칙.</summary>
+        internal Boss Boss;
+        /// <summary>다치지 않았을 때의 체력(함께 하는 사람 수만큼 늘어난다).</summary>
+        public float FullHealth { get; private set; } = 1f;
+        /// <summary>마지막으로 시작한 공격.</summary>
+        internal CreatureAttack LastAttack => attacker?.Last;
+        private float Haste => (Shed ? data.shedPace : 1f) * (Boss != null ? Boss.Haste : 1f);
 
         /// <summary>이쪽(몸에서 바깥으로)에서 온 것을 갑옷이 막는가. armorSide만큼 옆으로 돌려 잰다.</summary>
-        private bool Armored(Vector3 from) => data.frontArmor > 0f && !Shed && !Open && from.sqrMagnitude > 0.01f && Vector3.Angle(from, Quaternion.Euler(0f, data.armorSide, 0f) * Mover.Heading) < data.frontAngle;
+        private bool Armored(Vector3 from) => data.frontArmor > 0f && !Shed && !Open && (Boss == null || !Boss.Open) && from.sqrMagnitude > 0.01f && Vector3.Angle(from, Quaternion.Euler(0f, data.armorSide, 0f) * Mover.Heading) < data.frontAngle;
 
         /// <summary>많이 다쳤으면 껍질을 그 자리에 세워 두고 속몸만 튀어나온다.</summary>
         private void Molt(float now)

@@ -60,7 +60,7 @@ namespace RPG.Creatures
 
         private void Awake()
         {
-            serial = serials++; Prey = PlayerHealth.Nearest(transform.position); Health = data.health * RPG.Coop.Party.Health; Mover = new CreatureMover(transform, data) { Dry = !data.flies }; attacker = new CreatureAttacker(this); body.Prepare(data); MapWounds();
+            serial = serials++; Prey = PlayerHealth.Nearest(transform.position); Health = FullHealth = data.health * RPG.Coop.Party.Health; Mover = new CreatureMover(transform, data) { Dry = !data.flies }; attacker = new CreatureAttacker(this); body.Prepare(data); MapWounds();
             if (data.faction == Faction.Hive && !data.ownSkin) SurfaceFx.Dress(body.skins, SurfaceFx.Look.Hive); if (!data.flies && !data.Rooted && data.radius > 0.45f) FootDust.On(gameObject, Mathf.Max(0.7f, data.length * 0.5f), data.radius * 0.5f, Mathf.Clamp(data.radius * 2f, 1.5f, 3f)); // 군체 겉모습, 큰 몸의 발먼지
             Settle(transform.position, 0); orbit = Random.Range(0f, 360f); Hunger = Random.Range(0.4f, 0.75f); lastThink = Time.time; nextThink = Time.time + Random.value * 0.3f;
             if (data.stealth == Stealth.None) { Go(State.Idle); return; }
@@ -145,6 +145,13 @@ namespace RPG.Creatures
             aware = Mathf.Max(aware, 0.35f); Go(State.Investigate);
         }
 
+        private float calledUntil;
+        /// <summary>공명에 불려 왔다: 그동안은 제 영역만 지키는 것도, 눈에서 놓친 것도 사람을 찾아온다.</summary>
+        public void Summon(Vector3 at, float seconds) { calledUntil = Time.time + seconds; provokedAt = Time.time; Rally(at); }
+
+        /// <summary>싸우지 않을 때 이 자리로 걸어간다(진군). 가는 길에 사람을 보면 여느 때처럼 덤빈다.</summary>
+        public void March(Vector3 to) { if (Dead || Engaged || Now == State.Retreat || data.Rooted) return; sleepUntil = 0f; Home = lastPos = to; if (Now != State.Investigate) Go(State.Investigate); stateAt = Time.time; waited = 0f; arrived = false; }
+
         /// <summary>동료가 알려 줬다. 싸움에 나서면 true.</summary>
         public bool Rally(Vector3 at, Creature foe = null)
         {
@@ -165,6 +172,7 @@ namespace RPG.Creatures
             if (Rival == null && !ReferenceEquals(Rival, null)) { Rival = null; if (Engaged || Now == State.Retreat) { attacker.Cancel(); body.Release(); Go(State.Idle); } } // 상대가 사라졌다
             Gap = Rival != null ? Mover.Gap(Rival) : PlayerGap;
             if (live) Sense(now, p); else { seen = false; aware = 0f; if (Engaged && Rival == null) { attacker.Cancel(); body.Release(); Calm(2f); } }
+            if (live && now < calledUntil && Rival == null) { lastSeen = provokedAt = now; lastPos = p.transform.position; aware = 1f; }
             if (data.Rooted) { if (Now != State.Attack) ThinkRooted(now); return; }
             if (Now != State.Attack) { LookAround(now); Gap = Rival != null ? Mover.Gap(Rival) : PlayerGap; } Mover.Separate(this); if (Now == State.Attack || now < vanishAt) return; float t = now - stateAt;
             switch (Now)
@@ -189,7 +197,7 @@ namespace RPG.Creatures
         }
 
         private bool Provoked(float now) => now - provokedAt < 20f;
-        private bool TooFar { get { float far = data.leash * (Hunger > 0.7f ? 1.3f : 1f); return (transform.position - Home).sqrMagnitude > far * far && Gap > 8f; } } // 굶주리면 더 멀리까지 쫓는다
+        private bool TooFar { get { if (Time.time < calledUntil) return false; float far = data.leash * (Hunger > 0.7f ? 1.3f : 1f); return (transform.position - Home).sqrMagnitude > far * far && Gap > 8f; } } // 굶주리면 더 멀리까지 쫓는다
 
         /// <summary>플레이어를 알아챘다. 성격대로 한다. 상태를 바꿨으면 true.</summary>
         private bool Notice(float now)
@@ -359,6 +367,8 @@ namespace RPG.Creatures
         public void Explode() { if (!Dead) Die(Vector3.up); }
 
         // ---------- 피해 ----------
+        /// <summary>이 컴퓨터의 사람이 맞혔는가. 명중 표시는 그 사람에게만 보인다.</summary>
+        private static bool Own(in DamageInfo hit) => PlayerHealth.I != null && PlayerHealth.Of(hit.source) == PlayerHealth.I;
         public void TakeDamage(in DamageInfo hit)
         {
             if (Dead || Buried || Immortal || hit.amount <= 0f) return; if (Puppet) { Forward(hit); return; } Creature by = null; if (hit.source != null) hit.source.TryGetComponent(out by);
@@ -371,7 +381,7 @@ namespace RPG.Creatures
             float amount = hit.amount * m; if (amount <= 0f) return; Health -= amount; hurtAtTime = now;
             if (ShowNumbers) { if (hurt > 0f && hurtType != hit.type) ShowHurt(); hurt += amount; hurtType = hit.type; hurtAt = hit.point; }
             if (direct && (hit.type == DamageType.Pierce || hit.type == DamageType.Blast)) Fx.Wound(hit.point, -hit.direction.normalized, front || data.faction == Faction.Hive, Mathf.Clamp(0.5f + amount * 0.012f, 0.5f, 1.8f), ((Color)data.blood).linear); // 앞 갑옷이나 군체는 껍질 조각이 튄다
-            if (Health <= 0f) { if (mine) CreatureCodex.Add(data, CreatureCodex.Note.Killed); Die(hit.direction); return; }
+            if (Health <= 0f) { if (mine) CreatureCodex.Add(data, CreatureCodex.Note.Killed); if (Own(hit)) HitFeedback.Tell(HitKind.Kill, data.radius); Die(hit.direction); return; } if (direct && (hit.type == DamageType.Pierce || hit.type == DamageType.Blast) && Own(hit)) HitFeedback.Tell(front ? HitKind.Bounce : HitKind.Flesh);
             Molt(now);
 
             if (direct) body.Flinch(hit.direction, Mathf.Clamp(amount / data.health * 5f, 0.1f, 1f));
