@@ -20,7 +20,7 @@ namespace RPG.Coop
     public class CoopSession : MonoBehaviour, ISaved
     {
         /// <summary>주고받는 글의 판. 바뀌면 옛 판과 함께 할 수 없다.</summary>
-        internal const int Edition = 3;
+        internal const int Edition = 4;
         public enum Stage { Joining, Waiting, Loading, Playing }
 
         public static CoopSession I { get; private set; }
@@ -130,7 +130,7 @@ namespace RPG.Coop
                 case Msg.Hurt: if (Party.Guest) { DamageInfo d = r.Hit(); d.source = beasts.Thing(r.I()); PlayerHealth.I.TakeDamage(d); } break;
                 case Msg.Push: if (Party.Guest) PlayerHealth.I.Push(Vector3.ClampMagnitude(r.V(), 20f)); break;
                 case Msg.Burst: { string id = r.S(); Vector3 at = r.V(); Quietly(() => ShowBurst(id, at)); if (g != null) All(new Pack(Msg.Burst).S(id).V(at), true, from); break; }
-                case Msg.Clock: if (Party.Guest) SetClock(r.I(), r.F(), r.I()); break;
+                case Msg.Clock: if (Party.Guest) { SetClock(r.I(), r.F(), r.I()); bool on = r.Yes(), told = r.Yes(); Vector3 at = r.V(); Marches.Mirror(on ? at : (Vector3?)null, told); } break;
                 case Msg.Event: world.HearEvent(r, from); break;
                 case Msg.Raise: { int down = r.I(); if (g != null) { if (men.TryGetValue(g.number, out CoopMan helper)) Help(down, helper.transform.position); } else if (Party.Guest) PlayerHealth.I.Raise(RaiseShare); break; }
                 case Msg.Own: if (g != null) Keep(g, Pack.Unzip(r.Blob(), 8 << 20)); break;
@@ -164,7 +164,7 @@ namespace RPG.Coop
             {
                 if (g.told) continue; world.TagAll(); SaveData d = Save.Snapshot(); if (d == null) { link.Send(g.peer, new Pack(Msg.Wait).Done(), true); return; }
                 Transform me = PlayerHealth.I.transform; int i = kept.keys.IndexOf(g.key); var p = new Pack(Msg.Welcome).I(g.number).V(Beside(me)).F(me.eulerAngles.y).S(i >= 0 ? kept.states[i] : "").Blob(Pack.Zip(JsonUtility.ToJson(d))); p.I(guests.FindAll(x => x.ready).Count + 1).I(0).S(names[0]); foreach (Guest o in guests) if (o.ready) p.I(o.number).S(o.name);
-                link.Send(g.peer, p.Done(), true); g.told = true; world.Mark();
+                link.Send(g.peer, p.Done(), true); g.told = true; world.Mark(g.number);
             }
         }
 
@@ -223,7 +223,7 @@ namespace RPG.Coop
             WeaponArsenal arms = PlayerHealth.I.GetComponent<WeaponArsenal>(); GrenadeData d = null; if (arms != null) { for (int i = 0; i < arms.GrenadeKinds; i++) if (arms.GrenadeAt(i).id == id) d = arms.GrenadeAt(i); for (int i = 0; d == null && i < arms.WeaponCount; i++) if (arms.DataAt(i).projectile != null && arms.DataAt(i).projectile.id == id) d = arms.DataAt(i).projectile; } if (d == null) return;
             WeaponSounds.Play(d.payload == Payload.Smoke || d.payload == Payload.Gas ? SoundCue.Hiss : d.payload == Payload.Fire ? SoundCue.Ignite : d.payload == Payload.Shock ? SoundCue.Zap : SoundCue.Explosion, at, d.payload == Payload.Smoke || d.payload == Payload.Gas ? 0.4f : 3f, d); if (WeaponFx.I != null) WeaponFx.I.Explosion(at, d.radius, d.payload);
         }
-        private void SendClock() { if (DayCycle.I != null) All(new Pack(Msg.Clock).I(DayCycle.I.Day).F(DayCycle.I.Hour).I(Weather.I != null ? (int)Weather.I.Kind : -1)); }
+        internal void SendClock() { if (Party.Hosting && DayCycle.I != null) { Vector3? march = Marches.Now; All(new Pack(Msg.Clock).I(DayCycle.I.Day).F(DayCycle.I.Hour).I(Weather.I != null ? (int)Weather.I.Kind : -1).B(march.HasValue).B(Marches.Told).V(march ?? Vector3.zero)); } }
         private static void SetClock(int day, float hour, int weather)
         {
             if (DayCycle.I != null && (DayCycle.I.Day != day || Mathf.Abs(Mathf.DeltaAngle(DayCycle.I.Hour * 15f, hour * 15f)) > 0.3f)) DayCycle.I.Restore(day, hour); if (Weather.I != null && weather >= 0 && (int)Weather.I.Kind != weather) Weather.I.Set((WeatherKind)weather);

@@ -17,7 +17,9 @@ namespace RPG.World
         private const float Morning = 6.5f; public const string Rested = "rested";
         private static bool resting;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void ClearStatics() => resting = false;
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)] private static void Make() { SceneManager.sceneLoaded -= Fit; SceneManager.sceneLoaded += Fit; }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)] private static void Make() { SceneManager.sceneLoaded -= Fit; SceneManager.sceneLoaded += Fit; StoryEvents.Raised -= Woke; StoryEvents.Raised += Woke; }
+        /// <summary>방장이 시간을 넘기면 곁에 있던 사람도 함께 낫는다.</summary>
+        private static void Woke(string id, int n) { if (id != Rested || !RPG.Coop.Party.Guest || PlayerHealth.I == null || PlayerHealth.I.Dead) return; PlayerHealth.I.Heal(PlayerHealth.I.maxHealth); PlayerHealth.I.Mend(); Hud.Notice("아침까지 함께 쉬었다", false, 5f); }
         private static void Fit(Scene s, LoadSceneMode m) { resting = false; foreach (GameObject g in s.GetRootGameObjects()) foreach (Collider c in g.GetComponentsInChildren<Collider>(true)) if (c.name.StartsWith("Col.bunk") && !c.TryGetComponent(out Bunk _)) c.gameObject.AddComponent<Bunk>(); }
 
         /// <summary>아침까지 남은 시간.</summary>
@@ -42,7 +44,7 @@ namespace RPG.World
         private IEnumerator Rest()
         {
             resting = true; PlayerHealth me = PlayerHealth.I; bool was = me.Invulnerable; me.Invulnerable = true; Save.Hold(this); UiFocus.Push(); var go = new GameObject("RestShade"); VisualElement shade = Ui.Box(Ui.Root(go, 25), "full ending"); shade.style.opacity = 0f;
-            for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 1.2f) { shade.style.opacity = t; yield return null; } shade.style.opacity = 1f; DayCycle.I.Skip(Hours); me.Heal(me.maxHealth); me.Mend(); StoryEvents.Raise(Rested); yield return new WaitForSecondsRealtime(1.2f);
+            for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 1.2f) { shade.style.opacity = t; yield return null; } shade.style.opacity = 1f; DayCycle.I.Skip(Hours); if (RPG.Coop.CoopSession.I != null) RPG.Coop.CoopSession.I.SendClock(); me.Heal(me.maxHealth); me.Mend(); StoryEvents.Raise(Rested); yield return new WaitForSecondsRealtime(1.2f);
             for (float t = 1f; t > 0f; t -= Time.unscaledDeltaTime / 1.6f) { shade.style.opacity = t; yield return null; } Destroy(go); UiFocus.Pop(); Save.Release(this); me.Invulnerable = was; resting = false; if (DayCycle.I != null) Hud.Notice($"{DayCycle.I.Day}일째 아침", false, 5f);
         }
     }

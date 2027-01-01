@@ -52,7 +52,7 @@ namespace RPG.World
         /// <summary>몫은 저마다 받는다.</summary>
         private static void Heard(string id, int count)
         {
-            if (count > 1 || id == Boss.Killed || !id.StartsWith("boss.") || !id.EndsWith(".killed")) return; string who = id.Substring(5, id.Length - 12); CreatureData d = RPG.Coop.CoopBank.I != null ? System.Array.Find(RPG.Coop.CoopBank.I.creatures, x => x != null && x.id == "boss_" + who) : null; Boss b = d != null ? d.prefab.GetComponent<Boss>() : null; if (b == null) return;
+            if (count > 1 || id == Boss.Killed || !id.StartsWith("boss.") || !id.EndsWith(".killed")) return; string who = id.Substring(5, id.Length - 12); CreatureData d = RPG.Coop.CoopBank.I != null ? System.Array.Find(RPG.Coop.CoopBank.I.creatures, x => x != null && x.id == "boss_" + who) : null; Boss b = d != null && d.prefab != null ? d.prefab.GetComponent<Boss>() : null; if (b == null) return;
             if (PlayerGrowth.I != null) PlayerGrowth.I.AddStock(GrowthStock.Energy, b.worth); if (PlayerGrowth.I != null) PlayerGrowth.I.AddStock(RPG.Items.PsiTank.Specimen, 6); Hud.Notice($"{d.displayName} 쓰러짐. 에너지 +{b.worth}, 생체 표본 +6", false, 8f);
         }
     }

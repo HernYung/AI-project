@@ -129,27 +129,31 @@ namespace RPG.Coop
         }
 
         // ---------- 이야기 ----------
-        private static bool Adds(string id) => id == "ore.mined" || id.StartsWith("got.") || id.StartsWith("craft.") || id.StartsWith("resonance.") || id.StartsWith("war.") || id == "column.broken" || id == "boss.killed" || id == "herd.ended"; // 공명은 몇 번이고 다시 터진다
+        private static bool Adds(string id) => id == "ore.mined" || id.StartsWith("got.") || id.StartsWith("craft.") || id.StartsWith("resonance.") || id.StartsWith("war.") || id == "column.broken" || id == "boss.killed" || id == "herd.ended" || id == Bunk.Rested; // 공명은 몇 번이고 다시 터진다
         private readonly Dictionary<string, int> sent = new Dictionary<string, int>();
         private void Raised(string id, int count)
         {
-            sent.TryGetValue(id, out int was); sent[id] = count; if (CoopSession.Quiet || id.StartsWith("crew.") || !Adds(id) && count > 1) return; /* 깨어난 승무원은 저마다 동면 장치를 보고 센다 */ s.All(new Pack(Msg.Event).S(id).I(Adds(id) ? Mathf.Max(1, was > 0 ? count - was : 1) : 1));
+            sent.TryGetValue(id, out int was); sent[id] = count; if (CoopSession.Quiet || id.StartsWith("crew.") || !Adds(id) && count > 1) return; /* 깨어난 승무원은 저마다 동면 장치를 보고 센다 */ int n = Adds(id) ? Mathf.Max(1, was > 0 ? count - was : 1) : 1; Later(id, n); s.All(new Pack(Msg.Event).S(id).I(n));
         }
+        private readonly List<(string id, int n)> late = new List<(string, int)>(); private readonly Dictionary<int, int> lateFrom = new Dictionary<int, int>();
+        /// <summary>세상을 받아 여는 중인 사람에게는 지금 보낼 수 없다. 적어 두었다가 들어오면 준다.</summary>
+        private void Later(string id, int n) { if (Party.Hosting && s.Pending) late.Add((id, n)); }
         internal void HearEvent(Read r, int from)
         {
-            string id = r.S(); int n = Mathf.Clamp(r.I(), 1, 999); if (Party.Hosting) s.All(new Pack(Msg.Event).S(id).I(n), true, from); if (!Adds(id) && StoryEvents.Has(id)) return;
+            string id = r.S(); int n = Mathf.Clamp(r.I(), 1, 999); if (Party.Hosting && (Adds(id) || !StoryEvents.Has(id))) Later(id, n); if (Party.Hosting) s.All(new Pack(Msg.Event).S(id).I(n), true, from); if (!Adds(id) && StoryEvents.Has(id)) return;
             CoopSession.Quietly(() => { if (id.StartsWith("log.") && id != "log.found" && Journal.I != null) Journal.Add(id.Substring(4)); if (Adds(id) || !StoryEvents.Has(id)) StoryEvents.Raise(id, n); });
         }
 
         // ---------- 늦게 온 사람 ----------
         /// <summary>세상을 떠 준 때를 적어 둔다. 그 사람이 여는 동안 바뀐 것을 나중에 보낸다.</summary>
-        internal void Mark() { if (marked != null) return; marked = new Dictionary<string, string>(); foreach (Thing t in things) if (t.id != null) marked[t.key] = Plain(t.part.Capture()); }
+        internal void Mark(int number) { if (marked == null) { late.Clear(); lateFrom.Clear(); } lateFrom[number] = late.Count; if (marked != null) return; marked = new Dictionary<string, string>(); foreach (Thing t in things) if (t.id != null) marked[t.key] = Plain(t.part.Capture()); }
         internal void SendAllTo(int number)
         {
             foreach (Thing t in things) { if (t.id == null) continue; string raw = t.part.Capture(); if (marked == null || !marked.TryGetValue(t.key, out string was) || was != Plain(raw)) s.To(number, new Pack(Msg.State).S(t.key).S(raw)); }
             foreach (string id in lost) s.To(number, new Pack(Msg.Lost).S(id)); foreach (string tag in taken) s.To(number, new Pack(Msg.Taken).S(tag).I(0)); foreach (Pickup p in Pickup.Loose) if (p.Tag.Length > 0 && p.Stack != null) s.To(number, new Pack(Msg.Loose).S(JsonUtility.ToJson(p.State())));
             foreach (Car c in cars.Values) if (c.car != null) s.To(number, new Pack(Msg.Car).S(c.key).B(true).V(c.car.transform.position).Small(Vector3.zero).Q(c.car.transform.rotation).I(Mathf.Max(0, c.by))); foreach (Car c in cars.Values) if (c.car != null && !c.car.Driven && c.by < 0) s.To(number, new Pack(Msg.Car).S(c.key).B(false).V(c.car.transform.position).Small(Vector3.zero).Q(c.car.transform.rotation).I(0));
-            if (!s.Pending) marked = null;
+            if (lateFrom.TryGetValue(number, out int first)) { for (int k = first; k < late.Count; k++) s.To(number, new Pack(Msg.Event).S(late[k].id).I(late[k].n)); lateFrom.Remove(number); }
+            if (!s.Pending) { marked = null; late.Clear(); }
         }
     }
 }

@@ -22,6 +22,10 @@ namespace RPG.World
         public IReadOnlyList<Creature> Foes => foes;
         public int Wave => wave;
 
+        private void OnEnable() => StoryEvents.Raised += Told; private void OnDisable() => StoryEvents.Raised -= Told;
+        /// <summary>들어온 사람에게도 알린다. 방장 것은 싸움이 직접 띄운다.</summary>
+        private void Told(string id, int n) { if (!RPG.Coop.Party.Guest || n != 1) return; if (id == Siege) Hud.Notice("서쪽에서 군체가 몰려온다", true, 4f); else if (id == Held) Hud.Notice("몰려온 무리를 막아 냈다", false, 5f); }
+
         private void Awake() { I = this; foreach (GameObject g in stages) if (g != null) g.SetActive(false); }
         private void OnDestroy() { if (I == this) I = null; }
 
@@ -29,7 +33,8 @@ namespace RPG.World
         {
             if (Time.time < next || RPG.Core.Save.Restoring || PlayerHealth.I == null) return; next = Time.time + 0.5f; float far = Vector3.Distance(PlayerHealth.I.transform.position, yard.position); int s = WarClock.Stage;
             if (s != shown && (shown < 0 || far > 320f || StoryEvents.Has(Road.Reached))) { shown = s; for (int k = 0; k < stages.Length; k++) if (stages[k] != null) stages[k].SetActive(k == s); }
-            if (!StoryEvents.Has(Road.Reached) || StoryEvents.Has(Joined) || RPG.Coop.Party.Guest) return;
+            if (!StoryEvents.Has(Road.Reached) || StoryEvents.Has(Joined)) return; if (RPG.Coop.Party.Guest) { Watch(); return; }
+            PlayerHealth first = PlayerHealth.Nearest(yard.position); if (first != null) far = Vector3.Distance(first.transform.position, yard.position); // 누가 먼저 닿든 시작한다
             if (Fought && !StoryEvents.Has(Held)) Defend(far); if (shown == 3 && !haunted && far < 110f) { haunted = true; Send(8, yard.position, 25f, 45f, false); }
         }
 
@@ -42,7 +47,16 @@ namespace RPG.World
         private void Chase()
         {
             if (Time.time > waveAt + 110f) for (int k = foes.Count - 1; k >= 0; k--) { PlayerHealth p = PlayerHealth.Nearest(foes[k].transform.position); if (p != null && Vector3.Distance(p.transform.position, foes[k].transform.position) < 45f) continue; Destroy(foes[k].gameObject); foes.RemoveAt(k); }
+            Point();
+        }
+        private void Point()
+        {
             int n = Mathf.Min(3, foes.Count); for (int k = 0; k < n; k++) Hud.Mark("foe" + k, foes[k].transform, "몰려온 무리"); for (int k = n; k < marked; k++) Hud.Unmark("foe" + k); marked = n;
+        }
+        /// <summary>들어온 사람: 마당 둘레의 군체를 나침반에 띄운다.</summary>
+        private void Watch()
+        {
+            foes.Clear(); if (Fought && StoryEvents.Has(Siege) && !StoryEvents.Has(Held)) foreach (Creature c in CreatureWorld.All) if (c != null && !c.Dead && c.data != null && c.data.id.StartsWith("hive_") && Vector3.Distance(c.transform.position, yard.position) < 130f) foes.Add(c); Point();
         }
 
         private void Defend(float far)
@@ -54,12 +68,14 @@ namespace RPG.World
 
         private void Send(int n, Vector3 about, float near, float far, bool west)
         {
-            CreatureData[] all = RPG.Coop.CoopBank.I.creatures; CreatureData Kind(string id) => System.Array.Find(all, d => d != null && d.id == id); CreatureData run = Kind("hive_runner"), war = Kind("hive_warrior"); int pack = CreatureWorld.NewPack(), had = 0; n = RPG.Coop.Party.Many(n); PlayerHealth p = PlayerHealth.Nearest(about);
+            if (RPG.Coop.CoopBank.I == null) { Debug.LogError("[Colony] 생물 표가 없다"); return; } CreatureData[] all = RPG.Coop.CoopBank.I.creatures; CreatureData Kind(string id) => System.Array.Find(all, d => d != null && d.id == id); CreatureData run = Kind("hive_runner"), war = Kind("hive_warrior"); int pack = CreatureWorld.NewPack(), had = 0; n = RPG.Coop.Party.Many(n); PlayerHealth p = PlayerHealth.Nearest(about);
             for (int k = 0; k < n * 8 && had < n; k++) { Vector3 to = Quaternion.Euler(0f, west ? 270f + Random.Range(-35f, 35f) : Random.Range(0f, 360f), 0f) * Vector3.forward * Random.Range(near, far); if (!CreatureWorld.Ground(about + to, 60f, 120f, out RaycastHit g) || g.normal.y < 0.7f) continue; Creature c = CreatureWorld.Spawn(had % 4 == 3 ? war : run, g.point, Random.Range(0f, 360f), pack); if (c == null) return; had++; foes.Add(c); if (west && p != null) c.Summon(p.transform.position, 60f); }
         }
 
         /// <summary>지금 사람을 만날 수 없는 까닭. 만날 수 있으면 빈 글.</summary>
-        public static string Wait => !StoryEvents.Has(Road.Reached) ? "아직" : Fought && !StoryEvents.Has(Held) ? "먼저 몰려온 무리를 막는다" : "";
+        public static string Wait => !StoryEvents.Has(Road.Reached) ? "아직" : Fought && !StoryEvents.Has(Held) ? "먼저 몰려온 무리를 막는다" : Apart ? "모두 마당에 모여야 한다" : "";
+        /// <summary>함께 하는 사람 가운데 쓰러졌거나 멀리 있는 이가 있다. 결말은 모두가 같이 본다.</summary>
+        private static bool Apart { get { if (!RPG.Coop.Party.On || I == null) return false; foreach (PlayerHealth p in PlayerHealth.All) if (p != null && (p.Dead || Vector3.Distance(p.transform.position, I.yard.position) > 70f)) return true; return false; } }
     }
 
     /// <summary>개척지에서 만나는 사람이나 마지막 기록. 바라보고 E로 이야기를 끝낸다.</summary>
