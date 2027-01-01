@@ -23,8 +23,13 @@
       "명단에 올려 두겠습니다. 함께 오십시오." ] }
   ],
   "talks": [
+    { "id": "perch.1", "source": "IDEA-0076, 문장은 Claude 제안", "when": ["perch.tuned>=1", "!war.stage>=3"], "lines": [ { "who": "colony", "text": "동쪽 창고 배급 줄입니다. 커피는 사흘에 한 번. 불평은 받지 않습니다." } ] },
+    { "id": "perch.2", "source": "IDEA-0076, 문장은 Claude 제안", "when": ["perch.tuned>=2", "!war.stage>=3"], "lines": [ { "who": "colony", "text": "야간조, 울타리 밖에 또 섰습니다. 어제보다 둘 많습니다." } ] },
+    { "id": "perch.3", "source": "IDEA-0076, 문장은 Claude 제안", "when": ["perch.tuned>=3", "!war.stage>=3"], "lines": [ { "who": "colony", "text": "추락한 배에서 신호가 하나 잡혔다고 합니다. 한 사람이랍니다. 이름을 물어봐 주십시오." } ] },
+    { "id": "perch.4", "source": "IDEA-0076, 문장은 Claude 제안", "when": ["perch.tuned>=4", "!war.stage>=3"], "lines": [ { "who": "colony", "text": "듣는 사람이 있다면. 여기 불은 켜 두겠습니다." } ] },
+    { "id": "war.fight", "source": "IDEA-0076, 문장은 Claude 제안", "when": ["colony.siege", "war.stage>=1"], "lines": [ { "who": "colony", "text": "밖에 누가 있습니까. 서쪽에서 옵니다. 문 앞을 막아 주십시오." } ] },
     { "id": "war.column", "source": "IDEA-0076, 문장은 Claude 제안", "when": ["war.column.seen"], "lines": [ { "who": "ship", "text": "군체 무리가 동쪽으로 이동합니다. 개척지 방향입니다. 관문에 닿기 전에 막으면 시간을 벌 수 있습니다." } ] },
-    { "id": "war.held", "source": "IDEA-0076, 문장은 Claude 제안", "when": ["column.broken"], "lines": [ { "who": "ship", "text": "이동하던 무리가 흩어졌습니다. 개척지가 하루를 벌었습니다." } ] },
+    { "id": "war.held", "source": "IDEA-0076, 문장은 Claude 제안", "when": ["column.broken", "!colony.reached"], "lines": [ { "who": "ship", "text": "이동하던 무리가 흩어졌습니다. 개척지가 하루를 벌었습니다." } ] },
     { "id": "war.soon1", "source": "IDEA-0076, 문장은 Claude 제안", "when": ["comms.first", "war.soon>=1", "!war.stage>=1"], "lines": [ { "who": "ship", "text": "개척지 둘레에 군체가 모이고 있습니다. 하루쯤 뒤에 싸움이 시작될 것으로 봅니다." } ] },
     { "id": "war.soon2", "source": "IDEA-0076, 문장은 Claude 제안", "when": ["comms.first", "war.soon>=2", "!war.stage>=2"], "lines": [ { "who": "ship", "text": "개척지 쪽 교신량이 줄고 있습니다. 하루쯤 뒤에 바깥 구역을 잃을 것으로 봅니다." } ] },
     { "id": "war.soon3", "source": "IDEA-0076, 문장은 Claude 제안", "when": ["comms.first", "war.soon>=3", "!war.stage>=3"], "lines": [ { "who": "ship", "text": "개척지의 신호원이 하나 남았습니다. 하루를 넘기기 어렵습니다." } ] },
@@ -33,7 +38,7 @@
     { "id": "war.s3", "source": "IDEA-0076, 문장은 Claude 제안", "when": ["comms.first", "war.stage>=3"], "lines": [ { "who": "ship", "text": "개척지의 신호가 모두 끊겼습니다." } ] },
     { "id": "boss.first", "source": "IDEA-0076, 문장은 Claude 제안", "when": ["boss.seen"], "lines": [ { "who": "ship", "text": "대형 생체 반응. 기록에 없는 크기입니다. 몸이 열릴 때를 기다리십시오." } ] },
     { "id": "colony.s0", "source": "IDEA-0076, 문장은 Claude 제안", "when": ["colony.joined", "!war.stage>=1"], "lines": [ { "who": "colony", "text": "정말 왔군요. 그 배에서 여기까지 혼자서. 들어오세요. 다들 이야기를 듣고 싶어 합니다." } ] },
-    { "id": "colony.s1", "source": "IDEA-0076, 문장은 Claude 제안", "when": ["colony.joined", "war.stage>=1", "!war.stage>=2"], "lines": [ { "who": "colony", "text": "살아 있는 사람이군요. 총은 쏠 줄 압니까. 그럼 됐습니다. 이름을 알려 주세요. 명단에 적겠습니다." } ] },
+    { "id": "colony.s1", "source": "IDEA-0076, 문장은 Claude 제안", "when": ["colony.joined", "war.stage>=1", "!war.stage>=2"], "lines": [ { "who": "colony", "text": "그 총, 잘 쏘더군요. 그거면 됐습니다. 이름을 알려 주세요. 명단에 적겠습니다." } ] },
     { "id": "colony.s2", "source": "IDEA-0076, 문장은 Claude 제안", "when": ["colony.joined", "war.stage>=2", "!war.stage>=3"], "lines": [ { "who": "colony", "text": "구조대입니까. 아니라도 괜찮습니다. 여기 남은 게 우리 전부입니다." } ] },
     { "id": "colony.s3", "source": "IDEA-0076, 문장은 Claude 제안", "when": ["colony.joined", "war.stage>=3"], "lines": [ { "who": "colony", "text": "마지막 기록입니다. 문을 잠갔습니다. 밖에서 우리 목소리로 문을 열어 달라고 합니다. 열지 않았습니다. 아직은." } ] },
     { "id": "trace.told", "source": "IDEA-0076, 문장은 Claude 제안", "when": ["trace.done"], "lines": [ { "who": "ship", "text": "세 곳의 각도를 맞췄습니다. 쏜 것은 이 땅의 위쪽, 멈춘 궤도에 있었습니다. 좌표를 남겨 두었습니다." } ] },
@@ -52,8 +57,8 @@
       { "id": "join", "text": "개척지 안으로 들어간다", "hint": "마당 가운데로 간다. 싸움이 벌어지면 먼저 막는다.", "mark": "colony.yard",
         "done": ["colony.joined"] } ] },
     { "id": "hunt", "title": "이 땅의 큰 것들", "source": "IDEA-0076, 단계는 Claude 제안", "start": ["boss.seen|land.mine"], "first": ["one"], "steps": [
-      { "id": "one", "text": "큰 것 하나를 쓰러뜨린다", "hint": "닫힌 몸은 탄을 튕긴다. 몸이 열려 빛나는 동안 쏜다. 광맥의 것은 땅에서 솟은 뒤, 밀림의 것은 들이받은 뒤에 열린다.", "done": ["boss.killed"], "next": ["all"] },
-      { "id": "all", "text": "네 마리를 모두 쓰러뜨린다", "hint": "드러난 광맥, 외계 정글 깊은 곳, 동쪽 관문, 첨탑 곁에 하나씩 있다.", "done": ["boss.killed>=4"] } ] },
+      { "id": "one", "text": "큰 것 하나를 쓰러뜨린다", "hint": "닫힌 몸은 탄을 튕긴다. 몸이 열려 빛나는 동안 쏜다. 광맥의 것은 땅에서 솟은 뒤, 밀림의 것은 들이받은 뒤에 열린다.", "mark": "lair", "done": ["boss.killed"], "next": ["all"] },
+      { "id": "all", "text": "네 마리를 모두 쓰러뜨린다", "hint": "드러난 광맥, 외계 정글 깊은 곳, 동쪽 관문, 첨탑 곁에 하나씩 있다.", "mark": "lair", "done": ["boss.killed>=4"] } ] },
     { "id": "trace", "title": "공격의 흔적", "source": "IDEA-0076, 단계는 Claude 제안", "start": ["wreck.seen"], "first": ["see"], "steps": [
       { "id": "see", "text": "부서진 선체 세 곳의 상처를 살핀다", "hint": "높은 수신점을 맞추면 둘레의 볼일이 나침반에 잡힌다.", "done": ["wreck.seen>=3"] } ] },
     { "id": "herd", "title": "물든 무리", "source": "IDEA-0076, 단계는 Claude 제안", "start": ["herd.seen"], "first": ["end"], "steps": [

@@ -22,7 +22,7 @@ namespace RPG.World
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void ClearStatics() { i = null; kinds = null; }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)] private static void Make() { var go = new GameObject("Marches"); DontDestroyOnLoad(go); i = go.AddComponent<Marches>(); }
         private void OnEnable() { UnityEngine.SceneManagement.SceneManager.sceneLoaded += Fresh; } private void OnDisable() => UnityEngine.SceneManagement.SceneManager.sceneLoaded -= Fresh;
-        private void Fresh(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode m) { day = 0; out_ = told = false; pack.Clear(); alive = 0; }
+        private void Fresh(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode m) { day = 0; out_ = told = shown = false; pack.Clear(); alive = 0; }
 
         /// <summary>지금 오가는 무리의 자리. 없으면 null.</summary>
         public static Vector3? Now => i != null && i.out_ ? i.At() : (Vector3?)null;
@@ -39,17 +39,17 @@ namespace RPG.World
         private static Vector3 Along(float d) { for (int k = 1; k < way.Length; k++) { float l = Vector3.Distance(way[k - 1], way[k]); if (d <= l) return Vector3.Lerp(way[k - 1], way[k], d / l); d -= l; } return way[way.Length - 1]; }
         private Vector3 At() { if (pack.Count > 0) { Vector3 s = Vector3.zero; int n = 0; foreach (Creature c in pack) if (c != null && !c.Dead) { s += c.transform.position; n++; } if (n > 0) return s / n; } Vector3 p = Along(went); if (CreatureWorld.Ground(p, 120f, 300f, out RaycastHit g)) p = g.point; return p; }
 
-        private void Start_(float from) { if (!Route()) return; out_ = true; told = false; went = from; pack.Clear(); alive = Frontier.Ebbing ? 5 : 9; }
+        private void Start_(float from) { if (!Route()) return; out_ = true; told = shown = false; went = from; if (StoryEvents.Has("comms.repaired") && StoryEvents.Has("firstday.done") && !StoryEvents.Has(SeenIt)) { StoryEvents.Raise(SeenIt); Hud.Notice("군체 무리가 동쪽으로 간다", true, 5f); } /* 첫 무리는 멀어도 배가 알려 준다. 막으면 시간을 번다는 것을 모르고 지나치지 않게 */ pack.Clear(); alive = Frontier.Ebbing ? 5 : 9; }
 
         private void Update()
         {
-            if (Time.time < next || RPG.Core.Save.Restoring || RPG.Coop.Party.Guest) return; float step = Time.time - next + 0.5f; next = Time.time + 0.5f; if (DayCycle.I == null || PlayerHealth.I == null || !StoryEvents.Has("opening.done") || StoryEvents.Has(Road.Reached)) return;
+            if (Time.time < next || RPG.Core.Save.Restoring || RPG.Coop.Party.Guest) return; float step = Time.time - next + 0.5f; next = Time.time + 0.5f; if (DayCycle.I == null || PlayerHealth.I == null || !StoryEvents.Has("opening.done")) return;
             if (!out_) { DayCycle t = DayCycle.I; if (t.Day < 3 || t.Day == day || t.Hour < 6f || t.Hour > 17f || StoryEvents.Has(Broken + "." + t.Day)) return; day = t.Day; Start_(0f); if (!out_) return; }
             pack.RemoveAll(c => c == null || c.Dead); Vector3 at = At(); float near = float.MaxValue; foreach (PlayerHealth p in PlayerHealth.All) if (p != null) near = Mathf.Min(near, Vector3.Distance(p.transform.position, at));
             bool live = pack.Count > 0; if (live) alive = pack.Count;
             if (shown && !live) { Done(at); return; }
             if (!told && near < Notice && StoryEvents.Has("firstday.done")) { told = true; if (!StoryEvents.Has(SeenIt)) StoryEvents.Raise(SeenIt); Hud.Notice("군체 무리가 동쪽으로 간다", true, 5f); }
-            if (told) Hud.Mark("march", at + Vector3.up * 2f, "진군대"); went += Pace * Mathf.Min(step, 1f);
+            if (told) Hud.Mark("march", at + Vector3.up * 2f, "진군대"); if (!(live && pack.Exists(c => c.Engaged))) went += Pace * Mathf.Min(step, 1f); // 싸우는 동안에는 나아가지 않는다
             if (!shown && near < Show) { Appear(Along(went)); return; } if (shown && near > Hide) { float d = 0f, best = float.MaxValue; for (float s = 0f; s < Length; s += 10f) { float q = (Along(s) - at).sqrMagnitude; if (q < best) { best = q; d = s; } } went = Mathf.Max(0f, d); foreach (Creature c in pack) Destroy(c.gameObject); pack.Clear(); shown = false; return; }
             if (shown && Time.time > push) { push = Time.time + 3f; Vector3 to = Along(Mathf.Min(went + 25f, Length)); foreach (Creature c in pack) c.March(to + Quaternion.Euler(0f, c.GetInstanceID() * 47f, 0f) * Vector3.forward * 4f); }
             if (went >= Length) { Hud.Unmark("march"); foreach (Creature c in pack) if (c != null) Destroy(c.gameObject); pack.Clear(); out_ = shown = false; if (told) Hud.Notice("진군대가 관문을 넘어갔다", true, 5f); }
@@ -69,6 +69,6 @@ namespace RPG.World
             out_ = shown = false; alive = 0; Hud.Unmark("march"); StoryEvents.Raise(Broken + "." + DayCycle.I.Day); StoryEvents.Raise(Broken);
         }
         /// <summary>막은 몫은 저마다 받는다.</summary>
-        internal static void Reward() { if (PlayerGrowth.I != null) { PlayerGrowth.I.AddStock(GrowthStock.Energy, Worth); PlayerGrowth.I.AddStock(PsiTank.Specimen, 2); } Hud.Notice($"진군대를 막았다. 개척지가 하루를 벌었다. 에너지 +{Worth}", false, 6f); }
+        internal static void Reward() { if (PlayerGrowth.I != null) { PlayerGrowth.I.AddStock(GrowthStock.Energy, Worth); PlayerGrowth.I.AddStock(PsiTank.Specimen, 2); } Hud.Notice(StoryEvents.Has(Road.Reached) ? $"진군대를 막았다. 에너지 +{Worth}" : $"진군대를 막았다. 개척지가 하루를 벌었다. 에너지 +{Worth}", false, 6f); }
     }
 }

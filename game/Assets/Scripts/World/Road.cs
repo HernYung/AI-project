@@ -11,7 +11,7 @@ namespace RPG.World
     {
         public const string Gate = "gate.reached", Passed = "gate.passed", Edge = "colony.edge", Reached = "colony.reached", Slot = "edge";
         private static readonly Vector2 edge = new Vector2(1836f, 950f);
-        private float next; private bool asked, near;
+        private float next; private bool asked;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)] private static void Make() { var go = new GameObject("Road"); DontDestroyOnLoad(go); go.AddComponent<Road>(); }
 
         /// <summary>목표 표시가 묻는 자리.</summary>
@@ -25,7 +25,7 @@ namespace RPG.World
         {
             if (Time.time < next || RPG.Core.Save.Restoring || PlayerHealth.I == null) return; next = Time.time + 0.4f; if (!Find(Gate, out Vector3 g) || !StoryEvents.Has("firstday.done")) return; Vector3 p = PlayerHealth.I.transform.position; float dx = p.x - g.x, dz = p.z - g.z;
             if (!StoryEvents.Has(Gate) && dx * dx + dz * dz < 70f * 70f) StoryEvents.Raise(Gate); if (!StoryEvents.Has(Passed) && dx > 95f && Mathf.Abs(dz) < 420f) { if (!StoryEvents.Has(Gate)) StoryEvents.Raise(Gate); StoryEvents.Raise(Passed); }
-            bool at = (new Vector2(p.x, p.z) - edge).sqrMagnitude < 45f * 45f; if (!at) { near = (new Vector2(p.x, p.z) - edge).sqrMagnitude < 80f * 80f; if (!near) asked = false; return; } if (asked || StoryEvents.Has(Reached) || PlayerHealth.I.Dead || GameMenu.Open) return; asked = true; if (!StoryEvents.Has(Edge)) StoryEvents.Raise(Edge);
+            float off = (new Vector2(p.x, p.z) - edge).sqrMagnitude; bool at = off < 45f * 45f || Colony.I != null && (p - Colony.I.yard.position).sqrMagnitude < 50f * 50f; /* 울타리를 넘어 들어와도 묻는다 */ if (!at) { if (off > 55f * 55f) asked = false; return; } if (asked || StoryEvents.Has(Reached) || PlayerHealth.I.Dead || GameMenu.Open) return; asked = true; if (!StoryEvents.Has(Edge)) StoryEvents.Raise(Edge);
             if (RPG.Coop.Party.Guest) { Hud.Notice("방장이 떠나기를 기다린다", false, 4f); return; } GameMenu.Ask($"{WarClock.Line}\n여기부터는 개척지 땅이다. 넘어서면 개척지의 처지가 정해진다.", "개척지로 간다", Leave);
         }
 

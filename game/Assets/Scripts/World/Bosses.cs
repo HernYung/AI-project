@@ -27,6 +27,12 @@ namespace RPG.World
             return false;
         }
 
+        /// <summary>아직 살아 있는 것 가운데 가장 가까운 자리(목표 표시용이라 땅은 어림한다).</summary>
+        public static bool Closest(Vector3 from, out Vector3 at)
+        {
+            at = default; float best = float.MaxValue; if (CampFog.I != null) foreach (var l in Lairs) if (!StoryEvents.Has($"boss.{l.id}.killed")) foreach (CampFog.Area a in CampFog.I.areas) if (a.id == l.land) { Vector3 p = a.center + new Vector3(l.east, 4f, l.north); float d = (p - from).sqrMagnitude; if (d < best) { best = d; at = p; } } return best < float.MaxValue;
+        }
+
         private void Update()
         {
             if (Time.time < next || RPG.Core.Save.Restoring || RPG.Coop.Party.Guest) return; next = Time.time + 0.7f; if (CampFog.I == null || PlayerHealth.I == null || !StoryEvents.Has("firstday.done") || RPG.Coop.CoopBank.I == null) return;
@@ -46,8 +52,8 @@ namespace RPG.World
         /// <summary>몫은 저마다 받는다.</summary>
         private static void Heard(string id, int count)
         {
-            if (count > 1 || !id.StartsWith("boss.") || !id.EndsWith(".killed")) return; string who = id.Substring(5, id.Length - 12); CreatureData d = RPG.Coop.CoopBank.I != null ? System.Array.Find(RPG.Coop.CoopBank.I.creatures, x => x != null && x.id == "boss_" + who) : null; Boss b = d != null ? d.prefab.GetComponent<Boss>() : null; if (b == null) return;
-            if (PlayerGrowth.I != null) PlayerGrowth.I.AddStock(GrowthStock.Energy, b.worth); Hud.Notice($"{d.displayName} 쓰러짐. 에너지 +{b.worth}", false, 8f);
+            if (count > 1 || id == Boss.Killed || !id.StartsWith("boss.") || !id.EndsWith(".killed")) return; string who = id.Substring(5, id.Length - 12); CreatureData d = RPG.Coop.CoopBank.I != null ? System.Array.Find(RPG.Coop.CoopBank.I.creatures, x => x != null && x.id == "boss_" + who) : null; Boss b = d != null ? d.prefab.GetComponent<Boss>() : null; if (b == null) return;
+            if (PlayerGrowth.I != null) PlayerGrowth.I.AddStock(GrowthStock.Energy, b.worth); if (PlayerGrowth.I != null) PlayerGrowth.I.AddStock(RPG.Items.PsiTank.Specimen, 6); Hud.Notice($"{d.displayName} 쓰러짐. 에너지 +{b.worth}, 생체 표본 +6", false, 8f);
         }
     }
 }

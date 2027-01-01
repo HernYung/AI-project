@@ -78,6 +78,8 @@ namespace RPG.Creatures
 
         /// <summary>다시 깨어날 자리.</summary>
         public void SetStart(Vector3 at, Quaternion turn) { start = at; startTurn = turn; }
+        /// <summary>푹 쉬어 상처가 낫는다.</summary>
+        public void Mend() { if (!Dead) ClearWounds(); }
         public void Heal(float amount) { if (!Dead) Health = Mathf.Min(maxHealth, Health + amount); }
         /// <summary>몸을 민다(m/s). 빠르게 줄어든다.</summary>
         public void Push(Vector3 velocity) { if (Remote) { RemotePush?.Invoke(this, velocity); return; } push = Vector3.ClampMagnitude(push + velocity * RPG.Growth.StatSheet.Player[RPG.Growth.Stat.PushTaken], 14f); }
@@ -132,7 +134,7 @@ namespace RPG.Creatures
         private void Respawn()
         {
             RPG.Items.LostLoad.Leave(this);
-            controller.enabled = false; transform.SetPositionAndRotation(start, startTurn); controller.enabled = true; if (TryGetComponent(out StatusEffects s)) s.Clear();
+            Vector3 wake = start; Quaternion turn = startTurn; RPG.World.WakePlace.Nearest(transform.position, ref wake, ref turn); controller.enabled = false; transform.SetPositionAndRotation(wake, turn); controller.enabled = true; if (TryGetComponent(out StatusEffects s)) s.Clear();
             Dead = false; Health = maxHealth; ClearWounds(); if (lookWasOn) look.enabled = true;
         }
 

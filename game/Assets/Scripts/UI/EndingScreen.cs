@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using RPG.Core;
+using RPG.Creatures;
 using RPG.Player;
 using RPG.Story;
 using RPG.World;
@@ -44,13 +45,13 @@ namespace RPG.UI
 
         private IEnumerator Tell()
         {
-            Playing = true; string end = Road.Ending; (string title, string[] lines) e = Ends[end]; yield return new WaitForSecondsRealtime(0.6f); Dialogue d = Dialogue.I; for (float t = 0f; t < 12f && d != null && d.Busy; t += Time.unscaledDeltaTime) yield return null;
+            Playing = true; Save.Hold(this); PlayerHealth me = PlayerHealth.I; bool safe = me != null && me.Invulnerable; if (me != null) me.Invulnerable = true; /* 이 사이의 저장에는 결말도 이력도 남지 않는다 */ string end = Road.Ending; (string title, string[] lines) e = Ends[end]; yield return new WaitForSecondsRealtime(0.6f); Dialogue d = Dialogue.I; for (float t = 0f; t < 12f && d != null && d.Busy; t += Time.unscaledDeltaTime) yield return null;
             UiFocus.Push(); Hud.Hidden = true; skip.Enable(); Ui.Show(sheet, true); for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 2.2f) { sheet.style.opacity = t; yield return null; } sheet.style.opacity = 1f; if (!RPG.Coop.Party.On) Time.timeScale = 0f;
             var all = new List<string>(e.lines); all.AddRange(More()); foreach (string s in all) yield return Say(s, 2.2f + Loc.T(s).Length * 0.085f); yield return Say(e.title, 3.5f, "title"); line.text = ""; Shown = "";
-            CareerFile file = Career.Seal(end); DayCycle day = DayCycle.I; VisualElement body = Ui.Panel(sheet, Loc.T(e.title), "w-m"); int minutes = Mathf.FloorToInt(Save.PlaySeconds / 60f);
+            CareerFile file = Career.Seal(end); Save.Release(this); DayCycle day = DayCycle.I; VisualElement body = Ui.Panel(sheet, Loc.T(e.title), "w-m"); int minutes = Mathf.FloorToInt(Save.PlaySeconds / 60f);
             Ui.Text(body, $"지난 날: {(day != null ? day.Day : 1)}일째"); Ui.Text(body, $"걸린 시간: {minutes / 60}시간 {minutes % 60}분"); Ui.Text(body, $"익힌 것: {StoryEvents.Count("growth.gained")}가지"); Ui.Text(body, $"막은 진군대: {StoryEvents.Count(Marches.Broken)}"); Ui.Text(body, $"쓰러뜨린 우두머리: {StoryEvents.Count("boss.killed")} / 4", "text gap");
             Ui.Text(body, file != null ? "지금까지의 몸과 짐을 이력에 적었다. 다음 이야기에서 그대로 이어진다." : "이력을 적지 못했습니다. 디스크 공간을 확인하세요.", file != null ? "muted small gap" : "text gap"); int chosen = 0; Button stay = Ui.Button(body, "이 땅에 더 머문다", () => chosen = 1, "wide"); Ui.Button(body, "첫 화면으로", () => chosen = 2, "wide"); stay.Focus(); Shown = "끝";
-            while (chosen == 0 && !Leave) yield return null; Leave = false; body.RemoveFromHierarchy(); Time.timeScale = 1f; skip.Disable(); UiFocus.Pop(); Hud.Hidden = false; Shown = "";
+            while (chosen == 0 && !Leave) yield return null; Leave = false; body.RemoveFromHierarchy(); Time.timeScale = 1f; if (me != null) me.Invulnerable = safe; skip.Disable(); UiFocus.Pop(); Hud.Hidden = false; Shown = "";
             if (chosen == 2) { Save.Write(Road.Slot, "개척지"); Ui.Show(sheet, false); Playing = false; Loading.Go(GameMenu.TitleScene); yield break; }
             for (float t = 1f; t > 0f; t -= Time.unscaledDeltaTime / 1.5f) { sheet.style.opacity = t; yield return null; } Ui.Show(sheet, false); Playing = false;
         }

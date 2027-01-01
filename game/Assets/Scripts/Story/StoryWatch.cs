@@ -44,6 +44,7 @@ namespace RPG.Story
         {
             foreach (Place p in places) if (p.name == name) { at = p.Point; return true; } at = default;
             if (RPG.World.Road.Find(name, out at)) return true;
+            if (name == "lair") return RPG.World.Bosses.Closest(player != null ? player.position : transform.position, out at);
             if (name.StartsWith("lair.")) return RPG.World.Bosses.Find(name.Substring(5), out at);
             if (name == "hab" && ship != null && ship.hab != null) { at = ship.hab.transform.position + Vector3.up * 2f; return true; }
             if (name == "capsule") { var c = FindFirstObjectByType<RPG.Growth.GrowthCapsule>(); if (c == null) return false; at = c.transform.position + Vector3.up; return true; }

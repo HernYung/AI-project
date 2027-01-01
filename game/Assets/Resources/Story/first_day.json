@@ -38,10 +38,10 @@
       { "id": "wait", "text": "아침을 기다린다", "hint": "", "done": ["day.began"] }
     ] },
     { "id": "holdout", "title": "버티는 법", "source": "Claude 제안", "start": ["firstday.repair"], "first": ["grow"], "steps": [
-      { "id": "grow", "text": "캡슐에서 몸을 하나 고친다", "hint": "캔 결정은 거점 에너지가 된다. 캡슐에서 갈래 하나를 골라 첫 기술을 배운다.", "mark": "capsule", "done": ["growth.gained"], "next": ["drain"] },
+      { "id": "grow", "text": "캡슐에서 몸을 하나 고친다", "hint": "캔 결정은 거점 에너지가 된다. 캡슐에서 갈래 하나를 골라 첫 기술을 배운다.", "mark": "capsule", "done": ["growth.gained|career.brought"], "next": ["drain"] },
       { "id": "drain", "text": "쓰러진 생물에서 에너지를 끝까지 뽑는다", "hint": "추출기를 몸에 대고 누른다. 끝까지 뽑으면 유전자 갈래에 쓰는 생체 표본이 나온다.", "done": ["psi.drained"], "next": ["hum"] },
       { "id": "hum", "text": "먼 결정 광맥에서 공명을 견뎌 낸다", "hint": "큰 광맥일수록 오래 운다. 몰려올 길을 먼저 보고 캔다.", "done": ["resonance.survived"], "next": ["deep"] },
-      { "id": "deep", "text": "몸을 더 고친다", "hint": "한 갈래를 깊이 파면 갈래의 끝에 닿는다. 흩어진 결정만으로는 다 배울 수 없다. 진군대와 공명을 막고 생물에서 뽑아 채운다.", "mark": "capsule", "done": ["growth.gained>=5"] }
+      { "id": "deep", "text": "몸을 더 고친다", "hint": "한 갈래를 깊이 파면 갈래의 끝에 닿는다. 흩어진 결정만으로는 다 배울 수 없다. 진군대와 공명을 막고 생물에서 뽑아 채운다.", "mark": "capsule", "done": ["growth.gained>=5|career.brought"] }
     ] }
   ]
 }

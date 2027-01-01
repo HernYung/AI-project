@@ -45,6 +45,9 @@ namespace RPG.World
             herd.RemoveAll(c => c == null || c.Dead); if (herd.Count == 0) { StoryEvents.Raise(Key); StoryEvents.Raise("herd.ended"); return; } if (near < 40f && !StoryEvents.Has("herd.seen")) StoryEvents.Raise("herd.seen"); if (near < 40f) graze = 1f; if (near < 300f) return; foreach (Creature c in herd) Destroy(c.gameObject); herd.Clear(); grazing = false; if (graze > 0f && !StoryEvents.Has("herd.left")) StoryEvents.Raise("herd.left"); graze = 0f;
         }
 
+        /// <summary>찾은 일은 모두에게 가므로 셈은 저마다 제 것만 올린다. 다시 보내지 않는다.</summary>
+        private static void Count(string id) => RPG.Coop.CoopSession.Quietly(() => StoryEvents.Raise(id));
+
         private void Heard(string what, int count)
         {
             if (what != Key || count > 1) return; PlayerGrowth g = PlayerGrowth.I; Inventory bag = Inventory.I; void Energy(int n) { if (g != null) g.AddStock(GrowthStock.Energy, n); }
@@ -54,8 +57,8 @@ namespace RPG.World
                     Energy(10); if (bag != null && bag.TryGetComponent(out WeaponArsenal arms)) { arms.AddAmmo(AmmoType.Rifle, 60); arms.AddAmmo(AmmoType.Light, 24); }
                     if (!RPG.Coop.Party.Guest) for (int k = 0; k < 3; k++) { ItemData item = ItemBook.Find(k == 0 ? "ore_copper" : "ore_iron"); if (item != null) Pickup.Spawn(item, 2, transform.position + Vector3.up * 1.2f + Quaternion.Euler(0f, k * 120f, 0f) * Vector3.forward * 0.9f, Vector3.up * 1.5f); }
                     RPG.Audio.Sound.Play("ui/open", transform.position); Hud.Notice("소총탄 60, 권총탄 24, 에너지 +10", false, 4f); break;
-                case Kind.Hull: Energy(20); if (!RPG.Coop.Party.Guest) StoryEvents.Raise("wreck.seen"); break;
-                case Kind.Perch: Energy(15); if (!RPG.Coop.Party.Guest) StoryEvents.Raise("perch.tuned"); int marked = 0; foreach (WildFind f in All) if (f != this && !f.Done && Vector3.Distance(f.transform.position, transform.position) < Reach && !StoryEvents.Has("hint." + f.id)) { marked++; StoryEvents.Raise("hint." + f.id); } Hud.Notice(marked > 0 ? $"둘레의 볼일 {marked}곳이 나침반에 잡혔다. 에너지 +15" : "둘레에 남은 볼일이 없다. 에너지 +15", false, 6f); break;
+                case Kind.Hull: Energy(20); Count("wreck.seen"); break;
+                case Kind.Perch: Energy(15); Count("perch.tuned"); int marked = 0; foreach (WildFind f in All) if (f != this && !f.Done && Vector3.Distance(f.transform.position, transform.position) < Reach && !StoryEvents.Has("hint." + f.id)) { marked++; StoryEvents.Raise("hint." + f.id); } Hud.Notice(marked > 0 ? $"둘레의 볼일 {marked}곳이 나침반에 잡혔다. 에너지 +15" : "둘레에 남은 볼일이 없다. 에너지 +15", false, 6f); break;
                 case Kind.Herd: Energy(40); Hud.Notice("물든 무리를 끊었다. 에너지 +40", false, 5f); break;
             }
             if (note.Length > 0) Hud.Say(kind == Kind.Cargo ? "쪽지" : "", note, 0f);
