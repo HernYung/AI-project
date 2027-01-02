@@ -66,7 +66,7 @@ namespace RPG.EditorTools
         internal static void Press(params Key[] held) => InputSystem.QueueStateEvent(keys, new KeyboardState(held));
         /// <summary>키를 한 번 누른다.</summary>
         internal static IEnumerator Tap(Key k) { Press(k); yield return .1f; Press(); yield return .1f; }
-        internal static IEnumerator Until(Func<bool> done, float seconds) { float end = Time.time + seconds; while (!done() && Time.time < end) yield return null; }
+        internal static IEnumerator Until(Func<bool> done, float seconds) { float end = Time.time + seconds; while (!done() && Time.time < end) { if (Time.timeScale == 0f) end -= Time.unscaledDeltaTime; yield return null; } }
         internal static ItemData Of(string id) => ItemBook.Find(id) ?? throw new InvalidOperationException("없는 물건: " + id);
         internal static Transform Man => Object.FindFirstObjectByType<PlayerView>().transform;
         internal static void Stand(Vector3 at, float yaw = 0f) { Transform m = Man; var c = m.GetComponent<CharacterController>(); c.enabled = false; m.SetPositionAndRotation(at + Vector3.up * .05f, Quaternion.Euler(0f, yaw, 0f)); c.enabled = true; Physics.SyncTransforms(); }
@@ -77,6 +77,7 @@ namespace RPG.EditorTools
         {
             if (!EditorApplication.isPlaying || Time.time < 1f || Time.frameCount == lastFrame) return; lastFrame = Time.frameCount; if (!RPG.UI.UiFocus.Busy && PlayerState.Riding == null) Cursor.lockState = CursorLockMode.Locked; // 창 없는 실행에서는 커서가 저절로 잠기지 않는다
             if (!started) { started = true; wasFocus = InputSystem.settings.backgroundBehavior; wasEditor = InputSystem.settings.editorInputBehaviorInPlayMode; InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView; keys = InputSystem.AddDevice<Keyboard>("KitKeys"); stack.Push(scripts[name]()); }
+            if (Time.timeScale == 0f) wait -= Time.unscaledDeltaTime; // 창이 게임을 멈춰도 점검은 기다림을 끝내야 한다(2027-01-02: 개척지 문 앞 창에서 영원히 멈췄다)
             if (Time.time < wait) return;
             try { while (stack.Count > 0) { IEnumerator top = stack.Peek(); if (!top.MoveNext()) { stack.Pop(); continue; } if (top.Current is IEnumerator inner) { stack.Push(inner); continue; } if (top.Current is float s) wait = Time.time + s; return; } }
             catch (Exception e) { Report("검사 도중 예외", false, e.ToString()); stack.Clear(); }
