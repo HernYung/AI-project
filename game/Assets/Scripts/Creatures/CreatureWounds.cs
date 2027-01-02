@@ -98,7 +98,7 @@ namespace RPG.Creatures
                 case Zone.Shell: loss = w * 0.2f; flow = 0f; LastWound = "등딱지"; break;
                 default: loss = w * 0.06f; flow = w * 0.02f; LastWound = "꼬리·장식"; break;
             }
-            if (Boss != null) { kill = false; flow = 0f; } bleed = Mathf.Min(bleed + flow, 0.6f); if (kill) loss = 10f; hurtAtTime = Time.time; float n = Mathf.Min(loss * (kill ? 1f : Bare), 1f) * data.health;
+            if (Boss != null) { kill = false; flow = 0f; } bleed = Mathf.Min(bleed + flow, 0.6f); if (kill) loss = 10f; hurtAtTime = Time.time; float n = Mathf.Min(loss * (kill ? 1f : Bare), 1f) * data.health; if (Boss != null) n = Mathf.Clamp(Health - Boss.Floor, 0f, n);
             if (ShowNumbers) { if (hurt > 0f && hurtType != hit.type) ShowHurt(); hurt += n; hurtType = hit.type; hurtAt = hit.point; }
             Fx.Wound(hit.point, -way, through < 1f || data.faction == Faction.Hive, Mathf.Clamp(0.6f + w, 0.6f, 1.8f), blood); if (left > 0.3f) Fx.Wound(hit.point + way * Mathf.Min(data.radius, 0.8f), way, false, Mathf.Clamp(0.5f + w, 0.5f, 1.6f), blood); // 뚫고 나간 쪽
             Health -= n; if (Health <= 0f) { if (mine) CreatureCodex.Add(data, CreatureCodex.Note.Killed); if (Own(hit)) HitFeedback.Tell(HitKind.Kill, data.radius); Die(way); return left; }

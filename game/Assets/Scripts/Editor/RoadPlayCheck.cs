@@ -33,7 +33,7 @@ namespace RPG.EditorTools
         internal static IEnumerator Ready(string folder)
         {
             string dir = Path.Combine(Path.GetTempPath(), folder); if (Directory.Exists(dir)) Directory.Delete(dir, true); SaveDisk.Folder = Path.Combine(dir, "Saves"); Career.Folder = Path.Combine(dir, "Career"); Save.OpenScene = path => EditorSceneManager.LoadSceneInPlayMode(path, new LoadSceneParameters(LoadSceneMode.Single));
-            yield return Until(() => Object.FindFirstObjectByType<Opening>() != null && Camera.main != null, 20f); yield return Begin();
+            yield return Until(() => Object.FindFirstObjectByType<Opening>() != null && Camera.main != null, 20f); yield return Begin(); yield return Resources.UnloadUnusedAssets(); GC.Collect(); // 불러오는 동안 쌓인 것을 비운다: 편집기 메모리 한도
         }
         private static IEnumerator Begin()
         {
@@ -47,7 +47,7 @@ namespace RPG.EditorTools
             yield return Ready("RPG_RoadCheck"); PlayerHealth me = PlayerHealth.I; Report("첫날을 마치면 개척지까지의 길이 열린다", Quest("road", "route")); Report("처음은 평온하다", WarClock.Stage == 0, WarClock.Line);
 
             // 전쟁 시계
-            Days(2f); yield return 3f; Report("고비 하루 전에 알린다", StoryEvents.Count(WarClock.Soon) == 1 && WarClock.Stage == 0, $"압력 {WarClock.Pressure:F2}"); Days(1.2f); yield return 5f; Report("사흘이 지나면 교전이 시작된다", WarClock.Stage == 1, $"압력 {WarClock.Pressure:F2}"); float was = WarClock.Pressure;
+            Days(2f + Mathf.Max(0f, 2f - WarClock.Pressure - 2f) + .05f); yield return 3f; Report("고비 하루 전에 알린다", StoryEvents.Count(WarClock.Soon) == 1 && WarClock.Stage == 0, $"압력 {WarClock.Pressure:F2}"); Days(1.1f); yield return 5f; Report("사흘이 지나면 교전이 시작된다", WarClock.Stage == 1, $"압력 {WarClock.Pressure:F2}"); float was = WarClock.Pressure;
 
             // 진군대
             Marches.Send(); yield return 1f; Vector3? at = Marches.Now; Report("진군대가 나온다", at.HasValue); if (!at.HasValue) yield break; To(at.Value + new Vector3(-70f, 0f, -30f)); yield return Until(() => Marches.Pack.Count > 0, 6f); yield return 1f; int n = Marches.Pack.Count; Report("다가가면 몸이 보인다", n >= 6, $"{n}마리"); Report("무엇인지 안다", StoryEvents.Has(Marches.SeenIt) && Quest("column", "one"));

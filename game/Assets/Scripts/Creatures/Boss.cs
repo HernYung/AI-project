@@ -28,8 +28,10 @@ namespace RPG.Creatures
         public bool Open { get; private set; }
         public float Left { get; private set; } = 1f;
         public float Bare => Open ? bared : shut;
+        /// <summary>이번 단계에서 더 깎이지 않는 체력. 한 번 열린 사이에 세 단계를 다 건너뛰지 못하게 한다.</summary>
+        public float Floor => Body.FullHealth * (phase == 0 ? 0.665f : phase == 1 ? 0.335f : 0f);
         public float Haste => Left < 0.34f ? 1.25f : 1f;
-        private readonly List<Creature> singers = new List<Creature>(); private float openUntil, nextGlow, nextCall, nextCheck; private int phase; private bool met, singing; private Creature.State was;
+        private readonly List<Creature> singers = new List<Creature>(); private float openUntil, nextGlow, nextCall, nextCheck; private int phase, swings; private bool met, singing; private Creature.State was;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void ClearStatics() => All.Clear();
         private void Awake() { Body = GetComponent<Creature>(); Body.Boss = this; }
@@ -44,21 +46,31 @@ namespace RPG.Creatures
         private void Update()
         {
             if (Body.Dead) return; float now = Time.time; PlayerHealth me = PlayerHealth.I; float gap = me != null ? Body.Mover.Gap(me.transform.position) : 999f;
-            if (!Body.Puppet) Lead(now);
+            if (!Body.Puppet) Lead(now); if (gap < 2.5f && !Body.Buried && Body.body.Visible && !me.Dead) Shove(me);
             if (Open && now >= nextGlow && Body.body.Visible) { nextGlow = now + 0.3f; Fx.Shine(Body.body.Chest, Body.data.radius * 5f + 3f, 5f, 0.45f, new Color(1f, 0.42f, 0.16f)); }
             if (gap < 130f && (Body.Engaged || Body.Puppet || Left < 1f)) { if (!met && gap < 90f) { met = true; if (!StoryEvents.Has($"boss.{id}.seen")) { StoryEvents.Raise($"boss.{id}.seen"); StoryEvents.Raise(Seen); } } Hud.Boss(Body.data.displayName, Left, Open); }
+        }
+
+        /// <summary>몸이 커서 머리가 사람을 덮는다. 몸통과 머리 자리에서 바깥으로 밀어, 입속이나 살 속에서 보지 않게 한다.</summary>
+        private void Shove(PlayerHealth me)
+        {
+            Vector3 feet = me.transform.position, ahead = Body.Mover.Heading; float r = Body.data.radius; for (int k = 0; k < 2; k++)
+            {
+                Vector3 off = feet - (transform.position + ahead * (k == 0 ? 0f : r * 1.3f)); off.y = 0f; float deep = r * (k == 0 ? 1f : 0.9f) + 0.8f - off.magnitude; if (deep <= 0f) continue;
+                me.Push((off.sqrMagnitude > 0.04f ? off.normalized : ahead) * ((18f + 20f * deep) * Time.deltaTime)); return;
+            }
         }
 
         private void Lead(float now)
         {
             Left = Mathf.Clamp01(Body.Health / Body.FullHealth); if (Open && now >= openUntil) Open = false;
-            if (way == Way.Charge && was == Creature.State.Attack && Body.Now != Creature.State.Attack && Body.LastAttack != null && Body.LastAttack.kind == AttackKind.Charge) Bare_(open, daze); was = Body.Now;
+            if (way == Way.Charge && was == Creature.State.Attack && Body.Now != Creature.State.Attack && Body.LastAttack != null && (Body.LastAttack.kind == AttackKind.Charge || ++swings >= 3)) { swings = 0; Bare_(open, daze); } /* 붙어서 싸우면 들이받지 않는다. 세 번 휘두르면 지쳐서 열린다 */ was = Body.Now;
             if (!Body.Engaged || now < nextCheck) return; nextCheck = now + 0.25f;
             if (way == Way.Choir)
             {
                 singers.RemoveAll(c => c == null || c.Dead); if (singing && singers.Count == 0) { singing = false; nextCall = now + open + 6f; Bare_(open, daze); } else if (!singing && !Open && now >= nextCall) { Call(calls + phase); singing = singers.Count > 0; if (!singing) nextCall = now + 3f; }
             }
-            int p = Left < 0.34f ? 2 : Left < 0.67f ? 1 : 0; if (p <= phase) return; phase = p; Body.body.Play(CreatureClip.Roar); Body.Stagger(1.6f); PlayerHealth me = PlayerHealth.I; if (me != null) RPG.Core.Feel.Shake(Mathf.Lerp(0.7f, 0.1f, Vector3.Distance(me.transform.position, transform.position) / 80f), 1f); if (way != Way.Choir) Call(calls + p - 1);
+            int p = Left < 0.34f ? 2 : Left < 0.67f ? 1 : 0; if (p <= phase) return; phase = Mathf.Min(p, phase + 1); p = phase; Open = false; swings = 0; Body.body.Play(CreatureClip.Roar); Body.Stagger(1.6f); PlayerHealth me = PlayerHealth.I; if (me != null) RPG.Core.Feel.Shake(Mathf.Lerp(0.7f, 0.1f, Vector3.Distance(me.transform.position, transform.position) / 80f), 1f); if (way != Way.Choir) Call(calls + p - 1);
         }
 
         private void Call(int n)

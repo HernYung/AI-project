@@ -57,7 +57,7 @@
       { "id": "join", "text": "개척지 안으로 들어간다", "hint": "마당 가운데로 간다. 싸움이 벌어지면 먼저 막는다.", "mark": "colony.yard",
         "done": ["colony.joined"] } ] },
     { "id": "hunt", "title": "이 땅의 큰 것들", "source": "IDEA-0076, 단계는 Claude 제안", "start": ["boss.seen|land.mine"], "first": ["one"], "steps": [
-      { "id": "one", "text": "큰 것 하나를 쓰러뜨린다", "hint": "닫힌 몸은 탄을 튕긴다. 몸이 열려 빛나는 동안 쏜다. 광맥의 것은 땅에서 솟은 뒤, 밀림의 것은 들이받은 뒤에 열린다.", "mark": "lair", "done": ["boss.killed"], "next": ["all"] },
+      { "id": "one", "text": "큰 것 하나를 쓰러뜨린다", "hint": "닫힌 몸은 탄을 튕긴다. 몸이 열려 빛나는 동안 쏜다. 광맥의 것은 땅에서 솟은 뒤, 밀림의 것은 들이받거나 세 번 휘두른 뒤에 열린다.", "mark": "lair", "done": ["boss.killed"], "next": ["all"] },
       { "id": "all", "text": "네 마리를 모두 쓰러뜨린다", "hint": "드러난 광맥, 외계 정글 깊은 곳, 동쪽 관문, 첨탑 곁에 하나씩 있다.", "mark": "lair", "done": ["boss.killed>=4"] } ] },
     { "id": "trace", "title": "공격의 흔적", "source": "IDEA-0076, 단계는 Claude 제안", "start": ["wreck.seen"], "first": ["see"], "steps": [
       { "id": "see", "text": "부서진 선체 세 곳의 상처를 살핀다", "hint": "높은 수신점을 맞추면 둘레의 볼일이 나침반에 잡힌다.", "done": ["wreck.seen>=3"] } ] },

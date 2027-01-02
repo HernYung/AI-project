@@ -378,7 +378,7 @@ namespace RPG.Creatures
             bool front = direct && Armored(from); m *= Bare; if (front) m *= 1f - data.frontArmor;
             else if (hit.type == DamageType.Pierce && body.head != null && (hit.point - body.head.position).sqrMagnitude < body.headRadius * body.headRadius) { m *= data.headMultiplier; if (mine && data.headMultiplier > 1.2f) CreatureCodex.Add(data, CreatureCodex.Note.WeakHead); }
             if (mine && data.Against(hit.type) >= 1.25f) CreatureCodex.Add(data, CreatureCodex.Note.Weakness, hit.type);
-            float amount = hit.amount * m; if (amount <= 0f) return; Health -= amount; hurtAtTime = now;
+            float amount = hit.amount * m; if (amount <= 0f) return; if (Boss != null) amount = Mathf.Clamp(Health - Boss.Floor, 0f, amount); Health -= amount; hurtAtTime = now;
             if (ShowNumbers) { if (hurt > 0f && hurtType != hit.type) ShowHurt(); hurt += amount; hurtType = hit.type; hurtAt = hit.point; }
             if (direct && (hit.type == DamageType.Pierce || hit.type == DamageType.Blast)) Fx.Wound(hit.point, -hit.direction.normalized, front || data.faction == Faction.Hive, Mathf.Clamp(0.5f + amount * 0.012f, 0.5f, 1.8f), ((Color)data.blood).linear); // 앞 갑옷이나 군체는 껍질 조각이 튄다
             if (Health <= 0f) { if (mine) CreatureCodex.Add(data, CreatureCodex.Note.Killed); if (Own(hit)) HitFeedback.Tell(HitKind.Kill, data.radius); Die(hit.direction); return; } if (direct && (hit.type == DamageType.Pierce || hit.type == DamageType.Blast) && Own(hit)) HitFeedback.Tell(front ? HitKind.Bounce : HitKind.Flesh);
